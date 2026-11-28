@@ -71,6 +71,8 @@ public final class GuardCombatGameTests {
     private static final int FIGHT_TICKS = 400;
     /** Ticks after which a Guard that went too far out has still not hit its mob (it ignores it for 100). */
     private static final int PAST_LIMIT_CHECK_TICKS = 90;
+    /** The lowest skill that may use an iron sword (tier 2) and still adds no damage. */
+    private static final int IRON_SWORD_SKILL = 21;
     /** The Guard Post level whose skill cap lets a Guard reach level 100. */
     private static final int TOP_LEVEL = 5;
 
@@ -236,7 +238,7 @@ public final class GuardCombatGameTests {
 
     /** An angry enderman is attacked, a calm one next to it is not. */
     private static void angryEnderman(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Enderman angry = spawn(helper, EntityTypes.ENDERMAN, IN_SIGHT);
         Enderman calm = spawn(helper, EntityTypes.ENDERMAN, IN_SIGHT.offset(0, 0, 3));
@@ -256,7 +258,7 @@ public final class GuardCombatGameTests {
 
     /** A zombie in range and in sight dies; no chat message is sent for it. */
     private static void killsZombie(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Zombie zombie = spawn(helper, EntityTypes.ZOMBIE, IN_SIGHT);
         Settler guard = guard(scene);
@@ -275,7 +277,7 @@ public final class GuardCombatGameTests {
 
     /** A zombie behind a wall is not seen, so it is left alone. */
     private static void ignoresZombieBehindWall(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         for (int z = 0; z < 9; z++) {
             for (int y = 1; y <= 4; y++) {
@@ -301,7 +303,7 @@ public final class GuardCombatGameTests {
      * settlement really has (the test settlement has a Center Block too).
      */
     private static void chaseLimit(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settlement settlement = scene.settlement();
         int found = 15;
@@ -356,7 +358,7 @@ public final class GuardCombatGameTests {
 
     /** A mob that was hit fights back, and a settler takes no damage from it. */
     private static void mobFightsBack(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Zombie zombie = spawnLive(helper, EntityTypes.ZOMBIE, IN_SIGHT);
         Settler guard = guard(scene);
@@ -375,14 +377,14 @@ public final class GuardCombatGameTests {
     // ---------------------------------------------------------------- hits, wear, EXP
 
     /**
-     * Level 1 with an iron sword needs 4 hits on a zombie; at level 100 a hit does 10 (9.8 after the zombie's armor, as in
+     * Level 21 (the lowest level that may use an iron sword, still no bonus) with an iron sword needs 4 hits on a zombie; at level 100 a hit does 10 (9.8 after the zombie's armor, as in
      * vanilla). The hits wear the belt sword, not the copy in hand.
      */
     private static void hitsAndWear(GameTestHelper helper) {
         ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
-        skill(helper, guard, 1);
+        skill(helper, guard, IRON_SWORD_SKILL);
         ItemStack belt = guard.getInventory().getItem(Settler.BELT_START);
         Zombie[] zombie = {spawn(helper, EntityTypes.ZOMBIE, IN_SIGHT)};
         List<Float> healths = new ArrayList<>();
@@ -396,7 +398,7 @@ public final class GuardCombatGameTests {
             }
             if (!secondRound[0]) {
                 // A zombie's own armor (2) takes a little off every hit, as in vanilla: 6 becomes 5.9.
-                helper.assertTrue(healths.size() == 5 && Math.abs(20.0F - healths.get(1) - 5.9F) < 0.1F, "Level 1, iron sword: four hits of about 6: " + healths);
+                helper.assertTrue(healths.size() == 5 && Math.abs(20.0F - healths.get(1) - 5.9F) < 0.1F, "Level 21, iron sword: four hits of about 6: " + healths);
                 helper.assertTrue(belt.getDamageValue() >= 4, "The belt sword wore: " + belt.getDamageValue());
                 helper.assertFalse(guard.getMainHandItem() == belt, "The hand holds a copy, not the belt item");
                 secondRound[0] = true;
@@ -414,7 +416,7 @@ public final class GuardCombatGameTests {
 
     /** A kill on a level 1 post gives half the zombie's max health: 10 EXP (a talent may add some). */
     private static void killExp(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         int before = totalExp(guard);
@@ -464,7 +466,7 @@ public final class GuardCombatGameTests {
 
     /** What a mob dropped for a kill of a Guard goes into the job buffer, and nothing lies on the ground. */
     private static void lootIntoBuffer(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         Zombie zombie = spawn(helper, EntityTypes.ZOMBIE, IN_SIGHT);
@@ -505,7 +507,7 @@ public final class GuardCombatGameTests {
      * deliver for a few items in the same half day.
      */
     private static void delivers(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         guard.setNoAi(true);
@@ -542,7 +544,7 @@ public final class GuardCombatGameTests {
 
     /** A mode changed during a fight applies after it, and the fight holds the decisions (no delivery in between). */
     private static void modeChange(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         BlockPos post = helper.absolutePos(POST);
@@ -569,7 +571,7 @@ public final class GuardCombatGameTests {
 
     /** An enemy that comes into range ends a break at once. */
     private static void enemyEndsBreak(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         BlockPos jobBlock = helper.absolutePos(POST);
@@ -597,7 +599,7 @@ public final class GuardCombatGameTests {
 
     /** Catch-up simulates no fight: a zombie in range is not touched, the duty EXP is paid as before. */
     private static void noKillInCatchUp(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
         Settler guard = guard(scene);
         guard.setNoAi(true);

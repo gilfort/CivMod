@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The tool need of a settler (vault {@code Systems/Needs.md}, decisions of 2026-11-04): one {@link NeedState} per tool
- * Job ({@link ToolStaircase#appliesTo}), judged with the skill of that Job, not with the settler's highest skill. The
+ * Job ({@link ToolStaircase#appliesTo}, and the Guard with its weapon), judged with the skill of that Job, not with the settler's highest skill. The
  * need works like the others (grace day, downgrade of the work level of that Job, climbing back at once), only the
  * tier it is judged for is the band of that Job's capped skill and the tools it reads are the settler's belt tools of the
  * Job's kind. Kept per JobBlock together with the time of the last search of the collect inventory.
@@ -77,13 +77,8 @@ public final class ToolNeeds {
     void step(long day) {
         Set<BlockPos> current = new HashSet<>();
         for (SettlerJob job : settler.getJobs()) {
-            Optional<ResourceCollectionProfile> profile = toolProfile(job);
-            if (profile.isEmpty()) {
-                if (job.jobType().category() == JobCategory.GUARD) {
-                    // The Guard's weapon is judged by no band yet, but its search of the collect inventory keeps its hour.
-                    current.add(job.jobBlock());
-                    entries.computeIfAbsent(job.jobBlock(), block -> new Entry());
-                }
+            Optional<ToolKind> kind = judgedKind(job);
+            if (kind.isEmpty()) {
                 continue;
             }
             current.add(job.jobBlock());
@@ -94,7 +89,7 @@ public final class ToolNeeds {
             if (!morning && entry.state.settled(tier)) {
                 continue;
             }
-            int highestMet = highestMet(profile.get(), skill);
+            int highestMet = highestMet(kind.get(), skill);
             entry.state = morning ? entry.state.morning(day, tier, highestMet) : entry.state.climb(tier, highestMet);
         }
         entries.keySet().retainAll(current);
@@ -107,26 +102,32 @@ public final class ToolNeeds {
      */
     void recheck(SettlerJob job) {
         Entry entry = entries.get(job.jobBlock());
-        Optional<ResourceCollectionProfile> profile = toolProfile(job);
-        if (entry == null || profile.isEmpty()) {
+        Optional<ToolKind> kind = judgedKind(job);
+        if (entry == null || kind.isEmpty()) {
             return;
         }
         int skill = shell.cappedLevel(job);
-        entry.state = entry.state.climb(NeedState.tierOf(skill), highestMet(profile.get(), skill));
+        entry.state = entry.state.climb(NeedState.tierOf(skill), highestMet(kind.get(), skill));
     }
 
     /**
      * @return the highest band whose tool requirement the belt meets; a settler without any usable tool is not judged here
      *         (it has the status "No tool" and falls back to its next Job), so every band counts as met
      */
-    private int highestMet(ResourceCollectionProfile profile, int skill) {
+    private int highestMet(ToolKind kind, int skill) {
         ToolStaircase.Rule rule = ToolStaircase.forSkill(skill);
-        List<ItemStack> tools = SettlerTools.belt(settler).stream().filter(stack -> !stack.isEmpty() && profile.isTool(stack) && rule.allows(stack)).toList();
+        List<ItemStack> tools = SettlerTools.belt(settler).stream().filter(stack -> !stack.isEmpty() && kind.isTool().test(stack) && rule.allows(stack)).toList();
         return tools.isEmpty() ? NeedState.MAX_TIER : ToolStaircase.highestMet(skill, tools);
     }
 
-    private static Optional<ResourceCollectionProfile> toolProfile(SettlerJob job) {
-        return job.jobType().profile(ResourceCollectionProfile.class).filter(ToolStaircase::appliesTo);
+    /**
+     * @param job a Job
+     * @return the kind of its tool if the staircase judges it: the axe, hoe, shovel or pickaxe of a Resource Collection Job
+     *         and the weapon of the Guard
+     */
+    private static Optional<ToolKind> judgedKind(SettlerJob job) {
+        return job.jobType().profile(ResourceCollectionProfile.class).filter(ToolStaircase::appliesTo).map(ToolKind::of)
+                .or(() -> job.jobType().profile(GuardProfile.class).map(guard -> GuardWeapons.KIND));
     }
 
     /**
@@ -223,7 +224,7 @@ public final class ToolNeeds {
      * @return the tool band (1-{@value NeedState#MAX_TIER}) of the settler's skill in that Job if it is a tool Job, else 0
      */
     int band(SettlerJob job) {
-        return toolProfile(job).isPresent() ? NeedState.tierOf(shell.cappedLevel(job)) : 0;
+        return judgedKind(job).isPresent() ? NeedState.tierOf(shell.cappedLevel(job)) : 0;
     }
 
     /**
@@ -252,10 +253,10 @@ public final class ToolNeeds {
     List<NeedsReport.Row> rows() {
         List<NeedsReport.Row> rows = new ArrayList<>();
         for (SettlerJob job : settler.getJobs()) {
-            Optional<ResourceCollectionProfile> profile = toolProfile(job);
-            if (profile.isPresent()) {
+            Optional<ToolKind> kind = judgedKind(job);
+            if (kind.isPresent()) {
                 rows.add(ToolTexts.row(NeedState.tierOf(shell.cappedLevel(job)), job.jobType().displayName(),
-                        new ItemStack(profile.get().toolIcon()), view(job)));
+                        new ItemStack(kind.get().icon().get()), view(job)));
             }
         }
         return rows;

@@ -157,7 +157,7 @@ public final class GuardBenchmark {
         level.addFreshEntity(settler);
         settler.joinSettlement(data, settlement);
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.BREAD, BREAD));
-        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.IRON_SWORD));
+        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_SWORD));
         SettlementWorld.assign(level, post, settler, ModJobs.GUARD.get());
         return settler;
     }
