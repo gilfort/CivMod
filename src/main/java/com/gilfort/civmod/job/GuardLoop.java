@@ -22,6 +22,7 @@ import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.WorkPoint;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -53,10 +54,15 @@ final class GuardLoop implements CategoryLoop {
     /** Blocks beyond the reach of its target at which the Guard still counts as standing at its post. */
     private static final double AT_POST_MARGIN_BLOCKS = 0.5;
     /** How often a Guard without a bed of its own looks for one (1 minute). */
-    private static final long BED_CHECK_TICKS = 1200L;
+    private static final long BED_CHECK_TICKS = 60L * SharedConstants.TICKS_PER_SECOND;
     /** Time without a decision after which duty is not paid for the gap (the Guard was away or unloaded). */
     private static final long MAX_UNPAID_GAP_TICKS = 2 * DayClock.HOUR_TICKS;
+    /** A payment cursor that is not set. */
     private static final long NOT_PAID = Long.MIN_VALUE;
+    /** The half day of a Guard that has not decided yet. */
+    private static final long NO_PERIOD = Long.MIN_VALUE;
+    /** The start of a catch-up that is not running. */
+    private static final long NO_CATCH_UP = Long.MIN_VALUE;
 
     /** What the loop keeps for one Guard job, forgotten together ({@link #forget}). */
     private static final class Duty {
@@ -75,10 +81,14 @@ final class GuardLoop implements CategoryLoop {
         private long catchUpPaidUntil = NOT_PAID;
         /** The mode of the Guard Post as of the last decision outside a fight: the one the Guard acts on. */
         private GuardMode mode = GuardMode.GUARD;
-        /** The half day of the last decision ({@link GuardPosts#period}), {@link #NOT_PAID} before the first. */
-        private long period = NOT_PAID;
+        /** The half day of the last decision ({@link GuardPosts#period}), {@link #NO_PERIOD} before the first. */
+        private long period = NO_PERIOD;
         /** Whether the half day changed since the buffer was last taken to the drop-off point. */
         private boolean deliveryAtChange;
+        /** Whether the Guard walks to its collect inventory for a weapon. */
+        private boolean fetching;
+        /** The visit to the collect inventory of the weapon walk, null when none is going on. */
+        private ClerkStorage.@Nullable Visit weaponVisit;
     }
 
     private final SettlerWork shell;
@@ -86,12 +96,9 @@ final class GuardLoop implements CategoryLoop {
     private final Fatigue fatigue = new Fatigue();
     private final Map<BlockPos, Duty> duties = new HashMap<>();
     private final GuardFight fight;
-    /** Whether the Guard walks to its collect inventory for a weapon. */
-    private boolean fetching;
-    private ClerkStorage.@Nullable Visit weaponVisit;
     private long nextBedCheck;
     /** The clock value at which the running catch-up started (the window's progress moves on while it runs). */
-    private long catchUpStart = NOT_PAID;
+    private long catchUpStart = NO_CATCH_UP;
 
     /**
      * @param shell the Settler Shell driving this loop
@@ -150,9 +157,9 @@ final class GuardLoop implements CategoryLoop {
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, GuardWeapons.KIND, site, collect);
         if (missing.isPresent() && missing.get().inCollect()) {
-            return fetchWeapon(level, site, dayTime);
+            return fetchWeapon(level, site, duty, dayTime);
         }
-        fetching = false;
+        duty.fetching = false;
         if (point.isPresent()) {
             approach(duty.target);
         }
@@ -186,10 +193,10 @@ final class GuardLoop implements CategoryLoop {
 
     @Override
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
-        if (fetching) {
-            return fetchWeaponAt(level, job);
-        }
         Duty duty = duties.get(job.jobBlock());
+        if (duty != null && duty.fetching) {
+            return fetchWeaponAt(level, job, duty);
+        }
         if (duty != null && duty.point != null) {
             Vec3 eye = settler.getEyePosition();
             settler.getLookControl().setLookAt(eye.add(Vec3.atLowerCornerOf(duty.point.facing().getUnitVec3i())));
@@ -280,22 +287,26 @@ final class GuardLoop implements CategoryLoop {
         return due;
     }
 
-    private JobStep fetchWeapon(ServerLevel level, JobBlockSite site, long dayTime) {
+    private JobStep fetchWeapon(ServerLevel level, JobBlockSite site, Duty duty, long dayTime) {
         ClerkStorage.Visit visit = shell.reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
         // Walking on to the same place keeps how it is reached.
-        if (!fetching || weaponVisit == null || !weaponVisit.target().equals(visit.target())) {
-            fetching = true;
-            weaponVisit = visit;
+        if (!duty.fetching || duty.weaponVisit == null || !duty.weaponVisit.target().equals(visit.target())) {
+            duty.fetching = true;
+            duty.weaponVisit = visit;
         }
-        return JobStep.walk(weaponVisit.target(), weaponVisit.reach(), JobStatus.FETCHING_TOOL);
+        return JobStep.walk(duty.weaponVisit.target(), duty.weaponVisit.reach(), JobStatus.FETCHING_TOOL);
     }
 
-    /** At the collect inventory: takes the best weapon (at a working Clerk's counter after waiting for its turn). */
-    private JobStep fetchWeaponAt(ServerLevel level, SettlerJob job) {
+    /**
+     * At the collect inventory: takes the best weapon (at a working Clerk's counter after waiting for its turn). It stays apart
+     * from the Resource Collection loop's fetch: that one also refills the inputs of the innate recipes and keeps its visit in
+     * the loop, this one takes a weapon only and keeps its visit per Guard job.
+     */
+    private JobStep fetchWeaponAt(ServerLevel level, SettlerJob job, Duty duty) {
         Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
         if (site.isPresent()) {
             BlockPos collect = site.get().collect();
-            boolean counter = weaponVisit != null && weaponVisit.counter();
+            boolean counter = duty.weaponVisit != null && duty.weaponVisit.counter();
             if (counter && !shell.waitAtCounter(level, collect)) {
                 return JobStep.STAY;
             }
@@ -310,8 +321,8 @@ final class GuardLoop implements CategoryLoop {
                 shell.toolNeeds().searched(job, level.getGameTime());
             }
         }
-        fetching = false;
-        weaponVisit = null;
+        duty.fetching = false;
+        duty.weaponVisit = null;
         return JobStep.DONE;
     }
 
