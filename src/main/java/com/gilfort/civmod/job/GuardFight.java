@@ -205,7 +205,10 @@ final class GuardFight extends Goal {
 
     // ---------------------------------------------------------------- choosing the target
 
-    /** The nearest mob that is an enemy, that the Guard sees (vanilla line of sight), can reach and need not go too far out for. */
+    /**
+     * The nearest mob that is an enemy, that the Guard sees (vanilla line of sight), can reach and need not go too far out for.
+     * A scan runs at most one path search ({@link GuardEnemies#pickTarget}).
+     */
     private Optional<Mob> nearestEnemy(ServerLevel level, long now) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isEmpty()) {
@@ -217,23 +220,28 @@ final class GuardFight extends Goal {
         List<Mob> enemies = level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId())
                 && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob));
         enemies.sort(Comparator.comparingDouble(settler::distanceToSqr));
-        for (Mob mob : enemies) {
-            if (settler.hasLineOfSight(mob) && fightable(settlement.get(), mob, now)) {
-                return Optional.of(mob);
+        return GuardEnemies.pickTarget(enemies, new GuardEnemies.Probe<>() {
+            @Override
+            public boolean seen(Mob mob) {
+                return settler.hasLineOfSight(mob);
             }
-        }
-        return Optional.empty();
-    }
 
-    /** A mob too far out or without a way to it is left alone for a while. */
-    private boolean fightable(Settlement settlement, Mob mob, long now) {
-        boolean near = JobAssignments.distancePastBorder(settlement, mob.blockPosition()) <= CHASE_PAST_BORDER_BLOCKS;
-        Path path = near ? settler.getNavigation().createPath(mob, 0) : null;
-        boolean reachable = path != null && path.canReach();
-        if (!reachable) {
-            ignoredUntil.put(mob.getId(), now + IGNORE_TICKS);
-        }
-        return reachable;
+            @Override
+            public boolean withinChaseLimit(Mob mob) {
+                return JobAssignments.distancePastBorder(settlement.get(), mob.blockPosition()) <= CHASE_PAST_BORDER_BLOCKS;
+            }
+
+            @Override
+            public boolean reachable(Mob mob) {
+                Path path = settler.getNavigation().createPath(mob, 0);
+                return path != null && path.canReach();
+            }
+
+            @Override
+            public void leaveAlone(Mob mob) {
+                ignoredUntil.put(mob.getId(), now + IGNORE_TICKS);
+            }
+        });
     }
 
     // ---------------------------------------------------------------- the running fight

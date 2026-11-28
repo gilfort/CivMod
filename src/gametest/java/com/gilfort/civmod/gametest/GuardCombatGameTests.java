@@ -2,6 +2,7 @@ package com.gilfort.civmod.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
@@ -84,6 +85,7 @@ public final class GuardCombatGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "guard_combat_numbers", GuardCombatGameTests::numbers);
             register(helper, "guard_enemy_rules", GuardCombatGameTests::enemyRules);
+            register(helper, "guard_one_path_search_per_scan", GuardCombatGameTests::onePathSearchPerScan);
             register(helper, "guard_kills_zombie_in_range", GuardCombatGameTests::killsZombie);
             register(helper, "guard_ignores_zombie_behind_wall", GuardCombatGameTests::ignoresZombieBehindWall);
             register(helper, "guard_chase_ends_24_past_border", GuardCombatGameTests::chaseLimit);
@@ -241,6 +243,48 @@ public final class GuardCombatGameTests {
         for (Mob mob : List.of(zombie, creeper, skeleton, pig, enderman, wolf, golem)) {
             mob.discard();
         }
+        helper.succeed();
+    }
+
+    /**
+     * A scan runs at most one path search: the nearest candidate that is seen and not too far out is searched for, and when the
+     * search fails the scan ends and the mob is left alone for the next ones. A candidate too far out costs no search.
+     */
+    private static void onePathSearchPerScan(GameTestHelper helper) {
+        List<String> searched = new ArrayList<>();
+        List<String> leftAlone = new ArrayList<>();
+        GuardEnemies.Probe<String> probe = new GuardEnemies.Probe<>() {
+            @Override
+            public boolean seen(String candidate) {
+                return !candidate.equals("hidden");
+            }
+
+            @Override
+            public boolean withinChaseLimit(String candidate) {
+                return !candidate.equals("far");
+            }
+
+            @Override
+            public boolean reachable(String candidate) {
+                searched.add(candidate);
+                return candidate.equals("reachable");
+            }
+
+            @Override
+            public void leaveAlone(String candidate) {
+                leftAlone.add(candidate);
+            }
+        };
+        List<String> nearestFirst = List.of("hidden", "far", "island", "other island", "reachable");
+        helper.assertTrue(GuardEnemies.pickTarget(nearestFirst, probe).isEmpty(), "The first search fails, the scan ends");
+        helper.assertTrue(searched.equals(List.of("island")), "One search, for the nearest mob that is seen and not too far out: " + searched);
+        helper.assertTrue(leftAlone.equals(List.of("far", "island")), "The far mob and the one without a way are left alone: " + leftAlone);
+        // The next scans no longer see the mobs left alone.
+        searched.clear();
+        helper.assertTrue(GuardEnemies.pickTarget(List.of("other island", "reachable"), probe).isEmpty() && searched.equals(List.of("other island")), "The second scan searches the next one");
+        searched.clear();
+        helper.assertTrue(GuardEnemies.pickTarget(List.of("reachable"), probe).equals(Optional.of("reachable")) && searched.equals(List.of("reachable")), "The third scan takes the mob it can reach");
+        helper.assertTrue(GuardEnemies.pickTarget(List.<String>of(), probe).isEmpty(), "No candidates, no target");
         helper.succeed();
     }
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_one_path_search_per_scan",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
