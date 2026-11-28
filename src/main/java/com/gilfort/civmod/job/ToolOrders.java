@@ -274,7 +274,7 @@ public final class ToolOrders {
     }
 
     /** Between tools of one rank: vanilla before other namespaces, then the later id (so the stone tool comes before the copper one). */
-    private static Comparator<ItemKey> vanillaFirst() {
+    static Comparator<ItemKey> vanillaFirst() {
         return Comparator.comparing((ItemKey key) -> !BuiltInRegistries.ITEM.getKey(key.item()).getNamespace().equals(Identifier.DEFAULT_NAMESPACE))
                 .thenComparing(key -> BuiltInRegistries.ITEM.getKey(key.item()).toString(), Comparator.reverseOrder());
     }

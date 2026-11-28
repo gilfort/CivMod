@@ -589,7 +589,7 @@ public final class ClothingNeedGameTests {
         helper.assertTrue(key(clothingRow(settler, level, 3).detail()).equals("civmod.need.clothing.worn"), "The row says worn: " + clothingRow(settler, level, 3).detail());
         helper.assertFalse(clothingRow(settler, level, 5).met(), "Medium cloth does not meet tier 5, worn out or not");
         List<Want> wants = settler.getClothing().wants(3);
-        helper.assertTrue(wants.size() == 4 && wants.stream().allMatch(want -> want.minRank() == 2 && want.tag().equals(ClothSet.MEDIUM.tag())),
+        helper.assertTrue(wants.size() == 4 && wants.stream().allMatch(want -> want.minRank() == 2 && ClothingRules.tagOfRank(want.minRank()).equals(ClothSet.MEDIUM.tag())),
                 "A replacement of the same rank is wanted for each: " + wants);
 
         wear(settler, set(ClothSet.HIGH, 81));

@@ -2,7 +2,9 @@ package com.gilfort.civmod.job;
 
 import java.util.List;
 
+import com.gilfort.civmod.clothing.ClothOutfit;
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.clothing.Outfit;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.clothing.SettlerClothing.Piece;
 import com.gilfort.civmod.clothing.SettlerClothing.State;
@@ -15,7 +17,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The clothing need of a tier (vault {@code Systems/Needs.md}, decisions of 2026-11-21): all four slots hold a piece from the tag of
- * the tier or a higher one ({@link ClothingRules#requiredRank}). A worn-out piece still counts while it exists. One {@link Need}
+ * the tier or a higher one ({@link ClothingRules#requiredRank}). For a Guard the pieces are armor of the tier its band asks
+ * ({@link GuardArmor}). A worn-out piece still counts while it exists. One {@link Need}
  * per tier from 2 on, because the tag differs by tier; nothing asks for clothes at tier 1.
  */
 final class ClothingNeed implements Need {
@@ -41,28 +44,31 @@ final class ClothingNeed implements Need {
 
     @Override
     public Item icon() {
-        return ClothingRules.clothOf(ClothingRules.requiredRank(tier), EquipmentSlot.CHEST);
+        return pieceOf(ClothOutfit.INSTANCE, EquipmentSlot.CHEST);
     }
 
     /** The piece that is missing, the first one in the order head, chest, legs, feet. */
     @Override
     public Item icon(Context context) {
-        return context.settler().getClothing().pieces(tier).stream().filter(piece -> piece.state() == State.MISSING).findFirst()
-                .map(this::missingPiece).orElseGet(this::icon);
+        SettlerClothing clothing = context.settler().getClothing();
+        EquipmentSlot slot = clothing.pieces(tier).stream().filter(piece -> piece.state() == State.MISSING).map(Piece::slot).findFirst()
+                .orElse(EquipmentSlot.CHEST);
+        return pieceOf(clothing.outfit(), slot);
     }
 
     @Override
     public Check check(Context context) {
         SettlerClothing clothing = context.settler().getClothing();
+        Outfit outfit = clothing.outfit();
         List<Piece> pieces = clothing.pieces(tier);
         List<ItemStack> icons = pieces.stream()
-                .map(piece -> piece.state() == State.MISSING ? new ItemStack(missingPiece(piece)) : piece.stack().copy()).toList();
+                .map(piece -> piece.state() == State.MISSING ? new ItemStack(pieceOf(outfit, piece.slot())) : piece.stack().copy()).toList();
         return new Check(clothing.meets(tier), detail(pieces), icons, tooltip(pieces));
     }
 
-    /** The piece of the set the tier asks for that fills a missing slot. */
-    private Item missingPiece(Piece piece) {
-        return ClothingRules.clothOf(ClothingRules.requiredRank(tier), piece.slot());
+    /** The piece of the outfit that this tier asks for in a slot; cloth of the lowest rank when a datapack left the outfit without one. */
+    private Item pieceOf(Outfit outfit, EquipmentSlot slot) {
+        return outfit.itemsFor(outfit.requiredRank(tier), slot).stream().findFirst().orElseGet(() -> ClothingRules.clothOf(1, slot));
     }
 
     private static Component detail(List<Piece> pieces) {

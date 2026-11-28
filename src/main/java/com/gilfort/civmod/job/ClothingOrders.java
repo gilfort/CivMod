@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.clothing.Outfit;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.clothing.SettlerClothing.Want;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
+import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
@@ -32,7 +34,8 @@ import net.minecraft.world.item.ItemStack;
  * cloth is missing. A fitting piece in the Clerk's store is held for the settler first; otherwise the request goes to the Clerk and
  * the Tailor makes it through the sub-requests ({@code Systems/Sub-Requests.md}). The finished piece waits in the Clerk for the settler
  * and {@link HeldSupply} carries it into the collect inventory, where the settler puts it on ({@link SettlerClothing#dress}); the worn
- * piece it replaces goes back into the collect inventory.
+ * piece it replaces goes back into the collect inventory. A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
+ * tier its need asks, one a producer can make first.
  * <p>
  * The check runs inside the hourly search of the collect inventory, after a search that found nothing to put on, so it adds no
  * polling. The Clerk's switch "Auto supply" turns it off. A request ends when the piece is worn ({@link #settled}), the Job goes away
@@ -89,9 +92,10 @@ public final class ClothingOrders {
     private static boolean supply(ServerLevel level, Settler settler, Place place, Want want) {
         Settlement settlement = place.site().settlement();
         ReservedFor me = ReservedFor.settler(settler.getUUID());
-        // A request or a held piece of an older, lower want does not fit any more: it ends here.
-        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, want.slot()) && !fits(item, want));
-        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, item -> fits(item, want),
+        Outfit outfit = settler.getClothing().outfit();
+        // A request or a held piece of an older, lower want (or of the outfit the settler had before) does not fit any more: it ends here.
+        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, want.slot()) && !fits(item, want, outfit));
+        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, item -> fits(item, want, outfit),
                 stack -> !ClothingRules.isWornOut(stack));
         HeldSupply.Held state = HeldSupply.handOver(held);
         if (state != HeldSupply.Held.NOTHING) {
@@ -100,11 +104,24 @@ public final class ClothingOrders {
         if (HeldSupply.onItsWay(held) || HeldSupply.asked(held).isPresent()) {
             return false;
         }
-        if (reserveFromStore(level, settlement, place.home(), me, want)) {
+        if (reserveFromStore(level, settlement, place.home(), me, want, outfit)) {
             return HeldSupply.handOver(held) == HeldSupply.Held.IN_COLLECT;
         }
-        Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(ClothingRules.clothOf(want.minRank(), want.slot())), 1, place.home(), me);
+        piece(level, settlement, want, outfit)
+                .ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, place.home(), me));
         return false;
+    }
+
+    /**
+     * The piece to ask for: of the pieces of exactly the wanted rank, one that a producer of the settlement has a checked pattern
+     * for, else the first (the request then waits with "Missing: ...").
+     */
+    private static Optional<Item> piece(ServerLevel level, Settlement settlement, Want want, Outfit outfit) {
+        List<Item> candidates = outfit.itemsFor(want.minRank(), want.slot());
+        if (candidates.size() <= 1) {
+            return candidates.stream().findFirst();
+        }
+        return candidates.stream().filter(item -> Producers.canMake(level, settlement, ItemKey.of(item))).findFirst().or(() -> candidates.stream().findFirst());
     }
 
     /**
@@ -113,10 +130,10 @@ public final class ClothingOrders {
      *
      * @return whether a piece is held for the settler now
      */
-    private static boolean reserveFromStore(ServerLevel level, Settlement settlement, BlockPos home, ReservedFor me, Want want) {
+    private static boolean reserveFromStore(ServerLevel level, Settlement settlement, BlockPos home, ReservedFor me, Want want, Outfit outfit) {
         Stock store = ClerkStorage.stock(level, home, true);
-        Optional<ItemKey> best = store.counts().keySet().stream().filter(key -> fits(key.item(), want))
-                .min(Comparator.comparingInt((ItemKey key) -> ClothingRules.rank(key.toStack())));
+        Optional<ItemKey> best = store.counts().keySet().stream().filter(key -> fits(key.item(), want, outfit))
+                .min(Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())));
         best.ifPresent(key -> Holds.hold(settlement, home, me, key, 1));
         return best.isPresent();
     }
@@ -131,7 +148,8 @@ public final class ClothingOrders {
      * @param rank    the rank of the piece that went on
      */
     public static void settled(ServerLevel level, Settler settler, EquipmentSlot slot, int rank) {
-        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, slot) && ClothingRules.rank(new ItemStack(item)) <= rank);
+        Outfit outfit = settler.getClothing().outfit();
+        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, slot) && outfit.rank(new ItemStack(item)) <= rank);
     }
 
     /**
@@ -141,17 +159,23 @@ public final class ClothingOrders {
      * @param settler the settler
      */
     public static void jobGone(ServerLevel level, Settler settler) {
-        ToolOrders.cancel(level, settler.getUUID(), item -> ClothingRules.isClothing(new ItemStack(item)));
+        ToolOrders.cancel(level, settler.getUUID(), item -> isPiece(new ItemStack(item)));
     }
 
-    /** Whether the item is a piece of clothing that fits the slot. */
+    /** Whether the stack is a piece of cloth or armor: whatever outfit the settler has now, what it asked for before ends with the change. */
+    private static boolean isPiece(ItemStack stack) {
+        return ClothingRules.isClothing(stack) || GuardArmor.isArmor(stack);
+    }
+
+    /** Whether the item is a piece of cloth or armor that fits the slot. */
     private static boolean isPieceFor(Item item, EquipmentSlot slot) {
         ItemStack stack = new ItemStack(item);
-        return ClothingRules.isClothing(stack) && ClothingRules.slotOf(stack).filter(slot::equals).isPresent();
+        return isPiece(stack) && ClothingRules.slotOf(stack).filter(slot::equals).isPresent();
     }
 
-    /** Whether the item is a piece for the slot of the want with at least the wanted rank. */
-    private static boolean fits(Item item, Want want) {
-        return isPieceFor(item, want.slot()) && ClothingRules.rank(new ItemStack(item)) >= want.minRank();
+    /** Whether the item is a piece of the settler's outfit for the slot of the want, of the wanted rank or a higher one that its tier lets it wear. */
+    private static boolean fits(Item item, Want want, Outfit outfit) {
+        ItemStack stack = new ItemStack(item);
+        return outfit.isPart(stack) && ClothingRules.slotOf(stack).filter(want.slot()::equals).isPresent() && outfit.rank(stack) >= want.minRank() && outfit.rank(stack) <= want.maxRank();
     }
 }

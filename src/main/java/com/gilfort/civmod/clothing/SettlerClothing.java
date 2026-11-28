@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.ClothingOrders;
+import com.gilfort.civmod.job.GuardArmor;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Races;
@@ -18,9 +20,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -29,9 +29,11 @@ import net.minecraft.world.level.storage.ValueOutput;
  * What a settler wears (vault {@code Systems/Needs.md}, decisions of 2026-11-21): the four armour slots of its inventory read as
  * clothing, putting pieces on, the daily wear and the questions the clothing need and the supply ask ({@link #pieces},
  * {@link #wants}). The pieces sit in the settler's inventory ({@link Settler#ARMOR_START}), so a piece that wears out or goes back
- * to the collect inventory is changed in one place.
+ * to the collect inventory is changed in one place. What counts as clothing is the settler's {@link Outfit}: cloth, or armor while it
+ * holds a Guard job.
  * <p>
- * Wear is one step per day: {@link #step} applies it at the first check of a day, in live play and in catch-up alike.
+ * Wear is one step per day: {@link #step} applies it at the first check of a day, in live play and in catch-up alike. Armor does
+ * not wear in step 1.
  */
 public final class SettlerClothing {
 
@@ -63,15 +65,9 @@ public final class SettlerClothing {
      *
      * @param slot    the slot
      * @param minRank the lowest rank the replacement may have: the rank the tier needs, or that of the worn-out piece if higher
+     * @param maxRank the highest rank the settler puts on at its tier ({@link Outfit#maxRank})
      */
-    public record Want(EquipmentSlot slot, int minRank) {
-
-        /**
-         * @return the tag the wanted piece comes from
-         */
-        public TagKey<Item> tag() {
-            return ClothingRules.tagOfRank(minRank);
-        }
+    public record Want(EquipmentSlot slot, int minRank, int maxRank) {
     }
 
     /**
@@ -125,6 +121,14 @@ public final class SettlerClothing {
     }
 
     /**
+     * @return what counts as the settler's clothing: armor while it holds a Guard job, cloth otherwise
+     */
+    public Outfit outfit() {
+        boolean guard = settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
+        return guard ? GuardArmor.OUTFIT : ClothOutfit.INSTANCE;
+    }
+
+    /**
      * @param slot a slot
      * @return what the settler wears there, empty for none
      */
@@ -145,7 +149,7 @@ public final class SettlerClothing {
     private void putOn(EquipmentSlot slot, ItemStack stack) {
         put(slot, stack);
         if (settler.level() instanceof ServerLevel level) {
-            ClothingOrders.settled(level, settler, slot, ClothingRules.rank(stack));
+            ClothingOrders.settled(level, settler, slot, outfit().rank(stack));
         }
     }
 
@@ -173,12 +177,11 @@ public final class SettlerClothing {
      * @return the four slots as that tier's need sees them, in the order of {@link ClothingRules#SLOTS}
      */
     public List<Piece> pieces(int tier) {
-        int required = ClothingRules.requiredRank(tier);
+        Outfit outfit = outfit();
         List<Piece> pieces = new ArrayList<>(ClothingRules.SLOTS.size());
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             ItemStack stack = worn(slot);
-            State state = !ClothingRules.isClothing(stack) || ClothingRules.rank(stack) < required ? State.MISSING
-                    : ClothingRules.isWornOut(stack) ? State.WORN_OUT : State.MET;
+            State state = !outfit.meets(stack, tier) ? State.MISSING : ClothingRules.isWornOut(stack) ? State.WORN_OUT : State.MET;
             pieces.add(new Piece(slot, stack, state));
         }
         return pieces;
@@ -200,15 +203,16 @@ public final class SettlerClothing {
      * @return what the settler wants for that tier, in the order of {@link ClothingRules#SLOTS}
      */
     public List<Want> wants(int tier) {
-        int required = ClothingRules.requiredRank(tier);
-        if (required == ClothingRules.NO_RANK) {
+        Outfit outfit = outfit();
+        int required = outfit.requiredRank(tier);
+        if (required == Outfit.NO_RANK) {
             return List.of();
         }
         List<Want> wants = new ArrayList<>();
         for (Piece piece : pieces(tier)) {
             switch (piece.state()) {
-                case MISSING -> wants.add(new Want(piece.slot(), required));
-                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, ClothingRules.rank(piece.stack()))));
+                case MISSING -> wants.add(new Want(piece.slot(), required, outfit.maxRank(tier)));
+                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, outfit.rank(piece.stack())), outfit.maxRank(tier)));
                 case MET -> { }
             }
         }
@@ -222,7 +226,7 @@ public final class SettlerClothing {
      * @return the piece that was worn there, empty for none; no value if the stack is not a piece of clothing
      */
     public Optional<ItemStack> equip(ItemStack piece) {
-        Optional<EquipmentSlot> slot = ClothingRules.slotOf(piece).filter(found -> ClothingRules.isClothing(piece));
+        Optional<EquipmentSlot> slot = ClothingRules.slotOf(piece).filter(found -> outfit().isPart(piece));
         if (slot.isEmpty()) {
             return Optional.empty();
         }
@@ -233,27 +237,29 @@ public final class SettlerClothing {
 
     /**
      * Puts on the best fitting piece of the stock for every slot where one may replace the worn piece
-     * ({@link ClothingRules#replaces}). A replaced piece goes into the stock; when it does not fit there, nothing changes for that slot.
+     * ({@link Outfit#replaces}). A replaced piece goes into the stock; when it does not fit there, nothing changes for that slot.
      *
      * @param stock what the settler reaches at its collect inventory
+     * @param tier  the settler's tier
      * @return whether it put anything on
      */
-    public boolean dress(Stock stock) {
+    public boolean dress(Stock stock, int tier) {
         boolean dressed = false;
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
-            dressed |= dress(stock, slot);
+            dressed |= dress(stock, slot, tier);
         }
         return dressed;
     }
 
-    private boolean dress(Stock stock, EquipmentSlot slot) {
+    private boolean dress(Stock stock, EquipmentSlot slot, int tier) {
+        Outfit outfit = outfit();
         ItemStack old = worn(slot);
         List<ItemStack> contents = stock.contents();
         int best = -1;
         for (int i = 0; i < contents.size(); i++) {
             ItemStack candidate = contents.get(i);
-            if (!candidate.isEmpty() && ClothingRules.slotOf(candidate).filter(slot::equals).isPresent() && ClothingRules.replaces(candidate, old)
-                    && (best < 0 || better(candidate, contents.get(best)))) {
+            if (!candidate.isEmpty() && ClothingRules.slotOf(candidate).filter(slot::equals).isPresent() && outfit.replaces(candidate, old, tier)
+                    && (best < 0 || better(outfit, candidate, contents.get(best)))) {
                 best = i;
             }
         }
@@ -274,8 +280,8 @@ public final class SettlerClothing {
     }
 
     /** The higher rank first, then the one with more durability left. */
-    private static boolean better(ItemStack candidate, ItemStack other) {
-        int byRank = Integer.compare(ClothingRules.rank(candidate), ClothingRules.rank(other));
+    private static boolean better(Outfit outfit, ItemStack candidate, ItemStack other) {
+        int byRank = Integer.compare(outfit.rank(candidate), outfit.rank(other));
         return byRank != 0 ? byRank > 0 : ClothingRules.durability(candidate) > ClothingRules.durability(other);
     }
 
@@ -297,9 +303,9 @@ public final class SettlerClothing {
         if (wants.isEmpty()) {
             return;
         }
-        boolean dressed = dressFromCollectInventories(level, dayTime);
-        if (!dressed && ClothingOrders.supply(level, settler, wants)) {
-            dressed = dressFromCollectInventories(level, dayTime);
+        boolean dressed = dressFromCollectInventories(level, dayTime, tier);
+        if (!dressed && outfit().ordersAt(tier) && ClothingOrders.supply(level, settler, wants)) {
+            dressed = dressFromCollectInventories(level, dayTime, tier);
         }
         if (!dressed) {
             // Nothing found: the next search waits an hour. A search that found something runs again at the next check.
@@ -307,10 +313,10 @@ public final class SettlerClothing {
         }
     }
 
-    private boolean dressFromCollectInventories(ServerLevel level, long dayTime) {
+    private boolean dressFromCollectInventories(ServerLevel level, long dayTime, int tier) {
         boolean dressed = false;
         for (BlockPos collect : collectInventories(level)) {
-            dressed |= dress(ClerkStorage.stock(level, collect, dayTime, true));
+            dressed |= dress(ClerkStorage.stock(level, collect, dayTime, true), tier);
         }
         return dressed;
     }
@@ -339,7 +345,9 @@ public final class SettlerClothing {
         }
         long passed = day - days.checkedDay();
         long missionDays = days.missionDaysIn(days.checkedDay(), day - 1);
-        wear(passed - missionDays, missionDays);
+        if (outfit().wearsOut()) {
+            wear(passed - missionDays, missionDays);
+        }
         days = days.checkedOn(day);
     }
 
