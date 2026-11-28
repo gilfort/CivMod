@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:guard_patrol_skips_invalid_poi",
+  "max_ticks": 3000,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

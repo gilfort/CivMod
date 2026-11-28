@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.JobCategory;
 
@@ -110,7 +111,7 @@ public final class GuardPosts {
             return Optional.empty();
         }
         SettlementBlock block = found.get();
-        List<WorkPoint> candidates = block.workPoints().stream().filter(point -> !outOfReachToday(block, point.pos(), day)).toList();
+        List<WorkPoint> candidates = inReach(block, day);
         long period = period(day, dayTime);
         Optional<WorkPoint> kept = block.guard().pickOf(guard).filter(pick -> pick.period() == period)
                 .flatMap(pick -> candidates.stream().filter(point -> point.pos().equals(pick.point())).findFirst());
@@ -122,6 +123,78 @@ public final class GuardPosts {
         prune(block, period);
         data.changed();
         return Optional.of(chosen);
+    }
+
+    /**
+     * The next guard point of a patrol: up by number, wrapping from the last to the first, skipping a point a Guard found out
+     * of reach today. A patrol that has no point yet, or whose last point is gone from the list, starts at a random one;
+     * Guards do not look at each other, so several may start at the same point and walk together.
+     *
+     * @param data   the dimension's settlement data
+     * @param post   the Guard Post JobBlock
+     * @param after  the position of the point the Guard is at or was last at, empty at the start
+     * @param day    the day
+     * @param random random source for a start
+     * @return the point to walk to, empty if the Guard Post has none that can be reached
+     */
+    public static Optional<WorkPoint> patrolPoint(SettlementData data, BlockPos post, Optional<BlockPos> after, long day, RandomSource random) {
+        Optional<SettlementBlock> found = JobBlockSite.blockAt(data, post);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        List<WorkPoint> points = found.get().workPoints();
+        List<WorkPoint> inReach = inReach(found.get(), day);
+        if (inReach.isEmpty()) {
+            return Optional.empty();
+        }
+        int from = after.map(last -> indexOf(points, last)).orElse(-1);
+        if (from < 0) {
+            return Optional.of(inReach.get(random.nextInt(inReach.size())));
+        }
+        for (int step = 1; step <= points.size(); step++) {
+            WorkPoint next = points.get(Math.floorMod(from + step, points.size()));
+            if (inReach.contains(next)) {
+                return Optional.of(next);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * @param data the dimension's settlement data
+     * @param post the Guard Post JobBlock
+     * @param day  the day
+     * @return the guard points that no Guard found out of reach today, in the order of their numbers
+     */
+    public static List<WorkPoint> pointsInReach(SettlementData data, BlockPos post, long day) {
+        return JobBlockSite.blockAt(data, post).map(block -> inReach(block, day)).orElse(List.of());
+    }
+
+    /**
+     * The destination of a roaming Guard: any JobBlock but the one it is at, so it always moves on.
+     *
+     * @param jobBlocks the JobBlocks of the settlement
+     * @param current   the JobBlock the Guard is at or was last at, empty at the start
+     * @param allowed   which JobBlocks may be chosen (those no path search refused)
+     * @param random    random source
+     * @return the destination, empty if there is no other JobBlock to go to
+     */
+    public static Optional<BlockPos> roamStop(List<BlockPos> jobBlocks, Optional<BlockPos> current, Predicate<BlockPos> allowed, RandomSource random) {
+        List<BlockPos> candidates = jobBlocks.stream().filter(pos -> current.filter(pos::equals).isEmpty() && allowed.test(pos)).toList();
+        return candidates.isEmpty() ? Optional.empty() : Optional.of(candidates.get(random.nextInt(candidates.size())));
+    }
+
+    private static int indexOf(List<WorkPoint> points, BlockPos pos) {
+        for (int index = 0; index < points.size(); index++) {
+            if (points.get(index).pos().equals(pos)) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private static List<WorkPoint> inReach(SettlementBlock block, long day) {
+        return block.workPoints().stream().filter(point -> !outOfReachToday(block, point.pos(), day)).toList();
     }
 
     private static WorkPoint choose(SettlementBlock block, List<WorkPoint> candidates, UUID guard, long period, RandomSource random) {

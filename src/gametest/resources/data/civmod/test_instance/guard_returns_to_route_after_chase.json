@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_returns_to_route_after_chase",
+  "max_ticks": 3500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -422,6 +422,14 @@ public final class SettlerWork {
     }
 
     /**
+     * @param jobBlock the Guard Post of a Guard job
+     * @return where the Guard's route in Patrol or Roam mode leads now (a guard point or a JobBlock), empty in Guard mode
+     */
+    public Optional<BlockPos> guardStop(BlockPos jobBlock) {
+        return guards.stopOf(jobBlock);
+    }
+
+    /**
      * @param job a job
      * @return whether the settler is on a job step of that job, walking to its work or working
      */

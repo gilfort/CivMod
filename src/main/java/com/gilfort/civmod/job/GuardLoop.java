@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -16,6 +17,7 @@ import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.GuardMode;
 import com.gilfort.civmod.settlement.GuardPosts;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.WorkPoint;
@@ -27,9 +29,10 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Work loop of the Guard (vault {@code Jobs/Guard.md}): it holds a post around the clock. The Guard stands on the guard
- * point of the half day (picked at 06:00 and at 18:30, see {@link GuardPosts}) facing the way the player set it, or next to
- * its Guard Post without points. It never sleeps ({@link GuardDuty#dayTimes}); fatigue breaks sit it down on the spot. It
+ * Work loop of the Guard (vault {@code Jobs/Guard.md}): it holds a post around the clock. In Guard mode it stands on the
+ * guard point of the half day (picked at 06:00 and at 18:30, see {@link GuardPosts}) facing the way the player set it, or next
+ * to its Guard Post without points. In Patrol mode it walks the guard points up by number, in Roam mode it goes from JobBlock
+ * to JobBlock; at each stop it waits 10 to 20 seconds ({@link GuardRoute}). It never sleeps ({@link GuardDuty#dayTimes}); fatigue breaks sit it down on the spot. It
  * claims a bed of its own, which counts for the bed need, and never goes to it. Enemies are fought by its {@link GuardFight} goal,
  * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one) and
  * takes the loot of the kills to the drop-off point.
@@ -58,10 +61,12 @@ final class GuardLoop implements CategoryLoop {
     /** What the loop keeps for one Guard job, forgotten together ({@link #forget}). */
     private static final class Duty {
 
-        /** Today's guard point, null: next to the Guard Post. */
+        /** Today's guard point, null: next to the Guard Post (and in Roam mode, where there is none). */
         private @Nullable WorkPoint point;
         /** Where the Guard walks to now. */
         private @Nullable BlockPos target;
+        /** The stop and the wait of a Guard in Patrol or Roam mode. */
+        private final GuardRoute route = new GuardRoute();
         /** How close the Guard has to come to the target. */
         private double reach = SettlerWork.REACH;
         /** The clock value up to which live duty is paid. */
@@ -125,10 +130,19 @@ final class GuardLoop implements CategoryLoop {
         payLiveDuty(level, job, duty);
         fight.onDuty(job, level.getGameTime());
         // The mode is read here, at a decision, and decisions are held during a fight: a change applies after it.
-        duty.mode = site.block().guard().mode();
-        Optional<WorkPoint> point = pointToday(level, site, day, dayTime);
+        GuardMode mode = site.block().guard().mode();
+        if (mode != duty.mode) {
+            duty.route.clear();
+        }
+        duty.mode = mode;
+        Optional<WorkPoint> point = switch (mode) {
+            case GUARD -> pointToday(level, site, day, dayTime);
+            case PATROL -> patrolPoint(level, site, duty.route, day);
+            case ROAM -> Optional.empty();
+        };
+        Optional<BlockPos> roamStop = mode == GuardMode.ROAM ? roamStop(level, site, duty.route, day) : Optional.empty();
         duty.point = point.orElse(null);
-        duty.target = point.map(found -> found.pos().above()).orElse(site.pos());
+        duty.target = point.map(found -> found.pos().above()).or(() -> roamStop).orElse(site.pos());
         duty.reach = point.isPresent() ? POINT_REACH : SettlerWork.REACH;
         if (deliveryDue(job, duty, GuardPosts.period(day, dayTime))) {
             return JobStep.DELIVER;
@@ -181,7 +195,23 @@ final class GuardLoop implements CategoryLoop {
             settler.getLookControl().setLookAt(eye.add(Vec3.atLowerCornerOf(duty.point.facing().getUnitVec3i())));
             settler.setYBodyRot(duty.point.facing().toYRot());
         }
-        return fatigue.onBreak() ? JobStep.STAND : JobStep.WORK;
+        if (fatigue.onBreak()) {
+            return JobStep.STAND;
+        }
+        // On a route the Guard waits 10 to 20 seconds at each stop, then the shell decides again and the loop picks the next one.
+        if (duty != null && duty.mode != GuardMode.GUARD && duty.route.waitedAtStop(level.getGameTime(), level.getRandom())) {
+            return JobStep.WORKED_AND_DONE;
+        }
+        return JobStep.WORK;
+    }
+
+    /**
+     * @param jobBlock the Guard Post of a Guard job
+     * @return the stop of the Guard's route in Patrol or Roam mode: the guard point it walks to or waits at, or the JobBlock
+     *         it roams to; empty in Guard mode and before the first pick
+     */
+    Optional<BlockPos> stopOf(BlockPos jobBlock) {
+        return Optional.ofNullable(duties.get(jobBlock)).filter(duty -> duty.mode != GuardMode.GUARD).flatMap(duty -> duty.route.stop());
     }
 
     @Override
@@ -297,6 +327,67 @@ final class GuardLoop implements CategoryLoop {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The guard point a patrol walks to: the one it is at until it waited, then the next up by number. A point that cannot be
+     * used (see {@link #usable}) is skipped; with none left the Guard has no route and stands next to its Guard Post.
+     */
+    private Optional<WorkPoint> patrolPoint(ServerLevel level, JobBlockSite site, GuardRoute route, long day) {
+        SettlementData data = SettlementData.get(level);
+        BlockPos post = site.pos();
+        Optional<BlockPos> after = route.stop();
+        Optional<WorkPoint> candidate = Optional.empty();
+        if (after.isPresent() && !route.leaving()) {
+            candidate = GuardPosts.pointsInReach(data, post, day).stream().filter(point -> point.pos().equals(after.get())).findFirst();
+        }
+        if (candidate.isEmpty()) {
+            candidate = GuardPosts.patrolPoint(data, post, after, day, level.getRandom());
+        }
+        for (int tries = 0; candidate.isPresent() && tries <= GuardPosts.MAX_POINTS; tries++) {
+            WorkPoint point = candidate.get();
+            if (usable(level, data, post, point.pos(), day)) {
+                route.moveTo(point.pos());
+                return candidate;
+            }
+            candidate = GuardPosts.patrolPoint(data, post, Optional.of(point.pos()), day, level.getRandom());
+        }
+        route.clear();
+        return Optional.empty();
+    }
+
+    /**
+     * The JobBlock a roaming Guard walks to: the one it is at until it waited, then a random other one of the settlement.
+     * A JobBlock a path search finds no way to is left out for the rest of the day; one path search per JobBlock and walk, made
+     * once the Guard is within {@value #PATH_CHECK_BLOCKS} blocks of it (further away a search says nothing).
+     */
+    private Optional<BlockPos> roamStop(ServerLevel level, JobBlockSite site, GuardRoute route, long day) {
+        List<BlockPos> jobBlocks = site.settlement().blocks().stream().filter(SettlementBlock::connected).map(SettlementBlock::pos).toList();
+        for (int tries = 0; tries <= jobBlocks.size(); tries++) {
+            Optional<BlockPos> stop = route.stop().filter(jobBlocks::contains).filter(pos -> !route.unreachable(pos, day));
+            if (stop.isEmpty() || route.leaving()) {
+                stop = GuardPosts.roamStop(jobBlocks, route.stop(), pos -> !route.unreachable(pos, day), level.getRandom());
+                stop.ifPresent(route::moveTo);
+            }
+            if (stop.isEmpty()) {
+                route.clear();
+                return Optional.empty();
+            }
+            if (wayExists(route, stop.get())) {
+                return stop;
+            }
+            route.markUnreachable(stop.get(), day);
+        }
+        route.clear();
+        return Optional.empty();
+    }
+
+    private boolean wayExists(GuardRoute route, BlockPos stop) {
+        if (route.wayChecked(stop) || settler.position().distanceTo(Vec3.atCenterOf(stop)) > PATH_CHECK_BLOCKS) {
+            return true;
+        }
+        route.markWayChecked(stop);
+        return !shell.pathEndsShort(stop, SettlerWork.REACH);
     }
 
     /**
