@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.InnateRecipes;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -302,7 +303,7 @@ public final class ToolOrders {
      * @param job     the Job that goes away
      */
     public static void jobGone(ServerLevel level, Settler settler, SettlerJob job) {
-        ToolKind.of(job).ifPresent(tool -> cancel(level, settler.getUUID(), kindOf(tool)));
+        ToolKind.of(job).filter(tool -> needsTool(job)).ifPresent(tool -> cancel(level, settler.getUUID(), kindOf(tool)));
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
         // the animal types seen since the last start: so everything reserved for it goes.
         job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), item -> true));
@@ -335,6 +336,11 @@ public final class ToolOrders {
             }
             Holds.release(settlement, me, kind);
         }
+    }
+
+    /** A bare-handed Resource Collection Job has no tool to cancel; every other Job with a tool kind needs it. */
+    private static boolean needsTool(SettlerJob job) {
+        return job.jobType().profile(ResourceCollectionProfile.class).map(ResourceCollectionProfile::needsTool).orElse(true);
     }
 
     static Predicate<Item> kindOf(ToolKind tool) {
