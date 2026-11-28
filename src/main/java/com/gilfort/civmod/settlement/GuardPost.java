@@ -1,11 +1,14 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -97,8 +100,49 @@ public final class GuardPost {
         this.mode = mode;
     }
 
-    Map<UUID, Pick> mutablePicks() {
-        return picks;
+    /**
+     * Keeps a Guard's pick for a half day.
+     *
+     * @param guard the Guard
+     * @param pick  its pick
+     */
+    void pick(UUID guard, Pick pick) {
+        picks.put(guard, pick);
+    }
+
+    /**
+     * @param guard  a Guard of the block
+     * @param period a half day
+     * @return the guard points that the other Guards of the block hold in that half day
+     */
+    Set<BlockPos> pointsHeldByOthers(UUID guard, long period) {
+        Set<BlockPos> held = new HashSet<>();
+        picks.forEach((other, pick) -> {
+            if (!other.equals(guard) && pick.period() == period) {
+                held.add(pick.point());
+            }
+        });
+        return held;
+    }
+
+    /**
+     * Drops the picks of earlier half days and of Guards that no longer work at the block.
+     *
+     * @param period  the current half day
+     * @param works   whether a settler still works at the block
+     */
+    void prune(long period, Predicate<UUID> works) {
+        picks.entrySet().removeIf(entry -> entry.getValue().period() != period || !works.test(entry.getKey()));
+    }
+
+    /**
+     * Forgets a guard point that was removed: its reach check and the picks of it.
+     *
+     * @param point the removed point
+     */
+    void forgetPoint(BlockPos point) {
+        reach.remove(point);
+        picks.values().removeIf(pick -> pick.point().equals(point));
     }
 
     /**
@@ -122,8 +166,16 @@ public final class GuardPost {
         return Optional.ofNullable(reach.get(point));
     }
 
-    Map<BlockPos, Reach> mutableReach() {
-        return reach;
+    /**
+     * Records the result of a path check and forgets the checks of points the block no longer has.
+     *
+     * @param point    the checked point
+     * @param result   the result
+     * @param existing the guard points the block has now
+     */
+    void recordReach(BlockPos point, Reach result, Set<BlockPos> existing) {
+        reach.put(point.immutable(), result);
+        reach.keySet().retainAll(existing);
     }
 
     /**

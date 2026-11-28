@@ -97,6 +97,15 @@ public record JobBalancing(Optional<Double> hungerFactor, Optional<Integer> base
     }
 
     /**
+     * @param job a Guard Job
+     * @return the EXP one point of a killed mob's max health is worth per level of the Guard Post, the default when the job file
+     *         sets none
+     */
+    public static double killExpPerHealth(Job job) {
+        return of(job).guard().orElse(GuardNumbers.NONE).killExpPerHealthOrDefault();
+    }
+
+    /**
      * Puts loaded overrides in place of the current ones, and makes what was derived from them ({@link ServiceActs}) start
      * anew. The datapack reload calls it; GameTests use it to play a reload.
      *

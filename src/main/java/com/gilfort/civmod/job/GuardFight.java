@@ -17,6 +17,7 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -42,7 +43,7 @@ import net.minecraft.world.phys.AABB;
 final class GuardFight extends Goal {
 
     /** Ticks between two scans for enemies (1 second). */
-    static final int SCAN_INTERVAL_TICKS = 20;
+    static final int SCAN_INTERVAL_TICKS = SharedConstants.TICKS_PER_SECOND;
     /** How far around itself a Guard looks for enemies, in blocks. */
     static final double SCAN_RADIUS_BLOCKS = 16.0;
     /** How far past the border of its settlement a Guard follows an enemy, in blocks. */
@@ -299,7 +300,7 @@ final class GuardFight extends Goal {
     /** The EXP of a kill: half the max health per level of the Guard Post, as the job file says. */
     private void payKill(ServerLevel level, SettlerJob guardJob, Mob mob) {
         int jobLevel = shell.jobBlockLevel(guardJob);
-        double perHealth = JobBalancing.of(guardJob.jobType()).guard().orElse(GuardNumbers.NONE).killExpPerHealthOrDefault();
+        double perHealth = JobBalancing.killExpPerHealth(guardJob.jobType());
         int exp = GuardCombat.killExp(mob.getMaxHealth(), jobLevel, perHealth);
         if (exp > 0) {
             shell.gainExp(level, guardJob, exp, SettlementRules.skillCap(jobLevel));

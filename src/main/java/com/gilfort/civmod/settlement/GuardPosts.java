@@ -65,8 +65,7 @@ public final class GuardPosts {
         SettlementBlock block = site.get().block();
         BlockPos pos = target.immutable();
         if (block.mutableWorkPoints().removeIf(point -> point.pos().equals(pos))) {
-            block.guard().mutableReach().remove(pos);
-            block.guard().mutablePicks().values().removeIf(pick -> pick.point().equals(pos));
+            block.guard().forgetPoint(pos);
             data.changed();
             return Toggle.REMOVED;
         }
@@ -119,7 +118,7 @@ public final class GuardPosts {
             return kept;
         }
         WorkPoint chosen = choose(block, candidates, guard, period, random);
-        block.guard().mutablePicks().put(guard, new GuardPost.Pick(period, chosen.pos().immutable()));
+        block.guard().pick(guard, new GuardPost.Pick(period, chosen.pos().immutable()));
         prune(block, period);
         data.changed();
         return Optional.of(chosen);
@@ -198,12 +197,7 @@ public final class GuardPosts {
     }
 
     private static WorkPoint choose(SettlementBlock block, List<WorkPoint> candidates, UUID guard, long period, RandomSource random) {
-        Set<BlockPos> held = new HashSet<>();
-        block.guard().mutablePicks().forEach((other, pick) -> {
-            if (!other.equals(guard) && pick.period() == period) {
-                held.add(pick.point());
-            }
-        });
+        Set<BlockPos> held = block.guard().pointsHeldByOthers(guard, period);
         List<WorkPoint> free = candidates.stream().filter(point -> !held.contains(point.pos())).toList();
         List<WorkPoint> from = free.isEmpty() ? candidates : free;
         return from.get(random.nextInt(from.size()));
@@ -211,7 +205,7 @@ public final class GuardPosts {
 
     /** Drops the picks of earlier half days and of settlers that no longer work at the block. */
     private static void prune(SettlementBlock block, long period) {
-        block.guard().mutablePicks().entrySet().removeIf(entry -> entry.getValue().period() != period || block.assignee(entry.getKey()).isEmpty());
+        block.guard().prune(period, settler -> block.assignee(settler).isPresent());
     }
 
     private static boolean outOfReachToday(SettlementBlock block, BlockPos point, long day) {
@@ -242,9 +236,7 @@ public final class GuardPosts {
     public static void recordReach(SettlementData data, BlockPos post, BlockPos point, long day, boolean unreachable) {
         JobBlockSite.blockAt(data, post).ifPresent(block -> {
             boolean before = block.guard().unreachable(point);
-            block.guard().mutableReach().put(point.immutable(), new GuardPost.Reach(day, unreachable));
-            Set<BlockPos> existing = new HashSet<>(block.workPositions());
-            block.guard().mutableReach().keySet().retainAll(existing);
+            block.guard().recordReach(point, new GuardPost.Reach(day, unreachable), new HashSet<>(block.workPositions()));
             if (before != unreachable) {
                 data.changed();
             }
