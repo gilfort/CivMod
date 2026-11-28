@@ -282,7 +282,7 @@ A **Work point** of a Guard Post, numbered by its place in the list (1 to 8, rem
 _Avoid_: POI in code, stand spot (the Clerk's)
 
 **Guard mode**:
-How the Guards of a Guard Post hold their ground: Guard, Patrol or Roam, one setting for the whole block, chosen with the mode button of its Workers tab and saved with the block (`GuardMode`, `GuardPost.mode`). Only Guard mode has behaviour in #352: each Guard picks a Guard point at 06:00 and again at 18:30, one no other Guard of the block holds if there is one, else any, saved per Guard on the block (`GuardPosts.pointOf`, `GuardPosts.period`); Patrol and Roam come with #355 and behave like Guard until then. Without usable points the Guard stands next to the Guard Post.
+How the Guards of a Guard Post hold their ground: Guard, Patrol or Roam, one setting for the whole block, chosen with the mode button of its Workers tab and saved with the block (`GuardMode`, `GuardPost.mode`). Guard mode: each Guard picks a Guard point at 06:00 and again at 18:30, one no other Guard of the block holds if there is one, else any, saved per Guard on the block (`GuardPosts.pointOf`, `GuardPosts.period`). Patrol: each Guard starts at a random Guard point, walks them up by number and wraps (`GuardPosts.patrolPoint`). Roam: each Guard goes to a random other JobBlock of the settlement (`GuardPosts.roamStop`). Both wait 10 to 20 seconds at every stop; the stop and the wait of a Guard are kept in `GuardRoute`. Without usable points the Guard stands next to the Guard Post.
 _Avoid_: Station type, shift
 
 **Round stop**:
