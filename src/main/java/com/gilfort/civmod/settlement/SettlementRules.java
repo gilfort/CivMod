@@ -153,4 +153,17 @@ public final class SettlementRules {
         double dz = a.getZ() - b.getZ();
         return Math.sqrt(dx * dx + dz * dz);
     }
+
+    /**
+     * The shape of a settlement border: a circle of the join radius around a connected JobBlock, height ignored. The border
+     * is the union of those circles.
+     *
+     * @param pos      a position
+     * @param jobBlock a connected JobBlock
+     * @param radius   its join radius ({@link #joinRadius(SettlementBlock)})
+     * @return how many blocks the position lies beyond the circle: 0 or less inside it
+     */
+    public static double distancePastRadius(BlockPos pos, BlockPos jobBlock, int radius) {
+        return horizontalDistance(pos, jobBlock) - radius;
+    }
 }

@@ -47,7 +47,7 @@ public final class MobExplosions {
 
         /** @return whether the position lies inside, by the rule of {@link JobAssignments#insideBorder} (height ignored) */
         boolean contains(BlockPos pos) {
-            return SettlementRules.horizontalDistance(pos, jobBlock) <= radius;
+            return SettlementRules.distancePastRadius(pos, jobBlock, radius) <= 0.0;
         }
     }
 

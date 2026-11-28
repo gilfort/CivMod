@@ -332,7 +332,7 @@ public final class JobAssignments {
      */
     public static boolean insideBorder(Settlement settlement, BlockPos pos) {
         return settlement.blocks().stream().anyMatch(block -> block.connected()
-                && SettlementRules.horizontalDistance(pos, block.pos()) <= SettlementRules.joinRadius(block));
+                && SettlementRules.distancePastRadius(pos, block.pos(), SettlementRules.joinRadius(block)) <= 0.0);
     }
 
     /**
@@ -346,7 +346,7 @@ public final class JobAssignments {
         double past = Double.MAX_VALUE;
         for (SettlementBlock block : settlement.blocks()) {
             if (block.connected()) {
-                past = Math.min(past, SettlementRules.horizontalDistance(pos, block.pos()) - SettlementRules.joinRadius(block));
+                past = Math.min(past, SettlementRules.distancePastRadius(pos, block.pos(), SettlementRules.joinRadius(block)));
             }
         }
         return past;
