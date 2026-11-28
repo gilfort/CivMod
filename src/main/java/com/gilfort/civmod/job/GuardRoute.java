@@ -6,6 +6,7 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 
@@ -17,13 +18,13 @@ import net.minecraft.util.RandomSource;
  */
 final class GuardRoute {
 
-    /** Ticks per second. */
-    private static final int SECOND_TICKS = 20;
     /** The shortest wait at a stop (10 seconds). */
-    static final int MIN_WAIT_TICKS = 10 * SECOND_TICKS;
+    static final int MIN_WAIT_TICKS = 10 * SharedConstants.TICKS_PER_SECOND;
     /** The longest wait at a stop (20 seconds). */
-    static final int MAX_WAIT_TICKS = 20 * SECOND_TICKS;
+    static final int MAX_WAIT_TICKS = 20 * SharedConstants.TICKS_PER_SECOND;
     private static final long NOT_WAITING = Long.MIN_VALUE;
+    /** Before any path search: no day has been checked yet. */
+    private static final long NO_DAY = Long.MIN_VALUE;
 
     private @Nullable BlockPos stop;
     private long waitUntil = NOT_WAITING;
@@ -33,7 +34,7 @@ final class GuardRoute {
     private @Nullable BlockPos checked;
     /** JobBlocks a path search found no way to, valid for {@link #unreachableDay}. */
     private final Set<BlockPos> unreachable = new HashSet<>();
-    private long unreachableDay = NOT_WAITING;
+    private long unreachableDay = NO_DAY;
 
     /**
      * @return the stop the Guard walks to or waits at, empty before the first pick

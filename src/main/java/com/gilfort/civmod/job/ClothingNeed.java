@@ -23,6 +23,9 @@ import net.minecraft.world.item.ItemStack;
  */
 final class ClothingNeed implements Need {
 
+    /** The rank of the plainest cloth, shown when an outfit has no piece for a slot. */
+    private static final int LOWEST_CLOTH_RANK = 1;
+
     private final int tier;
 
     /**
@@ -68,7 +71,7 @@ final class ClothingNeed implements Need {
 
     /** The piece of the outfit that this tier asks for in a slot; cloth of the lowest rank when a datapack left the outfit without one. */
     private Item pieceOf(Outfit outfit, EquipmentSlot slot) {
-        return outfit.itemsFor(outfit.requiredRank(tier), slot).stream().findFirst().orElseGet(() -> ClothingRules.clothOf(1, slot));
+        return outfit.itemsFor(outfit.requiredRank(tier), slot).stream().findFirst().orElseGet(() -> ClothingRules.clothOf(LOWEST_CLOTH_RANK, slot));
     }
 
     private static Component detail(List<Piece> pieces) {

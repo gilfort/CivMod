@@ -104,7 +104,7 @@ public final class ClothingOrders {
         if (HeldSupply.onItsWay(held) || HeldSupply.asked(held).isPresent()) {
             return false;
         }
-        if (reserveFromStore(level, settlement, place.home(), me, want, outfit)) {
+        if (reserveFromStore(level, place, me, want, outfit)) {
             return HeldSupply.handOver(held) == HeldSupply.Held.IN_COLLECT;
         }
         piece(level, settlement, want, outfit)
@@ -130,11 +130,12 @@ public final class ClothingOrders {
      *
      * @return whether a piece is held for the settler now
      */
-    private static boolean reserveFromStore(ServerLevel level, Settlement settlement, BlockPos home, ReservedFor me, Want want, Outfit outfit) {
+    private static boolean reserveFromStore(ServerLevel level, Place place, ReservedFor me, Want want, Outfit outfit) {
+        BlockPos home = place.home();
         Stock store = ClerkStorage.stock(level, home, true);
         Optional<ItemKey> best = store.counts().keySet().stream().filter(key -> fits(key.item(), want, outfit))
                 .min(Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())));
-        best.ifPresent(key -> Holds.hold(settlement, home, me, key, 1));
+        best.ifPresent(key -> Holds.hold(place.site().settlement(), home, me, key, 1));
         return best.isPresent();
     }
 

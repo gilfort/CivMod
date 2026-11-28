@@ -41,13 +41,13 @@ public final class GuardArmor implements Outfit {
 
     @Override
     public int requiredRank(int tier) {
-        int required = ToolStaircase.forTier(clamped(tier)).required();
+        int required = band(tier).required();
         return required == ToolStaircase.NO_TIER ? NO_RANK : required + 1;
     }
 
     @Override
     public int maxRank(int tier) {
-        return ToolStaircase.forTier(clamped(tier)).allowed() + 1;
+        return band(tier).allowed() + 1;
     }
 
     @Override
@@ -57,12 +57,12 @@ public final class GuardArmor implements Outfit {
 
     @Override
     public boolean meets(ItemStack worn, int tier) {
-        return isPart(worn) && rank(worn) >= requiredRank(tier) && (!ToolStaircase.forTier(clamped(tier)).enchanted() || ToolStaircase.isEnchanted(worn));
+        return isPart(worn) && rank(worn) >= requiredRank(tier) && (!band(tier).enchanted() || ToolStaircase.isEnchanted(worn));
     }
 
     @Override
     public boolean replaces(ItemStack candidate, ItemStack worn, int tier) {
-        if (!meets(candidate, tier) || !ToolStaircase.forTier(clamped(tier)).allows(candidate)) {
+        if (!meets(candidate, tier) || !band(tier).allows(candidate)) {
             return false;
         }
         if (!meets(worn, tier) || rank(candidate) > rank(worn)) {
@@ -80,7 +80,7 @@ public final class GuardArmor implements Outfit {
     /** Armor of an enchanted band stays manual, as the tool supply does, until something makes enchanted gear. */
     @Override
     public boolean ordersAt(int tier) {
-        return !ToolStaircase.forTier(clamped(tier)).enchanted();
+        return !band(tier).enchanted();
     }
 
     @Override
@@ -108,7 +108,8 @@ public final class GuardArmor implements Outfit {
         return ClothingRules.slotOf(stack).filter(slot::equals).isPresent() && isArmor(stack);
     }
 
-    private static int clamped(int tier) {
-        return Math.clamp(tier, 1, NeedState.MAX_TIER);
+    /** The band of the staircase that a need tier of the Clothing need asks. */
+    private static ToolStaircase.Rule band(int tier) {
+        return ToolStaircase.forTier(Math.clamp(tier, 1, NeedState.MAX_TIER));
     }
 }

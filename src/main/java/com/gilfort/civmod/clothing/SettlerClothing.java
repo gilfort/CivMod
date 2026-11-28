@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.ClothingOrders;
 import com.gilfort.civmod.job.GuardArmor;
+import com.gilfort.civmod.job.GuardDuty;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Races;
@@ -124,8 +124,7 @@ public final class SettlerClothing {
      * @return what counts as the settler's clothing: armor while it holds a Guard job, cloth otherwise
      */
     public Outfit outfit() {
-        boolean guard = settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
-        return guard ? GuardArmor.OUTFIT : ClothOutfit.INSTANCE;
+        return GuardDuty.holdsGuardJob(settler) ? GuardArmor.OUTFIT : ClothOutfit.INSTANCE;
     }
 
     /**
@@ -244,15 +243,15 @@ public final class SettlerClothing {
      * @return whether it put anything on
      */
     public boolean dress(Stock stock, int tier) {
+        Outfit outfit = outfit();
         boolean dressed = false;
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
-            dressed |= dress(stock, slot, tier);
+            dressed |= dress(stock, slot, tier, outfit);
         }
         return dressed;
     }
 
-    private boolean dress(Stock stock, EquipmentSlot slot, int tier) {
-        Outfit outfit = outfit();
+    private boolean dress(Stock stock, EquipmentSlot slot, int tier, Outfit outfit) {
         ItemStack old = worn(slot);
         List<ItemStack> contents = stock.contents();
         int best = -1;

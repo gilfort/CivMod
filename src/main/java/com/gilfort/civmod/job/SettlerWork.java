@@ -2458,7 +2458,7 @@ public final class SettlerWork {
      * @return the best tool on the belt that the settler's skill in that job allows
      */
     Optional<ItemStack> tool(SettlerJob job, ToolKind kind) {
-        return kind.best().of(SettlerTools.belt(settler), toolRule(job, kind), kind.isTool());
+        return kind.best(SettlerTools.belt(settler), toolRule(job, kind));
     }
 
     /**

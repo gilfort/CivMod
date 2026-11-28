@@ -39,6 +39,15 @@ record ToolKind(Predicate<ItemStack> isTool, Supplier<Item> icon, IntFunction<To
     }
 
     /**
+     * @param stacks the stacks to choose from (empty ones included)
+     * @param rule   what the Job skill allows
+     * @return the best allowed tool of this kind among the stacks, empty if there is none
+     */
+    Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule) {
+        return best.of(stacks, rule, isTool);
+    }
+
+    /**
      * @param profile a Resource Collection Job's profile
      * @return the kind of its tool: the staircase rule of its skill, the best tool is the one of the highest rank
      */

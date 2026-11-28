@@ -18,7 +18,7 @@ public final class GuardDuty {
      * @param settler a settler
      * @return whether it holds a Job of the Guard category, so it is on duty day and night
      */
-    static boolean holdsGuardJob(Settler settler) {
+    public static boolean holdsGuardJob(Settler settler) {
         return settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
     }
 

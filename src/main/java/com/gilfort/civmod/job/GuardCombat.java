@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -18,8 +19,6 @@ public final class GuardCombat {
     static final double BARE_HAND_DAMAGE = 1.0;
     /** The attack speed of a bare hand (hits per second): what the vanilla attribute modifiers of a weapon are added to. */
     static final double BARE_HAND_SPEED = 4.0;
-    /** The ticks of one second. */
-    private static final double TICKS_PER_SECOND = 20.0;
     /** The shortest time between two hits, whatever the weapon says (ticks). */
     public static final int MIN_HIT_INTERVAL_TICKS = 5;
     /** The longest time between two hits, whatever the weapon says (ticks). */
@@ -86,7 +85,7 @@ public final class GuardCombat {
         if (weaponSpeed <= 0.0) {
             return MAX_HIT_INTERVAL_TICKS;
         }
-        return (int) Math.clamp(Math.round(TICKS_PER_SECOND / weaponSpeed), MIN_HIT_INTERVAL_TICKS, MAX_HIT_INTERVAL_TICKS);
+        return (int) Math.clamp(Math.round(SharedConstants.TICKS_PER_SECOND / weaponSpeed), MIN_HIT_INTERVAL_TICKS, MAX_HIT_INTERVAL_TICKS);
     }
 
     /**
