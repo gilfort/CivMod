@@ -51,6 +51,17 @@ _Avoid_: Multiplying the blessing factor with the Entertainment bonus; reading `
 What a settler wears in the four armour slots of its inventory (head, chest, legs, feet). A piece has a rank by its item tag: 1 `civmod:simple_clothing` (cloth set `SIMPLE`), 2 `civmod:better_clothing` (`MEDIUM`), 3 `civmod:highest_clothing` (`HIGH`), 0 for anything else; tier 2 needs rank 1, tiers 3 and 4 rank 2, tier 5 rank 3, and a higher rank satisfies a lower tier. A piece below 20 % durability is worn out: it still counts, but the settler wants a replacement of the same or a higher rank. Wear is one step per day, taken at the first need check of a day for the days since the last one (2 % per day, 5 % on a day of a mission trip, configs); a piece that reaches 0 is gone. Code: `ClothingRules` (plain rules: ranks, slots, worn out, replacement), `SettlerClothing` (what a settler wears, `wants(tier)`, putting on, wear; saved with the settler), `ClothingNeed` (one `Need` per tier in `Needs.ALL`).
 _Avoid_: Reading the armour slots of the inventory without `SettlerClothing`; checking a clothing tag directly (`ClothingRules.rank` knows the ranks)
 
+**Gear tier**:
+The tier 0 to 4 of a tool, a weapon or a piece of armor, one rule in `ToolTiers.tier`: (1) the item tag `civmod:gear_tier/0` to `/4`, (2) for a tool the `#incorrect_for_*_tool` tag of its tool component, (3) the repair material of its `repairable` component in the **Material tier** tags, (4) otherwise tier 1. Ships tagged: vanilla swords, axes, spears and armor (wood / gold / leather 0, stone / copper / chain 1, iron 2, diamond 3, netherite 4). The tool staircase (`ToolStaircase`) judges tools, a Guard's weapon (`GuardWeapons`) and a Guard's armor (`GuardArmor`) with it.
+_Avoid_: Reading the mining level of a tool component for a tier (`ToolTiers.tier` knows all steps)
+
+**Material tier**:
+The item tags `civmod:material_tier/0` to `/4` that sort repair materials (a pack puts `#c:ingots/steel` into `/3`): an item whose `repairable` component lists a material of a tier, and no item tag or mining level that says otherwise, has that tier. The highest tier wins when an item lists materials of several.
+
+**Outfit**:
+What counts as a settler's clothing in its four armour slots: cloth (`ClothOutfit`) for most settlers, armor (`GuardArmor`) while it holds a Guard job. Both rank a piece, ask a minimum rank per need tier and are ordered the same way through `ClothingOrders`; armor ranks tier + 1, asks the tier of the staircase band of the need tier (T1 from tier 2 on, enchanted from tier 4) and does not wear in step 1.
+_Avoid_: Asking `ClothingRules` for what a Guard wears (ask `SettlerClothing.outfit()`)
+
 **Meeting check**:
 A settler's look for company in its staggered 5 second decision step: other settlers of its settlement and players within 6 blocks, nearest first, one roll each (20 % conversation, 30 % greeting, 50 % nothing; a player never takes part in a conversation). It runs only live, only for a settler that can be interrupted (awake and visible; not away on a Mission or walking out to one, leading Villagers, serving a customer at a Clerk or Tavern Host counter, eating, or playing as a Bard) and only with the server config `socialLife` on. A settler already in a conversation is not interruptible. A seated Tavern guest is interruptible. Numbers come from `civmod_social/rules.json`. Code: `SettlerSocial.meet` (called in `SettlerWork.decideStep` before `Schedule.next`), `SocialRules` (roll bands, cooldown, radius, `Situation`/`interruptible`), `SettlerWork.interruptible` (the Bard counts as playing while its job status is `PLAYING`: a round stop or the stage act). The first greeting or conversation ends the check for that step.
 _Avoid_: Running the check in catch-up; a second place that decides who can be interrupted
@@ -117,6 +128,10 @@ _Avoid_: A second production loop for catch-up; a "quiet" flag in the rules
 **Work place of the day**:
 The block a Resource Collection settler works at today (a tree, a stone face, water), chosen each day among the JobBlock's work points or by the job's auto search; part of the Workplace, not the same thing. Code: `Workplace.workPlaceOfDay`, saved as `SettlerWork.WorkPlaceEntry` (`poi`).
 _Avoid_: Workplace (the whole per-job state), POI in prose
+
+**Work point**:
+A block a JobBlock's settlers work at or stand on, set with the Scroll of Assignment, together with the facing of the click (the reverse of the player's look direction). Up to 8 per JobBlock (`SettlementBlock.workPoints`); a Clerk's or Pantry's stand spots are their own list of the same record (`SettlementBlock.standSpots`). Code: `WorkPoint(pos, facing)`; jobs that only need the positions read `SettlementBlock.workPositions`. At a Guard Post the work points are the **Guard points**.
+_Avoid_: POI in code (vault and issues say POI), a second record for stand spots
 
 **Biome bonus**:
 An effect a biome gives the Jobs a datapack file names: `speed`, `rare_chance` (the chance of a roll's **rare group**: the Miner's ores, the Fisherman's treasure) and `double_drop`. Read at the Job's **biome position** (work place / station of the day, JobBlock, or none for Mission Jobs) once per day. Code: files and combining rules in `BiomeBonuses` (`civmod_biome_bonuses/<name>.json`), the resolved effects `BiomeBonus` (addon API, with the source file of each effect), position `BiomePosition` / `CategoryProfile.biomePosition()`, rare group `ResourceCollectionProfile.rareGroup()`, cached per day in the `Workplace`, query `CivModApi.biomeBonus`.
@@ -253,6 +268,22 @@ The JobBlock of the Bard: places `[1, 1, 1, 1, 1]`, recipe note block on top, ba
 
 **Stage act**:
 The Bard's stationary act from 18:30 to 20:00, its evening appointment: the Bard stands on its Stage block, one scan finds the awake settlers within 8 blocks of the **Sound center**, each gets +1 Entertainment times 1 + 1 % per Bard level, once per evening however many Bards reach it (`Entertain.Cap.STAGE_ACT`, saved as the day mark `Entertainment.stageDay`), and the Bard gets its EXP. Code: `BardProfile`, `ServiceLoop`, `Entertainment.addCapped`.
+
+**Guard**:
+The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a settler that holds a post around the clock. It never sleeps and ends no work day (`GuardDuty.dayTimes`: no end of work, no bedtime, so the Schedule never sends it to the Tavern, to the rest place or to bed, and a skipped night does not put it to bed), takes fatigue breaks that sit it down where it stands, eats like every settler, claims a bed of its own for the bed need without ever lying in it, and has its Entertainment need counted as met. Work loop `GuardLoop` (status `GUARDING`), fight goal `GuardFight` (status `FIGHTING`: every second it takes the nearest enemy it sees and reaches, with one path search per scan, and hits it with the best weapon of its belt, rated by damage times attack speed; the loot goes into its job buffer), public profile `GuardProfile` (no hook yet). Duty EXP: the Job's base EXP (1) times the Guard Post level for every in-game hour on duty, paid from the clock at each decision live and, in catch-up, for the whole missed time from the first missed tick to the end of the window, nights included (`GuardLoop.simulateWork` pays up to the end of each simulated hour, `catchUpFinished` the rest). Code: `ModJobs.GUARD`, `GuardLoop`, `GuardDuty`.
+_Avoid_: Soldier (a later Specialization), Guard Post for the job
+
+**Guard Post**:
+The JobBlock of the Guard: places `[1, 2, 2, 3, 3]`, recipe stone sword on top, barrel in the middle, planks around, default upgrade costs, a stone sword in its inventory when new, the Workers tab (with the mode button) and the Storage tab. Its level is the skill cap of its Guards. Code: `ModBlocks.GUARD_POST`, `SettlementBlock.guard()` (`GuardPost`).
+_Avoid_: Guard block
+
+**Guard point**:
+A **Work point** of a Guard Post, numbered by its place in the list (1 to 8, removing one closes the gap): the block a Guard stands on and the way it faces. Set with the Scroll of Assignment (any block that is no container; a container stays collect and drop-off inventory). A Guard that finds it out of reach (not a place to stand, or a path search ends short, once a day per point) skips it for that day, and the scroll outlines it red. Code: `GuardPosts.togglePoint`, `GuardPost.unreachable`, `JobPointsDisplay.GuardPoint`.
+_Avoid_: POI in code, stand spot (the Clerk's)
+
+**Guard mode**:
+How the Guards of a Guard Post hold their ground: Guard, Patrol or Roam, one setting for the whole block, chosen with the mode button of its Workers tab and saved with the block (`GuardMode`, `GuardPost.mode`). Guard mode: each Guard picks a Guard point at 06:00 and again at 18:30, one no other Guard of the block holds if there is one, else any, saved per Guard on the block (`GuardPosts.pointOf`, `GuardPosts.period`). Patrol: each Guard starts at a random Guard point, walks them up by number and wraps (`GuardPosts.patrolPoint`). Roam: each Guard goes to a random other JobBlock of the settlement (`GuardPosts.roamStop`). Both wait 10 to 20 seconds at every stop; the stop and the wait of a Guard are kept in `GuardRoute`. Without usable points the Guard stands next to the Guard Post.
+_Avoid_: Station type, shift
 
 **Round stop**:
 One stop of the Bard's day round (11:00 to 17:30). The Bard picks a random settler at work (not a Bard, awake, not away), walks to within 3 blocks of it and, if at least one settler is within 8 blocks of the Bard when it arrives, plays for 600 game ticks (30 seconds): one scan at the start, +1 Entertainment times 1 + 1 % per Bard level, once per day however many Bards reach a settler (`Entertain.Cap.ROUND_STOP`, `Entertainment.roundDay`), and the Bard's EXP. An arrival that finds nobody plays nothing and does not use up the stop; three such tries in a row, or no settler at work, send the Bard back to the Stage for 1200 ticks. The Stage level is the number of stops a day; a round in progress ends at 17:30. The state of a day is not saved. Code: `ServiceRound`, `ServiceLoop.planRound`, `BardShow`.

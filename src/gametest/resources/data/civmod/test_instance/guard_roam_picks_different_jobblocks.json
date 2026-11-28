@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:guard_roam_picks_different_jobblocks",
+  "max_ticks": 4000,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

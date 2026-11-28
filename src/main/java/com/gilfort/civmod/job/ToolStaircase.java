@@ -27,8 +27,9 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 81-100      T4, enchanted       T4
  * </pre>
  * The table is fixed in code. A tool above the allowed tier is ignored completely. The staircase applies to every
- * Resource Collection profile whose tool is an axe, hoe, shovel or pickaxe ({@link #appliesTo}); the answers to "which
- * tool may it use, which does it need" for a skill are a {@link Rule}.
+ * Resource Collection profile whose tool is an axe, hoe, shovel or pickaxe ({@link #appliesTo}), to the weapons of a Guard
+ * ({@link GuardWeapons}) and to its armor ({@link GuardArmor}); the answers to "which tool may it use, which does it need"
+ * for a skill are a {@link Rule}. Tiers come from {@link ToolTiers}.
  */
 public final class ToolStaircase {
 
@@ -89,7 +90,16 @@ public final class ToolStaircase {
      * @return the rule for that skill
      */
     public static Rule forSkill(int skill) {
-        return forBand(NeedState.tierOf(skill), NeedState.tierOf(skill));
+        return forTier(NeedState.tierOf(skill));
+    }
+
+    /**
+     * @param tier a need tier (1-{@value NeedState#MAX_TIER}), the band of a skill
+     * @return the rule of that band: what it allows and what it requires. The armor of a Guard is judged with it
+     *         ({@link GuardArmor}).
+     */
+    public static Rule forTier(int tier) {
+        return forBand(tier, tier);
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_broken_weapon_shows_no_tool",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -1,0 +1,8 @@
+{
+  "values": [
+    "#minecraft:wooden_tool_materials",
+    "#minecraft:gold_tool_materials",
+    "#minecraft:repairs_leather_armor",
+    "#minecraft:repairs_gold_armor"
+  ]
+}
