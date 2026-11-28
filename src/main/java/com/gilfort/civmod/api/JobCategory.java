@@ -19,7 +19,7 @@ public enum JobCategory {
     PRODUCING,
     /** Leave the settlement, roll an outcome, return with loot (vault {@code Systems/Mission Jobs.md}). */
     MISSION,
-    /** Hold a post around the clock and keep the settlement safe (vault {@code Jobs/Guard.md}); the first step has no combat. */
+    /** Hold a post around the clock and keep the settlement safe (vault {@code Jobs/Guard.md}): the Guard fights the enemies near its post. */
     GUARD,
     /** Move items between containers; internal to CivMod (Clerk, Deliveryman). */
     LOGISTICS,
