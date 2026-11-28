@@ -317,7 +317,7 @@ public final class GuardArmorGameTests {
 
     // ---------------------------------------------------------------- the weapon
 
-    /** The weapon on the belt follows the staircase: allowed up to the band's tier, one that meets the requirement first, then the hardest hit. */
+    /** The weapon on the belt follows the staircase: allowed up to the band's tier, one that meets the requirement first, then the highest damage times speed. */
     private static void weaponFollowsStaircase(GameTestHelper helper) {
         ToolSupplyGameTests.clerkWith(helper, List.of());
         Settler novice = guard(helper, 1);
@@ -331,8 +331,14 @@ public final class GuardArmorGameTests {
                 "Skill 45 requires T2: the iron sword goes before the harder stone axe: " + veteran.getWork().tool(veteran.getJobs().getFirst()));
         belt(veteran, new ItemStack(Items.STONE_AXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.DIAMOND_SWORD));
         helper.assertTrue(veteran.getWork().tool(veteran.getJobs().getFirst()).filter(tool -> tool.is(Items.DIAMOND_SWORD)).isPresent(),
-                "Of the weapons that meet it, the hardest hitting one");
-        ToolSupplyGameTests.finish(helper, novice, veteran);
+                "Of the weapons that meet it, the highest damage times speed");
+
+        // Skill 30 requires T1: both meet it, and the iron sword (6 x 1.6) beats the stone axe (9 x 0.8) although the axe hits harder.
+        Settler fighter = guardAt(helper, new BlockPos(1, 1, 21), TIER_2_SKILL);
+        belt(fighter, new ItemStack(Items.STONE_AXE), new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(fighter.getWork().tool(fighter.getJobs().getFirst()).filter(tool -> tool.is(Items.IRON_SWORD)).isPresent(),
+                "The fast iron sword beats the slow stone axe: " + fighter.getWork().tool(fighter.getJobs().getFirst()));
+        ToolSupplyGameTests.finish(helper, novice, veteran, fighter);
     }
 
     private static void belt(Settler settler, ItemStack... tools) {

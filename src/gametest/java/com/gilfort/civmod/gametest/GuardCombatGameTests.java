@@ -98,6 +98,7 @@ public final class GuardCombatGameTests {
             register(helper, "guard_enemy_ends_break", GuardCombatGameTests::enemyEndsBreak);
             register(helper, "guard_mob_fights_back_no_damage", GuardCombatGameTests::mobFightsBack);
             register(helper, "guard_no_kill_in_catch_up", GuardCombatGameTests::noKillInCatchUp);
+            register(helper, "guard_broken_weapon_shows_no_tool", GuardCombatGameTests::brokenWeaponShowsNoTool);
         });
     }
 
@@ -176,15 +177,22 @@ public final class GuardCombatGameTests {
         helper.assertTrue(GuardCombat.weaponDamage(new ItemStack(Items.IRON_AXE)) == 9.0, "An iron axe hits for 9: " + GuardCombat.weaponDamage(new ItemStack(Items.IRON_AXE)));
         helper.assertTrue(GuardCombat.weaponDamage(new ItemStack(Items.STICK)) == 1.0, "A stick is a bare hand");
 
+        // The rating of a weapon is its damage times its speed: the fast iron sword (6 x 1.6) beats the slow stone axe (9 x 0.8).
+        double ironSword = GuardCombat.weaponRating(new ItemStack(Items.IRON_SWORD));
+        double stoneAxe = GuardCombat.weaponRating(new ItemStack(Items.STONE_AXE));
+        helper.assertTrue(Math.abs(ironSword - 9.6) < 1.0E-6, "An iron sword rates 9.6: " + ironSword);
+        helper.assertTrue(Math.abs(stoneAxe - 7.2) < 1.0E-6, "A stone axe rates 7.2: " + stoneAxe);
+
         // One point of damage for every 25 levels.
         int[] levels = {1, 24, 25, 49, 50, 74, 75, 99, 100};
         double[] bonus = {0, 0, 1, 1, 2, 2, 3, 3, 4};
         for (int i = 0; i < levels.length; i++) {
             helper.assertTrue(GuardCombat.damage(6.0, levels[i]) == 6.0 + bonus[i], "Level " + levels[i] + " adds " + bonus[i]);
         }
-        // A zombie has 20 HP: an iron sword needs 4 hits at level 1 and 2 at level 100 (the ledger).
+        // A zombie has 20 HP: an iron sword needs 4 hits at level 1 and 2 at level 100 before armor. The armor of a real zombie
+        // makes it 3 hits at level 100 (hitsAndWear checks that live).
         helper.assertTrue(GuardCombat.hitsToKill(20.0, GuardCombat.damage(6.0, 1)) == 4, "Level 1, iron sword: 4 hits");
-        helper.assertTrue(GuardCombat.hitsToKill(20.0, GuardCombat.damage(6.0, 100)) == 2, "Level 100, iron sword: 2 hits");
+        helper.assertTrue(GuardCombat.hitsToKill(20.0, GuardCombat.damage(6.0, 100)) == 2, "Level 100, iron sword: 2 hits before armor");
 
         // Vanilla attack speed: an iron sword hits 1.6 times a second, an iron axe 0.9 times.
         helper.assertTrue(Math.abs(GuardCombat.weaponSpeed(new ItemStack(Items.IRON_SWORD)) - 1.6) < 1.0E-6, "Iron sword speed: " + GuardCombat.weaponSpeed(new ItemStack(Items.IRON_SWORD)));
@@ -378,7 +386,7 @@ public final class GuardCombatGameTests {
 
     /**
      * Level 21 (the lowest level that may use an iron sword, still no bonus) with an iron sword needs 4 hits on a zombie; at level 100 a hit does 10 (9.8 after the zombie's armor, as in
-     * vanilla). The hits wear the belt sword, not the copy in hand.
+     * vanilla), so the zombie needs 3 hits and not 2. The hits wear the belt sword, not the copy in hand.
      */
     private static void hitsAndWear(GameTestHelper helper) {
         ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
@@ -408,9 +416,36 @@ public final class GuardCombatGameTests {
                 healths.add(zombie[0].getHealth());
                 return;
             }
-            helper.assertTrue(healths.size() <= 4 && Math.abs(20.0F - healths.get(1) - 9.8F) < 0.2F, "Level 100, iron sword: hits of about 10: " + healths);
+            helper.assertTrue(healths.size() == 4 && Math.abs(20.0F - healths.get(1) - 9.8F) < 0.2F,
+                    "Level 100, iron sword: three hits of about 10 through the zombie's armor: " + healths);
             ServiceGameTests.cleanUp(level, scene);
             helper.succeed();
+        });
+    }
+
+    /** The belt sword breaks on its first hit: the fight ends and the status reads "tool missing" at once, not "guarding". */
+    private static void brokenWeaponShowsNoTool(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.IRON_SWORD));
+        ServerLevel level = helper.getLevel();
+        Settler guard = guard(scene);
+        skill(helper, guard, IRON_SWORD_SKILL);
+        ItemStack belt = guard.getInventory().getItem(Settler.BELT_START);
+        belt.setDamageValue(belt.getMaxDamage() - 1);
+        Zombie zombie = spawn(helper, EntityTypes.ZOMBIE, IN_SIGHT);
+        boolean[] fought = new boolean[1];
+        helper.onEachTick(() -> {
+            JobStatus status = status(helper, guard);
+            if (status == JobStatus.FIGHTING) {
+                fought[0] = true;
+                return;
+            }
+            if (fought[0]) {
+                helper.assertTrue(guard.getInventory().getItem(Settler.BELT_START).isEmpty(), "The sword broke");
+                helper.assertTrue(status == JobStatus.NO_TOOL, "The fight ended with the status 'no tool': " + status);
+                zombie.discard();
+                ServiceGameTests.cleanUp(level, scene);
+                helper.succeed();
+            }
         });
     }
 

@@ -47,6 +47,15 @@ public final class GuardCombat {
         return modifiers(weapon).compute(Attributes.ATTACK_SPEED, BARE_HAND_SPEED, EquipmentSlot.MAINHAND);
     }
 
+    /**
+     * @param weapon a weapon
+     * @return how good the weapon is against a mob that stands still: its vanilla attack damage times its attack speed (an iron
+     *         sword 6 x 1.6 = 9.6 beats a stone axe 9 x 0.8 = 7.2). The Guard picks its weapon by it.
+     */
+    public static double weaponRating(ItemStack weapon) {
+        return weaponDamage(weapon) * weaponSpeed(weapon);
+    }
+
     private static ItemAttributeModifiers modifiers(ItemStack weapon) {
         return weapon.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
     }

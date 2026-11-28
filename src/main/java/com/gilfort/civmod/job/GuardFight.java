@@ -169,7 +169,8 @@ final class GuardFight extends Goal {
         settler.getNavigation().stop();
         SettlerJob guardJob = job;
         if (guardJob != null) {
-            shell.setStatus(guardJob.jobBlock(), JobStatus.GUARDING);
+            // A fight that ended because the belt weapon broke shows "tool missing" until the next decision orders a new one.
+            shell.setStatus(guardJob.jobBlock(), weapon(guardJob).isPresent() ? JobStatus.GUARDING : JobStatus.NO_TOOL);
         }
         // The next mob is looked for at once, not a second later.
         nextScan = 0L;

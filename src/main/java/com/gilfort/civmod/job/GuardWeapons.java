@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
  * The weapons of a Guard (vault {@code Jobs/Guard.md}, "Weapons", "Modded weapons through item tags"): swords, axes and
  * spears by their item tags, so modded ones count when a mod tags them. Mace and trident are not in those tags and are not
  * weapons of a Guard. The tool staircase judges them like any tool ({@link ToolStaircase}, tiers from {@link ToolTiers}): a
- * weapon above the tier its skill allows is ignored. Of several on the belt the Guard takes the one that hits hardest among
- * those its skill allows, and one that meets what the skill requires goes first.
+ * weapon above the tier its skill allows is ignored. Of several on the belt the Guard takes the one with the highest rating
+ * (damage times attack speed) among those its skill allows, and one that meets what the skill requires goes first.
  */
 final class GuardWeapons {
 
@@ -35,12 +35,13 @@ final class GuardWeapons {
      * @param stacks the stacks of the belt
      * @param rule   what the Guard's skill allows
      * @param isTool which stacks are weapons
-     * @return the weapon that meets the requirement of the skill, among those the hardest hitting; with equal damage the better
-     *         ranked one. When none meets it, the hardest hitting allowed one.
+     * @return the weapon that meets the requirement of the skill, among those the one with the highest rating (damage times
+     *         speed, {@link GuardCombat#weaponRating}); with an equal rating the better ranked one. When none meets it, the
+     *         highest rated allowed one.
      */
     static Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool) {
         Comparator<ItemStack> order = Comparator.<ItemStack>comparingInt(stack -> rule.meets(stack) ? 1 : 0)
-                .thenComparingDouble(GuardCombat::weaponDamage).thenComparingInt(rule::rank);
+                .thenComparingDouble(GuardCombat::weaponRating).thenComparingInt(rule::rank);
         ItemStack best = ItemStack.EMPTY;
         for (ItemStack stack : stacks) {
             if (stack.isEmpty() || !isTool.test(stack) || !rule.allows(stack)) {
