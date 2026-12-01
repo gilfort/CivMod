@@ -52,6 +52,8 @@ public final class GuardRouteGameTests {
     /** The shortest and the longest wait at a stop, in ticks (10 and 20 seconds), with a little room for the tick of arrival. */
     private static final int MIN_WAIT_TICKS = 195;
     private static final int MAX_WAIT_TICKS = 405;
+    /** The longest fatigue break: 45 seconds. */
+    private static final int MAX_BREAK_TICKS = 45 * 20;
     /** How close to its guard point a Guard counts as arrived, in blocks (the reach of its walk: the wait starts there). */
     private static final double ARRIVED_BLOCKS = 0.6;
     /** How close to a JobBlock a roaming Guard counts as arrived (the reach of its walk). */
@@ -76,6 +78,11 @@ public final class GuardRouteGameTests {
     }
 
     // ---------------------------------------------------------------- setup
+
+    /** A Guard on its route is on guard, or sits through a fatigue break that comes by chance. */
+    private static boolean onDuty(JobStatus status) {
+        return status == JobStatus.GUARDING || status == JobStatus.PAUSING;
+    }
 
     /** A Guard Post at {@link #POST}, an armed Guard and the given mode. */
     private static ServiceGameTests.Scene scene(GameTestHelper helper, GuardMode mode) {
@@ -116,6 +123,11 @@ public final class GuardRouteGameTests {
         final List<BlockPos> stops = new ArrayList<>();
         final List<Long> arrivedAt = new ArrayList<>();
         final List<Long> leftAt = new ArrayList<>();
+        /**
+         * The indexes of the stops where a fatigue break sat the Guard down (a new Guard has no break-free span, so about 4 in 10
+         * runs of 3000 ticks see one). The wait at such a stop lasts as long as the break does.
+         */
+        final Set<Integer> brokenStops = new HashSet<>();
         private final Settler guard;
         private final BlockPos post;
         private final boolean onPoint;
@@ -136,6 +148,9 @@ public final class GuardRouteGameTests {
 
         void tick(long now) {
             Optional<BlockPos> stop = stop();
+            if (current != null && guard.getWork().status(post) == JobStatus.PAUSING) {
+                brokenStops.add(stops.size() - 1);
+            }
             if (current != null && stop.filter(current::equals).isEmpty()) {
                 leftAt.add(now);
                 current = null;
@@ -232,10 +247,11 @@ public final class GuardRouteGameTests {
                 }
                 for (int index = 0; index < 3; index++) {
                     long waited = route.leftAt.get(index) - route.arrivedAt.get(index);
-                    helper.assertTrue(waited >= MIN_WAIT_TICKS && waited <= MAX_WAIT_TICKS, "Waited " + waited + " ticks at stop " + index + ": arrived " + route.arrivedAt + ", left " + route.leftAt);
+                    long longest = route.brokenStops.contains(index) ? MAX_WAIT_TICKS + MAX_BREAK_TICKS : MAX_WAIT_TICKS;
+                    helper.assertTrue(waited >= MIN_WAIT_TICKS && waited <= longest, "Waited " + waited + " ticks at stop " + index + ": arrived " + route.arrivedAt + ", left " + route.leftAt);
                 }
                 helper.assertTrue(route.stops.get(3).equals(route.stops.get(0)), "After three stops the route wraps to where it started");
-                helper.assertTrue(guard.getWork().status(post) == JobStatus.GUARDING, "Guarding: " + guard.getWork().status(post));
+                helper.assertTrue(onDuty(guard.getWork().status(post)), "Guarding: " + guard.getWork().status(post));
                 ServiceGameTests.cleanUp(level, scene);
                 helper.succeed();
             }
@@ -305,7 +321,7 @@ public final class GuardRouteGameTests {
                 }
                 // Never the same one twice in a row means two at least; the spread over all of them is the rule test.
                 helper.assertTrue(new HashSet<>(route.stops).size() >= 2, "It came to different JobBlocks: " + route.stops);
-                helper.assertTrue(guard.getWork().status(post) == JobStatus.GUARDING, "Guarding: " + guard.getWork().status(post));
+                helper.assertTrue(onDuty(guard.getWork().status(post)), "Guarding: " + guard.getWork().status(post));
                 ServiceGameTests.cleanUp(level, scene);
                 helper.succeed();
             }
