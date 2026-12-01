@@ -1,18 +1,23 @@
 package com.gilfort.civmod.gametest;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
+import com.gilfort.civmod.job.MissionTrip;
+import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.menu.SettlerInfo;
+import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.TestSettlements;
@@ -20,6 +25,7 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -59,6 +65,7 @@ public final class HealingGameTests {
             register(helper, "settler_healing_window_flags_severe_injury", HealingGameTests::windowFlagsSevere);
             register(helper, "settler_healing_severe_injury_bubble", HealingGameTests::severeBubble);
             register(helper, "settler_healing_severe_injury_blocks_mission", HealingGameTests::severeBlocksMission);
+            register(helper, "settler_healing_severe_injury_cancels_reserved_mission", HealingGameTests::severeCancelsReservedMission);
         });
     }
 
@@ -238,5 +245,40 @@ public final class HealingGameTests {
                     forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
                 })
                 .thenSucceed();
+    }
+
+    /** A mission reserved before the injury does not start: it goes back on the board and the settler stays home. */
+    private static void severeCancelsReservedMission(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Settler settler = MissionRunGameTests.adventurer(helper);
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        SettlementData data = SettlementData.get(level);
+        List<MissionOffer.Entry> offer = MissionRunGameTests.offer(helper);
+        int index = 0;
+        while (!offer.get(index).marked()) {
+            index++;
+        }
+        Identifier mission = offer.get(index).mission();
+        helper.assertTrue(MissionOffers.take(data, board, index, mission), "The mission is taken off the board for the reservation");
+        helper.assertFalse(onBoard(helper, mission), "It is off the board");
+        settler.getFood().setLevel(20);
+        settler.setHealth(5.0F);
+        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+                Optional.of(new MissionTrip(board, mission, -1L))));
+        helper.startSequence()
+                .thenIdle(300)
+                .thenExecute(() -> {
+                    helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "The reservation is dropped: " + settler.getWork().missionTrip());
+                    helper.assertFalse(settler.isAway(), "The settler did not leave");
+                    helper.assertTrue(onBoard(helper, mission), "The mission is on the board again");
+                    settler.discard();
+                    forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+                })
+                .thenSucceed();
+    }
+
+    private static boolean onBoard(GameTestHelper helper, Identifier mission) {
+        return MissionRunGameTests.offer(helper).stream().anyMatch(entry -> entry.mission().equals(mission));
     }
 }

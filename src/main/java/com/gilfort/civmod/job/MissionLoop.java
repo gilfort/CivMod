@@ -212,6 +212,14 @@ final class MissionLoop implements CategoryLoop {
             trip = null;
             return JobStep.skip(JobStatus.IDLE);
         }
+        if (SettlerHealing.isSevere(settler)) {
+            // Hurt badly since the mission was reserved: it stays home, and the mission goes back to the board.
+            MissionOffers.giveBack(SettlementData.get(level), reserved.board(), reserved.mission(),
+                    reserved.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), reserved.assigned());
+            trip = null;
+            noMission(level, reserved.board());
+            return JobStep.skip();
+        }
         trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()));
         settler.getClothing().onMission(day, DayClock.day(trip.returnTime()));
         leaveTarget = null;
