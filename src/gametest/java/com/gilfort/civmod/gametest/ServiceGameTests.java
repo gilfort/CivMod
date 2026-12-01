@@ -52,6 +52,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -86,6 +87,9 @@ public final class ServiceGameTests {
     /** A settler's usual times (end of work 17:42) to fit the acts into. */
     static final Schedule.DayTimes USUAL_TIMES = new Schedule.DayTimes(0L, 11700L, 14200L);
     static final BlockPos JOB_BLOCK = new BlockPos(1, 1, 1);
+    /** The stone floor of a scene reaches from the origin to this corner. */
+    static final int FLOOR_LAST_X = 14;
+    static final int FLOOR_LAST_Z = 8;
 
     /** What a custom effect saw. An addon writes the same: the class uses {@code com.gilfort.civmod.api} only. */
     private static final class Recorder implements ServiceEffect {
@@ -169,12 +173,12 @@ public final class ServiceGameTests {
     /** {@link #scene(GameTestHelper, Identifier)} for a JobBlock whose id is not the Job's (the Stage of the Bard). */
     static Scene scene(GameTestHelper helper, Identifier blockId, Identifier jobId) {
         ServerLevel level = helper.getLevel();
-        for (int x = 0; x < 15; x++) {
-            for (int z = 0; z < 9; z++) {
+        for (int x = 0; x <= FLOOR_LAST_X; x++) {
+            for (int z = 0; z <= FLOOR_LAST_Z; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(14, 0, 8));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(FLOOR_LAST_X, 0, FLOOR_LAST_Z));
         TestSettlements.setBlock(helper, JOB_BLOCK, BuiltInRegistries.BLOCK.getValue(blockId));
         BlockPos jobBlock = helper.absolutePos(JOB_BLOCK);
         Settlement settlement = SettlementData.get(level).settlementAt(jobBlock).orElseThrow();
@@ -195,6 +199,19 @@ public final class ServiceGameTests {
         }
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.COOKED_BEEF, 64));
         return settler;
+    }
+
+    /**
+     * The distance on the floor, ignoring the height, between an entity and a spot of the test.
+     *
+     * @param helper   the test
+     * @param entity   the entity
+     * @param relative the spot, relative to the origin of the test
+     * @return the distance in blocks
+     */
+    static double horizontalDistance(GameTestHelper helper, Entity entity, BlockPos relative) {
+        Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(relative));
+        return Math.hypot(entity.getX() - spot.x, entity.getZ() - spot.z);
     }
 
     /** The center of an act at the JobBlock: the bottom center of the block. */

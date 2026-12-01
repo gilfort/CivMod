@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:flee_day",
+  "function": "civmod:guard_does_not_flee",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

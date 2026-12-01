@@ -54,6 +54,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
     private static final int BOTTOM_BUTTON_OFFSET = 28;
     private static final int BOTTOM_BUTTON_HEIGHT = 20;
     private static final int FOOD_Y = 72;
+    /** Gap between the label of a row (food, health) and its bar, in pixels. */
+    private static final int LABEL_BAR_GAP = 4;
+    /** Y of the health row: under the food row and its appetite line. */
+    private static final int HEALTH_Y = 96;
+    /** Distance of the severe injury line from the health row: under the bar. */
+    private static final int SEVERE_LINE_OFFSET = 12;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -274,6 +280,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
                 if (mouseX >= leftPos + xpX && mouseX < leftPos + xpX + font.width(xp) && mouseY >= topPos + FOOD_Y && mouseY < topPos + FOOD_Y + font.lineHeight) {
                     graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.xp.tooltip"), mouseX, mouseY);
                 }
+                extractHealthLabels(graphics, info.health(), mouseX, mouseY);
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {
@@ -468,14 +475,42 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
                 .map(job -> new TabBar.Tab(job.jobType().displayName(), job.jobType().icon())).toList();
     }
 
+    /** The label of the health row; its bar and a tooltip with the exact numbers follow it. */
+    private void extractHealthLabels(GuiGraphicsExtractor graphics, SettlerInfo.HealthInfo health, int mouseX, int mouseY) {
+        graphics.text(font, Component.translatable("civmod.gui.settler.health"), CivGui.PADDING, HEALTH_Y, CivGui.LABEL_COLOR, false);
+        int barX = leftPos + healthBarX();
+        boolean overBar = mouseX >= barX && mouseX < barX + CivGui.healthBarWidth(health.maxHealth())
+                && mouseY >= topPos + HEALTH_Y - 1 && mouseY < topPos + HEALTH_Y + font.lineHeight;
+        if (overBar) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.health.tooltip",
+                    shown(health.health()), shown(health.maxHealth())), mouseX, mouseY);
+        }
+        if (health.severe()) {
+            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.settler.health.severe"), imageWidth - 2 * CivGui.PADDING),
+                    CivGui.PADDING, HEALTH_Y + SEVERE_LINE_OFFSET, CivGui.ERROR_COLOR, false);
+        }
+    }
+
+    /** A health value for the tooltip: no decimals for a whole number, one for a half. */
+    private static String shown(float value) {
+        return value == Math.floor(value) ? Integer.toString((int) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
+    }
+
+    /** The left edge of the health bar relative to the window: after the label of the row. */
+    private int healthBarX() {
+        return CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.health")) + LABEL_BAR_GAP;
+    }
+
     @Override
     protected void extractTabBackground(GuiGraphicsExtractor graphics, int tab, int mouseX, int mouseY) {
         if (tab == SettlerMenu.TAB_STORAGE) {
             storage.extractBackground(graphics);
         }
         if (tab == SettlerMenu.TAB_OVERVIEW) {
-            int x = leftPos + CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.food")) + 4;
+            int x = leftPos + CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.food")) + LABEL_BAR_GAP;
             CivGui.foodBar(graphics, x, topPos + FOOD_Y - 1, menu.getInfo().food().level(), menu.getInfo().food().saturation());
+            CivGui.healthBar(graphics, leftPos + healthBarX(), topPos + HEALTH_Y - 1, menu.getInfo().health().health(),
+                    menu.getInfo().health().maxHealth());
         }
         if (tab == SettlerMenu.TAB_NEEDS) {
             needs.extractBackground(graphics, leftPos, topPos);

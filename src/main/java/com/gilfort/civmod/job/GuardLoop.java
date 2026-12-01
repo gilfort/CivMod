@@ -96,6 +96,7 @@ final class GuardLoop implements CategoryLoop {
     private final Fatigue fatigue = new Fatigue();
     private final Map<BlockPos, Duty> duties = new HashMap<>();
     private final GuardFight fight;
+    private final GuardRetreat retreat;
     private long nextBedCheck;
     /** The clock value at which the running catch-up started (the window's progress moves on while it runs). */
     private long catchUpStart = NO_CATCH_UP;
@@ -106,7 +107,8 @@ final class GuardLoop implements CategoryLoop {
     GuardLoop(SettlerWork shell) {
         this.shell = shell;
         this.settler = shell.settler();
-        this.fight = new GuardFight(shell, this::endBreakAtOnce);
+        this.retreat = new GuardRetreat(shell, this::endBreakAtOnce);
+        this.fight = new GuardFight(shell, retreat, this::endBreakAtOnce);
     }
 
     /**
@@ -114,6 +116,13 @@ final class GuardLoop implements CategoryLoop {
      */
     Goal fightGoal() {
         return fight;
+    }
+
+    /**
+     * @return the retreat and the help call of this Guard
+     */
+    GuardRetreat retreat() {
+        return retreat;
     }
 
     /**
@@ -136,6 +145,9 @@ final class GuardLoop implements CategoryLoop {
         Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
         payLiveDuty(level, job, duty);
         fight.onDuty(job, level.getGameTime());
+        if (retreat.staysAtPost()) {
+            return stayAtPost(duty, site);
+        }
         // The mode is read here, at a decision, and decisions are held during a fight: a change applies after it.
         GuardMode mode = site.block().guard().mode();
         if (mode != duty.mode) {
@@ -165,6 +177,17 @@ final class GuardLoop implements CategoryLoop {
         }
         JobStatus status = missing.isPresent() ? JobStatus.NO_TOOL : fatigue.onBreak() ? JobStatus.PAUSING : JobStatus.GUARDING;
         return JobStep.walk(duty.target, duty.reach, status);
+    }
+
+    /** A Guard that recovers stands next to its Guard Post, never on a guard point or a stop of its route. */
+    private JobStep stayAtPost(Duty duty, JobBlockSite site) {
+        duty.mode = GuardMode.GUARD;
+        duty.route.clear();
+        duty.point = null;
+        duty.fetching = false;
+        duty.target = site.pos();
+        duty.reach = SettlerWork.REACH;
+        return JobStep.walk(duty.target, duty.reach, JobStatus.GUARDING);
     }
 
     /**
@@ -265,6 +288,7 @@ final class GuardLoop implements CategoryLoop {
     public void forget(BlockPos jobBlock) {
         duties.remove(jobBlock);
         fight.forget(jobBlock);
+        retreat.forget(jobBlock);
     }
 
     // ---------------------------------------------------------------- weapon and delivery

@@ -64,6 +64,8 @@ final class GuardFight extends Goal {
 
     private final SettlerWork shell;
     private final Settler settler;
+    /** Tells when the Guard may fight at all: not while it has withdrawn, except for a help call or against a mob that hit it. */
+    private final GuardRetreat retreat;
     /** Called when a fight starts, to end a work break. */
     private final Runnable endBreak;
     /** Mobs left alone for a while (entity id to game time), because they are out of reach or too far out. */
@@ -76,10 +78,13 @@ final class GuardFight extends Goal {
     private long nextCheck;
     private int pathFails;
     private boolean over;
+    /** Whether the running fight was not started by the Guard's own duty (a help call, or self-defence): it is no job step then. */
+    private boolean offDuty;
 
-    GuardFight(SettlerWork shell, Runnable endBreak) {
+    GuardFight(SettlerWork shell, GuardRetreat retreat, Runnable endBreak) {
         this.shell = shell;
         this.settler = shell.settler();
+        this.retreat = retreat;
         this.endBreak = endBreak;
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
@@ -93,6 +98,7 @@ final class GuardFight extends Goal {
     void onDuty(SettlerJob guardJob, long time) {
         job = guardJob;
         dutyUntil = time + DUTY_TICKS;
+        retreat.onDuty(guardJob);
     }
 
     /**
@@ -113,6 +119,7 @@ final class GuardFight extends Goal {
             job = null;
             target = null;
             ignoredUntil.clear();
+            offDuty = false;
         }
     }
 
@@ -132,11 +139,15 @@ final class GuardFight extends Goal {
             return false;
         }
         nextScan = now + SCAN_INTERVAL_TICKS;
-        if (now >= dutyUntil || !shell.isWorking(guardJob) || weapon(guardJob).isEmpty()) {
+        boolean onDuty = retreat.fightsOnDuty(now) && now < dutyUntil && shell.isWorking(guardJob);
+        boolean answering = retreat.answering(now);
+        offDuty = !onDuty;
+        // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
+        if (weapon(guardJob).isEmpty() || !onDuty && !answering && retreat.attacker().isEmpty()) {
             return false;
         }
         long profile = CivProfiler.start();
-        target = nearestEnemy(level, now).orElse(null);
+        target = onDuty || answering ? nearestEnemy(level, now).orElse(null) : retreat.attacker().orElse(null);
         CivProfiler.stop(CivProfiler.Section.GUARD, profile);
         return target != null;
     }
@@ -145,7 +156,8 @@ final class GuardFight extends Goal {
     public boolean canContinueToUse() {
         Mob mob = target;
         SettlerJob guardJob = job;
-        return !over && mob != null && mob.isAlive() && guardJob != null && shell.isWorking(guardJob);
+        return !over && mob != null && mob.isAlive() && guardJob != null && (offDuty || shell.isWorking(guardJob))
+                && retreat.mayFight(mob, settler.level().getGameTime());
     }
 
     @Override

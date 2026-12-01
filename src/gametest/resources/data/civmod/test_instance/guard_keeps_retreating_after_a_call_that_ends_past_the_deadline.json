@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_keeps_retreating_after_a_call_that_ends_past_the_deadline",
+  "max_ticks": 2500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

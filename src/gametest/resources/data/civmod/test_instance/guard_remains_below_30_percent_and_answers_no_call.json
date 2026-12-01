@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:guard_remains_below_30_percent_and_answers_no_call",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

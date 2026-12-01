@@ -43,6 +43,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -76,6 +77,10 @@ public final class GuardCombatGameTests {
     private static final int IRON_SWORD_SKILL = 21;
     /** The Guard Post level whose skill cap lets a Guard reach level 100. */
     private static final int TOP_LEVEL = 5;
+    /** Health of the zombie that fights back, far more than a wooden sword takes off in the time the zombie needs for one hit. */
+    private static final float TOUGH_ZOMBIE_HEALTH = 200.0F;
+    /** Height of the wall around the floor of the scene: higher than a knocked-back zombie jumps. */
+    private static final int ARENA_WALL_HEIGHT = 3;
 
     private GuardCombatGameTests() {
     }
@@ -98,7 +103,7 @@ public final class GuardCombatGameTests {
             register(helper, "guard_delivers_at_80_percent_and_at_change", GuardCombatGameTests::delivers);
             register(helper, "guard_mode_change_after_fight", GuardCombatGameTests::modeChange);
             register(helper, "guard_enemy_ends_break", GuardCombatGameTests::enemyEndsBreak);
-            register(helper, "guard_mob_fights_back_no_damage", GuardCombatGameTests::mobFightsBack);
+            register(helper, "guard_mob_fights_back_and_hurts", GuardCombatGameTests::mobHurtsGuard);
             register(helper, "guard_no_kill_in_catch_up", GuardCombatGameTests::noKillInCatchUp);
             register(helper, "guard_broken_weapon_shows_no_tool", GuardCombatGameTests::brokenWeaponShowsNoTool);
         });
@@ -408,22 +413,43 @@ public final class GuardCombatGameTests {
         guard.getWork().decideNow(helper.getLevel());
     }
 
-    /** A mob that was hit fights back, and a settler takes no damage from it. */
-    private static void mobFightsBack(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
+    /** A mob that was hit fights back and hurts the Guard: its health drops while the zombie targets it. */
+    private static void mobHurtsGuard(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.WOODEN_SWORD));
         ServerLevel level = helper.getLevel();
+        wallAroundFloor(helper);
         Zombie zombie = spawnLive(helper, EntityTypes.ZOMBIE, IN_SIGHT);
+        // Too tough to die before it has hit back, so the test does not depend on who strikes first.
+        zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_ZOMBIE_HEALTH);
+        zombie.setHealth(TOUGH_ZOMBIE_HEALTH);
         Settler guard = guard(scene);
         boolean[] targeted = new boolean[1];
         helper.onEachTick(() -> {
             targeted[0] |= zombie.getTarget() == guard;
-            helper.assertTrue(guard.getHealth() == guard.getMaxHealth(), "The settler is never hurt: " + guard.getHealth());
-            if (!zombie.isAlive()) {
-                helper.assertTrue(targeted[0], "The zombie fought back");
+            if (guard.getHealth() < guard.getMaxHealth()) {
+                helper.assertTrue(targeted[0], "The zombie that hurt the Guard had it as its target");
+                zombie.discard();
                 ServiceGameTests.cleanUp(level, scene);
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * A wall around the floor of the scene. A hit knocks a mob back, and a zombie with its AI on that lands over the edge falls to the
+     * ground far below, where the Guard cannot follow it and the fight never ends.
+     */
+    private static void wallAroundFloor(GameTestHelper helper) {
+        for (int y = 1; y <= ARENA_WALL_HEIGHT; y++) {
+            for (int x = -1; x <= ServiceGameTests.FLOOR_LAST_X + 1; x++) {
+                helper.setBlock(new BlockPos(x, y, -1), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, y, ServiceGameTests.FLOOR_LAST_Z + 1), Blocks.STONE);
+            }
+            for (int z = 0; z <= ServiceGameTests.FLOOR_LAST_Z; z++) {
+                helper.setBlock(new BlockPos(-1, y, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(ServiceGameTests.FLOOR_LAST_X + 1, y, z), Blocks.STONE);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- hits, wear, EXP

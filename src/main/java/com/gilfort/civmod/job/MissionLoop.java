@@ -18,12 +18,11 @@ import com.gilfort.civmod.mission.MissionVillagers;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerDeath;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
-import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.MissionOffers;
-import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -31,7 +30,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -214,6 +212,14 @@ final class MissionLoop implements CategoryLoop {
             trip = null;
             return JobStep.skip(JobStatus.IDLE);
         }
+        if (SettlerHealing.isSevere(settler)) {
+            // Hurt badly since the mission was reserved: it stays home, and the mission goes back to the board.
+            MissionOffers.giveBack(SettlementData.get(level), reserved.board(), reserved.mission(),
+                    reserved.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), reserved.assigned());
+            trip = null;
+            noMission(level, reserved.board());
+            return JobStep.skip();
+        }
         trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()));
         settler.getClothing().onMission(day, DayClock.day(trip.returnTime()));
         leaveTarget = null;
@@ -378,13 +384,7 @@ final class MissionLoop implements CategoryLoop {
      */
     private void die(ServerLevel level, BlockPos board, Mission mission) {
         Component message = Component.translatable("civmod.settler.mission.died", settler.getName(), mission.title());
-        Optional<Settlement> settlement = JobBlockSite.at(level, board).map(JobBlockSite::settlement);
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(settler) <= RETURN_RANGE * RETURN_RANGE
-                    || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
-                player.sendSystemMessage(message);
-            }
-        }
+        SettlerDeath.tell(level, settler, JobBlockSite.at(level, board).map(JobBlockSite::settlement), message);
         settler.perish(level);
     }
 

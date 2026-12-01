@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:guard_recovering_follows_call_and_withdraws_below_half",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

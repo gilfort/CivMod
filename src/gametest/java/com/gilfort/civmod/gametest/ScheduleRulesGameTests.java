@@ -251,6 +251,9 @@ public final class ScheduleRulesGameTests {
         expect(helper, evening.next(), Intent.REST, "Rests until its bedtime");
         evening.dayTime = 14300L;
         expect(helper, evening.next(), Intent.GO_TO_BED, "Goes to bed at its bedtime");
+        evening.threatened = true;
+        expect(helper, evening.next(), Intent.REST, "A settler a mob went for lately does not go to bed");
+        evening.threatened = false;
 
         Situation sleeper = new Situation();
         sleeper.times = times;
@@ -342,6 +345,8 @@ public final class ScheduleRulesGameTests {
         boolean morningHandled = true;
         boolean eveningMealEaten;
         boolean deliveryPending;
+        /** Whether a mob went for the settler lately: it stays up. */
+        boolean threatened;
         /** Whether the settler goes to the Tavern this evening; asked only when a rule needs it. */
         boolean tavern;
         int tavernAsked;
@@ -360,7 +365,7 @@ public final class ScheduleRulesGameTests {
                     waitStart, deliveryPending, () -> {
                         tavernAsked++;
                         return tavern;
-                    }, times);
+                    }, times, threatened);
         }
 
         Optional<Intent> wakeUp() {

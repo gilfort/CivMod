@@ -108,8 +108,11 @@ final class MissionPicks {
         }
         Map<Identifier, Mission> pool = Missions.all(level.registryAccess());
         MissionOffers.refresh(data, board, DayClock.day(level), pool, level.getRandom());
-        List<Candidate> candidates = settlers.stream()
-                .filter(settler -> !settler.isRemoved() && !settler.getWork().missions().hasTrip())
+        List<Settler> asking = settlers.stream().filter(settler -> !settler.isRemoved() && !settler.getWork().missions().hasTrip()).toList();
+        // A severely injured settler stays home for the Doctor, whatever the offer holds.
+        asking.stream().filter(SettlerHealing::isSevere).forEach(settler -> settler.getWork().missions().noMission(level, board));
+        List<Candidate> candidates = asking.stream()
+                .filter(settler -> !SettlerHealing.isSevere(settler))
                 .flatMap(settler -> MissionLoop.missionJob(settler.getJobs(), board)
                         .map(job -> new Candidate(settler, job, settler.getWork().effectiveLevel(job))).stream())
                 .toList();

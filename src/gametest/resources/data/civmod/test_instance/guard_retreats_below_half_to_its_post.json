@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:guard_retreats_below_half_to_its_post",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

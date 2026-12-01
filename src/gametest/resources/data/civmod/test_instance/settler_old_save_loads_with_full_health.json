@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:settler_old_save_loads_with_full_health",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

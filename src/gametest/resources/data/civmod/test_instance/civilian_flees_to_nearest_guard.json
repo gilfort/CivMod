@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:flee_day",
+  "function": "civmod:civilian_flees_to_nearest_guard",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

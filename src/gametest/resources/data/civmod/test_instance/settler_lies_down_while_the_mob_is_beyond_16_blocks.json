@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:flee_night",
+  "function": "civmod:settler_lies_down_while_the_mob_is_beyond_16_blocks",
+  "max_ticks": 3000,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

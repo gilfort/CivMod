@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:guard_responds_to_help_call_out_of_a_meal",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.clothing.ArmorWear;
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.food.SettlerFood;
@@ -35,7 +36,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -72,10 +72,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * A settler NPC (vault {@code Systems/NPC Population.md}).
  * <p>
- * Stores race, skin, settlement membership, job priority list and equipment. Invulnerable, ignored by hostile mobs
- * (they only target players, villagers and golems) and never despawns. Membership is re-validated every
- * {@value #CHECK_INTERVAL} ticks (staggered per entity): settlers of dissolved settlements become homeless, and
- * homeless settlers join a settlement within {@value #HOMELESS_JOIN_DISTANCE} blocks.
+ * Stores race, skin, settlement membership, job priority list and equipment. Hurt by mobs ({@link SettlerDamage}), targeted by
+ * hostile mobs that join the world near a settlement ({@link MobTargets}), which civilians flee from ({@link SettlerFlight}),
+ * and never despawns. Membership is re-validated every {@value #CHECK_INTERVAL} ticks (staggered per entity): settlers of
+ * dissolved settlements become homeless, and homeless settlers join a settlement within {@value #HOMELESS_JOIN_DISTANCE} blocks.
  */
 public class Settler extends PathfinderMob {
 
@@ -137,6 +137,7 @@ public class Settler extends PathfinderMob {
     private int visitedSettlementId = -1;
     private List<SettlerJob> jobs = List.of();
     private final SettlerWork work = new SettlerWork(this);
+    private final SettlerFlight flight = new SettlerFlight(this);
     private final SettlerFood food = new SettlerFood();
     private final SettlerClothing clothing = new SettlerClothing(this);
     private final com.gilfort.civmod.job.SettlerSkills skills = new com.gilfort.civmod.job.SettlerSkills();
@@ -159,8 +160,10 @@ public class Settler extends PathfinderMob {
         setPersistenceRequired();
         getNavigation().setCanOpenDoors(true);
         // Registered here, not in registerGoals(): that runs in the super constructor before fields exist.
+        goalSelector.addGoal(0, flight.goal());
         goalSelector.addGoal(1, work.guardGoal());
-        goalSelector.addGoal(2, work.goal());
+        goalSelector.addGoal(2, work.guardRetreat().goal());
+        goalSelector.addGoal(3, work.goal());
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
         sittingLook.addGoal(1, new RandomLookAroundGoal(this));
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
@@ -175,7 +178,7 @@ public class Settler extends PathfinderMob {
      */
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 20.0)
+                .add(Attributes.MAX_HEALTH, ThreatRules.SETTLER_MAX_HEALTH)
                 .add(Attributes.MOVEMENT_SPEED, 0.5)
                 .add(Attributes.FOLLOW_RANGE, 32.0);
     }
@@ -527,6 +530,13 @@ public class Settler extends PathfinderMob {
     }
 
     /**
+     * @return the flight of the settler from the mobs that go for it
+     */
+    public SettlerFlight getFlight() {
+        return flight;
+    }
+
+    /**
      * @return the skill levels and EXP per job type
      */
     public com.gilfort.civmod.job.SettlerSkills getSkills() {
@@ -714,11 +724,21 @@ public class Settler extends PathfinderMob {
         yHeadRot = Mth.rotateIfNecessary(yHeadRot, yBodyRot, getMaxHeadYRot());
     }
 
-    /** Any damage stands a sitting settler up. */
+    /** A hit wears the armor in the inventory, not the copies on the body. */
+    @Override
+    protected void hurtArmor(DamageSource source, float damage) {
+        ArmorWear.wear(this, source, damage);
+    }
+
+    /** Any damage stands a sitting settler up; a hit of a mob makes a civilian flee ({@link SettlerFlight#hurtBy}). */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         standUp();
-        return super.hurtServer(level, source, damage);
+        boolean hurt = super.hurtServer(level, source, damage);
+        if (hurt) {
+            flight.hurtBy(source);
+        }
+        return hurt;
     }
 
     /**
@@ -868,6 +888,10 @@ public class Settler extends PathfinderMob {
         if (isVisitor()) {
             return Component.translatable("civmod.settler.status.visitor");
         }
+        Optional<Component> threatened = flight.statusText().or(work.guardRetreat()::statusText);
+        if (threatened.isPresent()) {
+            return threatened.get();
+        }
         if (isHomeless()) {
             return Component.translatable("civmod.settler.status.homeless");
         }
@@ -928,9 +952,25 @@ public class Settler extends PathfinderMob {
      * @param level the level
      */
     public void perish(ServerLevel level) {
-        SettlementData data = SettlementData.get(level);
-        // Lost, not dropped: forgetting the jobs below would drop the buffers or deliver them into a drop-off.
+        // Lost, not dropped: forgetting the jobs in leaveSettlement would drop the buffers or deliver them into a drop-off.
         work.loseBuffers();
+        leaveSettlement(level);
+        discard();
+    }
+
+    /** A settler that dies of damage drops what it carries and frees its claims ({@link SettlerDeath#afterDamage}). */
+    @Override
+    public void die(DamageSource source) {
+        boolean wasAlive = !dead;
+        super.die(source);
+        if (wasAlive && dead && level() instanceof ServerLevel level) {
+            SettlerDeath.afterDamage(level, this);
+        }
+    }
+
+    /** Frees what the settler held in its settlement: job slots, bed, straw spot and membership. */
+    void leaveSettlement(ServerLevel level) {
+        SettlementData data = SettlementData.get(level);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             settlement.bedOf(getUUID()).ifPresent(bed -> {
@@ -941,7 +981,6 @@ public class Settler extends PathfinderMob {
         });
         SettlerBeds.releaseStrawSpot(getUUID());
         settlementId = -1;
-        discard();
     }
 
     /** A player that starts seeing the settler gets its open problem bubbles (it missed their "problem on"). */
@@ -953,7 +992,7 @@ public class Settler extends PathfinderMob {
 
     @Override
     public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
-        return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+        return super.isInvulnerableTo(level, source) || SettlerDamage.refuses(this, source);
     }
 
     @Override

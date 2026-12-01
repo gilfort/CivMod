@@ -71,7 +71,7 @@ public final class GuardArmor implements Outfit {
         return rank(candidate) == rank(worn) && ClothingRules.isWornOut(worn) && !ClothingRules.isWornOut(candidate);
     }
 
-    /** Armor never wears in step 1: it starts to when settlers can be hurt (spec #349, step 2). */
+    /** Armor has no daily wear; it wears only by hits ({@link com.gilfort.civmod.clothing.ArmorWear}). */
     @Override
     public boolean wearsOut() {
         return false;

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:guard_recovering_fights_only_above_80_percent",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
