@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_retreats_to_its_own_post_not_the_nearest",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

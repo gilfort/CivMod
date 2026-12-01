@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.GuardDuty;
+import com.gilfort.civmod.job.HelpCall;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -95,7 +96,12 @@ public final class SettlerFlight {
      */
     public void hurtBy(DamageSource source) {
         if (source.getEntity() instanceof Mob mob) {
+            boolean calm = !active();
             threatenedBy(mob);
+            if (calm && active()) {
+                // A hit that starts a flight calls the Guards, as a pick does (HelpCall listens to the pick itself).
+                HelpCall.send(settler);
+            }
         }
     }
 
