@@ -160,9 +160,10 @@ public final class MobTargetsGameTests {
         Settler settler = settlerAt(helper, spot.south(MOB_DISTANCE_BLOCKS));
         double past = JobAssignments.distancePastBorder(settlementOf(helper), zombie.blockPosition());
         helper.assertTrue(past > RANGE_BLOCKS, "The zombie stands out of the range: " + past);
-        helper.assertTrue(helper.getLevel().isPositionEntityTicking(zombie.blockPosition()), "The zombie's chunk ticks, so its AI runs");
 
-        helper.startSequence().thenIdle(PICK_TICKS).thenExecute(() -> {
+        // The far chunk needs a few ticks to become entity-ticking on a slow runner; only then does the zombie's AI run.
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isPositionEntityTicking(zombie.blockPosition()),
+                "The zombie's chunk ticks, so its AI runs")).thenIdle(PICK_TICKS).thenExecute(() -> {
             helper.assertTrue(goalsOf(zombie) == 0, "No goal for settlers: " + goalsOf(zombie));
             helper.assertTrue(zombie.getTarget() == null, "No target: " + zombie.getTarget());
             cleanUp(helper, forced, zombie, settler);
