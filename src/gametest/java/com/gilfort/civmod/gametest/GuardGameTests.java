@@ -633,7 +633,6 @@ public final class GuardGameTests {
         guard.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_SWORD));
         BlockPos post = helper.absolutePos(POST);
         helper.assertTrue(guard.getJobs().size() == 1 && guard.getJobs().get(0).jobType() == ModJobs.GUARD.get(), "The Guard holds the Guard job");
-        helper.assertTrue(guard.isInvulnerableTo(level, level.damageSources().generic()), "Settlers stay invulnerable");
         level.destroyBlock(post, false);
         helper.assertTrue(guard.getJobs().isEmpty(), "The Guard lost its job");
         helper.assertTrue(guard.getInventory().getItem(Settler.BELT_START).is(Items.STONE_SWORD), "The sword stays in its belt");

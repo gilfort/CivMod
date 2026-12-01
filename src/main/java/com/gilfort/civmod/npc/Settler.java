@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.clothing.ArmorWear;
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.food.SettlerFood;
@@ -35,7 +36,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -72,8 +72,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A settler NPC (vault {@code Systems/NPC Population.md}).
  * <p>
- * Stores race, skin, settlement membership, job priority list and equipment. Invulnerable, ignored by hostile mobs
- * (they only target players, villagers and golems) and never despawns. Membership is re-validated every
+ * Stores race, skin, settlement membership, job priority list and equipment. Hurt by mobs ({@link SettlerDamage}), ignored by
+ * hostile mobs (they only target players, villagers and golems) and never despawns. Membership is re-validated every
  * {@value #CHECK_INTERVAL} ticks (staggered per entity): settlers of dissolved settlements become homeless, and
  * homeless settlers join a settlement within {@value #HOMELESS_JOIN_DISTANCE} blocks.
  */
@@ -714,6 +714,12 @@ public class Settler extends PathfinderMob {
         yHeadRot = Mth.rotateIfNecessary(yHeadRot, yBodyRot, getMaxHeadYRot());
     }
 
+    /** A hit wears the armor in the inventory, not the copies on the body. */
+    @Override
+    protected void hurtArmor(DamageSource source, float damage) {
+        ArmorWear.wear(this, source, damage);
+    }
+
     /** Any damage stands a sitting settler up. */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
@@ -934,6 +940,16 @@ public class Settler extends PathfinderMob {
         discard();
     }
 
+    /** A settler that dies of damage drops what it carries and frees its claims ({@link SettlerDeath#afterDamage}). */
+    @Override
+    public void die(DamageSource source) {
+        boolean wasAlive = !dead;
+        super.die(source);
+        if (wasAlive && dead && level() instanceof ServerLevel level) {
+            SettlerDeath.afterDamage(level, this);
+        }
+    }
+
     /** Frees what the settler held in its settlement: job slots, bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
@@ -958,7 +974,7 @@ public class Settler extends PathfinderMob {
 
     @Override
     public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
-        return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+        return super.isInvulnerableTo(level, source) || SettlerDamage.refuses(this, source);
     }
 
     @Override

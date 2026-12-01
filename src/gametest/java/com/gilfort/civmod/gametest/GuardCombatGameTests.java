@@ -98,7 +98,7 @@ public final class GuardCombatGameTests {
             register(helper, "guard_delivers_at_80_percent_and_at_change", GuardCombatGameTests::delivers);
             register(helper, "guard_mode_change_after_fight", GuardCombatGameTests::modeChange);
             register(helper, "guard_enemy_ends_break", GuardCombatGameTests::enemyEndsBreak);
-            register(helper, "guard_mob_fights_back_no_damage", GuardCombatGameTests::mobFightsBack);
+            register(helper, "guard_mob_fights_back_and_hurts", GuardCombatGameTests::mobHurtsGuard);
             register(helper, "guard_no_kill_in_catch_up", GuardCombatGameTests::noKillInCatchUp);
             register(helper, "guard_broken_weapon_shows_no_tool", GuardCombatGameTests::brokenWeaponShowsNoTool);
         });
@@ -408,18 +408,18 @@ public final class GuardCombatGameTests {
         guard.getWork().decideNow(helper.getLevel());
     }
 
-    /** A mob that was hit fights back, and a settler takes no damage from it. */
-    private static void mobFightsBack(GameTestHelper helper) {
-        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
+    /** A mob that was hit fights back and hurts the Guard: its health drops while the zombie targets it. */
+    private static void mobHurtsGuard(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.WOODEN_SWORD));
         ServerLevel level = helper.getLevel();
         Zombie zombie = spawnLive(helper, EntityTypes.ZOMBIE, IN_SIGHT);
         Settler guard = guard(scene);
         boolean[] targeted = new boolean[1];
         helper.onEachTick(() -> {
             targeted[0] |= zombie.getTarget() == guard;
-            helper.assertTrue(guard.getHealth() == guard.getMaxHealth(), "The settler is never hurt: " + guard.getHealth());
-            if (!zombie.isAlive()) {
-                helper.assertTrue(targeted[0], "The zombie fought back");
+            if (guard.getHealth() < guard.getMaxHealth()) {
+                helper.assertTrue(targeted[0], "The zombie that hurt the Guard had it as its target");
+                zombie.discard();
                 ServiceGameTests.cleanUp(level, scene);
                 helper.succeed();
             }

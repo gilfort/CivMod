@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:night",
-  "function": "civmod:guard_mob_fights_back_no_damage",
-  "max_ticks": 900,
+  "function": "civmod:settler_hurt_by_mob",
+  "max_ticks": 100,
   "structure": "minecraft:empty",
   "padding": 40
 }

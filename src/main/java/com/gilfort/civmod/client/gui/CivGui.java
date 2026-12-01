@@ -50,6 +50,14 @@ public final class CivGui {
     private static final Identifier SATURATION_HALF = CivMod.id("hud/saturation_half");
     private static final Identifier SATURATION_FULL = CivMod.id("hud/saturation_full");
     private static final int FOOD_ICON_STEP = 8;
+    /** Vanilla HUD heart sprites. */
+    private static final Identifier HEART_CONTAINER = Identifier.withDefaultNamespace("hud/heart/container");
+    private static final Identifier HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
+    private static final Identifier HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
+    private static final int HEART_ICON_STEP = 8;
+    private static final int HEART_SIZE = 9;
+    /** Health points one heart stands for. */
+    private static final int POINTS_PER_HEART = 2;
 
     /** Inner padding between the panel edge and its content. */
     public static final int PADDING = 8;
@@ -289,6 +297,42 @@ public final class CivGui {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SATURATION_HALF, iconX, y, 9, 9);
             }
         }
+    }
+
+    /**
+     * Draws a health bar like the player HUD: one heart per 2 health points, halves included, filled from the left.
+     *
+     * @param graphics  the graphics extractor
+     * @param x         the left edge
+     * @param y         the top edge
+     * @param health    the current health
+     * @param maxHealth the maximum health
+     */
+    public static void healthBar(GuiGraphicsExtractor graphics, int x, int y, float health, float maxHealth) {
+        int hearts = heartCount(maxHealth);
+        int points = (int) Math.ceil(health);
+        for (int i = 0; i < hearts; i++) {
+            int iconX = x + i * HEART_ICON_STEP;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_CONTAINER, iconX, y, HEART_SIZE, HEART_SIZE);
+            int left = points - i * POINTS_PER_HEART;
+            if (left >= POINTS_PER_HEART) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL, iconX, y, HEART_SIZE, HEART_SIZE);
+            } else if (left == 1) {
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_HALF, iconX, y, HEART_SIZE, HEART_SIZE);
+            }
+        }
+    }
+
+    /**
+     * @param maxHealth the maximum health
+     * @return the width of a {@link #healthBar} in pixels
+     */
+    public static int healthBarWidth(float maxHealth) {
+        return (heartCount(maxHealth) - 1) * HEART_ICON_STEP + HEART_SIZE;
+    }
+
+    private static int heartCount(float maxHealth) {
+        return (int) Math.ceil(maxHealth / POINTS_PER_HEART);
     }
 
     /**

@@ -39,6 +39,7 @@ import net.minecraft.world.item.ItemStack;
  * @param jobStates      status and buffer per job, aligned with {@code jobs}
  * @param bed            where the settler sleeps
  * @param food           food level, saturation and appetite
+ * @param health         health and maximum health
  * @param mission        the mission the settler is away on or waits to leave for (empty text if none)
  * @param needs          the needs shown in the Needs tab
  * @param xp             the XP collected, in points
@@ -46,8 +47,8 @@ import net.minecraft.world.item.ItemStack;
  * @param visiting       whether the settler visits an inn, and if so whether it can still be asked to stay longer
  */
 public record SettlerInfo(Person person, Component status, boolean homeless, Component settlementName, List<SettlerJob> jobs,
-        List<JobState> jobStates, Component bed, FoodInfo food, Component mission, NeedsReport needs, int xp, Optional<Job> helping,
-        Visiting visiting) {
+        List<JobState> jobStates, Component bed, FoodInfo food, HealthInfo health, Component mission, NeedsReport needs, int xp,
+        Optional<Job> helping, Visiting visiting) {
 
     /** Whether the settler is a visitor of an inn (vault {@code Systems/NPC Population.md}). */
     public enum Visiting {
@@ -117,6 +118,21 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
                 ByteBufCodecs.FLOAT, FoodInfo::saturation,
                 ByteBufCodecs.FLOAT, FoodInfo::appetite,
                 FoodInfo::new);
+    }
+
+    /**
+     * Health shown in the overview.
+     *
+     * @param health    the current health
+     * @param maxHealth the maximum health
+     */
+    public record HealthInfo(float health, float maxHealth) {
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, HealthInfo> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.FLOAT, HealthInfo::health,
+                ByteBufCodecs.FLOAT, HealthInfo::maxHealth,
+                HealthInfo::new);
     }
 
     /**
@@ -224,6 +240,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
             JobState.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlerInfo::jobStates,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::bed,
             FoodInfo.STREAM_CODEC, SettlerInfo::food,
+            HealthInfo.STREAM_CODEC, SettlerInfo::health,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::mission,
             NeedsReport.STREAM_CODEC, SettlerInfo::needs,
             ByteBufCodecs.VAR_INT, SettlerInfo::xp,
@@ -260,7 +277,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         float appetite = food.appetite(settler.getRandom(), com.gilfort.civmod.config.CivModConfig.APPETITE_MIN.get(),
                 com.gilfort.civmod.config.CivModConfig.APPETITE_MAX.get());
         return new SettlerInfo(Person.of(settler), settler.statusText(), settler.isHomeless(), settlementName, settler.getJobs(), states, bed,
-                new FoodInfo(food.level(), food.saturation(), appetite),
+                new FoodInfo(food.level(), food.saturation(), appetite), new HealthInfo(settler.getHealth(), settler.getMaxHealth()),
                 settler.getWork().missionStatus().orElse(Component.empty()),
                 settler.level() instanceof ServerLevel level ? settler.getWork().needsReport(level) : NeedsReport.NONE, settler.getXp().points(),
                 settler.getWork().helping().map(SettlerJob::jobType), visiting(settler));
@@ -278,7 +295,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
      * @return a copy with that state (the client marks the ask as used before the server confirms)
      */
     public SettlerInfo withVisiting(Visiting visiting) {
-        return new SettlerInfo(person, status, homeless, settlementName, jobs, jobStates, bed, food, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, homeless, settlementName, jobs, jobStates, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -304,7 +321,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
             return index >= 0 && index < jobStates.size() ? jobStates.get(index) : new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(),
                     SkillInfo.NONE, List.of(), 0);
         }).toList();
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(jobs), states, bed, food, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -320,7 +337,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         if (index < states.size()) {
             states.set(index, states.get(index).switched(job, old.jobType()));
         }
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, mission, needs, xp, helping,
+        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, health, mission, needs, xp, helping,
                 visiting);
     }
 }

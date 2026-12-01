@@ -180,6 +180,12 @@ public final class CivModConfig {
                     "The mob may stand outside the border. Entities still take damage; explosions caused by players stay unchanged.")
             .define("mobExplosionProtection", true);
 
+    /** Lets damage from players hurt settlers. */
+    public static final ModConfigSpec.BooleanValue SETTLERS_HURT_BY_PLAYERS = BUILDER
+            .comment("If true, damage from players hurts settlers (a missed swing, a modded weapon).",
+                    "Damage from mobs always goes through; fall, suffocation and lava never do.")
+            .define("settlersHurtByPlayers", false);
+
     /** Seconds a Delivery Slip rests after each visit of a Deliveryman. */
     public static final ModConfigSpec.IntValue SLIP_COOLDOWN_SECONDS = BUILDER
             .comment("Delivery Slips: seconds a slip rests after each visit of a Deliveryman.",
