@@ -1,8 +1,13 @@
 package com.gilfort.civmod.job;
 
+import java.util.List;
+
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.settlement.DayClock;
+
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * The rules that make a Guard a settler on duty around the clock (vault {@code Jobs/Guard.md}, "Guards work 24/7"): its
@@ -20,6 +25,21 @@ public final class GuardDuty {
      */
     public static boolean holdsGuardJob(Settler settler) {
         return settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
+    }
+
+    /**
+     * The Guards a threatened settler can turn to: those of its own settlement within {@value ThreatRules#GUARD_SEARCH_BLOCKS}
+     * blocks (straight line) that live, are no visitors of the inn and are not away. One query of the entities around it.
+     *
+     * @param level   the level
+     * @param settler the threatened settler
+     * @return the Guards around it, not the settler itself
+     */
+    public static List<Settler> guardsAround(ServerLevel level, Settler settler) {
+        double rangeSquared = ThreatRules.GUARD_SEARCH_BLOCKS * ThreatRules.GUARD_SEARCH_BLOCKS;
+        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
+                other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId()
+                        && settler.distanceToSqr(other) <= rangeSquared && !other.isVisitor() && !other.isAway() && holdsGuardJob(other));
     }
 
     /**

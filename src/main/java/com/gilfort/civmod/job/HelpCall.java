@@ -1,7 +1,5 @@
 package com.gilfort.civmod.job;
 
-import java.util.List;
-
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
@@ -46,11 +44,7 @@ public final class HelpCall {
             return 0;
         }
         BlockPos spot = threatened.blockPosition();
-        double rangeSquared = ThreatRules.GUARD_SEARCH_BLOCKS * ThreatRules.GUARD_SEARCH_BLOCKS;
-        List<Settler> guards = level.getEntitiesOfClass(Settler.class, threatened.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
-                other -> other != threatened && other.isAlive() && other.getSettlementId() == threatened.getSettlementId()
-                        && threatened.distanceToSqr(other) <= rangeSquared && !other.isVisitor() && !other.isAway()
-                        && GuardDuty.holdsGuardJob(other));
-        return (int) guards.stream().filter(guard -> guard.getWork().guardRetreat().answer(level, spot)).count();
+        return (int) GuardDuty.guardsAround(level, threatened).stream()
+                .filter(guard -> guard.getWork().guardRetreat().answer(level, spot)).count();
     }
 }

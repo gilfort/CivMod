@@ -63,9 +63,7 @@ record FleeRefuge(BlockPos spot, @Nullable Settler guard) {
     }
 
     private static List<FleeRefuge> guards(ServerLevel level, Settler settler) {
-        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
-                other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId() && !other.isVisitor() && !other.isAway() && GuardDuty.holdsGuardJob(other))
-                .stream().map(guard -> new FleeRefuge(guard.blockPosition(), guard)).toList();
+        return GuardDuty.guardsAround(level, settler).stream().map(guard -> new FleeRefuge(guard.blockPosition(), guard)).toList();
     }
 
     private static FleeRefuge awayFrom(Settler settler, Mob mob) {
