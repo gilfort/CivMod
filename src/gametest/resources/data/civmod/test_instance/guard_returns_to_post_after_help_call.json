@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:night",
+  "environment": "civmod:guard_threat_night",
   "function": "civmod:guard_returns_to_post_after_help_call",
   "max_ticks": 1500,
   "structure": "minecraft:empty",

@@ -164,7 +164,8 @@ public final class GuardRetreatGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(says(guard, RECOVERING) && atPost(helper, guard), "Recovering: " + guard.statusText().getString()))
                 .thenExecute(() -> guard.setHealth(EXACTLY_80))
                 .thenExecuteAfter(TWO_DECISIONS_TICKS, () -> {
-                    helper.assertTrue(zombie.isAlive() && !fought[0], "It looks for no monster while it recovers");
+                    helper.assertTrue(guard.getHealth() == EXACTLY_80, "Nothing healed it meanwhile: " + guard.getHealth());
+                    helper.assertTrue(zombie.isAlive() && !fought[0], "It looks for no monster while it recovers, health " + guard.getHealth());
                     helper.assertTrue(says(guard, RECOVERING), "16 of 20 still recovers: " + guard.statusText().getString());
                     guard.setHealth(ABOVE_80);
                 })
