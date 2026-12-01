@@ -119,6 +119,7 @@ final class GuardFight extends Goal {
             job = null;
             target = null;
             ignoredUntil.clear();
+            offDuty = false;
         }
     }
 

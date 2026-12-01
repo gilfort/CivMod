@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.job.HelpCall;
 import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.SettlementWorld;
@@ -20,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -58,6 +61,13 @@ public final class HelpCallGameTests {
     /** Ticks a Guard that stays is watched for. */
     private static final int WATCH_TICKS = 160;
     private static final int HUNGRY_FOOD = 5;
+    /** A wall across the floor that keeps the withdrawn Guard from its post, and where the Guard and the civilian stand behind it. */
+    private static final int WALL_X = 25;
+    private static final int WALL_HEIGHT = 3;
+    private static final BlockPos WALLED_GUARD = new BlockPos(45, 1, 4);
+    private static final BlockPos WALLED_CIVILIAN = new BlockPos(30, 1, 4);
+    /** The call goes out this long before the Guard would give up its retreat. */
+    private static final int CALL_LEAD_TICKS = 30;
 
     private HelpCallGameTests() {
     }
@@ -73,6 +83,7 @@ public final class HelpCallGameTests {
             register(helper, "guard_retreats_in_a_fight_for_a_call", HelpCallGameTests::withdrawsInFight);
             register(helper, "guard_remains_below_30_percent_and_answers_no_call", HelpCallGameTests::severeStays);
             register(helper, "guard_retreats_to_its_own_post_not_the_nearest", HelpCallGameTests::retreatsToOwnPost);
+            register(helper, "guard_keeps_retreating_after_a_call_that_ends_past_the_deadline", HelpCallGameTests::retreatsOnAfterCall);
         });
     }
 
@@ -314,5 +325,47 @@ public final class HelpCallGameTests {
                     cleanUp(helper, scene, wide);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A Guard that cannot get to its post is called shortly before it would give up the retreat, and the call ends after that
+     * time: it must keep retreating to its post and not rest where the call ended.
+     */
+    private static void retreatsOnAfterCall(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = GuardRetreatGameTests.scene(helper);
+        List<long[]> wide = widen(helper);
+        Settler guard = scene.performer();
+        Settler civilian = civilian(helper, scene, WALLED_CIVILIAN);
+        setWall(helper, Blocks.STONE);
+        GuardRetreatGameTests.teleport(helper, guard, WALLED_GUARD);
+        guard.setHealth(GuardRetreatGameTests.BELOW_HALF);
+        boolean[] restedAway = new boolean[1];
+        helper.onEachTick(() -> restedAway[0] |= GuardRetreatGameTests.says(guard, GuardRetreatGameTests.RECOVERING)
+                && !GuardRetreatGameTests.atPost(helper, guard));
+
+        helper.startSequence()
+                .thenExecuteAfter((int) ThreatRules.RETREAT_GIVE_UP_TICKS - CALL_LEAD_TICKS, () -> {
+                    helper.assertTrue(GuardRetreatGameTests.says(guard, GuardRetreatGameTests.RETREATING), "Still retreating behind the wall: " + guard.statusText().getString());
+                    setWall(helper, Blocks.AIR);
+                    helper.assertTrue(HelpCall.send(civilian) == 1, "The withdrawn Guard answers the call");
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertFalse(restedAway[0], "It never rests away from its post: " + guard.statusText().getString());
+                    helper.assertTrue(GuardRetreatGameTests.says(guard, GuardRetreatGameTests.RECOVERING) && GuardRetreatGameTests.atPost(helper, guard),
+                            "It recovers at its post: " + guard.statusText().getString() + " at " + helper.relativePos(guard.blockPosition()));
+                })
+                .thenExecute(() -> {
+                    civilian.discard();
+                    cleanUp(helper, scene, wide);
+                })
+                .thenSucceed();
+    }
+
+    private static void setWall(GameTestHelper helper, Block block) {
+        for (int z = 0; z < FLOOR_DEPTH; z++) {
+            for (int y = 1; y <= WALL_HEIGHT; y++) {
+                helper.setBlock(new BlockPos(WALL_X, y, z), block);
+            }
+        }
     }
 }

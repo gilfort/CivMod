@@ -93,6 +93,9 @@ public final class GuardRetreat {
             job = null;
             phase = Phase.DUTY;
             callSpot = null;
+            callUntil = 0L;
+            callFights = false;
+            retreatDeadline = 0L;
         }
     }
 
@@ -212,8 +215,8 @@ public final class GuardRetreat {
     }
 
     /**
-     * A Guard below 30 % health stays at its Guard Post and answers no call until the Doctor of spec 2b exists; with the Doctor
-     * it will go there to be treated. Until then nothing can heal it, so it only waits.
+     * Whether the Guard is severely injured ({@link ThreatRules#isSevere}). Such a Guard stays at its Guard Post, answers no call,
+     * and nothing heals it by time; only a potion or a golden apple does ({@link SettlerHealing}).
      */
     private boolean staysForDoctor() {
         return SettlerHealing.isSevere(settler);
@@ -285,10 +288,10 @@ public final class GuardRetreat {
         retreatDeadline = now + ThreatRules.RETREAT_GIVE_UP_TICKS;
     }
 
-    /** The call is over; a withdrawn Guard walks back to its post. */
+    /** The call is over; a withdrawn Guard walks back to its post, with a fresh minute to get there. */
     private void endCall() {
         callSpot = null;
-        if (phase == Phase.RECOVERING) {
+        if (phase != Phase.DUTY) {
             beginRetreat(settler.level().getGameTime());
         }
     }
