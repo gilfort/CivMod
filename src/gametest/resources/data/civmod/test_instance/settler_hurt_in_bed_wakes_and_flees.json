@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:settler_hurt_in_bed_wakes_and_flees",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

@@ -265,11 +265,14 @@ public final class Schedule {
      *                         seat is booked for it (or it books one now); a world lookup, so it is asked only when the
      *                         settler would rest
      * @param times            the settler's waking, end of work and bed times today ({@link #dayTimes})
+     * @param threatened       whether a mob went for the settler less than 10 seconds ago, or still does: it does not go to
+     *                         bed yet ({@code ThreatRules})
      */
     public record Snapshot(long day, long dayTime, int food, int provisions, int provisionsWanted, boolean pocketMeal,
             BooleanSupplier foodPoint, BooleanSupplier waitPoint, boolean homeless, boolean sleeping, long forageDay,
             boolean nightSkipped, Activity activity, BooleanSupplier jobStepHolds, boolean morningHandled,
-            boolean eveningMealEaten, long waitStart, boolean deliveryPending, BooleanSupplier tavern, DayTimes times) {
+            boolean eveningMealEaten, long waitStart, boolean deliveryPending, BooleanSupplier tavern, DayTimes times,
+            boolean threatened) {
 
         /**
          * @return whether the settler is foraging (today, or still from an earlier day)
@@ -416,7 +419,9 @@ public final class Schedule {
         if (!night && snapshot.tavern().getAsBoolean()) {
             return new Decision(Intent.GO_TO_TAVERN, null, complain, false, meal, true, false);
         }
-        return new Decision(night ? Intent.GO_TO_BED : Intent.REST, null, complain, false, meal, true, false);
+        // A settler a mob went for lately does not lie down yet.
+        boolean toBed = night && !snapshot.threatened();
+        return new Decision(toBed ? Intent.GO_TO_BED : Intent.REST, null, complain, false, meal, true, false);
     }
 
     /**

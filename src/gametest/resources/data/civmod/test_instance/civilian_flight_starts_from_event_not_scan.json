@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:civilian_flight_starts_from_event_not_scan",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

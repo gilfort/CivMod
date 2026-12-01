@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:settler_lies_down_after_ten_seconds_without_threat",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

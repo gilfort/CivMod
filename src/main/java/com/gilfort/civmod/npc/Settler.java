@@ -137,6 +137,7 @@ public class Settler extends PathfinderMob {
     private int visitedSettlementId = -1;
     private List<SettlerJob> jobs = List.of();
     private final SettlerWork work = new SettlerWork(this);
+    private final SettlerFlight flight = new SettlerFlight(this);
     private final SettlerFood food = new SettlerFood();
     private final SettlerClothing clothing = new SettlerClothing(this);
     private final com.gilfort.civmod.job.SettlerSkills skills = new com.gilfort.civmod.job.SettlerSkills();
@@ -159,6 +160,7 @@ public class Settler extends PathfinderMob {
         setPersistenceRequired();
         getNavigation().setCanOpenDoors(true);
         // Registered here, not in registerGoals(): that runs in the super constructor before fields exist.
+        goalSelector.addGoal(0, flight.goal());
         goalSelector.addGoal(1, work.guardGoal());
         goalSelector.addGoal(2, work.goal());
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -527,6 +529,13 @@ public class Settler extends PathfinderMob {
     }
 
     /**
+     * @return the flight of the settler from the mobs that go for it
+     */
+    public SettlerFlight getFlight() {
+        return flight;
+    }
+
+    /**
      * @return the skill levels and EXP per job type
      */
     public com.gilfort.civmod.job.SettlerSkills getSkills() {
@@ -720,11 +729,15 @@ public class Settler extends PathfinderMob {
         ArmorWear.wear(this, source, damage);
     }
 
-    /** Any damage stands a sitting settler up. */
+    /** Any damage stands a sitting settler up; a hit of a mob makes a civilian flee ({@link SettlerFlight#hurtBy}). */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         standUp();
-        return super.hurtServer(level, source, damage);
+        boolean hurt = super.hurtServer(level, source, damage);
+        if (hurt) {
+            flight.hurtBy(source);
+        }
+        return hurt;
     }
 
     /**
@@ -873,6 +886,10 @@ public class Settler extends PathfinderMob {
     public Component statusText() {
         if (isVisitor()) {
             return Component.translatable("civmod.settler.status.visitor");
+        }
+        Optional<Component> fleeing = flight.statusText();
+        if (fleeing.isPresent()) {
+            return fleeing.get();
         }
         if (isHomeless()) {
             return Component.translatable("civmod.settler.status.homeless");

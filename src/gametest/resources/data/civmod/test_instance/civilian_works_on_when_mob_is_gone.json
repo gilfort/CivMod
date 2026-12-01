@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:civilian_works_on_when_mob_is_gone",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

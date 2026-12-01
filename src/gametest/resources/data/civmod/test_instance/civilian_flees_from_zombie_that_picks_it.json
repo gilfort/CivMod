@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:civilian_flees_from_zombie_that_picks_it",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

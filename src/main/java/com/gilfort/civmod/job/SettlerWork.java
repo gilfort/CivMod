@@ -845,6 +845,10 @@ public final class SettlerWork {
             // so the Schedule can send it to bed again and nothing holds it in place.
             wake();
         }
+        if (settler.getFlight().refresh(level.getGameTime())) {
+            // Fleeing from a mob: nothing is decided until it is gone, as during a Guard's fight.
+            return;
+        }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.
         boolean woke = false;
         Optional<Intent> body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime),
@@ -1144,7 +1148,7 @@ public final class SettlerWork {
                 () -> !noFood && foodLookup.get().isPresent(), () -> meals.pantryToWaitAt(level).isPresent(), settler.isHomeless(),
                 facts.sleeping(), food.forageDay(), facts.nightSkipped(), facts.activity(), facts.jobStepHolds(),
                 food.morningDay() == day, food.eatenDay() == day, meals.waitStart(day), facts.deliveryPending(), facts.tavern(),
-                dayTimes(day));
+                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()));
     }
 
     private boolean jobStepHolds(ServerLevel level) {
