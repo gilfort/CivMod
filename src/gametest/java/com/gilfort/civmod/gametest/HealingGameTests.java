@@ -5,9 +5,12 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
+import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -51,6 +54,9 @@ public final class HealingGameTests {
             register(helper, "settler_healing_none_for_severe_injury", HealingGameTests::severeDoesNotHeal);
             register(helper, "settler_healing_doubles_in_own_bed", HealingGameTests::bedDoublesHealing);
             register(helper, "settler_healing_catches_up_missed_hours", HealingGameTests::catchUpHeals);
+            register(helper, "settler_healing_window_flags_severe_injury", HealingGameTests::windowFlagsSevere);
+            register(helper, "settler_healing_severe_injury_bubble", HealingGameTests::severeBubble);
+            register(helper, "settler_healing_severe_injury_blocks_mission", HealingGameTests::severeBlocksMission);
         });
     }
 
@@ -176,5 +182,50 @@ public final class HealingGameTests {
         settler.discard();
         forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         helper.succeed();
+    }
+
+    // ---------------------------------------------------------------- severe injury
+
+    /** The window knows a settler below 30 % is severely injured: 5 of 20 is, 6 of 20 is not. */
+    private static void windowFlagsSevere(GameTestHelper helper) {
+        Settler settler = settler(helper, 5.0F);
+        helper.assertTrue(SettlerInfo.of(settler).health().severe(), "5 of 20 is a severe injury");
+        settler.setHealth(6.0F);
+        helper.assertFalse(SettlerInfo.of(settler).health().severe(), "6 of 20 is not");
+        settler.discard();
+        helper.succeed();
+    }
+
+    /** A severely injured settler shows the crossed-out bone as a problem bubble; it goes off when the injury is over. */
+    private static void severeBubble(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Settler settler = settler(helper, 5.0F);
+        ThoughtBubble.Show on = new ThoughtBubble.Show(settler.getId(), ThoughtBubble.SEVERELY_INJURED, ModItems.CROSSED_OUT_BONE.get(), true);
+        ThoughtBubble.Show off = new ThoughtBubble.Show(settler.getId(), ThoughtBubble.SEVERELY_INJURED, ModItems.CROSSED_OUT_BONE.get(), false);
+        helper.assertTrue(ThoughtBubble.SEVERELY_INJURED.problem() && ThoughtBubble.SEVERELY_INJURED.repeats(), "A problem that repeats every 30 seconds");
+        helper.assertTrue(ModItems.RENDER_ONLY.contains(ModItems.CROSSED_OUT_BONE), "The bone is not in the creative tab");
+        settler.getWork().decideNow(level);
+        helper.assertTrue(settler.getWork().recentThoughts().contains(on), "The bubble is on: " + settler.getWork().recentThoughts());
+        settler.setHealth(6.0F);
+        settler.getWork().decideNow(level);
+        helper.assertTrue(settler.getWork().recentThoughts().contains(off), "The bubble is off at 6 of 20: " + settler.getWork().recentThoughts());
+        settler.discard();
+        helper.succeed();
+    }
+
+    /** An Adventurer below 30 % takes no mission and waits at home; it takes one once it is better. */
+    private static void severeBlocksMission(GameTestHelper helper) {
+        Settler settler = MissionRunGameTests.adventurer(helper);
+        settler.getFood().setLevel(20);
+        settler.setHealth(5.0F);
+        helper.startSequence()
+                .thenIdle(300)
+                .thenExecute(() -> {
+                    helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "No mission while severely injured: " + settler.getWork().missionTrip());
+                    settler.setHealth(10.0F);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(settler.getWork().missionTrip().isPresent(), "A mission once it is better"))
+                .thenExecute(settler::discard)
+                .thenSucceed();
     }
 }

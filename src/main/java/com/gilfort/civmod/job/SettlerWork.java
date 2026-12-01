@@ -1268,6 +1268,9 @@ public final class SettlerWork {
             on.put(ThoughtBubble.HUNGRY_NO_FOOD,
                     SettlerThoughts.problemIcon(ThoughtBubble.HUNGRY_NO_FOOD));
         }
+        if (SettlerHealing.isSevere(settler)) {
+            on.put(ThoughtBubble.SEVERELY_INJURED, SettlerThoughts.problemIcon(ThoughtBubble.SEVERELY_INJURED));
+        }
         if (settler.level() instanceof ServerLevel level && sharesStory(level)) {
             on.put(ThoughtBubble.STORY, SettlerThoughts.problemIcon(ThoughtBubble.STORY));
         }
