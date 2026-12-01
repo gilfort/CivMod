@@ -18,6 +18,7 @@ import com.gilfort.civmod.mission.MissionVillagers;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerDeath;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -378,13 +379,7 @@ final class MissionLoop implements CategoryLoop {
      */
     private void die(ServerLevel level, BlockPos board, Mission mission) {
         Component message = Component.translatable("civmod.settler.mission.died", settler.getName(), mission.title());
-        Optional<Settlement> settlement = JobBlockSite.at(level, board).map(JobBlockSite::settlement);
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(settler) <= RETURN_RANGE * RETURN_RANGE
-                    || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
-                player.sendSystemMessage(message);
-            }
-        }
+        SettlerDeath.tell(level, settler, JobBlockSite.at(level, board).map(JobBlockSite::settlement), message);
         settler.perish(level);
     }
 

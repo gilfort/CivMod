@@ -928,9 +928,15 @@ public class Settler extends PathfinderMob {
      * @param level the level
      */
     public void perish(ServerLevel level) {
-        SettlementData data = SettlementData.get(level);
-        // Lost, not dropped: forgetting the jobs below would drop the buffers or deliver them into a drop-off.
+        // Lost, not dropped: forgetting the jobs in leaveSettlement would drop the buffers or deliver them into a drop-off.
         work.loseBuffers();
+        leaveSettlement(level);
+        discard();
+    }
+
+    /** Frees what the settler held in its settlement: job slots, bed, straw spot and membership. */
+    void leaveSettlement(ServerLevel level) {
+        SettlementData data = SettlementData.get(level);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             settlement.bedOf(getUUID()).ifPresent(bed -> {
@@ -941,7 +947,6 @@ public class Settler extends PathfinderMob {
         });
         SettlerBeds.releaseStrawSpot(getUUID());
         settlementId = -1;
-        discard();
     }
 
     /** A player that starts seeing the settler gets its open problem bubbles (it missed their "problem on"). */
