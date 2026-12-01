@@ -20,6 +20,15 @@ public final class ThreatRules {
     public static final double FLIGHT_RANGE_BLOCKS = 40.0;
     /** How far around itself a settler looks for a Guard to run to, in blocks (the range of a help call). */
     public static final double GUARD_SEARCH_BLOCKS = 32.0;
+    /** A Guard retreats to its Guard Post when its health falls below this share of the maximum, in percent. */
+    public static final int GUARD_RETREAT_BELOW_PERCENT = 50;
+    /** A Guard that retreated fights again when its health is above this share of the maximum, in percent. */
+    public static final int GUARD_FIGHTS_ABOVE_PERCENT = 80;
+    /** A help call stands for this long (30 seconds): a Guard that has not met the threat by then goes back to its duty. */
+    public static final long HELP_CALL_TICKS = 30L * SharedConstants.TICKS_PER_SECOND;
+    /** A Guard that has not reached its Guard Post after this long (1 minute) rests where it stands. */
+    public static final long RETREAT_GIVE_UP_TICKS = 60L * SharedConstants.TICKS_PER_SECOND;
+    private static final int PERCENT = 100;
     /** Walking speed factor of a flight, as of a chase. */
     public static final double FLIGHT_SPEED = 1.0;
     /** A settler this close to its refuge, horizontally, has arrived and stands still, in blocks. */
@@ -53,6 +62,26 @@ public final class ThreatRules {
      */
     public static boolean keepsSettlerUp(boolean mobAlive, boolean targetsSettler, double distanceBlocks) {
         return mobAlive && targetsSettler && distanceBlocks <= THREAT_RANGE_BLOCKS;
+    }
+
+    /**
+     * @param health    the health of a Guard
+     * @param maxHealth its maximum health
+     * @return whether the Guard breaks off and retreats: its health is below {@value #GUARD_RETREAT_BELOW_PERCENT} % of the
+     *         maximum; the edge is strict, 10 of 20 still fights and 9 retreats
+     */
+    public static boolean guardRetreats(float health, float maxHealth) {
+        return health * PERCENT < maxHealth * GUARD_RETREAT_BELOW_PERCENT;
+    }
+
+    /**
+     * @param health    the health of a Guard that retreated
+     * @param maxHealth its maximum health
+     * @return whether it fights again: its health is above {@value #GUARD_FIGHTS_ABOVE_PERCENT} % of the maximum; the edge is
+     *         strict, 16 of 20 still recovers and 17 fights
+     */
+    public static boolean guardFightsAgain(float health, float maxHealth) {
+        return health * PERCENT > maxHealth * GUARD_FIGHTS_ABOVE_PERCENT;
     }
 
     /**

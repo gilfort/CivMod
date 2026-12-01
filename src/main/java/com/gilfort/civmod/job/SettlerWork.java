@@ -417,6 +417,21 @@ public final class SettlerWork {
     }
 
     /**
+     * @return the retreat and the help call of a Guard: its goal walks it to the post or to a call, and it tells the status
+     */
+    public GuardRetreat guardRetreat() {
+        return guards.retreat();
+    }
+
+    /** A Guard that is called away or withdraws leaves a meal or a delivery; a job step goes on, the Guard's own walk moves it. */
+    void leaveActivity() {
+        if (activity != Activity.JOB && activity != Activity.IDLE && activity != Activity.TALK) {
+            stop();
+            deliveryVisit = null;
+        }
+    }
+
+    /**
      * @param jobBlock the Guard Post of a Guard job
      * @return the mode the Guard acts on: the one of its last decision outside a fight
      */
@@ -851,6 +866,10 @@ public final class SettlerWork {
         }
         if (settler.getFlight().refresh(level.getGameTime())) {
             // Fleeing from a mob: nothing is decided until it is gone, as during a Guard's fight.
+            return;
+        }
+        if (guards.retreat().holdsDecision(level)) {
+            // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.

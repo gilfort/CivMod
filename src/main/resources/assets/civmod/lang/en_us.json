@@ -262,6 +262,8 @@
   "item.civmod.crossed_out_bone": "Crossed-out Bone",
   "civmod.settler.status.sleeping": "Sleeping",
   "civmod.settler.status.fleeing": "Fleeing",
+  "civmod.settler.status.retreating": "Retreating",
+  "civmod.settler.status.recovering": "Recovering",
   "civmod.gui.settler.bed": "Bed: %s",
   "civmod.gui.settler.bed.none": "none yet",
   "civmod.gui.settler.bed.straw": "straw bed",

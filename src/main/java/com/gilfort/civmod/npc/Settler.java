@@ -162,7 +162,8 @@ public class Settler extends PathfinderMob {
         // Registered here, not in registerGoals(): that runs in the super constructor before fields exist.
         goalSelector.addGoal(0, flight.goal());
         goalSelector.addGoal(1, work.guardGoal());
-        goalSelector.addGoal(2, work.goal());
+        goalSelector.addGoal(2, work.guardRetreat().goal());
+        goalSelector.addGoal(3, work.goal());
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
         sittingLook.addGoal(1, new RandomLookAroundGoal(this));
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
@@ -887,9 +888,9 @@ public class Settler extends PathfinderMob {
         if (isVisitor()) {
             return Component.translatable("civmod.settler.status.visitor");
         }
-        Optional<Component> fleeing = flight.statusText();
-        if (fleeing.isPresent()) {
-            return fleeing.get();
+        Optional<Component> threatened = flight.statusText().or(work.guardRetreat()::statusText);
+        if (threatened.isPresent()) {
+            return threatened.get();
         }
         if (isHomeless()) {
             return Component.translatable("civmod.settler.status.homeless");
