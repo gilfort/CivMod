@@ -148,9 +148,14 @@ public final class GuardRetreat {
     }
 
     /**
+     * The phase is brought up to date first: the fight goal is asked before the march goal in every tick, and a Guard that was
+     * just hurt below half must not scan once more as if it were on duty.
+     *
+     * @param now the game time
      * @return whether the Guard is on duty: it looks for enemies itself
      */
-    boolean fightsOnDuty() {
+    boolean fightsOnDuty(long now) {
+        refresh(now);
         return phase == Phase.DUTY;
     }
 

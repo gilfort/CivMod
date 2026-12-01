@@ -138,7 +138,7 @@ final class GuardFight extends Goal {
             return false;
         }
         nextScan = now + SCAN_INTERVAL_TICKS;
-        boolean onDuty = retreat.fightsOnDuty() && now < dutyUntil && shell.isWorking(guardJob);
+        boolean onDuty = retreat.fightsOnDuty(now) && now < dutyUntil && shell.isWorking(guardJob);
         boolean answering = retreat.answering(now);
         offDuty = !onDuty;
         // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
