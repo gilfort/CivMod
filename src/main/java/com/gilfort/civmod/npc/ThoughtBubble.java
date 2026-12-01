@@ -63,6 +63,8 @@ public enum ThoughtBubble {
     MISSING_INPUTS(Kind.PROBLEM),
     /** Problem: hungry without food (bread). */
     HUNGRY_NO_FOOD(Kind.PROBLEM),
+    /** Problem: severely injured, below 30 % health, and waiting for a Doctor or a potion (a crossed-out bone). */
+    SEVERELY_INJURED(Kind.PROBLEM),
     /** Problem: the Job's profile reports a blocking reason (its icon, else the generic "blocked" marker, a barrier). */
     BLOCKED(Kind.PROBLEM),
     /** Problem: a need of its tier is unmet, on a grace day (the need's icon). */

@@ -161,6 +161,8 @@ public final class SettlerWork {
     private final SettlerNeeds needs;
     /** Social life: the meeting check, the greetings and the conversations it leads to. */
     private final SettlerSocial social;
+    /** Natural healing: one health an hour while not hungry, none when severely injured. */
+    private final SettlerHealing healing;
     /** Where the settler delivers to (a Clerk drop-off takes at its counter). */
     private ClerkStorage.@Nullable Visit deliveryVisit;
     /** Clerk JobBlocks whose counter this settler found unreachable, with the day (a Clerk gives nothing out to it that day). */
@@ -210,6 +212,7 @@ public final class SettlerWork {
         tavern = new SettlerTavern(this, drinks);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
+        healing = new SettlerHealing(settler, meals, resting);
     }
 
     /**
@@ -817,6 +820,7 @@ public final class SettlerWork {
         // A Guard never slept, so a skipped night does not put it to bed.
         boolean jumped = !GuardDuty.holdsGuardJob(settler) && SettlerBeds.nightSkipped(lastClock, clock, DECISION_INTERVAL, WORK_END);
         lastClock = clock;
+        healing.step(level, clock, dayTime);
         if (missions.departed() && (window.pending() || !missions.returnIfDue(level, clock))) {
             if (missions.isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
@@ -1263,6 +1267,9 @@ public final class SettlerWork {
         if (meals.hungryNoFood()) {
             on.put(ThoughtBubble.HUNGRY_NO_FOOD,
                     SettlerThoughts.problemIcon(ThoughtBubble.HUNGRY_NO_FOOD));
+        }
+        if (SettlerHealing.isSevere(settler)) {
+            on.put(ThoughtBubble.SEVERELY_INJURED, SettlerThoughts.problemIcon(ThoughtBubble.SEVERELY_INJURED));
         }
         if (settler.level() instanceof ServerLevel level && sharesStory(level)) {
             on.put(ThoughtBubble.STORY, SettlerThoughts.problemIcon(ThoughtBubble.STORY));
@@ -1962,6 +1969,7 @@ public final class SettlerWork {
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
             rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
+        healing.catchUpHour(level, dayTime);
         if (to >= workEndTick) {
             endDay(level);
             // Work is over: the evening meal.

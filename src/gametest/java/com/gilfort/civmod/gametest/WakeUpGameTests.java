@@ -149,7 +149,7 @@ public final class WakeUpGameTests {
      * An Adventurer without a mission next to its Mission Board, fed and done for the day (it only goes to bed), with a
      * bed or without one (straw bed).
      */
-    private static Settler sleeper(GameTestHelper helper, boolean bed) {
+    static Settler sleeper(GameTestHelper helper, boolean bed) {
         ServerLevel level = helper.getLevel();
         floor(helper);
         LumberjackGameTests.forceChunks(helper);
@@ -190,7 +190,7 @@ public final class WakeUpGameTests {
         }
     }
 
-    private static void cleanUp(GameTestHelper helper, Settler settler) {
+    static void cleanUp(GameTestHelper helper, Settler settler) {
         ServerLevel level = helper.getLevel();
         TestAssignments.unassign(SettlementData.get(level), helper.absolutePos(BOARD));
         settler.discard();
