@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "civmod:night",
   "function": "civmod:settler_armor_wears_on_every_hit",
-  "max_ticks": 100,
+  "max_ticks": 600,
   "structure": "minecraft:empty",
   "padding": 40
 }
