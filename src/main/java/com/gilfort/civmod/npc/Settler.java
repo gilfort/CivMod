@@ -72,10 +72,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * A settler NPC (vault {@code Systems/NPC Population.md}).
  * <p>
- * Stores race, skin, settlement membership, job priority list and equipment. Hurt by mobs ({@link SettlerDamage}), ignored by
- * hostile mobs (they only target players, villagers and golems) and never despawns. Membership is re-validated every
- * {@value #CHECK_INTERVAL} ticks (staggered per entity): settlers of dissolved settlements become homeless, and
- * homeless settlers join a settlement within {@value #HOMELESS_JOIN_DISTANCE} blocks.
+ * Stores race, skin, settlement membership, job priority list and equipment. Hurt by mobs ({@link SettlerDamage}), targeted by
+ * hostile mobs that join the world near a settlement ({@link MobTargets}), which civilians flee from ({@link SettlerFlight}),
+ * and never despawns. Membership is re-validated every {@value #CHECK_INTERVAL} ticks (staggered per entity): settlers of
+ * dissolved settlements become homeless, and homeless settlers join a settlement within {@value #HOMELESS_JOIN_DISTANCE} blocks.
  */
 public class Settler extends PathfinderMob {
 
