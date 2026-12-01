@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "civmod:night",
   "function": "civmod:mob_ignores_settler_far_from_settlement",
-  "max_ticks": 300,
+  "max_ticks": 600,
   "structure": "minecraft:empty",
   "padding": 40
 }

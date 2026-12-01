@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:settler_healing_catches_up_missed_hours",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

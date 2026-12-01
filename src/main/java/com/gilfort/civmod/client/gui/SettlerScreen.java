@@ -56,6 +56,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
     private static final int FOOD_Y = 72;
     /** Y of the health row: under the food row and its appetite line. */
     private static final int HEALTH_Y = 96;
+    /** Distance of the severe injury line from the health row: under the bar. */
+    private static final int SEVERE_LINE_OFFSET = 12;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -480,6 +482,10 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
         if (overBar) {
             graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.health.tooltip",
                     shown(health.health()), shown(health.maxHealth())), mouseX, mouseY);
+        }
+        if (health.severe()) {
+            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.settler.health.severe"), imageWidth - 2 * CivGui.PADDING),
+                    CivGui.PADDING, HEALTH_Y + SEVERE_LINE_OFFSET, CivGui.ERROR_COLOR, false);
         }
     }
 

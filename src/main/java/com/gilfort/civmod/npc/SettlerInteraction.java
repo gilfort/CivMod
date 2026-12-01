@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * What a player's right-click with the main hand does to a settler: food in the hand feeds it, a piece of clothing in the hand puts it on,
+ * What a player's right-click with the main hand does to a settler: a healing item heals it ({@link HandHealing}), food in the hand feeds it, a piece of clothing in the hand puts it on,
  * Shift with an empty hand talks to it ({@link PlayerTalk}), anything else opens its window. A visitor of an inn ignores food, is hired with the price stack
  * ({@link Hiring}) and is asked to stay longer in its window.
  */
@@ -26,6 +26,9 @@ final class SettlerInteraction {
      * @param held    the stack in the player's main hand
      */
     static void onRightClick(Settler settler, ServerPlayer player, ItemStack held) {
+        if (HandHealing.tryHeal(settler, player, held)) {
+            return;
+        }
         if (settler.isVisitor()) {
             // The price in the hand hires the visitor; it eats at the Pantry and nowhere else, so food does nothing.
             if (!held.isEmpty() && Hiring.hire(player, settler, held) != Hiring.Outcome.WRONG_ITEM) {
