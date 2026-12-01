@@ -143,8 +143,7 @@ public final class FleeGameTests {
     }
 
     private static boolean near(Settler settler, BlockPos relative, GameTestHelper helper) {
-        Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(relative));
-        return Math.hypot(settler.getX() - spot.x, settler.getZ() - spot.z) <= ARRIVED_BLOCKS;
+        return ServiceGameTests.horizontalDistance(helper, settler, relative) <= ARRIVED_BLOCKS;
     }
 
     /** A bed with its head at the given spot, its foot south of it. */

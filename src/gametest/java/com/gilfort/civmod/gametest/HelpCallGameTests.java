@@ -121,11 +121,6 @@ public final class HelpCallGameTests {
         NeoForge.EVENT_BUS.post(new MobTargetsSettlerEvent(zombie, settler));
     }
 
-    private static double distance(GameTestHelper helper, Settler settler, BlockPos relative) {
-        Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(relative));
-        return Math.hypot(settler.getX() - spot.x, settler.getZ() - spot.z);
-    }
-
     /** A sequence in which the Guard withdraws to its post from the far side of the floor, recovers there, and then has the given health. */
     private static GameTestSequence recoveringAtPost(GameTestHelper helper, Settler guard, float health) {
         GuardRetreatGameTests.teleport(helper, guard, GuardRetreatGameTests.FAR);
@@ -147,15 +142,15 @@ public final class HelpCallGameTests {
         Settler far = secondGuard(helper, scene, FAR_GUARD);
         Settler civilian = civilian(helper, scene, CIVILIAN);
         Zombie zombie = GuardRetreatGameTests.zombie(helper, new BlockPos(43, 1, 4));
-        double nearStart = distance(helper, near, CIVILIAN);
-        double farStart = distance(helper, far, CIVILIAN);
+        double nearStart = ServiceGameTests.horizontalDistance(helper, near, CIVILIAN);
+        double farStart = ServiceGameTests.horizontalDistance(helper, far, CIVILIAN);
         helper.assertTrue(nearStart < 32.0 && farStart > 32.0, "The set-up: 31 and 33 blocks: " + nearStart + ", " + farStart);
         picks(zombie, civilian);
 
         helper.startSequence()
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(nearStart - distance(helper, near, CIVILIAN) >= LEFT_POST_BLOCKS, "The near Guard answers: " + helper.relativePos(near.blockPosition()));
-                    helper.assertTrue(farStart - distance(helper, far, CIVILIAN) < STAYED_BLOCKS, "The far Guard does not: " + helper.relativePos(far.blockPosition()));
+                    helper.assertTrue(nearStart - ServiceGameTests.horizontalDistance(helper, near, CIVILIAN) >= LEFT_POST_BLOCKS, "The near Guard answers: " + helper.relativePos(near.blockPosition()));
+                    helper.assertTrue(farStart - ServiceGameTests.horizontalDistance(helper, far, CIVILIAN) < STAYED_BLOCKS, "The far Guard does not: " + helper.relativePos(far.blockPosition()));
                 })
                 .thenExecute(() -> {
                     zombie.discard();
@@ -175,8 +170,8 @@ public final class HelpCallGameTests {
         Settler civilian = civilian(helper, scene, DISTANT_CIVILIAN);
         Zombie zombie = GuardRetreatGameTests.zombie(helper, DISTANT_ZOMBIE);
         double[] farthest = {0.0};
-        helper.onEachTick(() -> farthest[0] = Math.max(farthest[0], distance(helper, guard, GuardRetreatGameTests.POST)));
-        helper.assertTrue(distance(helper, guard, DISTANT_ZOMBIE) > 16.0, "Out of its sight at the post");
+        helper.onEachTick(() -> farthest[0] = Math.max(farthest[0], ServiceGameTests.horizontalDistance(helper, guard, GuardRetreatGameTests.POST)));
+        helper.assertTrue(ServiceGameTests.horizontalDistance(helper, guard, DISTANT_ZOMBIE) > 16.0, "Out of its sight at the post");
 
         helper.startSequence()
                 .thenExecuteAfter(WATCH_TICKS, () -> helper.assertTrue(zombie.isAlive() && farthest[0] < STAYED_BLOCKS + 3.0, "Without a call it stays at its post"))
@@ -228,7 +223,7 @@ public final class HelpCallGameTests {
         helper.assertTrue(civilian.hurtServer(level, level.damageSources().mobAttack(zombie), ZOMBIE_HIT), "The hit goes through");
 
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(distance(helper, guard, GuardRetreatGameTests.POST) >= LEFT_POST_BLOCKS,
+                .thenWaitUntil(() -> helper.assertTrue(ServiceGameTests.horizontalDistance(helper, guard, GuardRetreatGameTests.POST) >= LEFT_POST_BLOCKS,
                         "The Guard answers: " + helper.relativePos(guard.blockPosition())))
                 .thenExecute(() -> {
                     zombie.discard();
@@ -295,7 +290,7 @@ public final class HelpCallGameTests {
 
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(GuardRetreatGameTests.says(second, GuardRetreatGameTests.RECOVERING)
-                        && distance(helper, second, SECOND_POST) <= POST_BLOCKS,
+                        && ServiceGameTests.horizontalDistance(helper, second, SECOND_POST) <= POST_BLOCKS,
                         "It recovers at its own post: " + second.statusText().getString() + " at " + helper.relativePos(second.blockPosition())))
                 .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene, second))
                 .thenSucceed();

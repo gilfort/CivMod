@@ -52,6 +52,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -195,6 +196,19 @@ public final class ServiceGameTests {
         }
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.COOKED_BEEF, 64));
         return settler;
+    }
+
+    /**
+     * The distance on the floor, ignoring the height, between an entity and a spot of the test.
+     *
+     * @param helper   the test
+     * @param entity   the entity
+     * @param relative the spot, relative to the origin of the test
+     * @return the distance in blocks
+     */
+    static double horizontalDistance(GameTestHelper helper, Entity entity, BlockPos relative) {
+        Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(relative));
+        return Math.hypot(entity.getX() - spot.x, entity.getZ() - spot.z);
     }
 
     /** The center of an act at the JobBlock: the bottom center of the block. */

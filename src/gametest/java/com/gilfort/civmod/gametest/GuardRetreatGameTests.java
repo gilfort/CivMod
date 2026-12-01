@@ -106,8 +106,7 @@ public final class GuardRetreatGameTests {
     }
 
     static boolean atPost(GameTestHelper helper, Settler guard) {
-        Vec3 post = Vec3.atBottomCenterOf(helper.absolutePos(POST));
-        return Math.hypot(guard.getX() - post.x, guard.getZ() - post.z) <= AT_POST_BLOCKS;
+        return ServiceGameTests.horizontalDistance(helper, guard, POST) <= AT_POST_BLOCKS;
     }
 
     static boolean fighting(GameTestHelper helper, Settler guard) {
