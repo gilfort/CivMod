@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:night",
+  "environment": "civmod:guard_threat_night",
   "function": "civmod:guard_responds_to_hurt_civilian",
   "max_ticks": 600,
   "structure": "minecraft:empty",

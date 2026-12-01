@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:night",
+  "environment": "civmod:guard_threat_night",
   "function": "civmod:guard_recovering_defends_itself",
   "max_ticks": 1200,
   "structure": "minecraft:empty",

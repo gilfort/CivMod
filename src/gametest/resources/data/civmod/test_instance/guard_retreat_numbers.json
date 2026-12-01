@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:night",
+  "environment": "civmod:guard_threat_night",
   "function": "civmod:guard_retreat_numbers",
   "max_ticks": 20,
   "structure": "minecraft:empty",

@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:night",
+  "environment": "civmod:guard_threat_night",
   "function": "civmod:guard_reached_by_help_call_within_32_blocks_not_beyond",
   "max_ticks": 600,
   "structure": "minecraft:empty",
