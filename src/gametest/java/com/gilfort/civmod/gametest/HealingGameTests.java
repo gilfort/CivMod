@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
+import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.ThoughtBubble;
@@ -39,9 +40,10 @@ public final class HealingGameTests {
 
     private static final BlockPos SPOT = new BlockPos(2, 1, 2);
     private static final long HOUR = DayClock.HOUR_TICKS;
-    private static final long MORNING = 8 * HOUR;
-    /** 06:00, where the awake day of a catch-up starts. */
-    private static final long DAY_START = 6 * HOUR;
+    /** Day time of 14:00 (day time 0 is 06:00): any time inside the day will do for the live checks. */
+    private static final long AFTERNOON = 8 * HOUR;
+    /** Day time 0 (06:00), where the awake day of a catch-up starts. */
+    private static final long DAY_START = 0L;
 
     private HealingGameTests() {
     }
@@ -91,13 +93,13 @@ public final class HealingGameTests {
     private static void healsPerHour(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Settler settler = settler(helper, 10.0F);
-        decideAt(level, settler, MORNING);
+        decideAt(level, settler, AFTERNOON);
         helper.assertTrue(settler.getHealth() == 10.0F, "The first look sets the hour, nothing heals yet: " + settler.getHealth());
-        decideAt(level, settler, MORNING + HOUR);
+        decideAt(level, settler, AFTERNOON + HOUR);
         helper.assertTrue(settler.getHealth() == 11.0F, "One hour later: 11 health, got " + settler.getHealth());
-        decideAt(level, settler, MORNING + HOUR + HOUR / 2);
+        decideAt(level, settler, AFTERNOON + HOUR + HOUR / 2);
         helper.assertTrue(settler.getHealth() == 11.0F, "Within the same hour nothing more: " + settler.getHealth());
-        decideAt(level, settler, MORNING + 2 * HOUR);
+        decideAt(level, settler, AFTERNOON + 2 * HOUR);
         helper.assertTrue(settler.getHealth() == 12.0F, "The next hour: 12 health, got " + settler.getHealth());
         settler.discard();
         helper.succeed();
@@ -107,12 +109,12 @@ public final class HealingGameTests {
     private static void noHealingWhileHungry(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Settler settler = settler(helper, 10.0F);
-        decideAt(level, settler, MORNING);
+        decideAt(level, settler, AFTERNOON);
         settler.getFood().setLevel(0);
-        decideAt(level, settler, MORNING + HOUR);
+        decideAt(level, settler, AFTERNOON + HOUR);
         helper.assertTrue(settler.getHealth() == 10.0F, "Hungry: no healing, got " + settler.getHealth());
         settler.getFood().setLevel(20);
-        decideAt(level, settler, MORNING + 2 * HOUR);
+        decideAt(level, settler, AFTERNOON + 2 * HOUR);
         helper.assertTrue(settler.getHealth() == 11.0F, "Fed again: it heals, got " + settler.getHealth());
         settler.discard();
         helper.succeed();
@@ -123,10 +125,10 @@ public final class HealingGameTests {
         ServerLevel level = helper.getLevel();
         Settler five = settler(helper, 5.0F);
         Settler six = settler(helper, 6.0F);
-        decideAt(level, five, MORNING);
-        decideAt(level, six, MORNING);
-        decideAt(level, five, MORNING + HOUR);
-        decideAt(level, six, MORNING + HOUR);
+        decideAt(level, five, AFTERNOON);
+        decideAt(level, six, AFTERNOON);
+        decideAt(level, five, AFTERNOON + HOUR);
+        decideAt(level, six, AFTERNOON + HOUR);
         helper.assertTrue(five.getHealth() == 5.0F, "5 of 20 is a severe injury and stays: " + five.getHealth());
         helper.assertTrue(six.getHealth() == 7.0F, "6 of 20 heals: " + six.getHealth());
         five.discard();
@@ -175,8 +177,8 @@ public final class HealingGameTests {
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.COOKED_BEEF, 64));
         settler.setHealth(8.0F);
         long dayStart = DayClock.day(level) * DayClock.DAY_TICKS;
-        ServiceGameTests.setDayTime(level, 12 * HOUR);
-        settler.getWork().setCatchUp(dayStart + DAY_START, dayStart + 12 * HOUR);
+        ServiceGameTests.setDayTime(level, 6 * HOUR);
+        settler.getWork().setCatchUp(dayStart + DAY_START, dayStart + 6 * HOUR);
         CatchUp.runNow(level, List.of(settler));
         helper.assertTrue(settler.getHealth() == 14.0F, "8 health and 6 missed hours give 14: " + settler.getHealth());
         settler.discard();
@@ -215,17 +217,26 @@ public final class HealingGameTests {
 
     /** An Adventurer below 30 % takes no mission and waits at home; it takes one once it is better. */
     private static void severeBlocksMission(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
         settler.getFood().setLevel(20);
         settler.setHealth(5.0F);
         helper.startSequence()
                 .thenIdle(300)
                 .thenExecute(() -> {
+                    helper.assertTrue(settler.getWork().status(board) == JobStatus.NO_MISSION, "The board asked and found no mission: "
+                            + settler.getWork().status(board));
                     helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "No mission while severely injured: " + settler.getWork().missionTrip());
                     settler.setHealth(10.0F);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(settler.getWork().missionTrip().isPresent(), "A mission once it is better"))
-                .thenExecute(settler::discard)
+                .thenWaitUntil(() -> helper.assertTrue(settler.getWork().missionTrip().isPresent(), "A mission once it is better: "
+                        + settler.getWork().status(board)))
+                .thenExecute(() -> {
+                    settler.discard();
+                    forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+                })
                 .thenSucceed();
     }
 }
