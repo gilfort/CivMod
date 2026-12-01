@@ -43,6 +43,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -76,6 +77,8 @@ public final class GuardCombatGameTests {
     private static final int IRON_SWORD_SKILL = 21;
     /** The Guard Post level whose skill cap lets a Guard reach level 100. */
     private static final int TOP_LEVEL = 5;
+    /** Health of the zombie that fights back, far more than a wooden sword takes off in the time the zombie needs for one hit. */
+    private static final float TOUGH_ZOMBIE_HEALTH = 200.0F;
 
     private GuardCombatGameTests() {
     }
@@ -413,6 +416,9 @@ public final class GuardCombatGameTests {
         ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.WOODEN_SWORD));
         ServerLevel level = helper.getLevel();
         Zombie zombie = spawnLive(helper, EntityTypes.ZOMBIE, IN_SIGHT);
+        // Too tough to die before it has hit back, so the test does not depend on who strikes first.
+        zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_ZOMBIE_HEALTH);
+        zombie.setHealth(TOUGH_ZOMBIE_HEALTH);
         Settler guard = guard(scene);
         boolean[] targeted = new boolean[1];
         helper.onEachTick(() -> {
