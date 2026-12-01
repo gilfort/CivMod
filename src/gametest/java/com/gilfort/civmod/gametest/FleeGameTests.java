@@ -82,6 +82,7 @@ public final class FleeGameTests {
             register(helper, "civilian_flees_to_guard_post", FleeGameTests::fleesToPost);
             register(helper, "civilian_flees_to_nearest_guard", FleeGameTests::fleesToGuard);
             register(helper, "civilian_flees_to_own_bed_without_guard", FleeGameTests::fleesToBed);
+            register(helper, "civilian_ignores_guard_of_another_settlement_as_refuge", FleeGameTests::ignoresStrangeGuard);
             register(helper, "civilian_works_on_when_mob_is_gone", FleeGameTests::worksOn);
             register(helper, "guard_does_not_flee", FleeGameTests::guardStays);
             register(helper, "civilian_flees_when_hurt", FleeGameTests::fleesWhenHurt);
@@ -247,6 +248,27 @@ public final class FleeGameTests {
                 .thenExecuteAfter(2, () -> helper.assertTrue(fleeing(settler), "Fleeing: " + settler.statusText().getString()))
                 .thenWaitUntil(() -> helper.assertTrue(near(settler, BED, helper), "At its bed: " + helper.relativePos(settler.blockPosition())))
                 .thenExecute(() -> cleanUp(helper, forced, zombie, settler))
+                .thenSucceed();
+    }
+
+    /** A Guard that belongs to no settlement stands nearer than the bed: only Guards of the own settlement count as refuge. */
+    private static void ignoresStrangeGuard(GameTestHelper helper) {
+        Settlement settlement = board(helper);
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(FLOOR_WIDTH, 0, FLOOR_DEPTH));
+        bed(helper, BED);
+        Settler settler = civilian(helper, settlement, new BlockPos(12, 1, 6));
+        SettlementData.get(helper.getLevel()).assignBed(settlement, helper.absolutePos(BED), settler.getUUID());
+        BlockPos strangeSpot = new BlockPos(10, 1, 6);
+        Settler stranger = ServiceGameTests.settler(helper, settlement, Vec3.atBottomCenterOf(helper.absolutePos(strangeSpot)), "Stranger Guard", false);
+        stranger.addJob(new SettlerJob(ModJobs.GUARD.get(), helper.absolutePos(POST)));
+        stranger.setNoAi(true);
+        Zombie zombie = zombie(helper, new BlockPos(13, 1, 4), settler);
+        picks(zombie, settler);
+
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> helper.assertTrue(fleeing(settler), "Fleeing: " + settler.statusText().getString()))
+                .thenWaitUntil(() -> helper.assertTrue(near(settler, BED, helper), "At its own bed, not at the other Guard: " + helper.relativePos(settler.blockPosition())))
+                .thenExecute(() -> cleanUp(helper, forced, zombie, settler, stranger))
                 .thenSucceed();
     }
 

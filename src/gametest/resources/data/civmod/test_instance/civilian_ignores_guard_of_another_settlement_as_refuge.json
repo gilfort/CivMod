@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:flee_day",
+  "function": "civmod:civilian_ignores_guard_of_another_settlement_as_refuge",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

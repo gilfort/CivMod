@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Where a fleeing civilian runs to (vault {@code Systems/Health.md}): the nearest Guard Post of its settlement or the nearest
- * Guard around it, whichever is closer; without either its own bed; without a bed away from the mob. Chosen once, when the flight
+ * Guard of its settlement around it, whichever is closer; without either its own bed; without a bed away from the mob. Chosen once, when the flight
  * starts.
  *
  * @param spot  the Guard Post, the bed or the place away from the mob
@@ -64,7 +64,7 @@ record FleeRefuge(BlockPos spot, @Nullable Settler guard) {
 
     private static List<FleeRefuge> guards(ServerLevel level, Settler settler) {
         return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
-                other -> other != settler && other.isAlive() && !other.isVisitor() && !other.isAway() && GuardDuty.holdsGuardJob(other))
+                other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId() && !other.isVisitor() && !other.isAway() && GuardDuty.holdsGuardJob(other))
                 .stream().map(guard -> new FleeRefuge(guard.blockPosition(), guard)).toList();
     }
 
