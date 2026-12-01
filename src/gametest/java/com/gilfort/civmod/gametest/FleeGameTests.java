@@ -414,7 +414,7 @@ public final class FleeGameTests {
                     hitAt[0] = level.getGameTime();
                     helper.assertFalse(settler.isSleeping(), "Wakes up");
                 })
-                .thenWaitUntil(() -> helper.assertTrue(layDownAt[0] >= 0L, "Lies down again: " + settler.statusText().getString()))
+                .thenWaitUntil(() -> helper.assertTrue(layDownAt[0] >= 0L, "Lies down again: " + settler.statusText().getString() + ", day time " + DayClock.dayTime(level)))
                 .thenExecute(() -> {
                     long calm = layDownAt[0] - hitAt[0];
                     helper.assertTrue(calm >= ThreatRules.CALM_TICKS, "Not before 10 seconds without a threat: " + calm + " ticks");

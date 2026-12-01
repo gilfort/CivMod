@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:day",
+  "environment": "civmod:flee_day",
   "function": "civmod:civilian_works_on_when_mob_is_gone",
-  "max_ticks": 1800,
+  "max_ticks": 3000,
   "structure": "minecraft:empty",
   "padding": 24
 }
