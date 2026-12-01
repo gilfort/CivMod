@@ -68,6 +68,8 @@ public final class FleeGameTests {
     private static final int TWO_DECISIONS_TICKS = 220;
     /** A Clerk stands this close to the middle of its counter, in blocks. */
     private static final double COUNTER_BLOCKS = 2.5;
+    /** Where the far zombie stands, in blocks east of the origin: 30 blocks from the bed. */
+    private static final int FAR_MOB_X = 34;
     private static final String FLEEING = "civmod.settler.status.fleeing";
 
     private FleeGameTests() {
@@ -87,6 +89,7 @@ public final class FleeGameTests {
             register(helper, "civilian_flight_starts_from_event_not_scan", FleeGameTests::noScan);
             register(helper, "settler_hurt_in_bed_wakes_and_flees", FleeGameTests::hurtInBed);
             register(helper, "settler_lies_down_after_ten_seconds_without_threat", FleeGameTests::liesDownAgain);
+            register(helper, "settler_lies_down_while_the_mob_is_beyond_16_blocks", FleeGameTests::liesDownWithFarMob);
         });
     }
 
@@ -417,6 +420,46 @@ public final class FleeGameTests {
                 .thenExecute(() -> {
                     long calm = layDownAt[0] - hitAt[0];
                     helper.assertTrue(calm >= ThreatRules.CALM_TICKS, "Not before 10 seconds without a threat: " + calm + " ticks");
+                    cleanUp(helper, forced, zombie, settler);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The zombie still goes for the settler but stands 30 blocks away: only a mob within 16 blocks keeps a settler out of bed, so
+     * it lies down 10 seconds after the hit that woke it, though the flight from the far mob goes on.
+     */
+    private static void liesDownWithFarMob(GameTestHelper helper) {
+        Settlement settlement = board(helper);
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(FAR_MOB_X + FLOOR_WIDTH, 0, FLOOR_DEPTH));
+        Settler settler = sleeper(helper, settlement);
+        Zombie zombie = zombie(helper, new BlockPos(7, 1, 7), settler);
+        zombie.setNoGravity(true);
+        ServerLevel level = helper.getLevel();
+        long[] hitAt = {-1L};
+        long[] layDownAt = {-1L};
+        helper.onEachTick(() -> {
+            if (hitAt[0] >= 0L && layDownAt[0] < 0L && settler.isSleeping()) {
+                layDownAt[0] = level.getGameTime();
+            }
+        });
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(settler.isSleeping(), "Goes to bed: " + settler.statusText().getString()))
+                .thenExecuteAfter(20, () -> {
+                    settler.hurtServer(level, level.damageSources().mobAttack(zombie), ZOMBIE_HIT);
+                    Vec3 far = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(FAR_MOB_X, 1, 4)));
+                    zombie.teleportTo(far.x, far.y, far.z);
+                    hitAt[0] = level.getGameTime();
+                    helper.assertFalse(settler.isSleeping(), "Wakes up");
+                    helper.assertTrue(zombie.distanceTo(settler) > ThreatRules.THREAT_RANGE_BLOCKS, "The zombie is beyond 16 blocks: " + zombie.distanceTo(settler));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(layDownAt[0] >= 0L,
+                        "Lies down again: " + settler.statusText().getString() + ", day time " + DayClock.dayTime(level)))
+                .thenExecute(() -> {
+                    long calm = layDownAt[0] - hitAt[0];
+                    helper.assertTrue(calm >= ThreatRules.CALM_TICKS, "Not before 10 seconds without a threat: " + calm + " ticks");
+                    helper.assertTrue(zombie.getTarget() == settler, "The zombie still goes for the settler");
                     cleanUp(helper, forced, zombie, settler);
                 })
                 .thenSucceed();

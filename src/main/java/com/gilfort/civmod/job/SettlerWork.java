@@ -864,7 +864,7 @@ public final class SettlerWork {
             // so the Schedule can send it to bed again and nothing holds it in place.
             wake();
         }
-        if (settler.getFlight().refresh(level.getGameTime())) {
+        if (settler.getFlight().holdsSettler(level.getGameTime())) {
             // Fleeing from a mob: nothing is decided until it is gone, as during a Guard's fight.
             return;
         }

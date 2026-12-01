@@ -26,13 +26,14 @@ final class FleeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return flight.active() && !settler.isSleeping() && !settler.isAway();
+        return flight.active() && settler.level() instanceof ServerLevel level && flight.holdsSettler(level.getGameTime())
+                && !settler.isSleeping() && !settler.isAway();
     }
 
     /** The flight ends here, in the same check, once no mob goes for the settler any more. */
     @Override
     public boolean canContinueToUse() {
-        return settler.level() instanceof ServerLevel level && flight.refresh(level.getGameTime()) && !settler.isSleeping() && !settler.isAway();
+        return settler.level() instanceof ServerLevel level && flight.holdsSettler(level.getGameTime()) && !settler.isSleeping() && !settler.isAway();
     }
 
     @Override

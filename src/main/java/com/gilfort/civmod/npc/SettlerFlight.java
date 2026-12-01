@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.GuardDuty;
 import com.gilfort.civmod.job.HelpCall;
+import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -28,9 +29,10 @@ import org.jspecify.annotations.Nullable;
  * answer the cheap question {@link #active()}; a fleeing one checks its mobs once per tick in the goal.
  * <p>
  * What the rest of the mod uses: {@link #threatenedBy} starts a flight, {@link #active()} says that one is going on,
- * {@link #refresh} drops the mobs that are gone and says whether a flight remains (the work holds its decisions meanwhile),
- * {@link #recentlyThreatened} tells the Schedule not to put the settler to bed, {@link #statusText()} is the status of the
- * window. The state is not saved: a settler that is loaded again has forgotten its mobs.
+ * {@link #refresh} drops the mobs that are gone and says whether a flight remains, {@link #holdsSettler} says whether the settler is held
+ * by the flight, so that the work decides nothing, {@link #recentlyThreatened} tells the Schedule not to put the settler to bed (only a mob within
+ * 16 blocks counts), {@link #statusText()} is the status of the window. The state is not saved: a settler that is loaded again has
+ * forgotten its mobs.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class SettlerFlight {
@@ -45,6 +47,8 @@ public final class SettlerFlight {
     private @Nullable FleeRefuge refuge;
     /** The game time a mob within {@value ThreatRules#THREAT_RANGE_BLOCKS} blocks last went for the settler. */
     private long lastThreat = NEVER;
+    /** The game time the flight began: from then on the work waits until {@value ThreatRules#CALM_TICKS} ticks passed without a close mob. */
+    private long fleeingSince = NEVER;
 
     SettlerFlight(Settler settler) {
         this.settler = settler;
@@ -71,8 +75,9 @@ public final class SettlerFlight {
     }
 
     /**
-     * A mob goes for the settler: it flees from the mob, and does not lie down for {@value ThreatRules#CALM_TICKS} ticks after
-     * the last mob that goes for it. Nothing happens to a Guard, a visitor, an away settler or one that is dead.
+     * A mob goes for the settler: it flees from the mob. A mob within {@value ThreatRules#THREAT_RANGE_BLOCKS} blocks also keeps
+     * the settler out of bed for {@value ThreatRules#CALM_TICKS} ticks; a mob farther out only starts the flight. Nothing
+     * happens to a Guard, a visitor, an away settler or one that is dead.
      *
      * @param mob the mob
      */
@@ -80,13 +85,17 @@ public final class SettlerFlight {
         if (!(settler.level() instanceof ServerLevel level) || !flees()) {
             return;
         }
+        long now = level.getGameTime();
         if (threats.isEmpty()) {
             refuge = FleeRefuge.find(level, settler, mob);
+            fleeingSince = now;
         }
         if (!threats.contains(mob)) {
             threats.add(mob);
         }
-        lastThreat = level.getGameTime();
+        if (ThreatRules.keepsSettlerUp(true, true, distanceTo(mob))) {
+            lastThreat = now;
+        }
     }
 
     /**
@@ -137,19 +146,40 @@ public final class SettlerFlight {
     }
 
     /**
+     * Whether the settler is in flight now: it runs to its refuge and the work decides nothing. The flight lets go of the settler
+     * once it stands at its refuge and {@value ThreatRules#CALM_TICKS} ticks passed since the flight began or a mob within
+     * {@value ThreatRules#THREAT_RANGE_BLOCKS} blocks last went for it: the work may put it to bed although a mob farther out
+     * still goes for it. A close mob holds it again at once.
+     *
      * @param now the game time
-     * @return whether the settler flees or was threatened less than {@value ThreatRules#CALM_TICKS} ticks ago: it does not lie
-     *         down yet
+     * @return whether the settler is held by the flight
+     */
+    public boolean holdsSettler(long now) {
+        return refresh(now) && !isSettled(now);
+    }
+
+    /** At its refuge and without a mob within {@value ThreatRules#THREAT_RANGE_BLOCKS} blocks for {@value ThreatRules#CALM_TICKS} ticks. */
+    private boolean isSettled(long now) {
+        FleeRefuge runTo = refuge;
+        return runTo != null && ThreatRules.isCalm(Math.max(lastThreat, fleeingSince), now)
+                && SettlementRules.horizontalDistance(settler.blockPosition(), runTo.where()) <= ThreatRules.ARRIVED_BLOCKS;
+    }
+
+    /**
+     * @param now the game time
+     * @return whether a mob within {@value ThreatRules#THREAT_RANGE_BLOCKS} blocks went for the settler less than
+     *         {@value ThreatRules#CALM_TICKS} ticks ago: it does not lie down yet
      */
     public boolean recentlyThreatened(long now) {
-        return active() || lastThreat != NEVER && !ThreatRules.isCalm(lastThreat, now);
+        return lastThreat != NEVER && !ThreatRules.isCalm(lastThreat, now);
     }
 
     /**
      * @return the status of a settler that flees, empty otherwise
      */
     public Optional<Component> statusText() {
-        return active() ? Optional.of(Component.translatable(STATUS_KEY)) : Optional.empty();
+        boolean fleeing = active() && !isSettled(settler.level().getGameTime());
+        return fleeing ? Optional.of(Component.translatable(STATUS_KEY)) : Optional.empty();
     }
 
     /**
