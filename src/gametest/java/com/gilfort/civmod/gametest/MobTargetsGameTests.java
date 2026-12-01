@@ -8,6 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerTargetGoal;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -55,7 +56,6 @@ public final class MobTargetsGameTests {
     private static final int MOB_DISTANCE_BLOCKS = 4;
     /** Ticks a mob gets to pick a target: its scan runs about every 10 ticks. */
     private static final int PICK_TICKS = 100;
-    private static final double RANGE_BLOCKS = 64.0;
 
     /** The picks the {@link #onPicked listener} saw; GameTests run on the server thread, so a plain list is safe. */
     private static final List<MobTargetsSettlerEvent> PICKS = new ArrayList<>();
@@ -145,7 +145,7 @@ public final class MobTargetsGameTests {
         Zombie zombie = zombieAt(helper, spot);
         Settler settler = settlerAt(helper, spot.south(MOB_DISTANCE_BLOCKS));
         double past = JobAssignments.distancePastBorder(settlementOf(helper), zombie.blockPosition());
-        helper.assertTrue(past > 0.0 && past <= RANGE_BLOCKS, "The zombie stands outside the border and within the range: " + past);
+        helper.assertTrue(past > 0.0 && past <= ThreatRules.MOB_TARGET_RANGE_BLOCKS, "The zombie stands outside the border and within the range: " + past);
 
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(zombie.getTarget() == settler, "The zombie goes for the settler: " + zombie.getTarget()))
                 .thenExecute(() -> cleanUp(helper, forced, zombie, settler)).thenSucceed();
@@ -159,7 +159,7 @@ public final class MobTargetsGameTests {
         Zombie zombie = zombieAt(helper, spot);
         Settler settler = settlerAt(helper, spot.south(MOB_DISTANCE_BLOCKS));
         double past = JobAssignments.distancePastBorder(settlementOf(helper), zombie.blockPosition());
-        helper.assertTrue(past > RANGE_BLOCKS, "The zombie stands out of the range: " + past);
+        helper.assertTrue(past > ThreatRules.MOB_TARGET_RANGE_BLOCKS, "The zombie stands out of the range: " + past);
 
         // The far chunk needs a few ticks to become entity-ticking on a slow runner; only then does the zombie's AI run.
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isPositionEntityTicking(zombie.blockPosition()),

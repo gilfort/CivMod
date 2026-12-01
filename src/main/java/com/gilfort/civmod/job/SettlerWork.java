@@ -868,7 +868,7 @@ public final class SettlerWork {
             // Fleeing from a mob: nothing is decided until it is gone, as during a Guard's fight.
             return;
         }
-        if (guards.retreat().holdsDecision(level)) {
+        if (guards.retreat().takesOverDecision(level)) {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }

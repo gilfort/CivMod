@@ -113,13 +113,13 @@ public final class GuardRetreat {
     }
 
     /**
-     * Whether the Guard's own walk and fights hold the decisions of the Settler Shell: on its way to the post and while it
-     * answers a call. It also leaves a meal, a delivery or any other walk it was in the middle of.
+     * The Guard's own walk takes over from the decisions of the Settler Shell while it is on its way to the post and while it
+     * answers a call. The takeover is also an action: the shell leaves the meal, delivery or other walk it was in the middle of.
      *
      * @param level the level
-     * @return whether the shell decides nothing now
+     * @return whether the walk took over: the shell decides nothing now
      */
-    boolean holdsDecision(ServerLevel level) {
+    boolean takesOverDecision(ServerLevel level) {
         if (job == null) {
             return false;
         }
@@ -238,11 +238,13 @@ public final class GuardRetreat {
 
     /**
      * @param spot where the Guard walks to
-     * @return whether it is there: within reach horizontally and not more than two blocks above or below
+     * @return whether it is there: within reach horizontally and not more than
+     *         {@value ThreatRules#ARRIVED_HEIGHT_BLOCKS} blocks above or below
      */
     boolean isThere(BlockPos spot) {
         BlockPos here = settler.blockPosition();
-        return SettlementRules.horizontalDistance(here, spot) <= ThreatRules.ARRIVED_BLOCKS && Math.abs(here.getY() - spot.getY()) <= 2;
+        return SettlementRules.horizontalDistance(here, spot) <= ThreatRules.ARRIVED_BLOCKS
+                && Math.abs(here.getY() - spot.getY()) <= ThreatRules.ARRIVED_HEIGHT_BLOCKS;
     }
 
     /**

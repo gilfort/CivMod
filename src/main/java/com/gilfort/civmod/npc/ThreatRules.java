@@ -3,12 +3,21 @@ package com.gilfort.civmod.npc;
 import net.minecraft.SharedConstants;
 
 /**
- * The numbers and the plain rules of what a mob does to a settler's behaviour (vault {@code Systems/Health.md}, spec #357):
- * when a hostile mob counts as a threat, how long a settler stays awake after the last one, and how a flight ends. Everything
- * the flight of a civilian ({@link SettlerFlight}) and the Schedule use is named here, so a number is changed in one place.
+ * The numbers and the plain rules of the vulnerability of settlers (vault {@code Systems/Health.md}, spec #357): how much health a
+ * settler has and when it counts as severely injured, which mobs go for it from how far, when a hostile mob counts as a threat and
+ * how a flight ends, when a Guard retreats and fights again, and who hears of a death. Everything the flight of a civilian
+ * ({@link SettlerFlight}), the Guard, the healing and the Schedule use is named here, so a number is changed in one place.
  */
 public final class ThreatRules {
 
+    /** The maximum health of a settler, in health points (ten hearts). */
+    public static final double SETTLER_MAX_HEALTH = 20.0;
+    /** A settler below this share of its maximum health, in percent, is severely injured. */
+    public static final int SEVERE_BELOW_PERCENT = 30;
+    /** How far past a settlement border a mob may join the level and still get the goal to go for settlers, in blocks. */
+    public static final double MOB_TARGET_RANGE_BLOCKS = 64.0;
+    /** Players within this distance of a settler that died hear of it, in blocks. */
+    public static final double DEATH_NEWS_RANGE_BLOCKS = 32.0;
     /** A mob that targets the settler from within this distance keeps it from lying down, in blocks. */
     public static final double THREAT_RANGE_BLOCKS = 16.0;
     /** A settler lies down again only after this long without a threat (10 seconds). */
@@ -28,17 +37,20 @@ public final class ThreatRules {
     public static final long HELP_CALL_TICKS = 30L * SharedConstants.TICKS_PER_SECOND;
     /** A Guard that has not reached its Guard Post after this long (1 minute) rests where it stands. */
     public static final long RETREAT_GIVE_UP_TICKS = 60L * SharedConstants.TICKS_PER_SECOND;
-    private static final int PERCENT = 100;
     /** Walking speed factor of a flight, as of a chase. */
     public static final double FLIGHT_SPEED = 1.0;
     /** A settler this close to its refuge, horizontally, has arrived and stands still, in blocks. */
     public static final double ARRIVED_BLOCKS = 2.5;
+    /** A Guard counts as arrived at a spot only within this height difference to it, in blocks. */
+    public static final int ARRIVED_HEIGHT_BLOCKS = 2;
     /** Ticks between two looks at the way to the refuge while fleeing (1 second): a Guard moves, a path breaks. */
     public static final int REPATH_TICKS = SharedConstants.TICKS_PER_SECOND;
     /** How far a settler without a refuge runs away from the mob, in blocks. */
     public static final int RUN_AWAY_BLOCKS = 16;
     /** The height the run away may differ by, in blocks. */
     public static final int RUN_AWAY_HEIGHT_BLOCKS = 7;
+
+    private static final int PERCENT = 100;
 
     private ThreatRules() {
     }
@@ -71,7 +83,7 @@ public final class ThreatRules {
      *         maximum; the edge is strict, 10 of 20 still fights and 9 retreats
      */
     public static boolean guardRetreats(float health, float maxHealth) {
-        return health * PERCENT < maxHealth * GUARD_RETREAT_BELOW_PERCENT;
+        return compareToShare(health, maxHealth, GUARD_RETREAT_BELOW_PERCENT) < 0;
     }
 
     /**
@@ -81,7 +93,22 @@ public final class ThreatRules {
      *         strict, 16 of 20 still recovers and 17 fights
      */
     public static boolean guardFightsAgain(float health, float maxHealth) {
-        return health * PERCENT > maxHealth * GUARD_FIGHTS_ABOVE_PERCENT;
+        return compareToShare(health, maxHealth, GUARD_FIGHTS_ABOVE_PERCENT) > 0;
+    }
+
+    /**
+     * @param health    the current health
+     * @param maxHealth the maximum health
+     * @return whether the health is below {@value #SEVERE_BELOW_PERCENT} % of the maximum, so the settler is severely injured; the
+     *         edge is strict: 6 of 20 is fine, 5 is not
+     */
+    public static boolean isSevere(float health, float maxHealth) {
+        return compareToShare(health, maxHealth, SEVERE_BELOW_PERCENT) < 0;
+    }
+
+    /** Negative below, zero at and positive above the given share of the maximum health: the edges of the rules are strict. */
+    private static int compareToShare(float health, float maxHealth, int percent) {
+        return Float.compare(health * PERCENT, maxHealth * percent);
     }
 
     /**

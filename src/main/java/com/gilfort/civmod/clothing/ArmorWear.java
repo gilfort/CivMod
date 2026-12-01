@@ -14,6 +14,9 @@ import net.minecraft.world.item.equipment.Equippable;
  */
 public final class ArmorWear {
 
+    /** The damage of a hit that costs a piece one durability point, as for a player. */
+    private static final float DAMAGE_PER_DURABILITY = 4.0F;
+
     private ArmorWear() {
     }
 
@@ -29,7 +32,7 @@ public final class ArmorWear {
         if (damage <= 0.0F) {
             return;
         }
-        int durability = Math.max(1, (int) (damage / 4.0F));
+        int durability = Math.max(1, (int) (damage / DAMAGE_PER_DURABILITY));
         boolean worn = false;
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             ItemStack piece = settler.getInventory().getItem(Settler.ARMOR_START + ClothingRules.SLOTS.indexOf(slot));

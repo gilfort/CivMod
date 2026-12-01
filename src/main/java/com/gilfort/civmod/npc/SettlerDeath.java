@@ -18,9 +18,6 @@ import net.minecraft.world.Containers;
  */
 public final class SettlerDeath {
 
-    /** Players within this distance of the settler hear of its death. */
-    private static final double NEWS_RANGE_BLOCKS = 32.0;
-
     private SettlerDeath() {
     }
 
@@ -50,7 +47,7 @@ public final class SettlerDeath {
      */
     public static void tell(ServerLevel level, Settler settler, Optional<Settlement> settlement, Component message) {
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(settler) <= NEWS_RANGE_BLOCKS * NEWS_RANGE_BLOCKS
+            if (player.distanceToSqr(settler) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
                     || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
                 player.sendSystemMessage(message);
             }

@@ -54,6 +54,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
     private static final int BOTTOM_BUTTON_OFFSET = 28;
     private static final int BOTTOM_BUTTON_HEIGHT = 20;
     private static final int FOOD_Y = 72;
+    /** Gap between the label of a row (food, health) and its bar, in pixels. */
+    private static final int LABEL_BAR_GAP = 4;
     /** Y of the health row: under the food row and its appetite line. */
     private static final int HEALTH_Y = 96;
     /** Distance of the severe injury line from the health row: under the bar. */
@@ -496,7 +498,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
 
     /** The left edge of the health bar relative to the window: after the label of the row. */
     private int healthBarX() {
-        return CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.health")) + 4;
+        return CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.health")) + LABEL_BAR_GAP;
     }
 
     @Override
@@ -505,7 +507,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
             storage.extractBackground(graphics);
         }
         if (tab == SettlerMenu.TAB_OVERVIEW) {
-            int x = leftPos + CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.food")) + 4;
+            int x = leftPos + CivGui.PADDING + font.width(Component.translatable("civmod.gui.settler.food")) + LABEL_BAR_GAP;
             CivGui.foodBar(graphics, x, topPos + FOOD_Y - 1, menu.getInfo().food().level(), menu.getInfo().food().saturation());
             CivGui.healthBar(graphics, leftPos + healthBarX(), topPos + HEALTH_Y - 1, menu.getInfo().health().health(),
                     menu.getInfo().health().maxHealth());

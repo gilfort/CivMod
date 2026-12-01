@@ -1,27 +1,25 @@
 package com.gilfort.civmod.job;
 
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.settlement.DayClock;
 
 import net.minecraft.server.level.ServerLevel;
 
 /**
  * Natural healing of a settler (vault {@code Systems/Health.md}): one health per in-game hour while the settler is not hungry,
- * twice that while it sleeps in its own bed, and none below {@value #SEVERE_PERCENT} % of its health. Below that the settler is
- * severely injured and needs a Doctor or a potion.
+ * twice that while it sleeps in its own bed, and none below {@value ThreatRules#SEVERE_BELOW_PERCENT} % of its health. Below that the
+ * settler is severely injured and needs a Doctor or a potion.
  *
  * <p>Live play asks once per decision whether a new clock hour began ({@link #step}); that is a comparison of two numbers, no
  * scan. Catch-up heals once per simulated hour ({@link #catchUpHour}), without the bed bonus because the night is not simulated.
  */
 public final class SettlerHealing {
 
-    /** A settler below this share of its maximum health, in percent, is severely injured. */
-    public static final int SEVERE_PERCENT = 30;
     /** Health a settler regains in one hour. */
     private static final float HEALTH_PER_HOUR = 1.0F;
     /** Factor on the healing while the settler sleeps in its own bed. */
     private static final int BED_FACTOR = 2;
-    private static final int PERCENT = 100;
     /** Marks that no hour was seen yet. */
     private static final long NO_HOUR = Long.MIN_VALUE;
 
@@ -46,20 +44,11 @@ public final class SettlerHealing {
     }
 
     /**
-     * @param health    the current health
-     * @param maxHealth the maximum health
-     * @return whether the health is below {@value #SEVERE_PERCENT} % of the maximum; the edge is strict: 6 of 20 is fine, 5 is not
-     */
-    public static boolean isSevere(float health, float maxHealth) {
-        return health * PERCENT < maxHealth * SEVERE_PERCENT;
-    }
-
-    /**
      * @param settler a settler
      * @return whether it is severely injured
      */
     public static boolean isSevere(Settler settler) {
-        return isSevere(settler.getHealth(), settler.getMaxHealth());
+        return ThreatRules.isSevere(settler.getHealth(), settler.getMaxHealth());
     }
 
     /**

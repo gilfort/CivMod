@@ -14,8 +14,8 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
  * Hostile mobs near a settlement go for settlers (vault {@code Systems/Health.md}, spec #357). A mob of the vanilla
- * {@link Enemy} interface that joins a server level within {@value #RANGE_BLOCKS} blocks of a settlement border gets one
- * {@link SettlerTargetGoal}, one step behind the players in its target selector. A mob that joins farther out gets none; it
+ * {@link Enemy} interface that joins a server level within {@value ThreatRules#MOB_TARGET_RANGE_BLOCKS} blocks of a settlement border
+ * gets one {@link SettlerTargetGoal}, one step behind the players in its target selector. A mob that joins farther out gets none; it
  * keeps whatever vanilla gives it. Calm neutral mobs (an enderman, a zombified piglin) are not hostile in this sense, the same
  * rule as for the Guards ({@code GuardEnemies}).
  * <p>
@@ -26,8 +26,6 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MobTargets {
 
-    /** How far past a settlement border a mob may join the level and still get the goal, in blocks. */
-    public static final double RANGE_BLOCKS = 64.0;
     /**
      * The place of the goal in the target selector. A lower number goes first: a zombie has the hurt-by goal at 1, players at 2
      * and villagers at 3, so settlers come after all of them.
@@ -60,6 +58,6 @@ public final class MobTargets {
 
     private static boolean isNearSettlement(ServerLevel level, Mob mob) {
         return SettlementData.get(level).settlements().stream()
-                .anyMatch(settlement -> JobAssignments.distancePastBorder(settlement, mob.blockPosition()) <= RANGE_BLOCKS);
+                .anyMatch(settlement -> JobAssignments.distancePastBorder(settlement, mob.blockPosition()) <= ThreatRules.MOB_TARGET_RANGE_BLOCKS);
     }
 }

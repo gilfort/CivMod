@@ -11,9 +11,9 @@ import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.NeedsReport;
-import com.gilfort.civmod.job.SettlerHealing;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
@@ -139,7 +139,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
          * @return whether the settler is severely injured: below 30 % of its health, so it does not heal by itself
          */
         public boolean severe() {
-            return SettlerHealing.isSevere(health, maxHealth);
+            return ThreatRules.isSevere(health, maxHealth);
         }
     }
 
