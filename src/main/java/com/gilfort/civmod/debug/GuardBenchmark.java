@@ -22,7 +22,9 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -31,27 +33,35 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Guard benchmark (vault {@code Jobs/Guard.md}, "Benchmark (G5)"; spec #349): one settlement on a flat stone arena with
- * Guards on their Guard Posts and monsters that keep standing around in the arena, topped up whenever a Guard kills one.
- * The Guards only attack: the monsters ignore the settlers. It is the "Guards attack only" baseline that the later step
- * "monsters attack" is compared with, and separate from {@link Benchmark} (the PoC benchmark), which has no Guards.
+ * The Guard benchmark (vault {@code Jobs/Guard.md}, "Benchmark (G5)"; spec #349 and #357): one settlement on a flat stone arena
+ * with Guards on their Guard Posts, civilians at their Clerk Blocks and monsters that keep standing around in the arena. It is
+ * the step "monsters attack settlers" that the baseline "Guards attack only" is compared with, and separate from
+ * {@link Benchmark} (the PoC benchmark), which has no Guards.
  * <p>
- * The scale is a {@link Scale}: how many Guards and how many monsters. Settlers that get attacked and defended are added later
- * as a further field of the scale and a further step of {@link #build}. {@link CivProfiler} measures the work of the Guards
- * ({@link CivProfiler.Section#GUARD}) next to the usual sections.
+ * What runs at the same time: the monsters go for the settlers ({@code MobTargets}), the civilians flee to a Guard Post or
+ * Guard ({@code SettlerFlight}), a hit on a civilian sends a help call that pulls the Guards in reach out of their duty
+ * ({@code HelpCall}), the Guards fight, retreat below half health to their post, recover there and fight again, and their
+ * armor wears with every hit. {@link CivProfiler} measures the work of the Guards ({@link CivProfiler.Section#GUARD}) next to the
+ * usual sections.
+ * <p>
+ * The arena keeps its scale for the whole run: {@link #topUp} replaces every monster a Guard kills, every Guard that dies (at its
+ * own Guard Post, with new gear) and every civilian that dies (at its own Clerk Block), and counts them
+ * ({@link #monstersSpawned}, {@link #guardsLost}, {@link #civiliansLost}). What the dead drop is cleared, so the arena does not
+ * fill up with items.
  */
 public final class GuardBenchmark {
 
     /**
      * How big the benchmark is.
      *
-     * @param guards   Guards on duty
-     * @param monsters monsters in the arena at all times (each kill is replaced)
+     * @param guards    Guards on duty
+     * @param civilians civilians (Clerks) that work and flee; they give the help call something to answer
+     * @param monsters  monsters in the arena at all times (each kill is replaced)
      */
-    public record Scale(int guards, int monsters) {
+    public record Scale(int guards, int civilians, int monsters) {
 
         /** The scale of the baseline: modest, like the PoC benchmark's 30 settlers. */
-        public static final Scale BASELINE = new Scale(10, 30);
+        public static final Scale BASELINE = new Scale(10, 6, 30);
     }
 
     /** Guards a level 5 Guard Post takes. */
@@ -64,18 +74,34 @@ public final class GuardBenchmark {
     /** Ground layers below the arena and air above it. */
     private static final int GROUND_DEPTH = 3;
     private static final int AIR_HEIGHT = 8;
-    /** Monsters appear at least this far from a Guard (blocks) and at most this far: inside the 16 blocks the Guard looks. */
+    /** Monsters appear at least this far from a settler (blocks) and at most this far: inside the 16 blocks a Guard looks. */
     private static final int MIN_SPAWN_RADIUS = 6;
     private static final int MAX_SPAWN_RADIUS = 14;
     private static final int FLAGS = Block.UPDATE_CLIENTS;
     private static final int BREAD = 16;
+    /** Distance between two Clerk Blocks in blocks, and how many stand in a row before the next row starts. */
+    private static final int CLERK_SPACING = 2;
+    private static final int CLERKS_PER_ROW = 6;
+    /** Where the first Clerk Block stands, counted from the corner of the arena. */
+    private static final int CLERK_ROW_START = 2;
+    private static final int CLERK_ROW_Z = 4;
+    /** The armor of a Guard, head to feet (the order of the settler's armor slots). */
+    private static final List<Item> GUARD_ARMOR = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
 
     private final ServerLevel level;
     private final BlockPos origin;
     private final Scale scale;
     private final AABB arena;
     private final List<Settler> guards = new ArrayList<>();
+    /** The Guard Post of each Guard, in the order of {@link #guards}. */
+    private final List<BlockPos> guardPosts = new ArrayList<>();
+    private final List<Settler> civilians = new ArrayList<>();
+    /** The Clerk Block of each civilian, in the order of {@link #civilians}. */
+    private final List<BlockPos> clerkBlocks = new ArrayList<>();
     private long monstersSpawned;
+    private long guardsLost;
+    private long civiliansLost;
+    private int named;
 
     /**
      * @param level  the level
@@ -103,7 +129,7 @@ public final class GuardBenchmark {
     }
 
     /**
-     * Builds the arena, the settlement, the Guards and the first monsters, and starts the profiler.
+     * Builds the arena, the settlement, the Guards, the civilians and the first monsters, and starts the profiler.
      *
      * @return the number of Guards spawned
      */
@@ -133,52 +159,118 @@ public final class GuardBenchmark {
             }
             SettlementWorld.setLevel(level, postPos, POST_LEVEL);
             for (int slot = 0; slot < GUARDS_PER_POST && placed < scale.guards(); slot++) {
-                Settler guard = spawnGuard(data, settlement, postPos, "Bench Guard " + (placed + 1));
+                Settler guard = spawnGuard(data, settlement, postPos);
                 if (guard != null) {
                     guards.add(guard);
+                    guardPosts.add(postPos);
                 }
                 placed++;
             }
         }
-        topUp();
+        for (int clerk = 0; clerk < scale.civilians(); clerk++) {
+            BlockPos block = origin.offset(-MARGIN + CLERK_ROW_START + clerk % CLERKS_PER_ROW * CLERK_SPACING, 0,
+                    -MARGIN + CLERK_ROW_Z + clerk / CLERKS_PER_ROW * CLERK_SPACING);
+            level.setBlock(block, ModBlocks.CLERK_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
+            Settler civilian = spawnCivilian(data, settlement, block);
+            if (civilian != null) {
+                civilians.add(civilian);
+                clerkBlocks.add(block);
+            }
+        }
+        spawnMonsters();
         CivProfiler.enable();
         return guards.size();
     }
 
-    private @Nullable Settler spawnGuard(SettlementData data, Settlement settlement, BlockPos post, String name) {
-        Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.COMMAND);
+    private @Nullable Settler spawnGuard(SettlementData data, Settlement settlement, BlockPos post) {
+        Settler settler = spawnSettler(data, settlement, post, "Bench Guard");
         if (settler == null) {
             return null;
         }
-        Vec3 spawn = Vec3.atBottomCenterOf(post.offset(0, 0, 2));
-        settler.snapTo(spawn.x, spawn.y, spawn.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
-        settler.setSkin(level.getRandom().nextInt(SettlerSkins.COUNT));
-        settler.setCustomName(Component.literal(name));
-        level.addFreshEntity(settler);
-        settler.joinSettlement(data, settlement);
-        settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.BREAD, BREAD));
+        // A stone sword is the best weapon the need tier of these settlers allows; an iron sword would stay on the belt unused.
+        // The iron armor makes a Guard last a few fights. Some still die, and those are replaced.
         settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_SWORD));
+        for (int piece = 0; piece < GUARD_ARMOR.size(); piece++) {
+            settler.getInventory().setItem(Settler.ARMOR_START + piece, new ItemStack(GUARD_ARMOR.get(piece)));
+        }
         SettlementWorld.assign(level, post, settler, ModJobs.GUARD.get());
         return settler;
     }
 
+    private @Nullable Settler spawnCivilian(SettlementData data, Settlement settlement, BlockPos block) {
+        Settler settler = spawnSettler(data, settlement, block, "Bench Clerk");
+        if (settler != null) {
+            SettlementWorld.assign(level, block, settler, ModJobs.CLERK.get());
+        }
+        return settler;
+    }
+
+    /** A settler of the settlement two blocks beside its job block, with bread in the pocket. */
+    private @Nullable Settler spawnSettler(SettlementData data, Settlement settlement, BlockPos jobBlock, String name) {
+        Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.COMMAND);
+        if (settler == null) {
+            return null;
+        }
+        Vec3 spawn = Vec3.atBottomCenterOf(jobBlock.offset(0, 0, 2));
+        settler.snapTo(spawn.x, spawn.y, spawn.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
+        settler.setSkin(level.getRandom().nextInt(SettlerSkins.COUNT));
+        settler.setCustomName(Component.literal(name + " " + ++named));
+        level.addFreshEntity(settler);
+        settler.joinSettlement(data, settlement);
+        settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.BREAD, BREAD));
+        return settler;
+    }
+
     /**
-     * Brings the number of monsters in the arena back to the scale: call it about once a second.
+     * Brings the arena back to its scale: replaces the Guards and civilians that died and the monsters that were killed, and
+     * clears what the dead dropped. Call it about once a second.
      */
     public void topUp() {
+        replaceFallen();
+        spawnMonsters();
+    }
+
+    /** A settler that died has left the settlement and freed its job block; a new one takes its place there. */
+    private void replaceFallen() {
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = data.settlementAt(origin).orElseThrow();
+        for (int i = 0; i < guards.size(); i++) {
+            if (!guards.get(i).isAlive()) {
+                Settler guard = spawnGuard(data, settlement, guardPosts.get(i));
+                if (guard != null) {
+                    guards.set(i, guard);
+                    guardsLost++;
+                }
+            }
+        }
+        for (int i = 0; i < civilians.size(); i++) {
+            if (!civilians.get(i).isAlive()) {
+                Settler civilian = spawnCivilian(data, settlement, clerkBlocks.get(i));
+                if (civilian != null) {
+                    civilians.set(i, civilian);
+                    civiliansLost++;
+                }
+            }
+        }
+        level.getEntitiesOfClass(ItemEntity.class, arena).forEach(ItemEntity::discard);
+    }
+
+    private void spawnMonsters() {
         int alive = level.getEntitiesOfClass(Zombie.class, arena).size();
+        List<Settler> settlers = new ArrayList<>(guards);
+        settlers.addAll(civilians);
         for (int missing = scale.monsters() - alive; missing > 0; missing--) {
             double angle = level.getRandom().nextDouble() * 2.0 * Math.PI;
             double radius = MIN_SPAWN_RADIUS + level.getRandom().nextDouble() * (MAX_SPAWN_RADIUS - MIN_SPAWN_RADIUS);
-            // Around a Guard of the benchmark, so there is always something to fight (the arena's middle without Guards).
-            BlockPos middle = guards.isEmpty() ? origin.offset(edge() / 2 - MARGIN, 0, edge() / 2 - MARGIN)
-                    : guards.get(level.getRandom().nextInt(guards.size())).blockPosition().atY(origin.getY());
+            // Around a settler of the benchmark, so there is always something to attack (the arena's middle without settlers).
+            BlockPos middle = settlers.isEmpty() ? origin.offset(edge() / 2 - MARGIN, 0, edge() / 2 - MARGIN)
+                    : settlers.get(level.getRandom().nextInt(settlers.size())).blockPosition().atY(origin.getY());
             Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
             if (zombie == null) {
                 return;
             }
             zombie.snapTo(middle.getX() + 0.5 + Math.cos(angle) * radius, middle.getY(), middle.getZ() + 0.5 + Math.sin(angle) * radius, 0.0F, 0.0F);
-            // A pumpkin keeps the sun off it, so it stays until a Guard comes; no random armor changes the hits needed.
+            // A pumpkin keeps the sun off it, so it stays until a settler comes; no random armor changes the hits needed.
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 zombie.setItemSlot(slot, ItemStack.EMPTY);
             }
@@ -196,10 +288,19 @@ public final class GuardBenchmark {
         return guards;
     }
 
-    /** Removes the Guards and the monsters. */
+    /**
+     * @return the civilians of the benchmark
+     */
+    public List<Settler> civilians() {
+        return civilians;
+    }
+
+    /** Removes the Guards, the civilians, the monsters and what the dead dropped. */
     public void finish() {
         guards.forEach(Settler::discard);
+        civilians.forEach(Settler::discard);
         level.getEntitiesOfClass(Zombie.class, arena).forEach(Zombie::discard);
+        level.getEntitiesOfClass(ItemEntity.class, arena).forEach(ItemEntity::discard);
     }
 
     /**
@@ -210,10 +311,31 @@ public final class GuardBenchmark {
     }
 
     /**
+     * @return how many Guards died and were replaced so far
+     */
+    public long guardsLost() {
+        return guardsLost;
+    }
+
+    /**
+     * @return how many civilians died and were replaced so far
+     */
+    public long civiliansLost() {
+        return civiliansLost;
+    }
+
+    /**
      * @return how many monsters stand in the arena now
      */
     public int monstersAlive() {
         return level.getEntitiesOfClass(Zombie.class, arena).size();
+    }
+
+    /**
+     * @return whether a monster of the arena has a settler as its target right now
+     */
+    public boolean monsterGoesForSettler() {
+        return level.getEntitiesOfClass(Zombie.class, arena).stream().anyMatch(zombie -> zombie.getTarget() instanceof Settler);
     }
 
     /**
