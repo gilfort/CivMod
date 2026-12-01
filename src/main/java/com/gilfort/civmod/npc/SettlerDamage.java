@@ -4,14 +4,16 @@ import com.gilfort.civmod.config.CivModConfig;
 
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Which damage hurts a settler (vault {@code Systems/Health.md}): the damage a mob does goes through, damage from a player
- * only with the config {@code settlersHurtByPlayers}. Fall, suffocation, lava and every other damage without an attacker stay
- * refused, as do visitors of the inn and settlers that are away. Damage that bypasses invulnerability (void, {@code /kill})
- * always goes through.
+ * Which damage hurts a settler (vault {@code Systems/Health.md}): the damage a mob does goes through, damage from a player or from
+ * a mob that a player owns (a tamed wolf) only with the config {@code settlersHurtByPlayers}. Fall, suffocation, lava and every
+ * other damage without an attacker stay refused, as do visitors of the inn and settlers that are away. Damage that bypasses
+ * invulnerability (void, {@code /kill}) always goes through.
  */
 public final class SettlerDamage {
 
@@ -32,14 +34,15 @@ public final class SettlerDamage {
 
     /**
      * @param source      the damage
-     * @param playersHurt whether damage from players goes through
-     * @return whether the damage hurts a settler that is no visitor and not away: an attack of a mob, or of a player when
-     *         allowed; an arrow counts as its owner
+     * @param playersHurt whether damage from players and their pets goes through
+     * @return whether the damage hurts a settler that is no visitor and not away: an attack of a mob, or of a player or a
+     *         mob that a player owns (a tamed wolf) when allowed; an arrow counts as its owner
      */
     static boolean goesThrough(DamageSource source, boolean playersHurt) {
-        if (source.getEntity() instanceof Player) {
+        Entity attacker = source.getEntity();
+        if (attacker instanceof Player || attacker instanceof OwnableEntity pet && pet.getOwner() instanceof Player) {
             return playersHurt;
         }
-        return source.getEntity() instanceof Mob;
+        return attacker instanceof Mob;
     }
 }
