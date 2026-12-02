@@ -12,6 +12,7 @@ import com.gilfort.civmod.gametest.MissionRunGameTests;
 import com.gilfort.civmod.gametest.TavernGameTests;
 import com.gilfort.civmod.job.SocialGameTests.Rolls;
 import com.gilfort.civmod.mission.MissionRules;
+import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
@@ -29,10 +30,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
@@ -43,6 +48,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -57,8 +63,11 @@ public final class ConversationGameTests {
 
     private static final double CONVERSATION = SocialGameTests.CONVERSATION;
     private static final double NOTHING = SocialGameTests.NOTHING;
+    private static final double GREETING = SocialGameTests.GREETING;
     /** Ticks enough to walk up, talk for 120 and end. */
     private static final int WHOLE = 130;
+    /** Where the Guard Post of the Guard tests stands. */
+    private static final BlockPos GUARD_POST = new BlockPos(1, 1, 7);
 
     private ConversationGameTests() {
     }
@@ -82,6 +91,13 @@ public final class ConversationGameTests {
             register(helper, "conversation_partner_leaves", ConversationGameTests::partnerLeaves);
             register(helper, "conversation_no_players_no_catch_up", ConversationGameTests::playersAndCatchUp);
             register(helper, "conversation_config_switch", ConversationGameTests::configSwitch);
+            register(helper, "conversation_fleeing_refused", ConversationGameTests::fleeingRefused);
+            register(helper, "conversation_flight_ends_talk", ConversationGameTests::flightEndsTalk);
+            register(helper, "conversation_threatened_runs", ConversationGameTests::threatenedRuns);
+            register(helper, "conversation_guard_withdrawn", ConversationGameTests::guardWithdrawn);
+            register(helper, "conversation_guard_fighting", ConversationGameTests::guardFighting);
+            register(helper, "conversation_guard_events", ConversationGameTests::guardEvents);
+            register(helper, "conversation_guard_sight", ConversationGameTests::guardSight);
         });
     }
 
@@ -155,6 +171,7 @@ public final class ConversationGameTests {
         private double partnerMoved;
         private boolean partnerFaced;
         private boolean bubbles;
+        private boolean over;
     }
 
     /**
@@ -635,5 +652,286 @@ public final class ConversationGameTests {
         }
         SocialGameTests.end(a, b);
         helper.succeed();
+    }
+
+    /** A zombie that stands where it is and goes for the settler, in no hurry to burn. */
+    private static Zombie zombie(GameTestHelper helper, BlockPos at, Settler victim) {
+        Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, at);
+        zombie.setPersistenceRequired();
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        zombie.setNoAi(true);
+        zombie.setTarget(victim);
+        return zombie;
+    }
+
+    /** The mob has picked the settler: the event the target goal posts. */
+    private static void picks(Zombie zombie, Settler victim) {
+        zombie.setTarget(victim);
+        NeoForge.EVENT_BUS.post(new MobTargetsSettlerEvent(zombie, victim));
+    }
+
+    /** A fleeing civilian is no partner and starts nothing, and nobody greets it or is greeted by it. */
+    private static void fleeingRefused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler calm = SocialGameTests.settler(helper, pantry, 2, 4, rolls);
+        Settler fleeing = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+        Zombie zombie = zombie(helper, new BlockPos(6, 1, 4), fleeing);
+        picks(zombie, fleeing);
+        helper.assertTrue(fleeing.getFlight().active(), "Setup: it flees");
+
+        rolls.value = CONVERSATION;
+        calm.getWork().decideNow(level);
+        helper.assertTrue(rolls.calls == 1 && free(calm, fleeing), "The roll is made, and a fleeing settler is no partner");
+        fleeing.getWork().decideNow(level);
+        helper.assertTrue(free(calm, fleeing), "...and it starts none");
+
+        rolls.value = GREETING;
+        calm.getWork().decideNow(level);
+        helper.assertTrue(calm.getWork().social().looking().isEmpty() && !calm.isSwinging(), "Nobody greets a fleeing settler");
+        fleeing.getWork().decideNow(level);
+        helper.assertTrue(fleeing.getWork().social().looking().isEmpty() && !fleeing.isSwinging(), "...and it greets nobody");
+
+        zombie.discard();
+        SocialGameTests.end(calm, fleeing);
+        helper.succeed();
+    }
+
+    /**
+     * A mob that picks or hurts one of the two ends the conversation at once, during the talk and on the walk: no points,
+     * no cooldown, and both are back at their step.
+     */
+    private static void flightEndsTalk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler a = SocialGameTests.settler(helper, pantry, 2, 4, rolls);
+        Settler b = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+        Settler c = SocialGameTests.settler(helper, pantry, 2, 12, rolls);
+        Settler d = SocialGameTests.settler(helper, pantry, 7, 12, rolls);
+
+        // During the talk, the partner is picked.
+        rolls.value = CONVERSATION;
+        a.getWork().decideNow(level);
+        rolls.value = NOTHING;
+        run(5, a, b);
+        helper.assertTrue(a.getWork().social().isTalking(), "Setup: they talk");
+        Zombie zombie = zombie(helper, new BlockPos(6, 1, 4), b);
+        picks(zombie, b);
+        helper.assertTrue(free(a, b), "Picked: the conversation is over at once");
+        helper.assertTrue(untouched(a) && untouched(b), "No points, no cooldown, no count: " + a.getWork().entertainment());
+        helper.assertTrue(a.getWork().activity() == Schedule.Activity.IDLE && b.getWork().activity() == Schedule.Activity.IDLE,
+                "Both are back at their earlier step: " + a.getWork().activity() + ", " + b.getWork().activity());
+
+        // During the walk, the roller is hit.
+        rolls.value = CONVERSATION;
+        c.getWork().decideNow(level);
+        rolls.value = NOTHING;
+        helper.assertTrue(talking(c, d), "Setup: C walks to D");
+        c.hurtServer(level, level.damageSources().mobAttack(zombie), 1.0F);
+        helper.assertTrue(free(c, d), "Hit: the conversation is over at once");
+        helper.assertTrue(untouched(c) && untouched(d), "No points, no cooldown: " + c.getWork().entertainment());
+
+        zombie.discard();
+        SocialGameTests.end(a, b, c, d);
+        helper.succeed();
+    }
+
+    /** A Guard of the Pantry's settlement on its job step at its Guard Post. */
+    private static Settler guard(GameTestHelper helper, BlockPos pantry, int x, int z, Rolls rolls) {
+        TestSettlements.setBlock(helper, GUARD_POST, ModBlocks.GUARD_POST.get());
+        Settler guard = SocialGameTests.settler(helper, pantry, x, z, rolls);
+        SettlementData data = SettlementData.get(helper.getLevel());
+        TestAssignments.assign(data, helper.absolutePos(GUARD_POST), guard.getUUID(), "Guard",
+                data.settlementAt(pantry).orElseThrow().id(), List.of());
+        guard.addJob(new SettlerJob(ModJobs.GUARD.get(), helper.absolutePos(GUARD_POST)));
+        guard.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.WOODEN_SWORD));
+        double roll = rolls.value;
+        rolls.value = NOTHING;
+        guard.getWork().decideNow(helper.getLevel());
+        rolls.value = roll;
+        return guard;
+    }
+
+    private static void health(Settler settler, float share) {
+        settler.setHealth(settler.getMaxHealth() * share);
+    }
+
+    /** Neither a roll for a conversation nor one for a greeting does anything between the two, whoever rolls. */
+    private static void refused(GameTestHelper helper, Rolls rolls, Settler threatened, Settler calm, String when) {
+        ServerLevel level = helper.getLevel();
+        rolls.value = CONVERSATION;
+        calm.getWork().decideNow(level);
+        helper.assertTrue(free(calm, threatened), when + ": no partner");
+        threatened.getWork().decideNow(level);
+        helper.assertTrue(free(calm, threatened), when + ": starts no conversation");
+        rolls.value = GREETING;
+        calm.getWork().decideNow(level);
+        helper.assertTrue(calm.getWork().social().looking().isEmpty(), when + ": is not greeted");
+        threatened.getWork().decideNow(level);
+        helper.assertTrue(threatened.getWork().social().looking().isEmpty(), when + ": greets nobody");
+        rolls.value = NOTHING;
+    }
+
+    /** A Guard that retreats, recovers or answers a help call is left alone; a Guard on duty again talks. */
+    private static void guardWithdrawn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = guard(helper, pantry, 2, 4, rolls);
+        Settler friend = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+
+        health(guard, 0.4F);
+        refused(helper, rolls, guard, friend, "Retreating");
+        guard.getWork().guardRetreat().arrived();
+        health(guard, 0.7F);
+        refused(helper, rolls, guard, friend, "Recovering at 70 %");
+
+        health(guard, 1.0F);
+        helper.assertTrue(guard.getWork().guardRetreat().answer(level, friend.blockPosition()), "Setup: answers a call");
+        refused(helper, rolls, guard, friend, "Answering a help call");
+
+        guard.getWork().guardRetreat().arrived();
+        rolls.value = CONVERSATION;
+        friend.getWork().decideNow(level);
+        helper.assertTrue(talking(friend, guard), "Fit and on duty again: it talks");
+        SocialGameTests.end(guard, friend);
+        helper.succeed();
+    }
+
+    /** A Guard that hits a monster is left alone. */
+    private static void guardFighting(GameTestHelper helper) {
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = guard(helper, pantry, 2, 4, rolls);
+        Settler friend = SocialGameTests.settler(helper, pantry, 2, 5, rolls);
+        Zombie zombie = zombie(helper, new BlockPos(6, 1, 4), friend);
+        zombie.setTarget(null);
+        guard.setNoAi(false);
+        helper.succeedWhen(() -> {
+            JobStatus status = guard.getWork().status(helper.absolutePos(GUARD_POST));
+            helper.assertTrue(status == JobStatus.FIGHTING, "The Guard fights: " + status + ", " + guard.getWork().activity()
+                    + " at " + guard.position() + ", zombie at " + zombie.position());
+            refused(helper, rolls, guard, friend, "Fighting");
+            zombie.discard();
+            TestAssignments.unassign(SettlementData.get(helper.getLevel()), helper.absolutePos(GUARD_POST));
+            SocialGameTests.end(guard, friend);
+            forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
+    }
+
+    /** Starts a conversation: {@code a} rolls, {@code b} is the partner. */
+    private static void startTalk(GameTestHelper helper, Rolls rolls, Settler a, Settler b) {
+        rolls.value = CONVERSATION;
+        a.getWork().decideNow(helper.getLevel());
+        rolls.value = NOTHING;
+        helper.assertTrue(talking(a, b), "Setup: they are in a conversation");
+    }
+
+    /** A Guard with AI that only sees a monster finishes its conversation, and fights the monster afterwards. */
+    private static void guardSight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = guard(helper, pantry, 2, 4, rolls);
+        Settler friend = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+        Zombie zombie = zombie(helper, new BlockPos(6, 1, 4), friend);
+        zombie.setTarget(null);
+        startTalk(helper, rolls, guard, friend);
+        guard.setNoAi(false);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(free(guard, friend), "The conversation runs its course");
+            helper.assertTrue(value(guard) == 0.5 && value(friend) == 0.5, "A monster in sight ends nothing: " + value(guard));
+            JobStatus status = guard.getWork().status(helper.absolutePos(GUARD_POST));
+            helper.assertTrue(status == JobStatus.FIGHTING, "Afterwards the Guard fights the monster: " + status);
+            zombie.discard();
+            TestAssignments.unassign(SettlementData.get(level), helper.absolutePos(GUARD_POST));
+            SocialGameTests.end(guard, friend);
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
+    }
+
+    /**
+     * The conversation of a Guard ends at once when a mob picks or hurts it or a help call reaches it, and on the next tick
+     * when its health makes it retreat.
+     */
+    private static void guardEvents(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = guard(helper, pantry, 2, 4, rolls);
+        Settler friend = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+        Schedule.Activity before = guard.getWork().activity();
+        Zombie zombie = zombie(helper, new BlockPos(6, 1, 4), friend);
+        zombie.setTarget(null);
+
+        startTalk(helper, rolls, friend, guard);
+        picks(zombie, guard);
+        helper.assertTrue(free(friend, guard) && guard.getWork().activity() == before,
+                "Picked: over at once, the Guard is back at its step: " + guard.getWork().activity());
+        zombie.setTarget(null);
+
+        startTalk(helper, rolls, friend, guard);
+        guard.hurtServer(level, level.damageSources().mobAttack(zombie), 1.0F);
+        helper.assertTrue(free(friend, guard), "Hurt: over at once");
+        health(guard, 1.0F);
+
+        startTalk(helper, rolls, friend, guard);
+        helper.assertTrue(guard.getWork().guardRetreat().answer(level, friend.blockPosition()), "Setup: answers a call");
+        helper.assertTrue(free(friend, guard), "Help call: over at once");
+        guard.getWork().guardRetreat().arrived();
+
+        startTalk(helper, rolls, friend, guard);
+        health(guard, 0.4F);
+        run(1, friend, guard);
+        helper.assertTrue(free(friend, guard), "Retreat: over on the next tick");
+
+        helper.assertTrue(untouched(guard) && untouched(friend), "No points, no cooldown, no count: " + guard.getWork().entertainment());
+        zombie.discard();
+        SocialGameTests.end(guard, friend);
+        helper.succeed();
+    }
+
+    /** A civilian that is picked while it talks runs to the Guard Post at once. */
+    private static void threatenedRuns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        BlockPos post = new BlockPos(12, 1, 4);
+        TestSettlements.setBlock(helper, post, ModBlocks.GUARD_POST.get());
+        Rolls rolls = new Rolls(NOTHING);
+        Settler roller = SocialGameTests.settler(helper, pantry, 2, 4, rolls);
+        Settler partner = SocialGameTests.settler(helper, pantry, 3, 4, rolls);
+        roller.setNoAi(false);
+        partner.setNoAi(false);
+        Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 1, 8));
+        zombie.setPersistenceRequired();
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        zombie.setNoAi(true);
+        Seen seen = new Seen();
+        helper.succeedWhen(() -> {
+            if (!seen.started) {
+                helper.assertTrue(roller.onGround() && partner.onGround(), "The settlers land");
+                seen.started = true;
+                rolls.value = CONVERSATION;
+                roller.getWork().decideNow(level);
+                rolls.value = NOTHING;
+            }
+            if (!seen.talked) {
+                helper.assertTrue(roller.getWork().social().isTalking(), "They talk");
+                seen.talked = true;
+                picks(zombie, partner);
+                seen.over = free(roller, partner);
+            }
+            helper.assertTrue(seen.over, "Picked: over at once");
+            double left = Math.sqrt(partner.blockPosition().distSqr(helper.absolutePos(post)));
+            helper.assertTrue(left <= 3.5, "The partner runs to the Guard Post, still " + left + " blocks off");
+            zombie.discard();
+            SocialGameTests.end(roller, partner);
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
     }
 }

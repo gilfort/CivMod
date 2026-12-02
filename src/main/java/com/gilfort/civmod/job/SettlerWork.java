@@ -925,9 +925,9 @@ public final class SettlerWork {
 
     /**
      * Whether the settler may be interrupted by company (vault {@code Systems/Entertainment.md}): awake and visible, and
-     * not away on a Mission, leading Villagers, serving a customer, eating or playing as a Bard. Walking, working (a Bard
-     * on its round included), a work break and sitting (also a seated Tavern guest) can be interrupted. A new state that
-     * must not be interrupted is one more component of {@link SocialRules.Situation}.
+     * not away on a Mission, leading Villagers, serving a customer, eating, playing as a Bard or {@link #threatened}.
+     * Walking, working (a Bard on its round included), a work break and sitting (also a seated Tavern guest) can be
+     * interrupted. A new state that must not be interrupted is one more component of {@link SocialRules.Situation}.
      *
      * @param level the level
      * @return whether the meeting check may run for this settler
@@ -936,7 +936,25 @@ public final class SettlerWork {
         boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()));
         return SocialRules.interruptible(new SocialRules.Situation(settler.isSleeping() || activity == Activity.SLEEP,
                 settler.isAway() || settler.isInvisible(), missions.departed(), missions.leading(), serving, activity == Activity.EATING,
-                playing(), social.inConversation()));
+                playing(), social.inConversation(), threatened()));
+    }
+
+    /**
+     * Whether a threat has the settler (vault {@code Systems/Health.md}): it flees from a mob, or it is a Guard that
+     * fights, retreats, recovers or answers a help call. A threatened settler neither talks nor greets. Reads the state of
+     * the flight and of the Guard, nothing is scanned.
+     */
+    boolean threatened() {
+        long now = settler.level().getGameTime();
+        return settler.getFlight().holdsSettler(now) || guards.threatened(now);
+    }
+
+    /**
+     * A threat reaches the settler (a mob goes for it or hurts it, a help call): a running conversation ends at once,
+     * without points and without a cooldown. Does nothing for a settler that talks to nobody.
+     */
+    public void breakOffTalk() {
+        social.breakOff();
     }
 
     /** Whether the settler is a Bard whose status says it plays now (at a stop of its round, or on its Stage). */

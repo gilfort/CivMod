@@ -49,6 +49,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -730,13 +731,19 @@ public class Settler extends PathfinderMob {
         ArmorWear.wear(this, source, damage);
     }
 
-    /** Any damage stands a sitting settler up; a hit of a mob makes a civilian flee ({@link SettlerFlight#hurtBy}). */
+    /**
+     * Any damage stands a sitting settler up; a hit of a mob ends a conversation and makes a civilian flee
+     * ({@link SettlerFlight#hurtBy}).
+     */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         standUp();
         boolean hurt = super.hurtServer(level, source, damage);
         if (hurt) {
             flight.hurtBy(source);
+            if (source.getEntity() instanceof Mob) {
+                work.breakOffTalk();
+            }
         }
         return hurt;
     }

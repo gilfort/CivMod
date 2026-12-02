@@ -10,7 +10,9 @@ import java.util.function.DoubleSupplier;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.entertainment.Entertainment;
+import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.social.SocialRules;
@@ -22,6 +24,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * The social life of one settler or visitor (vault {@code Systems/Entertainment.md}, Conversations and greetings): in its decision
@@ -36,7 +40,11 @@ import net.minecraft.world.phys.AABB;
  * Nothing is saved and catch-up never runs the check: after a reload the pairs greet again and an unfinished conversation
  * is gone, without points and without a cooldown. The marks that do last (the cooldown, the day's count) live in
  * {@link com.gilfort.civmod.entertainment.Entertainment.Talk}.
+ * <p>
+ * A {@link SettlerWork#threatened threatened} settler takes no part: it neither talks nor greets, and nobody talks to it or
+ * greets it. A threat that reaches a settler in a conversation ends it at once.
  */
+@EventBusSubscriber(modid = CivMod.MOD_ID)
 final class SettlerSocial {
 
     /** Ticks the head stays turned towards the one greeted (1.5 seconds). */
@@ -98,6 +106,12 @@ final class SettlerSocial {
 
     SettlerSocial(Settler settler) {
         this.settler = settler;
+    }
+
+    /** A mob goes for a settler: it stops talking. */
+    @SubscribeEvent
+    static void onPicked(MobTargetsSettlerEvent event) {
+        event.getSettler().getWork().breakOffTalk();
     }
 
     /**
@@ -192,7 +206,7 @@ final class SettlerSocial {
                     begin(level, partner);
                     return;
                 }
-            } else if (outcome == SocialRules.Outcome.GREETING && settler.hasLineOfSight(other)) {
+            } else if (outcome == SocialRules.Outcome.GREETING && !threatened(other) && settler.hasLineOfSight(other)) {
                 greet(other, now);
                 return;
             }
@@ -206,6 +220,10 @@ final class SettlerSocial {
                     && neighbour.socialSettlementId() == settler.socialSettlementId();
         }
         return other instanceof Player player && player.isAlive() && !player.isSpectator();
+    }
+
+    private static boolean threatened(Entity other) {
+        return other instanceof Settler neighbour && neighbour.getWork().threatened();
     }
 
     private double roll(ServerLevel level) {
@@ -249,7 +267,7 @@ final class SettlerSocial {
     /**
      * Every tick: keeps the head turned towards the one just greeted, and drives the conversation of the settler that
      * rolled it: walk, give up after the time allowed, talk, end. The partner only faces the roller. Something that
-     * changes either settler (asleep, away, removed, sent elsewhere) drops the conversation without points.
+     * changes either settler (asleep, away, removed, sent elsewhere, threatened) drops the conversation without points.
      *
      * @param level the level
      */
@@ -333,7 +351,17 @@ final class SettlerSocial {
         return dx * dx + dz * dz <= limit * limit && Math.abs(settler.getY() - partner.getY()) <= TALK_DISTANCE;
     }
 
-    /** Whether the conversation still holds for this settler: both alive and awake, both still in it, both where it left them. */
+    /** Drops the conversation of this settler, if it has one, without points and without a cooldown. */
+    void breakOff() {
+        if (settler.level() instanceof ServerLevel level) {
+            finish(level, false);
+        }
+    }
+
+    /**
+     * Whether the conversation still holds for this settler: both alive, awake and not threatened, both still in it, both
+     * where it left them.
+     */
     private boolean holds(Conversation mine) {
         Settler partner = mine.partner;
         Conversation theirs = partner.getWork().social().conversation;
@@ -346,7 +374,7 @@ final class SettlerSocial {
     }
 
     private static boolean still(Settler who, Conversation conversation) {
-        if (!awakeAndVisible(who)) {
+        if (!awakeAndVisible(who) || who.getWork().threatened()) {
             return false;
         }
         // A seated guest must still sit; anyone else must still be in the conversation's activity (not sent elsewhere).
