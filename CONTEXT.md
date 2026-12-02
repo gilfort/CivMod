@@ -204,7 +204,7 @@ _Avoid_: Town hall, founding block, shrine, reading `joinRadius(block.level())` 
 The Job of the Center Block (`civmod:administrator`), of the Service category. It has no work yet: it has no `ServiceProfile` and no special case, so a settler assigned to it moves on to its next job right away. Code: `ModJobs.ADMINISTRATOR`.
 
 **Doctor**:
-A Service Base Job without parent (`civmod:doctor`) on the **Infirmary**, with its own loop: it stands next to its JobBlock for its work hours and treats nobody yet. Hunger factor 0.5. Its numbers (`doctor` in `civmod_jobs/doctor.json`: treatment time, points per dose, beds and stock per level) are loaded and not used yet. Code: `ModJobs.DOCTOR`, `DoctorLoop`, `DoctorNumbers`.
+A Service Base Job without parent (`civmod:doctor`) on the **Infirmary**, with its own loop: it stands next to its JobBlock for its work hours and treats nobody yet. Hunger factor 0.5. Its numbers (`doctor` in `civmod_jobs/doctor.json`: treatment time, points per dose, beds and stock per level) are loaded and not used yet. The treatment rules (injury class, heal value of a potion, treatment time and points, order of treatment, EXP) are pure functions that nothing calls yet. Code: `ModJobs.DOCTOR`, `DoctorLoop`, `DoctorNumbers`, `TreatmentRules`.
 
 **Infirmary**:
 The JobBlock of the Doctor: places `[1, 1, 2, 2, 3]`, recipe golden apple on top, barrel in the middle, planks around, default upgrade costs, the Workers and Storage tabs, a placeholder look. Its level is the skill cap of its Doctors. Code: `ModBlocks.INFIRMARY`.

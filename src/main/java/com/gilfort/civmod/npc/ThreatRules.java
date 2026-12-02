@@ -108,6 +108,16 @@ public final class ThreatRules {
         return compareToShare(health, maxHealth, SEVERE_BELOW_PERCENT) < 0;
     }
 
+    /**
+     * @param health    the current health
+     * @param maxHealth the maximum health
+     * @return whether less than {@value #MINOR_LOST_BELOW_PERCENT} % of the maximum is lost, so an injury is minor; the edge is
+     *         strict: 17 of 20 is minor, 16 is not. Full health counts as well
+     */
+    public static boolean isMinor(float health, float maxHealth) {
+        return compareToShare(health, maxHealth, PERCENT - MINOR_LOST_BELOW_PERCENT) > 0;
+    }
+
     /** Negative below, zero at and positive above the given share of the maximum health: the edges of the rules are strict. */
     private static int compareToShare(float health, float maxHealth, int percent) {
         return Float.compare(health * PERCENT, maxHealth * percent);

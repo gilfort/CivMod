@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:treatment_rules_potion_heal_value",
+  "max_ticks": 40,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
