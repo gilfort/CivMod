@@ -10,6 +10,7 @@
     "civmod:smelter_block",
     "civmod:stage_block",
     "civmod:guard_post",
+    "civmod:infirmary",
     "civmod:gatherer_block",
     "civmod:scarecrow"
   ]

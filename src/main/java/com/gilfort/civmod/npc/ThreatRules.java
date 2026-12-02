@@ -14,6 +14,8 @@ public final class ThreatRules {
     public static final double SETTLER_MAX_HEALTH = 20.0;
     /** A settler below this share of its maximum health, in percent, is severely injured. */
     public static final int SEVERE_BELOW_PERCENT = 30;
+    /** A settler that has lost less than this share of its maximum health, in percent, has a minor injury (vault {@code Jobs/Doctor.md}). */
+    public static final int MINOR_LOST_BELOW_PERCENT = 20;
     /** How far past a settlement border a mob may join the level and still get the goal to go for settlers, in blocks. */
     public static final double MOB_TARGET_RANGE_BLOCKS = 64.0;
     /** Players within this distance of a settler that died hear of it, in blocks. */

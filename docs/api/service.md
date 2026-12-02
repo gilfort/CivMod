@@ -2,7 +2,7 @@
 
 A Service Job stands at its JobBlock and does something for the settlers and players around it. CivMod runs the loop for every Service Job with a `ServiceProfile`; the profile lists **Service acts**, and each act lists **effects**. Read [getting-started.md](getting-started.md) first.
 
-The Priest, the Tavern Host and the Administrator are Service Jobs without a profile. They keep their own handling, and a Service Job without a profile has no work (the settler moves on to its next job). CivMod's Bard is the one built-in Job that uses a profile. It has two acts, each with an `Entertain` effect: the day round (a `ROUND` act, 11:00 to 17:30) and the stage act (a stationary act, 17:30 to 20:00).
+The Priest, the Doctor, the Tavern Host and the Administrator are Service Jobs without a profile. They keep their own handling, and a Service Job without a profile has no work (the settler moves on to its next job). CivMod's Bard is the one built-in Job that uses a profile. It has two acts, each with an `Entertain` effect: the day round (a `ROUND` act, 11:00 to 17:30) and the stage act (a stationary act, 17:30 to 20:00).
 
 ## Register a Service Job
 

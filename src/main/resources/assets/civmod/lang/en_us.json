@@ -1042,5 +1042,10 @@
   "civmod.gui.job_block.guard_mode.patrol": "Mode: Patrol",
   "civmod.gui.job_block.guard_mode.roam": "Mode: Roam",
   "civmod.gui.job_block.help.guard_mode": "Click to switch the mode of all Guards here",
-  "civmod.need.entertainment.guard": "On duty"
+  "civmod.need.entertainment.guard": "On duty",
+  "block.civmod.infirmary": "Infirmary",
+  "job.civmod.doctor": "Doctor",
+  "job.civmod.doctor.indefinite": "a Doctor",
+  "job.civmod.doctor.description": "Looks after hurt settlers at the Infirmary",
+  "civmod.scroll.work_place.doctor": "no work place (the Doctor stays at the Infirmary)"
 }
