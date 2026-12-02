@@ -66,12 +66,13 @@ public record SocialRules(double conversationChance, double greetingChance, int 
      * @param eating    eats at the food point
      * @param playing   a Bard who plays, at a stop of its round or on its Stage
      * @param talking   is in a conversation already (also reserved for one)
+     * @param threatened flees from a mob, or is a Guard that fights, retreats, recovers or answers a help call
      */
     public record Situation(boolean sleeping, boolean away, boolean onMission, boolean leading, boolean serving, boolean eating,
-            boolean playing, boolean talking) {
+            boolean playing, boolean talking, boolean threatened) {
 
         /** A settler with none of the blocking states. */
-        public static final Situation FREE = new Situation(false, false, false, false, false, false, false, false);
+        public static final Situation FREE = new Situation(false, false, false, false, false, false, false, false, false);
     }
 
     /** Reload listener id. */
@@ -139,14 +140,14 @@ public record SocialRules(double conversationChance, double greetingChance, int 
 
     /**
      * Whether the meeting check may run for a settler: it is awake and visible and neither away on a Mission, nor leading
-     * Villagers, nor serving a customer, nor eating, nor playing as a Bard, nor in a conversation already.
+     * Villagers, nor serving a customer, nor eating, nor playing as a Bard, nor in a conversation already, nor threatened.
      *
      * @param situation what the settler is doing
      * @return whether it can be interrupted
      */
     public static boolean interruptible(Situation situation) {
         return !(situation.sleeping() || situation.away() || situation.onMission() || situation.leading() || situation.serving()
-                || situation.eating() || situation.playing() || situation.talking());
+                || situation.eating() || situation.playing() || situation.talking() || situation.threatened());
     }
 
     /**

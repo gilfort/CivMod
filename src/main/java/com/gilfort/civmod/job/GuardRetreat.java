@@ -135,6 +135,17 @@ public final class GuardRetreat {
     }
 
     /**
+     * The phase is brought up to date first, as in {@link #fightsOnDuty}.
+     *
+     * @param now the game time
+     * @return whether a threat has the Guard: it retreats, recovers or answers a help call
+     */
+    boolean withdrawnOrCalled(long now) {
+        refresh(now);
+        return phase != Phase.DUTY || callSpot != null;
+    }
+
+    /**
      * @return whether the Guard rests at its post and must not go about a route or a guard point meanwhile
      */
     boolean staysAtPost() {
@@ -193,8 +204,8 @@ public final class GuardRetreat {
     // ---------------------------------------------------------------- the help call
 
     /**
-     * The Guard answers a call for help: it leaves what it does and walks to the spot. A Guard that is severely injured, or that
-     * has no post yet, stays where it is.
+     * The Guard answers a call for help: it leaves what it does, a conversation included, and walks to the spot. A Guard that is
+     * severely injured, or that has no post yet, stays where it is.
      *
      * @param level the level
      * @param spot  where the threatened settler is
@@ -210,6 +221,7 @@ public final class GuardRetreat {
         callUntil = now + ThreatRules.HELP_CALL_TICKS;
         callFights = !belowHalf();
         endBreak.run();
+        shell.breakOffTalk();
         shell.leaveActivity();
         return true;
     }

@@ -126,6 +126,14 @@ final class GuardLoop implements CategoryLoop {
     }
 
     /**
+     * @param now the game time
+     * @return whether a threat has the Guard: it fights, retreats, recovers or answers a help call
+     */
+    boolean threatened(long now) {
+        return fight.active() || retreat.withdrawnOrCalled(now);
+    }
+
+    /**
      * @param jobBlock the Guard Post of a Guard job
      * @return the mode the Guard acts on: the one of its last decision outside a fight
      */
