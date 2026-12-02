@@ -302,6 +302,9 @@ public final class GuardRouteGameTests {
 
     /** A roaming Guard walks from JobBlock to JobBlock, never twice to the same in a row, each destination a JobBlock of its settlement. */
     private static void roamPicksDifferent(GameTestHelper helper) {
+        // The Center Block is a destination too. On the floor the Guard can walk to it; where a test settlement puts it by
+        // itself, high above the post, the Guard gives it up on the way and may come back to the JobBlock it just left.
+        TestSettlements.centerAt(helper.getLevel(), helper.absolutePos(new BlockPos(6, 1, 4)));
         ServiceGameTests.Scene scene = scene(helper, GuardMode.ROAM);
         ServerLevel level = helper.getLevel();
         TestSettlements.setBlock(helper, new BlockPos(12, 1, 1), ModBlocks.MINER_BLOCK.get());
