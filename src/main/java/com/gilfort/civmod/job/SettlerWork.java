@@ -135,6 +135,7 @@ public final class SettlerWork {
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
+    private final DoctorLoop doctors;
     private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
@@ -200,6 +201,7 @@ public final class SettlerWork {
         loops.put(JobCategory.PRODUCING, producing);
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
+        doctors = new DoctorLoop(this);
         services = new ServiceLoop(this);
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
@@ -222,6 +224,7 @@ public final class SettlerWork {
         List<CategoryLoop> all = new ArrayList<>(loops.values());
         all.add(deliverymen);
         all.add(priests);
+        all.add(doctors);
         return all;
     }
 
@@ -387,13 +390,16 @@ public final class SettlerWork {
             return deliverymen;
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; any other Service Job plays the acts of its
-            // profile; the Administrator has none and no work.
+            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Doctor stays at its Infirmary; any other
+            // Service Job plays the acts of its profile; the Administrator has none and no work.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
             if (job.jobType() == ModJobs.PRIEST.get()) {
                 return priests;
+            }
+            if (job.jobType() == ModJobs.DOCTOR.get()) {
+                return doctors;
             }
             return job.jobType().profile(ServiceProfile.class).isPresent() ? services : null;
         }

@@ -1,0 +1,17 @@
+{
+  "base_exp": 1,
+  "doctor": {
+    "treatment_seconds": {
+      "at_skill_1": 10,
+      "at_skill_100": 2
+    },
+    "points_per_dose": 2,
+    "beds_per_level": 2,
+    "stock_per_level": {
+      "water_bottles": 8,
+      "kelp": 8,
+      "healing_potions": 4,
+      "regeneration_potions": 4
+    }
+  }
+}
