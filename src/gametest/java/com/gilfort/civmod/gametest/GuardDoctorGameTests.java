@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.HelpCall;
+import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.TestDoctor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModJobs;
@@ -174,6 +175,10 @@ public final class GuardDoctorGameTests {
                     doctor[0].setNoAi(true);
                     decide(helper, guard);
                     helper.assertTrue(TestDoctor.visits(guard), "Goes to the Doctor: " + where(helper, guard));
+                    helper.assertTrue(GuardRetreatGameTests.says(guard, "civmod.settler.status.waiting_for_doctor"),
+                            "No longer recovering: " + where(helper, guard));
+                    helper.assertValueEqual(guard.getWork().status(guard.getJobs().get(0).jobBlock()), JobStatus.IDLE,
+                            "Its Guard Job rests");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(atInfirmary(helper, guard), "Waits at the Infirmary: " + where(helper, guard)))
                 .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene, doctor[0]))

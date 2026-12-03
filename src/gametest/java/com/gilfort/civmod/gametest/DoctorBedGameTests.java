@@ -59,7 +59,7 @@ public final class DoctorBedGameTests {
     // ---------------------------------------------------------------- helpers
 
     /** A bed with its head at the position, bound to the Infirmary of the scene. */
-    private static BlockPos infirmaryBed(GameTestHelper helper, BlockPos at) {
+    static BlockPos infirmaryBed(GameTestHelper helper, BlockPos at) {
         BlockPos bed = VillagerConversionGameTests.bed(helper, at);
         helper.assertTrue(InfirmaryBeds.toggle(helper.getLevel(), helper.absolutePos(ServiceGameTests.JOB_BLOCK), bed)
                 == InfirmaryBeds.Result.BOUND, "The bed is bound");

@@ -13,6 +13,7 @@ import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -31,6 +32,9 @@ final class SettlerPatient {
 
     /** How long a settler the Doctor had nothing for looks for no Infirmary. */
     private static final long SENT_HOME_TICKS = DayClock.HOUR_TICKS;
+    private static final String WAITING_KEY = "civmod.settler.status.waiting_for_doctor";
+    private static final String TREATED_KEY = "civmod.settler.status.being_treated";
+    private static final String RESTING_KEY = "civmod.settler.status.resting_at_infirmary";
 
     private final SettlerWork shell;
     private final Settler settler;
@@ -136,6 +140,31 @@ final class SettlerPatient {
     void sendHome(ServerLevel level, BlockPos from) {
         sentHomeUntil = level.getGameTime() + SENT_HOME_TICKS;
         InfirmaryQueue.leave(level, from, settler.getUUID());
+    }
+
+    /**
+     * What the settler window says about a patient: it walks to an Infirmary or waits there, it lies in a bed, or a Doctor
+     * has it. A Guard that fights is not shown as a patient.
+     *
+     * @return the status, empty while the settler is none
+     */
+    Optional<Component> statusText() {
+        if (!(settler.level() instanceof ServerLevel level) || shell.fighting()) {
+            return Optional.empty();
+        }
+        InfirmaryBedRest bedRest = shell.bedRest();
+        return switch (shell.activity()) {
+            case PATIENT -> Optional.ofNullable(infirmary).map(at -> statusAt(level, at, WAITING_KEY));
+            case GO_TO_BED, SLEEP -> bedRest.heldInfirmary().map(at -> statusAt(level, at, RESTING_KEY))
+                    // A severe one at home waits for a Doctor that can take it.
+                    .or(() -> bedRest.holdsOwnBed() ? Optional.of(Component.translatable(WAITING_KEY)) : Optional.empty());
+            default -> Optional.empty();
+        };
+    }
+
+    /** "Being treated" while a Doctor of the Infirmary has the settler, else the given status. */
+    private Component statusAt(ServerLevel level, BlockPos at, String otherwise) {
+        return Component.translatable(InfirmaryQueue.treated(level, at, settler.getUUID()) ? TREATED_KEY : otherwise);
     }
 
     /** Whether the visit goes before what the settler would do. */

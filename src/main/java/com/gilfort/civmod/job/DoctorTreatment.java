@@ -10,6 +10,7 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -22,12 +23,27 @@ import net.minecraft.server.level.ServerLevel;
  * and pays EXP for the points it handed out. A Doctor that is hurt itself waits in the queue too and treats itself
  * standing; only without material do the patient rules apply to it.
  * <p>
+ * The Doctor Job reads "Treating" with the patient's name while it has one ({@link #report}). A patient that gets only a
+ * bed or nothing for lack of material leaves it at "Missing materials" until what would help is there, the work day ends or
+ * the player clicks "Try again".
+ * <p>
  * Not saved: after loading the patient comes again and its treatment starts over.
  */
 final class DoctorTreatment {
 
     private final SettlerWork shell;
     private @Nullable Care care;
+    /** What a patient could not get for lack of material; null while nothing is missing. */
+    private @Nullable Shortage shortage;
+
+    /**
+     * A lack of material at an Infirmary.
+     *
+     * @param infirmary the Infirmary
+     * @param potion    whether only a potion helps, else water and kelp would do too
+     */
+    private record Shortage(BlockPos infirmary, boolean potion) {
+    }
 
     /**
      * The patient the Doctor has.
@@ -101,11 +117,90 @@ final class DoctorTreatment {
     }
 
     /**
+     * What the Doctor Job reads.
+     *
+     * @param status  the job status
+     * @param subject what it is about, if it names something
+     */
+    record Report(JobStatus status, Optional<Component> subject) {
+    }
+
+    /**
+     * @param level     the level
+     * @param infirmary the Doctor's Infirmary
+     * @return "Treating" with the name of the patient the Doctor has, else "Missing materials" while a patient could not get
+     *         what it needs, else "Serving"
+     */
+    Report report(ServerLevel level, BlockPos infirmary) {
+        Care current = care;
+        if (current != null && current.infirmary().equals(infirmary) && busy(level.getGameTime())
+                && level.getEntity(current.patient()) instanceof Settler patient) {
+            return new Report(JobStatus.TREATING, Optional.of(patient.getName()));
+        }
+        return new Report(lacksMaterial(infirmary) ? JobStatus.MISSING_INPUTS : JobStatus.SERVING, Optional.empty());
+    }
+
+    /**
+     * @param infirmary the Doctor's Infirmary
+     * @return whether a patient could not get what it needs there
+     */
+    boolean lacksMaterial(BlockPos infirmary) {
+        return shortageAt(infirmary).isPresent();
+    }
+
+    /**
+     * Ends the lack of material once what would help is there.
+     *
+     * @param level the level
+     * @param site  the Doctor's Infirmary
+     */
+    void checkShortage(ServerLevel level, JobBlockSite site) {
+        boolean helped = shortageAt(site.pos())
+                .filter(lack -> HealPool.points(site) > 0 || HealPool.hasPotion(level, site)
+                        || !lack.potion() && DoctorSupply.hasDose(level, site))
+                .isPresent();
+        if (helped) {
+            shortage = null;
+        }
+    }
+
+    /**
+     * Drops the lack of material of an Infirmary: it shows again when a patient finds it still missing.
+     *
+     * @param infirmary the Infirmary
+     */
+    void forgetShortage(BlockPos infirmary) {
+        if (shortageAt(infirmary).isPresent()) {
+            shortage = null;
+        }
+    }
+
+    private Optional<Shortage> shortageAt(BlockPos infirmary) {
+        return Optional.ofNullable(shortage).filter(lack -> lack.infirmary().equals(infirmary));
+    }
+
+    /** Notes a treatment that falls short because material is missing: the patient gets no more than a bed, or nothing. */
+    private void noteShortage(ServerLevel level, JobBlockSite site, Settler patient, TreatmentRules.Treatment treatment) {
+        switch (treatment) {
+            case HOME, OWN_BED, BED_REST -> {
+                // A dose does not help a severe patient, nor one that was turned away although there is one. The Doctor
+                // treats itself with a dose in every class.
+                boolean potion = patient != shell.settler()
+                        && (SettlerHealing.isSevere(patient) || DoctorSupply.hasDose(level, site));
+                shortage = new Shortage(site.pos(), potion || shortageAt(site.pos()).filter(Shortage::potion).isPresent());
+            }
+            case DOSES_STANDING, POOL_STANDING, BED_WITH_DOSES, BED_WITH_POOL -> {
+            }
+        }
+    }
+
+    /**
      * Drops the patient of an Infirmary the Doctor no longer works at.
      *
      * @param infirmary the Infirmary
      */
     void forget(BlockPos infirmary) {
+        forgetShortage(infirmary);
         Care current = care;
         if (current != null && current.infirmary().equals(infirmary)) {
             care = null;
@@ -164,6 +259,7 @@ final class DoctorTreatment {
     private void begin(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient) {
         boolean abed = patient.getWork().bedRest().liesAt(level, site.pos());
         TreatmentRules.Treatment treatment = choose(level, site, patient, abed);
+        noteShortage(level, site, patient, treatment);
         Optional<TreatmentRules.Source> source = abed ? inBed(level, site, patient, treatment) : standing(level, site, patient, treatment);
         if (source.isEmpty()) {
             care = null;

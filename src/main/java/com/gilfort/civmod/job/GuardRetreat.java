@@ -30,9 +30,10 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * Without a Doctor it recovers at its post.
  * <p>
  * The state is a handful of fields; the phase follows from the health and is looked at where it matters (the goals, the
- * decisions), never in a scan. The settler window shows "Retreating" and "Recovering" ({@link #statusText}). The phase and the
- * call are not saved: a Guard that is loaded again starts on duty and withdraws again at once if it is still below half, unless
- * it lies in an Infirmary bed ({@link #foundInBed}).
+ * decisions), never in a scan. The settler window shows "Retreating" and "Recovering" ({@link #statusText}); for a
+ * recovering Guard that is a patient it shows the patient's status instead. The phase and the call are not saved: a Guard
+ * that is loaded again starts on duty and withdraws again at once if it is still below half, unless it lies in an
+ * Infirmary bed ({@link #foundInBed}).
  */
 public final class GuardRetreat {
 
@@ -127,7 +128,8 @@ public final class GuardRetreat {
         return switch (phase) {
             case DUTY -> Optional.empty();
             case RETREATING -> Optional.of(Component.translatable(RETREATING_KEY));
-            case RECOVERING -> Optional.of(Component.translatable(RECOVERING_KEY));
+            // One that went to a Doctor meanwhile, or lies in its bed, reads as a patient.
+            case RECOVERING -> Optional.of(shell.patientStatus().orElseGet(() -> Component.translatable(RECOVERING_KEY)));
         };
     }
 
