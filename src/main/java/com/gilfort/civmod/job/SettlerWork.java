@@ -473,6 +473,13 @@ public final class SettlerWork {
         return guards.retreat();
     }
 
+    /**
+     * @return what the settler window says while the settler is a patient, empty while it is none
+     */
+    public Optional<net.minecraft.network.chat.Component> patientStatus() {
+        return patient.statusText();
+    }
+
     /** A Guard that is called away or withdraws leaves a meal or a delivery; a job step goes on, the Guard's own walk moves it. */
     void leaveActivity() {
         // A Guard that is called from its bed stands up first.
@@ -1022,14 +1029,14 @@ public final class SettlerWork {
 
     /**
      * The settler is a patient now: it stops helping as a Laborer, leaves the Tavern, is off shift as a Doctor and its job
-     * shows idle.
+     * shows idle. A full drop-off stays shown, and a Doctor keeps showing what it misses.
      */
     void dropOtherPlans(ServerLevel level) {
         doctors.goOffShift();
         laborer.interrupt(level);
         tavern.leave();
         SettlerJob job = activeJob;
-        if (job != null && !status(job.jobBlock()).waitsForRoom()) {
+        if (job != null && !status(job.jobBlock()).waitsForRoom() && !doctors.lacksMaterial(job.jobBlock())) {
             setStatus(job.jobBlock(), JobStatus.IDLE);
         }
     }
@@ -1566,8 +1573,7 @@ public final class SettlerWork {
             // A settler that leaves its break does not sit down again.
             breakApplied = false;
             guards.visitsDoctor(level);
-            laborer.interrupt(level);
-            tavern.leave();
+            dropOtherPlans(level);
             go(level, step);
         });
         return visit.isPresent();
@@ -1726,7 +1732,7 @@ public final class SettlerWork {
                 yield true;
             }
             case JobStep.Hold hold -> {
-                setStatus(jobBlock, hold.status());
+                setStatus(jobBlock, hold.status(), hold.subject());
                 yield true;
             }
             case JobStep.AtTarget at -> {
@@ -2617,6 +2623,7 @@ public final class SettlerWork {
         }
         existingWorkplace(jobBlock).ifPresent(Workplace::forgetWaits);
         needs.tools().forgetSearch(jobBlock);
+        doctors.forgetShortage(jobBlock);
         return true;
     }
 

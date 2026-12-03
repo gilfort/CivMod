@@ -111,14 +111,33 @@ final class DoctorLoop implements CategoryLoop {
         return treatment.busy(now);
     }
 
+    /**
+     * @param infirmary an Infirmary
+     * @return whether a patient could not get what it needs there
+     */
+    boolean lacksMaterial(BlockPos infirmary) {
+        return treatment.lacksMaterial(infirmary);
+    }
+
+    /**
+     * Ends "Missing materials" until a patient finds the material still missing.
+     *
+     * @param infirmary the Infirmary
+     */
+    void forgetShortage(BlockPos infirmary) {
+        treatment.forgetShortage(infirmary);
+    }
+
     @Override
     public JobStep plan(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
         shift = new Shift(site.pos(), day);
         fill(level, job, site);
+        treatment.checkShortage(level, site);
         if (DoctorSupply.emptiesWorthATrip(shell, job, site)) {
             return JobStep.DELIVER;
         }
-        return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.SERVING);
+        DoctorTreatment.Report report = treatment.report(level, site.pos());
+        return new JobStep.Walk(site.pos().immutable(), SettlerWork.REACH, report.status(), report.subject());
     }
 
     @Override
@@ -129,6 +148,7 @@ final class DoctorLoop implements CategoryLoop {
     @Override
     public void dayEnded(ServerLevel level, SettlerJob job) {
         endShift(job.jobBlock());
+        treatment.forgetShortage(job.jobBlock());
     }
 
     /** A running treatment holds the decision, so meals and the end of work wait for its few seconds. */
@@ -138,13 +158,18 @@ final class DoctorLoop implements CategoryLoop {
             return JobStep.skip();
         }
         JobBlockSite.at(level, job.jobBlock()).ifPresent(site -> fill(level, job, site));
-        return new JobStep.Hold(JobStatus.SERVING);
+        DoctorTreatment.Report report = treatment.report(level, job.jobBlock());
+        return new JobStep.Hold(report.status(), report.subject());
     }
 
     @Override
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         shell.settler().getLookControl().setLookAt(Vec3.atCenterOf(target));
-        return JobBlockSite.at(level, job.jobBlock()).map(site -> treatment.tick(level, job, site)).orElse(JobStep.WORK);
+        JobStep step = JobBlockSite.at(level, job.jobBlock()).map(site -> treatment.tick(level, job, site)).orElse(JobStep.WORK);
+        // A treatment starts and ends between two decisions: the status follows at once.
+        DoctorTreatment.Report report = treatment.report(level, job.jobBlock());
+        shell.setStatus(job.jobBlock(), report.status(), report.subject());
+        return step;
     }
 
     @Override

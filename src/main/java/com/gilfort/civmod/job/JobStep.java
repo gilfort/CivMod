@@ -150,9 +150,17 @@ sealed interface JobStep {
     /**
      * Holds the decision and keeps the current step as it is (walking goes on).
      *
-     * @param status the job's status
+     * @param status  the job's status
+     * @param subject what the status is about, if it names something
      */
-    record Hold(JobStatus status) implements JobStep {
+    record Hold(JobStatus status, Optional<Component> subject) implements JobStep {
+
+        /**
+         * @param status the job's status
+         */
+        Hold(JobStatus status) {
+            this(status, Optional.empty());
+        }
     }
 
     /**

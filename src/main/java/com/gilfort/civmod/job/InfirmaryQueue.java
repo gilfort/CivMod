@@ -126,6 +126,17 @@ final class InfirmaryQueue {
                 .toList();
     }
 
+    /**
+     * @param level     the level
+     * @param infirmary the Infirmary
+     * @param patient   a patient
+     * @return whether a Doctor has it now
+     */
+    static boolean treated(ServerLevel level, BlockPos infirmary, UUID patient) {
+        Place place = QUEUES.getOrDefault(key(level, infirmary), Map.of()).get(patient);
+        return place != null && place.doctor != null && level.getGameTime() - place.treated <= STALE_TICKS;
+    }
+
     private static GlobalPos key(ServerLevel level, BlockPos infirmary) {
         return GlobalPos.of(level.dimension(), infirmary.immutable());
     }

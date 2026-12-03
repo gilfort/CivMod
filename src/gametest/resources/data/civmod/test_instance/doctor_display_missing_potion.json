@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_display_missing_potion",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

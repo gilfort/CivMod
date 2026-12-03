@@ -166,7 +166,17 @@ final class InfirmaryBedRest {
 
     /** @return whether the settler walks to, or lies in, the Infirmary bed it is given */
     boolean holdsInfirmaryBed() {
-        return held != null && infirmary != null;
+        return heldInfirmary().isPresent();
+    }
+
+    /** @return the Infirmary of the bed the settler walks to or lies in, empty without one */
+    Optional<BlockPos> heldInfirmary() {
+        return held == null ? Optional.empty() : Optional.ofNullable(infirmary);
+    }
+
+    /** @return whether the settler, severely injured, walks to or lies in its own rest place */
+    boolean holdsOwnBed() {
+        return held != null && infirmary == null;
     }
 
     /**

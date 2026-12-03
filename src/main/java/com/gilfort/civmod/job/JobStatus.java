@@ -58,7 +58,7 @@ public enum JobStatus {
     FETCHING_INPUTS("fetching_inputs"),
     /** A producer finds no request it has a checked pattern for. */
     NO_REQUEST("no_request"),
-    /** A producer lacks inputs for every request it tried. */
+    /** A producer lacks inputs for every request it tried; a Doctor lacks what a patient needs. */
     MISSING_INPUTS("missing_inputs"),
     /** A producer burning fuel finds none of its listed fuels in stock ("Missing: Fuel"). */
     MISSING_FUEL("missing_fuel"),
@@ -84,7 +84,9 @@ public enum JobStatus {
     /** A Guard holding its post: walking to its guard point or standing there. */
     GUARDING("guarding"),
     /** A Guard fighting an enemy: it walks to the mob and hits it. */
-    FIGHTING("fighting");
+    FIGHTING("fighting"),
+    /** A Doctor treating a patient ("Treating <name>"). */
+    TREATING("treating");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);

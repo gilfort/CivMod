@@ -906,6 +906,10 @@ public class Settler extends PathfinderMob {
         if (work.isAway()) {
             return work.missionStatus().orElse(Component.translatable("civmod.job.status.on_mission"));
         }
+        Optional<Component> patientStatus = work.patientStatus();
+        if (patientStatus.isPresent()) {
+            return patientStatus.get();
+        }
         if (isSleeping()) {
             return Component.translatable("civmod.settler.status.sleeping");
         }
