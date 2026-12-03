@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_bed_own_bed_without_potion",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

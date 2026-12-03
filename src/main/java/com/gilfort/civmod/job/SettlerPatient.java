@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -18,9 +19,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A hurt settler's visit to an Infirmary (vault {@code Jobs/Doctor.md}, spec #368). At each decision a settler below full
  * health looks for the nearest Infirmary of its settlement with a Doctor on shift and walks there instead of working,
- * taking a break, resting or going to the Tavern. There it waits in the {@link InfirmaryQueue} until its Doctor is done
- * with it ({@link DoctorTreatment}). Sleep, meals, a running delivery, a mission departure, a flight, a fight and a help
- * call go first. One look at the JobBlocks of the settlement per hurt settler and decision; nobody searches for patients.
+ * taking a break, resting or going to the Tavern. A severe one takes the nearest with a free bed first, and once the Doctor
+ * had neither a bed nor a potion for it, only such an Infirmary. There it waits in the {@link InfirmaryQueue} until its
+ * Doctor is done with it or gives it a bed ({@link DoctorTreatment}, {@link InfirmaryBedRest}). Sleep, meals, a running
+ * delivery, a mission departure, a flight, a fight and a help call go first. One look at the JobBlocks of the settlement per
+ * hurt settler and decision; nobody searches for patients.
  * <p>
  * Not saved: after loading the settler looks again at its next decision.
  */
@@ -35,6 +38,11 @@ final class SettlerPatient {
     private @Nullable BlockPos infirmary;
     /** The game time from which the settler looks for an Infirmary again. */
     private long sentHomeUntil;
+    /**
+     * A severe patient the Doctor had neither a bed nor a potion for: it lies at home and comes again only to an Infirmary
+     * with a free bed.
+     */
+    private boolean waitsForBed;
 
     SettlerPatient(SettlerWork shell) {
         this.shell = shell;
@@ -58,6 +66,9 @@ final class SettlerPatient {
      * @return the walk to an Infirmary (or on at it) if the visit takes the place of the intent, else empty
      */
     Optional<BodyStep> visit(ServerLevel level, Schedule.Intent intent, long dayTime) {
+        if (!SettlerHealing.isSevere(settler)) {
+            waitsForBed = false;
+        }
         Optional<BlockPos> found = givesWay(intent) && needsTreatment(level) && free(level, dayTime) ? nearest(level) : Optional.empty();
         BlockPos before = infirmary;
         if (before != null && !found.equals(Optional.of(before))) {
@@ -76,9 +87,44 @@ final class SettlerPatient {
     void waitAt(ServerLevel level, BlockPos at) {
         settler.getNavigation().stop();
         settler.getLookControl().setLookAt(Vec3.atCenterOf(at));
-        if (needsTreatment(level)) {
+        // A patient that was just given a bed is not treated on its way there.
+        if (needsTreatment(level) && !shell.bedRest().hasBed(level)) {
             InfirmaryQueue.arrive(level, at, settler.getUUID());
         }
+    }
+
+    /**
+     * The Doctor gave the settler a bed: it goes there at its next decision.
+     *
+     * @param level the level
+     * @param from  the Infirmary
+     */
+    void admitted(ServerLevel level, BlockPos from) {
+        sentHomeUntil = 0L;
+        waitsForBed = false;
+        InfirmaryQueue.leave(level, from, settler.getUUID());
+        shell.bedRest().admitted(level);
+    }
+
+    /**
+     * The Doctor has neither a bed nor a potion for this severe patient: it lies at home, untreated.
+     *
+     * @param level the level
+     * @param from  the Infirmary
+     */
+    void sendToOwnBed(ServerLevel level, BlockPos from) {
+        waitsForBed = true;
+        InfirmaryQueue.leave(level, from, settler.getUUID());
+    }
+
+    /** @return whether the Doctor sent the settler to its own bed to wait for a bed of an Infirmary */
+    boolean waitsForBed() {
+        return waitsForBed;
+    }
+
+    /** The settler, a Doctor, can treat itself again. */
+    void stopWaitingForBed() {
+        waitsForBed = false;
     }
 
     /**
@@ -105,19 +151,29 @@ final class SettlerPatient {
         MissionLoop missions = shell.missions();
         return !settler.isHomeless() && !settler.isVisitor() && !settler.isAway()
                 && !missions.departed() && !missions.leading() && !missions.departureDue(dayTime)
-                && !shell.fighting() && !shell.delivering() && !shell.doctors().worksAsDoctor(level);
+                && !shell.fighting() && !shell.delivering() && (waitsForBed || !shell.doctors().worksAsDoctor(level))
+                // A patient with a bed goes there, also while something else goes first.
+                && !shell.bedRest().hasBed(level);
     }
 
-    /** The nearest Infirmary (straight line) of the settlement that is connected, loaded and has a Doctor on shift. */
+    /**
+     * The nearest Infirmary (straight line) of the settlement that is connected, loaded and has a Doctor on shift. A severe
+     * settler takes the nearest one with a free bed before that; one that waits for a bed takes no other.
+     */
     private Optional<BlockPos> nearest(ServerLevel level) {
         BlockPos from = settler.blockPosition();
-        return SettlementData.get(level).settlement(settler.getSettlementId()).stream()
+        List<BlockPos> staffed = SettlementData.get(level).settlement(settler.getSettlementId()).stream()
                 .flatMap(settlement -> settlement.blocks().stream())
-                .filter(block -> block.jobType() == ModJobs.DOCTOR.get() && block.connected() && level.isLoaded(block.pos()))
+                .filter(block -> InfirmaryBeds.isInfirmary(block) && block.connected() && level.isLoaded(block.pos()))
                 .sorted(Comparator.comparingDouble((SettlementBlock block) -> block.pos().distSqr(from)))
                 .filter(block -> staffed(level, block))
                 .map(SettlementBlock::pos)
-                .findFirst();
+                .toList();
+        if (!SettlerHealing.isSevere(settler)) {
+            return staffed.stream().findFirst();
+        }
+        Optional<BlockPos> withBed = staffed.stream().filter(pos -> !InfirmaryBeds.freeBeds(level, pos).isEmpty()).findFirst();
+        return waitsForBed ? withBed : withBed.or(() -> staffed.stream().findFirst());
     }
 
     private static boolean staffed(ServerLevel level, SettlementBlock block) {

@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.logistics.Request;
 import com.mojang.datafixers.util.Pair;
@@ -105,6 +107,8 @@ public final class Settlement {
     private final Set<BlockPos> hearths = new HashSet<>();
     /** The {@link #borderHash()} the hearths were looked for at. */
     private int hearthBorderHash;
+    /** The settlers given an Infirmary bed, collected from the blocks when asked after a change (not saved). */
+    private @Nullable Set<UUID> infirmaryPatients;
     /** Goes up with every change of the hearths (not saved). */
     private int hearthRevision;
     /** Set while the settlement has no Center Block. */
@@ -318,6 +322,25 @@ public final class Settlement {
         return blocks.values().stream().flatMap(block -> block.infirmary().heads().stream()).collect(Collectors.toSet());
     }
 
+    /**
+     * @param settler a settler
+     * @return whether an Infirmary of the settlement has given it a bed. Cheap: every settler asks at every decision, so
+     *         the patients are collected once after a change and not looked up in the blocks each time
+     */
+    public boolean hasInfirmaryBed(UUID settler) {
+        Set<UUID> patients = infirmaryPatients;
+        if (patients == null) {
+            patients = blocks.values().stream().flatMap(block -> block.infirmary().patients()).collect(Collectors.toSet());
+            infirmaryPatients = patients;
+        }
+        return patients.contains(settler);
+    }
+
+    /** An Infirmary changed, came or went: the patients are collected anew when asked next. */
+    void forgetInfirmaryPatients() {
+        infirmaryPatients = null;
+    }
+
     void setCenterGrace(Optional<CenterGrace> centerGrace) {
         this.centerGrace = centerGrace;
     }
@@ -481,6 +504,7 @@ public final class Settlement {
     }
 
     void put(SettlementBlock block) {
+        forgetInfirmaryPatients();
         blocks.put(block.pos(), block);
     }
 
@@ -501,6 +525,7 @@ public final class Settlement {
         occupied.values().removeIf(occupation -> occupation.jobBlock().equals(pos));
         // Its Laborers stop helping there.
         crews.remove(pos);
+        forgetInfirmaryPatients();
         return blocks.remove(pos);
     }
 }

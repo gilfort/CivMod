@@ -1,5 +1,7 @@
 package com.gilfort.civmod.job;
 
+import java.util.Optional;
+
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.npc.SettlerJob;
@@ -12,12 +14,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Doctor's work loop (vault {@code Jobs/Doctor.md}): the Doctor stands next to its Infirmary for its work hours, sees to
- * its stock ({@link DoctorSupply}) at each decision and treats the patients that wait there ({@link DoctorTreatment}).
+ * its stock ({@link DoctorSupply}) at each decision and treats the patients that wait there or lie in its beds
+ * ({@link DoctorTreatment}).
  * Standing there uses the work time, so the settler does not move on to its next job, live or in catch-up. In catch-up it
  * treats nobody and earns no EXP.
  * <p>
- * The loop also knows whether the Doctor is on shift: from a decision that plans its job until its work day ends or a higher
- * priority job takes over. A meal in between does not end the shift, so patients wait for the Doctor.
+ * The loop also knows whether the Doctor is on shift: from a decision that plans its job until its work day ends, a higher
+ * priority job takes over or the Doctor goes to bed hurt ({@link InfirmaryBedRest}). A meal in between does not end the
+ * shift, so patients wait for the Doctor.
  */
 final class DoctorLoop implements CategoryLoop {
 
@@ -60,6 +64,43 @@ final class DoctorLoop implements CategoryLoop {
         Shift current = shift;
         return current != null && onShift(level, current.infirmary())
                 || shell.firstOpenJob(level).filter(job -> job.jobType() == ModJobs.DOCTOR.get()).isPresent();
+    }
+
+    /**
+     * Whether a hurt Doctor works on itself rather than lie in bed: in the work hours of its Doctor Job, until it had to send
+     * itself to bed, and again as soon as it has something to treat itself with. Meanwhile it keeps ordering its supplies,
+     * or nothing might ever get it up again.
+     *
+     * @param level   the level
+     * @param day     the day
+     * @param dayTime the day time of the decision
+     * @return whether it does
+     */
+    boolean treatsItself(ServerLevel level, long day, long dayTime) {
+        Optional<SettlerJob> job = shell.firstOpenJob(level).filter(open -> open.jobType() == ModJobs.DOCTOR.get());
+        Optional<JobBlockSite> site = job.flatMap(open -> JobBlockSite.at(level, open.jobBlock()));
+        if (site.isEmpty()) {
+            return false;
+        }
+        Schedule.DayTimes times = shell.dayTimes(day);
+        if (dayTime < times.wake() || dayTime >= times.workEnd()) {
+            return false;
+        }
+        if (!shell.patient().waitsForBed() && !shell.bedRest().hasBed(level)) {
+            return true;
+        }
+        fill(level, job.get(), site.get());
+        boolean material = DoctorSupply.hasDose(level, site.get()) || HealPool.points(site.get()) > 0
+                || HealPool.hasPotion(level, site.get());
+        if (material) {
+            shell.patient().stopWaitingForBed();
+        }
+        return material;
+    }
+
+    /** The Doctor goes to bed: nobody comes to its Infirmary until it works there again. */
+    void goOffShift() {
+        shift = null;
     }
 
     /**

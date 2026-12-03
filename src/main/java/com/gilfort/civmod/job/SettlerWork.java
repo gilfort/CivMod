@@ -388,6 +388,13 @@ public final class SettlerWork {
     }
 
     /**
+     * @return the settler as a patient in bed
+     */
+    InfirmaryBedRest bedRest() {
+        return bedRest;
+    }
+
+    /**
      * @return the settler as a patient of an Infirmary
      */
     SettlerPatient patient() {
@@ -468,6 +475,8 @@ public final class SettlerWork {
 
     /** A Guard that is called away or withdraws leaves a meal or a delivery; a job step goes on, the Guard's own walk moves it. */
     void leaveActivity() {
+        // A Guard that is called from its bed stands up first.
+        getOutOfBed();
         if (activity != Activity.JOB && activity != Activity.IDLE && activity != Activity.TALK) {
             stop();
             deliveryVisit = null;
@@ -915,11 +924,11 @@ public final class SettlerWork {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
-        if (activity == Activity.PATIENT && guards.fighting()) {
-            // A Guard that hits back on its visit to a Doctor walks on once the fight is over.
+        if (guards.fighting() && (activity == Activity.PATIENT || bedRest.holdsInfirmaryBed())) {
+            // A Guard that hits back on its visit to a Doctor, or from its bed there, goes on once the fight is over.
             return;
         }
-        if (restsAtInfirmary(level, day, dayTime)) {
+        if (restsAsPatient(level, day, dayTime)) {
             // Before the Schedule, which would wake a patient in the morning or send it to its own bed.
             return;
         }
@@ -978,17 +987,19 @@ public final class SettlerWork {
         }
     }
 
-    /** The decision of a patient with an Infirmary bed ({@link InfirmaryBedRest}); false while the normal day goes on. */
-    private boolean restsAtInfirmary(ServerLevel level, long day, long dayTime) {
+    /** The decision of a patient in bed ({@link InfirmaryBedRest}); false while the normal day goes on. */
+    private boolean restsAsPatient(ServerLevel level, long day, long dayTime) {
         Optional<BodyStep> step = bedRest.step(level, day, dayTime);
         if (step.isEmpty()) {
             return false;
         }
         meals.checkHunger();
-        if (activity == Activity.GO_TO_BED) {
+        if (activity == Activity.GO_TO_BED || activity == Activity.PATIENT) {
             checkStuck(level);
         }
         checkNeeds(level, day, dayTime, meals.lookup(level, dayTime));
+        // A Guard in bed knows its post and weapon, to hit back and to answer a call.
+        guards.visitsDoctor(level);
         go(level, step.get());
         return true;
     }
@@ -1009,8 +1020,12 @@ public final class SettlerWork {
         };
     }
 
-    /** The settler is a patient now: it stops helping as a Laborer, leaves the Tavern and its job shows idle. */
+    /**
+     * The settler is a patient now: it stops helping as a Laborer, leaves the Tavern, is off shift as a Doctor and its job
+     * shows idle.
+     */
     void dropOtherPlans(ServerLevel level) {
+        doctors.goOffShift();
         laborer.interrupt(level);
         tavern.leave();
         SettlerJob job = activeJob;
@@ -1019,7 +1034,14 @@ public final class SettlerWork {
         }
     }
 
-    /** The patient gets up from the Infirmary bed it was sent to, or stops walking there. */
+    /** A sleeping settler gets up, as after the night; one that is up stays as it is. */
+    void getOutOfBed() {
+        if (activity == Activity.SLEEP) {
+            wake();
+        }
+    }
+
+    /** The patient gets up from the bed it was sent to, or stops walking there. */
     void leaveBed(BlockPos bed) {
         if (bed.equals(target) && (activity == Activity.SLEEP || activity == Activity.GO_TO_BED)) {
             wake();
@@ -2944,7 +2966,11 @@ public final class SettlerWork {
             go(level, meals.eatTick(level));
             return;
         }
-        if (activity == Activity.IDLE || activity == Activity.SLEEP || target == null) {
+        if (activity == Activity.SLEEP) {
+            bedRest.waitForDoctor(level);
+            return;
+        }
+        if (activity == Activity.IDLE || target == null) {
             return;
         }
         if (!isAtTarget()) {

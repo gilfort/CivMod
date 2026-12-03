@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -55,6 +56,13 @@ public record InfirmaryState(List<Bed> beds, int pool) {
      */
     public List<BlockPos> heads() {
         return beds.stream().map(Bed::head).toList();
+    }
+
+    /**
+     * @return the settlers given a bed here
+     */
+    Stream<UUID> patients() {
+        return beds.stream().flatMap(bed -> bed.patient().stream());
     }
 
     /**

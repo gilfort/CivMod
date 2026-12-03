@@ -184,15 +184,29 @@ public final class InfirmaryBeds {
     }
 
     /**
+     * The bed a patient is given.
+     *
+     * @param infirmary the Infirmary of the bed
+     * @param head      the head of the bed
+     */
+    record Given(BlockPos infirmary, BlockPos head) {
+    }
+
+    /**
      * @param level      the level
      * @param settlement the patient's settlement
      * @param patient    a settler
      * @return the head of the Infirmary bed it is given, empty if it has none (a bed that is gone is none)
      */
     public static Optional<BlockPos> bedOf(ServerLevel level, Settlement settlement, UUID patient) {
+        return given(level, settlement, patient).map(Given::head);
+    }
+
+    /** {@link #bedOf} with the Infirmary the bed belongs to. */
+    static Optional<Given> given(ServerLevel level, Settlement settlement, UUID patient) {
         Optional<SettlementBlock> holding = holding(settlement, patient);
         holding.ifPresent(block -> dropGone(level, block));
-        return holding.flatMap(block -> block.infirmary().bedOf(patient));
+        return holding.flatMap(block -> block.infirmary().bedOf(patient).map(head -> new Given(block.pos(), head)));
     }
 
     /**
@@ -209,6 +223,10 @@ public final class InfirmaryBeds {
 
     /** The Infirmary whose bed a patient is given; a patient has one bed at most ({@link #assign}). */
     private static Optional<SettlementBlock> holding(Settlement settlement, UUID patient) {
+        // Only for a patient are the blocks looked through: the settlement knows who has a bed.
+        if (!settlement.hasInfirmaryBed(patient)) {
+            return Optional.empty();
+        }
         return settlement.blocks().stream().filter(block -> block.infirmary().bedOf(patient).isPresent()).findFirst();
     }
 

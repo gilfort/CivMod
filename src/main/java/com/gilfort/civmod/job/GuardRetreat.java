@@ -25,8 +25,9 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * 50 %. A Guard below 30 % health answers no call ({@link #staysForDoctor}).
  * <p>
  * With a Doctor on shift a hurt Guard leaves its post once it is on duty or recovering, and walks to the Infirmary
- * ({@link SettlerPatient}); that takes the place of the recovery at the post. On that visit it looks for no monsters and
- * hits back like a recovering Guard ({@link #attacker}). Without a Doctor it recovers at its post.
+ * ({@link SettlerPatient}); that takes the place of the recovery at the post. On that visit, and in a bed the Doctor gives
+ * it ({@link InfirmaryBedRest}), it looks for no monsters and hits back like a recovering Guard ({@link #attacker}).
+ * Without a Doctor it recovers at its post.
  * <p>
  * The state is a handful of fields; the phase follows from the health and is looked at where it matters (the goals, the
  * decisions), never in a scan. The settler window shows "Retreating" and "Recovering" ({@link #statusText}). The phase and the
@@ -195,12 +196,14 @@ public final class GuardRetreat {
     }
 
     /**
-     * A Guard that recovers, or that is on duty but on its visit to a Doctor, looks for no enemies and only hits back.
+     * A Guard that recovers, or that is on duty but on its visit to a Doctor or in a bed there, looks for no enemies and only
+     * hits back.
      *
      * @return the mob that hit such a Guard lately, while it lives and is an enemy within the scan radius
      */
     Optional<Mob> attacker() {
-        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && shell.activity() == Schedule.Activity.PATIENT;
+        boolean patient = shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
+        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && patient;
         if (!hitsBackOnly || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }

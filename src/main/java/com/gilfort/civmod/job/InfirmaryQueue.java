@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -109,6 +110,20 @@ final class InfirmaryQueue {
             entry.getValue().treated = now;
         });
         return next.map(Map.Entry::getKey);
+    }
+
+    /**
+     * @param level     the level
+     * @param infirmary the Infirmary
+     * @param asking    a Doctor
+     * @return who is there and no other Doctor has, in the order of arrival
+     */
+    static List<UUID> waiting(ServerLevel level, BlockPos infirmary, UUID asking) {
+        long now = level.getGameTime();
+        return QUEUES.getOrDefault(key(level, infirmary), Map.of()).entrySet().stream()
+                .filter(entry -> now - entry.getValue().seen <= STALE_TICKS && !entry.getValue().takenByAnother(asking, now))
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     private static GlobalPos key(ServerLevel level, BlockPos infirmary) {

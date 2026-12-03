@@ -8,6 +8,7 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -15,19 +16,35 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
 
 /**
- * A settler as a patient with a bed of an Infirmary (vault {@code Jobs/Doctor.md}). While it is given one
- * ({@link InfirmaryBeds#assign}) it goes there and lies in it by day and by night, and the {@link Schedule} is not asked:
- * nothing wakes it or sends it elsewhere until it is {@link InfirmaryBeds#release released}. A meal that is running or a
- * delivery is finished first, and a mission departure gets it up. A hungry patient eats from its pockets where it lies; with empty pockets it gets up for its
- * meal, keeps the bed and comes back. Like {@link SettlerRest} it answers the shell with a {@link BodyStep}; only the shell walks
- * the settler and sets its activity.
+ * A settler as a patient in bed (vault {@code Jobs/Doctor.md}, spec #368), by day and by night, with the {@link Schedule}
+ * not asked: nothing wakes it or sends it elsewhere. Two beds can hold it:
+ * <ul>
+ * <li>the bed of an Infirmary it is given ({@link InfirmaryBeds#assign}), until it is full or released. The Doctor treats it
+ * there ({@link DoctorTreatment}).</li>
+ * <li>its own rest place (its bed, else the camp) while it is severely injured and has no Infirmary bed: without a Doctor,
+ * or when the Doctor had neither a bed nor a potion for it. It gets up as soon as a Doctor can take it
+ * ({@link SettlerPatient#visit}) or it is no longer severe. A Guard never does: it waits at its post.</li>
+ * </ul>
+ * A meal that is running or a delivery is finished first, and a mission departure gets it up. A hungry patient eats from its
+ * pockets where it lies; with empty pockets it gets up for its meal, keeps its bed and comes back. A hurt Doctor lies in bed
+ * only while it has nothing to treat itself with ({@link DoctorLoop#treatsItself}). Like {@link SettlerRest} it answers the
+ * shell with a {@link BodyStep}; only the shell walks the settler and sets its activity.
  */
 final class InfirmaryBedRest {
 
+    /** Marks that no dose was counted yet. */
+    private static final long NO_HOUR = Long.MIN_VALUE;
+
     private final SettlerWork shell;
     private final Settler settler;
-    /** The bed the settler is sent to or lies in; null without one. Not saved: the Infirmary holds the assignment. */
+    /** The bed or rest place the settler is sent to or lies in; null without one. Not saved. */
     private @Nullable BlockPos held;
+    /** The Infirmary of the held bed; null while the held place is the settler's own. */
+    private @Nullable BlockPos infirmary;
+    /** The clock hour of the last dose, or of the day it got the bed; not saved, so after loading the first look notes it. */
+    private long doseHour = NO_HOUR;
+    /** The game time from which the patient waits for the Doctor again. */
+    private long askAgainAt;
 
     /**
      * @param shell the Settler Shell
@@ -43,24 +60,23 @@ final class InfirmaryBedRest {
      * @param level   the level
      * @param day     the day
      * @param dayTime the day time of the decision
-     * @return walk to the bed, stay in it or wait; empty while the settler's normal day goes on (no bed, a mission
-     *         departure, or something else that goes first)
+     * @return walk to the bed, stay in it, wait, or walk to a Doctor from its own bed; empty while the settler's normal day
+     *         goes on (not in need of a bed, a mission departure, or something else that goes first)
      */
     Optional<BodyStep> step(ServerLevel level, long day, long dayTime) {
-        Optional<BlockPos> bed = bed(level);
+        Optional<InfirmaryBeds.Given> given = keptBed(level, day, dayTime);
         // A mission departure goes before the bed: a hurt settler's reservation goes back to the board there.
-        if (bed.isEmpty() || shell.missions().departureDue(dayTime)) {
+        if (shell.missions().departureDue(dayTime) || given.isEmpty() && !laidUp(level, day, dayTime)) {
             getUp();
             return Optional.empty();
         }
         if (somethingGoesFirst()) {
             return Optional.empty();
         }
-        if (held == null) {
-            shell.dropOtherPlans(level);
+        if (held != null && !given.map(InfirmaryBeds.Given::infirmary).equals(Optional.ofNullable(infirmary))) {
+            getUp();
         }
-        held = bed.get();
-        boolean lies = liesIn(held);
+        boolean lies = given.map(bed -> liesIn(bed.head())).orElseGet(this::liesAtHome);
         if (settler.getFood().level() < SettlerFood.HUNGRY) {
             if (lies && shell.meals().eatFromPockets(level, day)) {
                 return Optional.of(BodyStep.STAY);
@@ -70,13 +86,74 @@ final class InfirmaryBedRest {
                 return Optional.empty();
             }
         }
+        return Optional.of(given.isPresent() ? inInfirmaryBed(level, given.get(), lies) : atHome(level, day, dayTime, lies));
+    }
+
+    /** The Infirmary bed the settler keeps: a patient that is full, or a Doctor that can treat itself, gives it up. */
+    private Optional<InfirmaryBeds.Given> keptBed(ServerLevel level, long day, long dayTime) {
+        Optional<InfirmaryBeds.Given> given = given(level);
+        if (given.isPresent() && (settler.getHealth() >= settler.getMaxHealth() || shell.doctors().treatsItself(level, day, dayTime))) {
+            SettlementData.get(level).settlement(settler.getSettlementId())
+                    .ifPresent(settlement -> InfirmaryBeds.release(level, settlement, settler.getUUID()));
+            return Optional.empty();
+        }
+        return given;
+    }
+
+    /** Whether the settler is hurt so badly that it lies at home unless an Infirmary has a bed or a treatment for it. */
+    private boolean laidUp(ServerLevel level, long day, long dayTime) {
+        return SettlerHealing.isSevere(settler) && !GuardDuty.holdsGuardJob(settler) && !settler.isHomeless() && !settler.isVisitor()
+                && !settler.isAway() && !shell.missions().departed() && !shell.missions().leading()
+                && !shell.doctors().treatsItself(level, day, dayTime);
+    }
+
+    private BodyStep inInfirmaryBed(ServerLevel level, InfirmaryBeds.Given given, boolean lies) {
+        if (held == null) {
+            shell.dropOtherPlans(level);
+        }
+        held = given.head();
+        infirmary = given.infirmary();
         if (lies) {
-            return Optional.of(BodyStep.STAY);
+            return BodyStep.STAY;
+        }
+        // Nor does a Guard that was just hit: it gets to hit back first.
+        if (settler.getFlight().recentlyThreatened(level.getGameTime()) || shell.guardRetreat().attacker().isPresent()) {
+            return BodyStep.STOP;
+        }
+        return new BodyStep.Walk(Activity.GO_TO_BED, given.head(), SettlerWork.REACH);
+    }
+
+    /** The severe settler without an Infirmary bed: to a Doctor that can take it, else it lies at its own rest place. */
+    private BodyStep atHome(ServerLevel level, long day, long dayTime, boolean lies) {
+        Optional<BodyStep> visit = shell.patient().visit(level, Schedule.Intent.WORK, dayTime);
+        if (visit.isPresent()) {
+            getUp();
+            shell.getOutOfBed();
+            shell.dropOtherPlans(level);
+            return visit.get();
+        }
+        if (held == null) {
+            shell.dropOtherPlans(level);
+        }
+        if (lies) {
+            return BodyStep.STAY;
         }
         if (settler.getFlight().recentlyThreatened(level.getGameTime())) {
-            return Optional.of(BodyStep.STOP);
+            return BodyStep.STOP;
         }
-        return Optional.of(new BodyStep.Walk(Activity.GO_TO_BED, held, SettlerWork.REACH));
+        BodyStep toBed = shell.rest().evening(level, day, true, shell.activity());
+        infirmary = null;
+        if (toBed instanceof BodyStep.Walk walk) {
+            held = walk.target();
+        } else if (held == null) {
+            // Asleep there since the night.
+            held = shell.rest().restPlace().map(SettlerWork.RestPlace::pos).orElse(null);
+        }
+        return toBed;
+    }
+
+    private boolean liesAtHome() {
+        return held != null && infirmary == null && settler.isSleeping() && shell.activity() == Activity.SLEEP;
     }
 
     /**
@@ -84,16 +161,98 @@ final class InfirmaryBedRest {
      * @return whether the settler lies in the Infirmary bed it is given
      */
     boolean liesInBed(ServerLevel level) {
-        return bed(level).filter(this::liesIn).isPresent();
+        return given(level).map(InfirmaryBeds.Given::head).filter(this::liesIn).isPresent();
     }
 
-    private Optional<BlockPos> bed(ServerLevel level) {
+    /** @return whether the settler walks to, or lies in, the Infirmary bed it is given */
+    boolean holdsInfirmaryBed() {
+        return held != null && infirmary != null;
+    }
+
+    /**
+     * @param level the level
+     * @return whether the settler is given an Infirmary bed
+     */
+    boolean hasBed(ServerLevel level) {
+        return given(level).isPresent();
+    }
+
+    /**
+     * @param level the level
+     * @param at    an Infirmary
+     * @return whether the settler lies in the bed that Infirmary gave it
+     */
+    boolean liesAt(ServerLevel level, BlockPos at) {
+        return given(level).filter(given -> given.infirmary().equals(at) && liesIn(given.head())).isPresent();
+    }
+
+    // ---------------------------------------------------------------- the treatment in bed
+
+    /**
+     * Called every tick the settler sleeps: a hurt patient in its Infirmary bed waits for the Doctor in the
+     * {@link InfirmaryQueue}, unless the Doctor just had nothing for it.
+     *
+     * @param level the level
+     */
+    void waitForDoctor(ServerLevel level) {
+        BlockPos at = infirmary;
+        BlockPos bed = held;
+        if (at != null && bed != null && level.getGameTime() >= askAgainAt && liesIn(bed) && shell.patient().needsTreatment(level)) {
+            InfirmaryQueue.arrive(level, at, settler.getUUID());
+        }
+    }
+
+    /**
+     * The Doctor gave the settler a bed: its first dose comes with the next hour.
+     *
+     * @param level the level
+     */
+    void admitted(ServerLevel level) {
+        doseHour = hour(level);
+        askAgainAt = 0L;
+    }
+
+    /**
+     * @param level the level
+     * @return whether a patient in bed gets its next dose: one for each in-game hour
+     */
+    boolean doseDue(ServerLevel level) {
+        if (doseHour == NO_HOUR) {
+            doseHour = hour(level);
+        }
+        return hour(level) != doseHour;
+    }
+
+    /**
+     * The patient got a dose in bed.
+     *
+     * @param level the level
+     */
+    void dosed(ServerLevel level) {
+        doseHour = hour(level);
+        askLater(level);
+    }
+
+    /**
+     * The Doctor has nothing for the patient in bed now: it waits again a decision later.
+     *
+     * @param level the level
+     */
+    void askLater(ServerLevel level) {
+        askAgainAt = level.getGameTime() + SettlerWork.DECISION_INTERVAL;
+    }
+
+    private static long hour(ServerLevel level) {
+        return Math.floorDiv(level.getOverworldClockTime(), DayClock.HOUR_TICKS);
+    }
+
+    private Optional<InfirmaryBeds.Given> given(ServerLevel level) {
         return SettlementData.get(level).settlement(settler.getSettlementId())
-                .flatMap(settlement -> InfirmaryBeds.bedOf(level, settlement, settler.getUUID()));
+                .flatMap(settlement -> InfirmaryBeds.given(level, settlement, settler.getUUID()));
     }
 
     private boolean somethingGoesFirst() {
-        return settler.getFood().isForaging() || switch (shell.activity()) {
+        return settler.getFood().isForaging() || shell.delivering() || switch (shell.activity()) {
             case EATING, FETCH_FOOD, WAIT_FOR_FOOD, FORAGE, DELIVER, TALK -> true;
             case IDLE, JOB, GO_TO_BED, SLEEP, TAVERN, ORDER_DRINK, PATIENT -> false;
         };
@@ -122,7 +281,7 @@ final class InfirmaryBedRest {
      */
     boolean lieDown(ServerLevel level, @Nullable BlockPos at) {
         BlockPos bed = held;
-        if (bed == null || !bed.equals(at)) {
+        if (infirmary == null || bed == null || !bed.equals(at)) {
             return false;
         }
         if (SettlerBeds.head(level, bed).isPresent() && !level.getBlockState(bed).getValue(BedBlock.OCCUPIED)) {

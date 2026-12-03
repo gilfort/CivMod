@@ -278,6 +278,10 @@ public final class SettlementData extends SavedData {
      */
     public void updateInfirmary(SettlementBlock infirmary, UnaryOperator<InfirmaryState> change) {
         infirmary.setInfirmary(change.apply(infirmary.infirmary()));
+        Settlement settlement = byPos.get(infirmary.pos());
+        if (settlement != null) {
+            settlement.forgetInfirmaryPatients();
+        }
         setDirty();
     }
 
