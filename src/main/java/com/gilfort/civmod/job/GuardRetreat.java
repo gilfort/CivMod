@@ -22,7 +22,11 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * ({@link Phase#RECOVERING}) and fights again from more than 80 % ({@link ThreatRules#guardFightsAgain}). While it is
  * withdrawn it looks for no monsters by itself, but it defends itself against a mob that hit it, and it answers a help call
  * ({@link HelpCall}): it leaves what it does, walks to the threatened settler and fights there, as long as it is not below
- * 50 %. A Guard below 30 % health stays at its post and answers no call ({@link #staysForDoctor}).
+ * 50 %. A Guard below 30 % health answers no call ({@link #staysForDoctor}).
+ * <p>
+ * With a Doctor on shift a hurt Guard leaves its post once it is on duty or recovering, and walks to the Infirmary
+ * ({@link SettlerPatient}); that takes the place of the recovery at the post. On that visit it looks for no monsters and
+ * hits back like a recovering Guard ({@link #attacker}). Without a Doctor it recovers at its post.
  * <p>
  * The state is a handful of fields; the phase follows from the health and is looked at where it matters (the goals, the
  * decisions), never in a scan. The settler window shows "Retreating" and "Recovering" ({@link #statusText}). The phase and the
@@ -191,10 +195,13 @@ public final class GuardRetreat {
     }
 
     /**
-     * @return the mob that hit the Guard lately, while the Guard recovers and the mob lives and is an enemy within the scan radius
+     * A Guard that recovers, or that is on duty but on its visit to a Doctor, looks for no enemies and only hits back.
+     *
+     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the scan radius
      */
     Optional<Mob> attacker() {
-        if (phase != Phase.RECOVERING || !(settler.getLastHurtByMob() instanceof Mob mob)) {
+        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && shell.activity() == Schedule.Activity.PATIENT;
+        if (!hitsBackOnly || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }
         boolean near = settler.distanceToSqr(mob) <= GuardFight.SCAN_RADIUS_BLOCKS * GuardFight.SCAN_RADIUS_BLOCKS;
@@ -227,8 +234,8 @@ public final class GuardRetreat {
     }
 
     /**
-     * Whether the Guard is severely injured ({@link ThreatRules#isSevere}). Such a Guard stays at its Guard Post, answers no call,
-     * and nothing heals it by time; only a potion or a golden apple does ({@link SettlerHealing}).
+     * Whether the Guard is severely injured ({@link ThreatRules#isSevere}). Such a Guard answers no call and nothing heals it by
+     * time ({@link SettlerHealing}): it needs a Doctor, a potion or a golden apple, and waits at its Guard Post without a Doctor.
      */
     private boolean staysForDoctor() {
         return SettlerHealing.isSevere(settler);

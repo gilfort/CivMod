@@ -912,6 +912,10 @@ public final class SettlerWork {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
+        if (activity == Activity.PATIENT && guards.fighting()) {
+            // A Guard that hits back on its visit to a Doctor walks on once the fight is over.
+            return;
+        }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.
         boolean woke = false;
         Optional<Intent> body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime),
@@ -1479,6 +1483,7 @@ public final class SettlerWork {
         visit.ifPresent(step -> {
             // A settler that leaves its break does not sit down again.
             breakApplied = false;
+            guards.visitsDoctor(level);
             laborer.interrupt(level);
             tavern.leave();
             go(level, step);
@@ -1714,6 +1719,16 @@ public final class SettlerWork {
      */
     Optional<Workplace> existingWorkplace(BlockPos jobBlock) {
         return Optional.ofNullable(jobWorkplaces.get(jobBlock));
+    }
+
+    /**
+     * @param level the level
+     * @return the job of the highest priority that is not blocked now
+     */
+    Optional<SettlerJob> firstOpenJob(ServerLevel level) {
+        return jobs().stream()
+                .filter(job -> existingWorkplace(job.jobBlock()).filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
+                .findFirst();
     }
 
     /**

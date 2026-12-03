@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:guard_doctor_answers_a_call_and_returns",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

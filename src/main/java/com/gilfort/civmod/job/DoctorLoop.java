@@ -59,12 +59,7 @@ final class DoctorLoop implements CategoryLoop {
     boolean worksAsDoctor(ServerLevel level) {
         Shift current = shift;
         return current != null && onShift(level, current.infirmary())
-                || shell.jobs().stream()
-                        .filter(job -> shell.existingWorkplace(job.jobBlock())
-                                .filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
-                        .findFirst()
-                        .filter(job -> job.jobType() == ModJobs.DOCTOR.get())
-                        .isPresent();
+                || shell.firstOpenJob(level).filter(job -> job.jobType() == ModJobs.DOCTOR.get()).isPresent();
     }
 
     /**

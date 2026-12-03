@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:guard_doctor_walks_there_and_back",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
