@@ -16,6 +16,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Rescuer;
 
@@ -443,6 +444,11 @@ public final class SettlementWorld {
                 if (level.getEntity(settler) instanceof Settler entity) {
                     entity.removeJob(jobBlock);
                 }
+            }
+
+            @Override
+            public void infirmaryBedUnbound(BlockPos head) {
+                SettlerBeds.releasePoi(level, head);
             }
 
             @Override

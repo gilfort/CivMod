@@ -15,6 +15,7 @@ import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
+import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -975,11 +976,12 @@ public class Settler extends PathfinderMob {
         }
     }
 
-    /** Frees what the settler held in its settlement: job slots, bed, straw spot and membership. */
+    /** Frees what the settler held in its settlement: job slots, bed, Infirmary bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
+            InfirmaryBeds.release(level, settlement, getUUID());
             settlement.bedOf(getUUID()).ifPresent(bed -> {
                 data.releaseBed(settlement, bed);
                 SettlerBeds.releasePoi(level, bed);

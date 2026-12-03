@@ -36,7 +36,10 @@ public final class GuestBeds {
         TOO_FAR,
         /** The Pantry holds as many guest beds as its level allows. */
         FULL,
-        /** A settler owns the bed or a converting Villager has it reserved, or it is a guest bed of another Pantry. */
+        /**
+         * A settler owns the bed or a converting Villager has it reserved, or it is a guest bed of another Pantry or a bed of
+         * an Infirmary.
+         */
         TAKEN,
         /** The bed is the respawn point of a player. */
         SPAWN_BED,
@@ -85,7 +88,8 @@ public final class GuestBeds {
     }
 
     private static Optional<Result> refusal(ServerLevel level, Settlement settlement, SettlementBlock pantry, BlockPos bed) {
-        if (settlement.inn().isGuestBed(bed) || settlement.beds().containsKey(bed) || settlement.bedReservations().containsValue(bed)) {
+        if (settlement.inn().isGuestBed(bed) || settlement.infirmaryBeds().contains(bed) || settlement.beds().containsKey(bed)
+                || settlement.bedReservations().containsValue(bed)) {
             return Optional.of(Result.TAKEN);
         }
         if (!JobAssignments.insideBorder(settlement, bed)) {

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.logistics.Request;
@@ -308,6 +309,13 @@ public final class Settlement {
 
     void setInn(InnState inn) {
         this.inn = inn;
+    }
+
+    /**
+     * @return the heads of the beds bound to any Infirmary of the settlement: they are no settler beds and no guest beds
+     */
+    public Set<BlockPos> infirmaryBeds() {
+        return blocks.values().stream().flatMap(block -> block.infirmary().heads().stream()).collect(Collectors.toSet());
     }
 
     void setCenterGrace(Optional<CenterGrace> centerGrace) {

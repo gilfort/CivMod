@@ -271,6 +271,17 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * Changes what an Infirmary keeps. Like the inn, only the save is marked: no client shows it.
+     *
+     * @param infirmary the JobBlock
+     * @param change    the new state from the old one
+     */
+    public void updateInfirmary(SettlementBlock infirmary, UnaryOperator<InfirmaryState> change) {
+        infirmary.setInfirmary(change.apply(infirmary.infirmary()));
+        setDirty();
+    }
+
+    /**
      * Marks the starting settlers of a settlement as arrived.
      *
      * @param settlement the settlement

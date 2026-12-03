@@ -76,7 +76,9 @@ public final class SettlerBeds {
         /** The settler is homeless. */
         HOMELESS,
         /** A guest bed of an inn. */
-        GUEST_BED
+        GUEST_BED,
+        /** A bed of an Infirmary. */
+        INFIRMARY_BED
     }
 
     /**
@@ -133,7 +135,8 @@ public final class SettlerBeds {
 
     /**
      * Free beds of a settlement, closest first: inside the border, not owned by a Settler, not reserved for a Villager
-     * conversion, no player's respawn bed and no guest bed of an inn. A bed a Villager holds counts as free (Settlers before Villagers).
+     * conversion, no player's respawn bed, no guest bed of an inn and no bed of an Infirmary. A bed a Villager holds counts as free
+     * (Settlers before Villagers).
      *
      * @param level      the level
      * @param settlement the settlement
@@ -165,10 +168,11 @@ public final class SettlerBeds {
         Set<BlockPos> owned = settlement.beds().keySet();
         Collection<BlockPos> reserved = settlement.bedReservations().values();
         Set<BlockPos> spawnBeds = spawnBeds(level);
+        Set<BlockPos> infirmaryBeds = settlement.infirmaryBeds();
         return level.getPoiManager().findAllClosestFirstWithType(
                 type -> type.is(PoiTypes.HOME),
                 pos -> !owned.contains(pos) && !reserved.contains(pos) && !spawnBeds.contains(pos) && !settlement.inn().isGuestBed(pos)
-                        && JobAssignments.insideBorder(settlement, pos),
+                        && !infirmaryBeds.contains(pos) && JobAssignments.insideBorder(settlement, pos),
                 from, radius, PoiManager.Occupancy.ANY)
                 .map(Pair::getSecond)
                 .toList();
@@ -257,6 +261,9 @@ public final class SettlerBeds {
         }
         if (owner.inn().isGuestBed(head.get())) {
             return AssignResult.GUEST_BED;
+        }
+        if (owner.infirmaryBeds().contains(head.get())) {
+            return AssignResult.INFIRMARY_BED;
         }
         Optional<UUID> current = Optional.ofNullable(owner.beds().get(head.get()));
         if (current.filter(settler::equals).isPresent()) {

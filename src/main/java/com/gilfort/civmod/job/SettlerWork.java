@@ -155,6 +155,8 @@ public final class SettlerWork {
     private final SettlerMeals meals;
     /** Rest: carries out the rest intents of the Schedule. */
     private final SettlerRest resting;
+    /** A patient with a bed of an Infirmary: goes before the Schedule. */
+    private final InfirmaryBedRest bedRest;
     /** Tavern: books a seat in the evening and sits there. */
     private final SettlerDrinks drinks;
     private final SettlerTavern tavern;
@@ -210,11 +212,12 @@ public final class SettlerWork {
         thoughts = new SettlerThoughts(settler);
         meals = new SettlerMeals(this);
         resting = new SettlerRest(settler);
+        bedRest = new InfirmaryBedRest(this);
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
-        healing = new SettlerHealing(settler, meals, resting);
+        healing = new SettlerHealing(settler, meals, resting, bedRest);
     }
 
     /**
@@ -878,6 +881,10 @@ public final class SettlerWork {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
+        if (restsAtInfirmary(level, day, dayTime)) {
+            // Before the Schedule, which would wake a patient in the morning or send it to its own bed.
+            return;
+        }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.
         boolean woke = false;
         Optional<Intent> body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime),
@@ -930,6 +937,55 @@ public final class SettlerWork {
         if (!window.pending() && dayTime >= dayTimes(day).wake()) {
             // Missed days first: catch-up checks them in their order.
             needs.step(level, day, dayTime, foodLookup::hasFood);
+        }
+    }
+
+    /** The decision of a patient with an Infirmary bed ({@link InfirmaryBedRest}); false while the normal day goes on. */
+    private boolean restsAtInfirmary(ServerLevel level, long day, long dayTime) {
+        Optional<BodyStep> step = bedRest.step(level, day, dayTime);
+        if (step.isEmpty()) {
+            return false;
+        }
+        meals.checkHunger();
+        if (activity == Activity.GO_TO_BED) {
+            checkStuck(level);
+        }
+        checkNeeds(level, day, dayTime, meals.lookup(level, dayTime));
+        go(level, step.get());
+        return true;
+    }
+
+    /**
+     * Whether the Schedule would send the settler, up and with nothing else to do, to a meal now: to a food point, to wait
+     * for food or out foraging. A settler that finds none complains as usual.
+     */
+    boolean mealDue(ServerLevel level, long day, long dayTime) {
+        // The facts of a catch-up decision say just that: awake, idle, nothing to deliver, no job step that holds it.
+        Decision decision = Schedule.next(snapshot(level, day, dayTime, meals.lookup(level, dayTime), SnapshotFacts.catchUp(false)));
+        if (decision.complain()) {
+            meals.complain(level, day);
+        }
+        return switch (decision.intent()) {
+            case EAT_FROM_POCKETS, EAT_UNTIL_FULL, FETCH_FOOD, WAIT_FOR_FOOD, START_FORAGING -> true;
+            default -> false;
+        };
+    }
+
+    /** The settler is a patient now: it stops helping as a Laborer, leaves the Tavern and its job shows idle. */
+    void dropOtherPlans(ServerLevel level) {
+        laborer.interrupt(level);
+        tavern.leave();
+        SettlerJob job = activeJob;
+        if (job != null && !status(job.jobBlock()).waitsForRoom()) {
+            setStatus(job.jobBlock(), JobStatus.IDLE);
+        }
+    }
+
+    /** The patient gets up from the Infirmary bed it was sent to, or stops walking there. */
+    void leaveBed(BlockPos bed) {
+        if (bed.equals(target) && (activity == Activity.SLEEP || activity == Activity.GO_TO_BED)) {
+            wake();
+            settler.getNavigation().stop();
         }
     }
 
@@ -1743,11 +1799,13 @@ public final class SettlerWork {
         }
     }
 
-    /** At the rest place: the settler lies down there. */
+    /** At the rest place, or at its Infirmary bed: the settler lies down there. */
     private void sleep(ServerLevel level) {
         settler.getNavigation().stop();
         activity = Activity.SLEEP;
-        resting.lieDown(level);
+        if (!bedRest.lieDown(level, target)) {
+            resting.lieDown(level);
+        }
     }
 
     /** Up after the night: idle with nothing to walk to. */
