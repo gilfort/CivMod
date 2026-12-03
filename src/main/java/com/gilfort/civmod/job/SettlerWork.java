@@ -912,10 +912,7 @@ public final class SettlerWork {
         checkStuck(level);
 
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-        if (!window.pending() && dayTime >= dayTimes(day).wake()) {
-            // Missed days first: catch-up checks them in their order.
-            needs.step(level, day, dayTime, foodLookup::hasFood);
-        }
+        checkNeeds(level, day, dayTime, foodLookup);
         if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision() && !window.pending() && !quiet) {
             // Live only: greetings and conversations are not simulated in catch-up. A seated Tavern guest never starts one.
             social.meet(level, interruptible(level), !tavern.sitsAtSeat(activity));
@@ -927,6 +924,13 @@ public final class SettlerWork {
         }
         Decision decision = Schedule.next(snapshot(level, day, dayTime, foodLookup, liveFacts(level, false, woke)));
         act(level, decision, foodLookup, day, dayTime);
+    }
+
+    private void checkNeeds(ServerLevel level, long day, long dayTime, SettlerMeals.FoodLookup foodLookup) {
+        if (!window.pending() && dayTime >= dayTimes(day).wake()) {
+            // Missed days first: catch-up checks them in their order.
+            needs.step(level, day, dayTime, foodLookup::hasFood);
+        }
     }
 
     /**
