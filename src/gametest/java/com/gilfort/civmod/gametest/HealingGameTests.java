@@ -9,6 +9,7 @@ import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.TestDoctor;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.npc.Settler;
@@ -16,13 +17,17 @@ import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModItems;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestSettlements;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -45,6 +50,10 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class HealingGameTests {
 
     private static final BlockPos SPOT = new BlockPos(2, 1, 2);
+    /** On the floor of the Mission Board's test settlement. */
+    private static final BlockPos INFIRMARY = new BlockPos(7, 1, 7);
+    /** 19 of 20 health: the smallest injury. */
+    private static final float ONE_POINT_MISSING = 19.0F;
     private static final long HOUR = DayClock.HOUR_TICKS;
     /** Day time of 14:00 (day time 0 is 06:00): any time inside the day will do for the live checks. */
     private static final long AFTERNOON = 8 * HOUR;
@@ -64,8 +73,9 @@ public final class HealingGameTests {
             register(helper, "settler_healing_catches_up_missed_hours", HealingGameTests::catchUpHeals);
             register(helper, "settler_healing_window_flags_severe_injury", HealingGameTests::windowFlagsSevere);
             register(helper, "settler_healing_severe_injury_bubble", HealingGameTests::severeBubble);
-            register(helper, "settler_healing_severe_injury_blocks_mission", HealingGameTests::severeBlocksMission);
-            register(helper, "settler_healing_severe_injury_cancels_reserved_mission", HealingGameTests::severeCancelsReservedMission);
+            register(helper, "settler_healing_any_injury_blocks_mission", HealingGameTests::injuryBlocksMission);
+            register(helper, "settler_healing_any_injury_cancels_reserved_mission", HealingGameTests::injuryCancelsReservedMission);
+            register(helper, "settler_healing_reserved_mission_goes_back_with_doctor", HealingGameTests::reservedGoesBackWithDoctor);
         });
     }
 
@@ -222,23 +232,23 @@ public final class HealingGameTests {
         helper.succeed();
     }
 
-    /** An Adventurer below 30 % takes no mission and waits at home; it takes one once it is better. */
-    private static void severeBlocksMission(GameTestHelper helper) {
+    /** An Adventurer with 19 of 20 takes no mission and waits at home; it takes one once it is full. */
+    private static void injuryBlocksMission(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
         BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
         settler.getFood().setLevel(20);
-        settler.setHealth(5.0F);
+        settler.setHealth(ONE_POINT_MISSING);
         helper.startSequence()
                 .thenIdle(300)
                 .thenExecute(() -> {
                     helper.assertTrue(settler.getWork().status(board) == JobStatus.NO_MISSION, "The board asked and found no mission: "
                             + settler.getWork().status(board));
-                    helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "No mission while severely injured: " + settler.getWork().missionTrip());
-                    settler.setHealth(10.0F);
+                    helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "No mission below full health: " + settler.getWork().missionTrip());
+                    settler.setHealth(settler.getMaxHealth());
                 })
-                .thenWaitUntil(() -> helper.assertTrue(settler.getWork().missionTrip().isPresent(), "A mission once it is better: "
+                .thenWaitUntil(() -> helper.assertTrue(settler.getWork().missionTrip().isPresent(), "A mission once it is full: "
                         + settler.getWork().status(board)))
                 .thenExecute(() -> {
                     settler.discard();
@@ -248,7 +258,23 @@ public final class HealingGameTests {
     }
 
     /** A mission reserved before the injury does not start: it goes back on the board and the settler stays home. */
-    private static void severeCancelsReservedMission(GameTestHelper helper) {
+    private static void injuryCancelsReservedMission(GameTestHelper helper) {
+        reservedGoesBack(helper, false);
+    }
+
+    /** The same with a Doctor on shift: the departure goes first, so the mission goes back before the walk to the Doctor. */
+    private static void reservedGoesBackWithDoctor(GameTestHelper helper) {
+        TestSettlements.setBlock(helper, INFIRMARY, BuiltInRegistries.BLOCK.getValue(CivMod.id("infirmary")));
+        reservedGoesBack(helper, true);
+    }
+
+    /**
+     * An Adventurer with 19 of 20 and a reserved mission, at a departure morning.
+     *
+     * @param helper     the test
+     * @param withDoctor whether the Infirmary at {@link #INFIRMARY} gets a Doctor on shift
+     */
+    private static void reservedGoesBack(GameTestHelper helper, boolean withDoctor) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
@@ -262,8 +288,10 @@ public final class HealingGameTests {
         Identifier mission = offer.get(index).mission();
         helper.assertTrue(MissionOffers.take(data, board, index, mission), "The mission is taken off the board for the reservation");
         helper.assertFalse(onBoard(helper, mission), "It is off the board");
+        Optional<Settler> doctor = withDoctor ? Optional.of(doctor(helper, settler)) : Optional.empty();
         settler.getFood().setLevel(20);
-        settler.setHealth(5.0F);
+        settler.getFood().setMorningDay(DayClock.day(level));
+        settler.setHealth(ONE_POINT_MISSING);
         settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
                 Optional.of(new MissionTrip(board, mission, -1L))));
         helper.startSequence()
@@ -272,10 +300,26 @@ public final class HealingGameTests {
                     helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "The reservation is dropped: " + settler.getWork().missionTrip());
                     helper.assertFalse(settler.isAway(), "The settler did not leave");
                     helper.assertTrue(onBoard(helper, mission), "The mission is on the board again");
+                    helper.assertValueEqual(TestDoctor.visits(settler), withDoctor, "Then it goes to the Doctor, if there is one");
                     settler.discard();
+                    doctor.ifPresent(Settler::discard);
                     forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
                 })
                 .thenSucceed();
+    }
+
+    /** A Doctor of the patient's settlement next to the Infirmary, on shift and frozen there: it treats nobody. */
+    private static Settler doctor(GameTestHelper helper, Settler patient) {
+        ServerLevel level = helper.getLevel();
+        Settlement settlement = SettlementData.get(level).settlement(patient.getSettlementId()).orElseThrow();
+        Settler doctor = ServiceGameTests.settler(helper, settlement, Vec3.atBottomCenterOf(helper.absolutePos(INFIRMARY.west())),
+                "Doctor", true);
+        doctor.getFood().setMorningDay(DayClock.day(level));
+        helper.assertTrue(SettlementWorld.assign(level, helper.absolutePos(INFIRMARY), doctor, ModJobs.DOCTOR.get())
+                == JobAssignments.AssignResult.OK, "Doctor assigned");
+        doctor.getWork().decideNow(level);
+        doctor.setNoAi(true);
+        return doctor;
     }
 
     private static boolean onBoard(GameTestHelper helper, Identifier mission) {

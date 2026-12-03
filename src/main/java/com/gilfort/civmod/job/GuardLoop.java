@@ -148,6 +148,18 @@ final class GuardLoop implements CategoryLoop {
         return Optional.ofNullable(duties.get(jobBlock)).map(duty -> duty.mode);
     }
 
+    /**
+     * The settler walks to a Doctor instead of doing its job. A break ends. A Guard whose Guard Job is next in line learns
+     * its post and weapon here as it does at a decision of the loop, so it can hit back and answer a call even when the
+     * visit is the first thing it does after loading.
+     *
+     * @param level the level
+     */
+    void visitsDoctor(ServerLevel level) {
+        fatigue.endBreak();
+        shell.firstOpenJob(level).filter(this::loopOf).ifPresent(job -> fight.onDuty(job, level.getGameTime()));
+    }
+
     /** An enemy ends a break at once: the Guard is up and its next break is not owed. */
     private void endBreakAtOnce() {
         fatigue.endBreak();
