@@ -8,9 +8,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Doctor's work loop (vault {@code Jobs/Doctor.md}): the Doctor stands next to its Infirmary for its work hours. It
- * treats nobody yet and earns no EXP. Standing there uses the work time, so the settler does not move on to its next job,
- * live or in catch-up.
+ * The Doctor's work loop (vault {@code Jobs/Doctor.md}): the Doctor stands next to its Infirmary for its work hours and
+ * sees to its stock ({@link DoctorSupply}) at each decision. It treats nobody yet and earns no EXP. Standing there uses the
+ * work time, so the settler does not move on to its next job, live or in catch-up.
  */
 final class DoctorLoop implements CategoryLoop {
 
@@ -22,6 +22,11 @@ final class DoctorLoop implements CategoryLoop {
 
     @Override
     public JobStep plan(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
+        DoctorSupply.fill(new ConsumableOrders.Worker(level, shell.settler(), job, site));
+        if (shell.deliverable(job)) {
+            // Carry the empty bottles of used doses away.
+            return JobStep.DELIVER;
+        }
         return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.SERVING);
     }
 

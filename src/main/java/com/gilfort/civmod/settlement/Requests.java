@@ -300,6 +300,25 @@ public final class Requests {
     }
 
     /**
+     * The holder of a reservation needs less than it still has open, since some of it arrived another way: the open amount
+     * shrinks by that, and a request with nothing left open is withdrawn. A part a producer already works on is still made and held for the holder.
+     *
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param id         the request id
+     * @param amount     how many it no longer needs
+     */
+    public static void cover(SettlementData data, Settlement settlement, UUID id, int amount) {
+        get(settlement, id).ifPresent(found -> {
+            if (amount >= found.amount()) {
+                withdraw(data, settlement, id);
+            } else {
+                update(data, settlement, id, request -> request.withAmount(request.amount() - amount));
+            }
+        });
+    }
+
+    /**
      * Changes a request's priority, and with it the priority of its sub-requests.
      *
      * @param data       the dimension's settlement data

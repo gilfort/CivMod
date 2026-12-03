@@ -14,6 +14,7 @@ import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
@@ -299,6 +300,9 @@ public final class ToolOrders {
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
         // the animal types seen since the last start: so everything reserved for it goes.
         job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), key -> true));
+        if (job.jobType() == ModJobs.DOCTOR.get()) {
+            cancel(level, settler.getUUID(), DoctorSupply::isSupply);
+        }
         List<Ingredient> recipeTools = InnateRecipes.of(level, job.jobType()).stream().flatMap(holder -> holder.value().tool().stream()).toList();
         if (!recipeTools.isEmpty()) {
             cancel(level, settler.getUUID(), key -> recipeTools.stream().anyMatch(tool -> kindOf(tool).test(key.item())));

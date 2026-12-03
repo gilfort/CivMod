@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_supply_from_store",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
