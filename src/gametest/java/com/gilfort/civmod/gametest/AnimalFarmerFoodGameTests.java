@@ -77,6 +77,7 @@ public final class AnimalFarmerFoodGameTests {
             register(helper, "animal_farmer_food_no_food_bubble", AnimalFarmerFoodGameTests::noFoodBubble);
             register(helper, "animal_farmer_food_held_for_farmer", AnimalFarmerFoodGameTests::heldForFarmer);
             register(helper, "animal_farmer_food_from_store", AnimalFarmerFoodGameTests::fromStore);
+            register(helper, "animal_farmer_food_arrives_after_asking", AnimalFarmerFoodGameTests::arrivesAfterAsking);
             register(helper, "animal_farmer_food_asks_what_can_be_made", AnimalFarmerFoodGameTests::asksWhatCanBeMade);
             register(helper, "animal_farmer_food_job_removed", AnimalFarmerFoodGameTests::jobRemoved);
         });
@@ -432,6 +433,26 @@ public final class AnimalFarmerFoodGameTests {
         helper.assertTrue(Holds.heldFor(farm.settlement(), farm.me()).isEmpty(), "Nothing is held for the settler: " + Holds.heldFor(farm.settlement(), farm.me()));
         farm.close(level);
         helper.succeed();
+    }
+
+    /**
+     * Food that reaches the store after the farmer asked for it is taken from there, and the request ends: wheat comes
+     * from a collecting Job, so no producer takes the request.
+     */
+    private static void arrivesAfterAsking(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Farm farm = farm(helper, EntityTypes.COW, Collect.CHEST);
+        Container store = (Container) level.getBlockEntity(helper.absolutePos(STORE));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(farm.requests().size() == 1, "Asks for wheat: " + farm.settlement().requests()))
+                .thenExecute(() -> store.setItem(0, new ItemStack(Items.WHEAT, 32)))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(((Container) level.getBlockEntity(helper.absolutePos(COLLECT_CHEST))).hasAnyMatching(stack -> stack.is(Items.WHEAT)),
+                            "The wheat is in the collect chest, status " + farm.settler().getWork().status(farm.jobBlock()));
+                    helper.assertTrue(farm.requests().isEmpty(), "The request is covered: " + farm.requests());
+                })
+                .thenExecute(() -> farm.close(level))
+                .thenSucceed();
     }
 
     /**

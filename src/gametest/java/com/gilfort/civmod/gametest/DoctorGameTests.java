@@ -148,18 +148,25 @@ public final class DoctorGameTests {
         helper.assertTrue(loaded.baseExp().equals(Optional.of(1)), "base_exp in the file: " + loaded.baseExp());
         helper.assertTrue(doctor.hungerFactor() == 0.5, "Hunger factor " + doctor.hungerFactor());
         DoctorNumbers expected = new DoctorNumbers(Optional.of(new DoctorNumbers.TreatmentSeconds(10, 2)), Optional.of(2), Optional.of(2),
-                Optional.of(new DoctorNumbers.Stock(8, 8, 4, 4)));
+                Optional.of(shippedStock()));
         helper.assertTrue(loaded.doctor().equals(Optional.of(expected)), "The file names every Doctor number: " + loaded.doctor());
         DoctorNumbers merged = JobBalancing.merge(List.<JsonElement>of(
                 JsonParser.parseString("{\"doctor\": {\"points_per_dose\": 3, \"beds_per_level\": 4}}"),
                 JsonParser.parseString("{\"doctor\": {\"beds_per_level\": 1}}"))).doctor().orElseThrow();
         helper.assertTrue(merged.pointsPerDoseOrDefault() == 3 && merged.bedsPerLevelOrDefault() == 1, "Merged per field: " + merged);
         helper.assertTrue(merged.treatmentSecondsOrDefault().equals(new DoctorNumbers.TreatmentSeconds(10, 2))
-                && merged.stockPerLevelOrDefault().equals(new DoctorNumbers.Stock(8, 8, 4, 4)), "What no file names keeps its default: " + merged);
+                && merged.stockByLevelOrDefault().equals(shippedStock()), "What no file names keeps its default: " + merged);
         helper.assertTrue(refused("{\"doctor\": {\"points_per_dose\": 0}}"), "A dose of nothing is refused");
         helper.assertTrue(refused("{\"doctor\": {\"treatment_seconds\": {\"at_skill_1\": 0, \"at_skill_100\": 2}}}"),
                 "A treatment of no time is refused");
+        helper.assertTrue(refused("{\"doctor\": {\"stock_by_level\": {\"water_bottles\": [2, 3, 4, 6], \"kelp\": [64, 64, 64, 64, 64], "
+                + "\"healing_potions\": [2, 3, 4, 6, 8], \"regeneration_potions\": [2, 3, 4, 6, 8]}}}"), "A level without a number is refused");
         helper.succeed();
+    }
+
+    private static DoctorNumbers.Stock shippedStock() {
+        List<Integer> bottles = List.of(2, 3, 4, 6, 8);
+        return new DoctorNumbers.Stock(bottles, List.of(64, 64, 64, 64, 64), bottles, bottles);
     }
 
     private static boolean refused(String file) {

@@ -7,11 +7,11 @@
     },
     "points_per_dose": 2,
     "beds_per_level": 2,
-    "stock_per_level": {
-      "water_bottles": 8,
-      "kelp": 8,
-      "healing_potions": 4,
-      "regeneration_potions": 4
+    "stock_by_level": {
+      "water_bottles": [2, 3, 4, 6, 8],
+      "kelp": [64, 64, 64, 64, 64],
+      "healing_potions": [2, 3, 4, 6, 8],
+      "regeneration_potions": [2, 3, 4, 6, 8]
     }
   }
 }

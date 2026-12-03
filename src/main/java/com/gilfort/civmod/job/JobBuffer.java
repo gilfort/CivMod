@@ -12,6 +12,7 @@ import com.gilfort.civmod.logistics.ItemCounts;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.mojang.serialization.Codec;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -52,6 +53,14 @@ public final class JobBuffer {
      */
     public int count() {
         return stacks.stream().mapToInt(ItemStack::getCount).sum();
+    }
+
+    /**
+     * @param item the item
+     * @return the number of stored items of this kind
+     */
+    public int count(Item item) {
+        return stacks.stream().filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
     }
 
     /**

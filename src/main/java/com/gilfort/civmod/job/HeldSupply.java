@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,13 +21,13 @@ import com.gilfort.civmod.settlement.Warehouses;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * Takes what the settlement made for a settler (vault {@code Systems/Needs.md}) from the Clerk where it waits to the
- * settler's collect inventory. The tool supply ({@link ToolOrders}), the Animal Farmer's food supply
- * ({@link ConsumableOrders}) and the clothing supply ({@link ClothingOrders}) hand their requests over the same way.
+ * settler's collect inventory. The tool supply ({@link ToolOrders}), what a Job uses up ({@link ConsumableOrders}: the
+ * Animal Farmer's food and the Doctor's stock) and the clothing supply ({@link ClothingOrders}) hand their requests over the
+ * same way.
  */
 final class HeldSupply {
 
@@ -41,10 +42,10 @@ final class HeldSupply {
      * @param site       the JobBlock of the Job
      * @param job        the settler's Job there
      * @param me         who the stock is held for
-     * @param kind       the kind of item that is handed over
+     * @param kind       the things that are handed over: item and relevant components, so two potions can be two kinds
      * @param allowed    which stacks of that kind the settler takes
      */
-    record Want(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, Predicate<Item> kind,
+    record Want(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, Predicate<ItemKey> kind,
             Predicate<ItemStack> allowed) {
     }
 
@@ -67,7 +68,7 @@ final class HeldSupply {
         Settlement settlement = want.settlement();
         for (Map.Entry<BlockPos, Map<ItemKey, Integer>> store : Holds.heldFor(settlement, want.me()).entrySet()) {
             Optional<Map.Entry<ItemKey, Integer>> found = store.getValue().entrySet().stream()
-                    .filter(entry -> want.kind().test(entry.getKey().item()) && want.allowed().test(entry.getKey().toStack())).findFirst();
+                    .filter(entry -> want.kind().test(entry.getKey()) && want.allowed().test(entry.getKey().toStack())).findFirst();
             if (found.isEmpty()) {
                 continue;
             }
@@ -88,12 +89,32 @@ final class HeldSupply {
     }
 
     /**
+     * Holds one thing of the Clerk's free store for the settler.
+     *
+     * @param want      what is held for whom
+     * @param clerk     the Clerk to take from
+     * @param fits      which things in its store do
+     * @param bestFirst which of them first
+     * @param most      the most to hold
+     * @return how many are held now
+     */
+    static int holdFromStore(Want want, BlockPos clerk, Predicate<ItemKey> fits, Comparator<ItemKey> bestFirst, int most) {
+        Map<ItemKey, Integer> store = ClerkStorage.stock(want.level(), clerk, true).counts();
+        Optional<ItemKey> best = store.keySet().stream().filter(fits).min(bestFirst);
+        int count = best.map(key -> Math.min(store.get(key), most)).orElse(0);
+        if (count > 0) {
+            Holds.hold(want.settlement(), clerk, want.me(), best.get(), count);
+        }
+        return count;
+    }
+
+    /**
      * @return whether an input delivery carries something of the kind to the collect inventory of the Job already
      */
     static boolean onItsWay(Want want) {
         return want.settlement().deliveries().stream().anyMatch(task -> !task.surplus() && task.jobBlock().equals(want.job().jobBlock())
                 && task.input().filter(input -> input.to().equals(want.site().collect())
-                        && input.items().keySet().stream().anyMatch(key -> want.kind().test(key.item()))).isPresent());
+                        && input.items().keySet().stream().anyMatch(want.kind())).isPresent());
     }
 
     /**
@@ -101,7 +122,7 @@ final class HeldSupply {
      */
     static Optional<Request> asked(Want want) {
         return want.settlement().requests().stream()
-                .filter(request -> request.reservedFor().filter(want.me()::equals).isPresent() && want.kind().test(request.item().item())).findFirst();
+                .filter(request -> request.reservedFor().filter(want.me()::equals).isPresent() && want.kind().test(request.item())).findFirst();
     }
 
     /**

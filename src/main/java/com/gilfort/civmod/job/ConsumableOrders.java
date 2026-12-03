@@ -1,17 +1,18 @@
 package com.gilfort.civmod.job;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
-import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
+import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
-import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
-import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
@@ -22,14 +23,19 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 
 /**
- * What the Animal Farmer's work uses up, fetched like a tool ({@link ToolOrders}; vault {@code Jobs/Animal Farmer.md},
- * decisions of 2026-11-15): the food of a type it has none of, and shears. A thing that lies in the Home Clerk's store is held
- * for the settler first; otherwise a request goes to the Home Clerk, reserved for the settler, for the first item of the kind
- * a producer of the settlement can make (or the first in registry order when none can). The result waits in the Clerk and
- * {@link HeldSupply} carries it into the collect inventory.
+ * What a Job's work uses up, fetched like a tool ({@link ToolOrders}): the Animal Farmer's food and shears (vault
+ * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the Doctor's stock ({@link DoctorSupply}). A thing that lies
+ * in the Home Clerk's store is held for the settler first; otherwise a request goes to the Home Clerk, reserved for the
+ * settler, for the first item of the kind a producer of the settlement can make (or the first one when none can). The
+ * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest} says what becomes of
+ * the rest where the store has only a part.
  * <p>
- * Nothing polls: the check runs before every roll and only does anything while something is missing. The switch "Auto
- * supply" of the Home Clerk covers it too.
+ * The store is looked into also while a request is open: no producer takes a request for kelp, wheat and the like, so what
+ * a collecting Job brought is taken from there. An open request shrinks to what is still missing, however the rest arrived;
+ * what a producer already works on counts as coming.
+ * <p>
+ * The Animal Farmer checks before every roll and only does anything while something is missing. The switch "Auto supply"
+ * of the Home Clerk covers it too.
  */
 final class ConsumableOrders {
 
@@ -37,11 +43,30 @@ final class ConsumableOrders {
      * Who is supplied.
      *
      * @param level   the level
-     * @param settler the Animal Farmer
+     * @param settler the settler that is supplied
      * @param job     its Job
      * @param site    the JobBlock of the Job
      */
     record Worker(ServerLevel level, Settler settler, SettlerJob job, JobBlockSite site) {
+    }
+
+    /**
+     * One thing a Job takes from the Home Clerk.
+     *
+     * @param kind      the things that count as it
+     * @param preferred what is asked for, the first a producer can make; also the order in which the store is searched
+     * @param amount    how many are missing
+     * @param rest      what becomes of the rest where the store has only a part
+     */
+    record Wanted(Predicate<ItemKey> kind, List<ItemKey> preferred, int amount, Rest rest) {
+    }
+
+    /** What becomes of the rest where the store has only a part of what is wanted. */
+    enum Rest {
+        /** Nothing: what the store gave does for now, and the rest is asked for once the thing is missing again. */
+        LATER,
+        /** It is asked for in the same step, so the supply goes on until the whole amount is there. */
+        AT_ONCE
     }
 
     private ConsumableOrders() {
@@ -80,41 +105,66 @@ final class ConsumableOrders {
 
     /** @return whether the need reached the collect inventory */
     private static boolean supply(Worker who, BlockPos home, ConsumablesProfile.Need need) {
+        Set<Item> kind = Set.copyOf(need.items());
+        Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount(),
+                Rest.LATER);
+        return fetch(who, ReservedFor.settler(who.settler().getUUID()), home, wanted);
+    }
+
+    /**
+     * One step of the supply of one thing: hands over what is held, else takes what lies in the store, else asks for it.
+     * Nothing happens while a delivery brings it.
+     *
+     * @param who    the settler and its Job
+     * @param me     who the stock and the request are reserved for
+     * @param home   the Home Clerk that supplies
+     * @param wanted what is missing
+     * @return whether some of it reached the collect inventory
+     */
+    static boolean fetch(Worker who, ReservedFor me, BlockPos home, Wanted wanted) {
         ServerLevel level = who.level();
         Settlement settlement = who.site().settlement();
-        ReservedFor me = ReservedFor.settler(who.settler().getUUID());
-        Set<Item> kind = Set.copyOf(need.items());
-        HeldSupply.Want want = new HeldSupply.Want(level, settlement, who.site(), who.job(), me, kind::contains, stack -> true);
+        HeldSupply.Want want = new HeldSupply.Want(level, settlement, who.site(), who.job(), me, wanted.kind(), stack -> true);
         HeldSupply.Held held = HeldSupply.handOver(want);
         if (held != HeldSupply.Held.NOTHING) {
             return held == HeldSupply.Held.IN_COLLECT;
         }
-        if (HeldSupply.onItsWay(want) || HeldSupply.asked(want).isPresent()) {
+        if (HeldSupply.onItsWay(want)) {
             return false;
         }
-        if (reserveFromStore(want, home, need)) {
-            return HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
+        Optional<Request> asked = HeldSupply.asked(want);
+        // What a producer already works on is coming: only the rest is taken from the store or stays asked for.
+        int toCover = wanted.amount() - asked.map(Request::crafting).orElse(0);
+        int reserved = reserveFromStore(want, home, wanted, toCover);
+        int stillOpen = Math.max(0, toCover - reserved);
+        asked.filter(request -> request.amount() > stillOpen)
+                .ifPresent(request -> Requests.cover(SettlementData.get(level), settlement, request.id(), request.amount() - stillOpen));
+        if (asked.isEmpty() && stillOpen > 0 && (reserved == 0 || wanted.rest() == Rest.AT_ONCE)) {
+            ItemKey item = wanted.preferred().stream().filter(candidate -> Producers.canMake(level, settlement, candidate)).findFirst()
+                    .orElse(wanted.preferred().getFirst());
+            Requests.postReserved(SettlementData.get(level), settlement, item, stillOpen, home, me);
         }
-        Item item = need.items().stream().filter(candidate -> Producers.canMake(level, settlement, ItemKey.of(candidate))).findFirst()
-                .orElse(need.items().getFirst());
-        Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), need.amount(), home, me);
-        return false;
+        return reserved > 0 && HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
     }
 
     /**
-     * What of the need lies in the Home Clerk's store is held for the settler, the first item in registry order. One kind at
-     * a time, so the hand-over carries it whole.
+     * What of the wanted thing lies in the Home Clerk's store is held for the settler, the preferred one first. One thing at
+     * a time, so the hand-over carries it whole. Where the Home Clerk is the collect inventory, what lies there is at hand
+     * already and nothing is held.
+     *
+     * @param most the most to hold
+     * @return how many are held for the settler now
      */
-    private static boolean reserveFromStore(HeldSupply.Want want, BlockPos home, ConsumablesProfile.Need need) {
-        Stock store = ClerkStorage.stock(want.level(), home, true);
-        for (Item item : need.items()) {
-            ItemKey key = ItemKey.of(item);
-            int count = Math.min(store.count(key), need.amount());
-            if (count > 0) {
-                Holds.hold(want.settlement(), home, want.me(), key, count);
-                return true;
-            }
+    private static int reserveFromStore(HeldSupply.Want want, BlockPos home, Wanted wanted, int most) {
+        if (most <= 0 || home.equals(want.site().collect())) {
+            return 0;
         }
-        return false;
+        return HeldSupply.holdFromStore(want, home, wanted.kind(),
+                Comparator.comparingInt((ItemKey key) -> preference(wanted, key)).thenComparing(ToolOrders.vanillaFirst()), most);
+    }
+
+    private static int preference(Wanted wanted, ItemKey key) {
+        int index = wanted.preferred().indexOf(key);
+        return index < 0 ? wanted.preferred().size() : index;
     }
 }

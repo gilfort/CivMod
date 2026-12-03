@@ -1,22 +1,24 @@
 package com.gilfort.civmod.job;
 
+import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 /**
  * The numbers of the Doctor that a datapack can set in its job file ({@code doctor} in {@code civmod_jobs/<job>.json}, see
  * {@link JobBalancing}). A later file replaces what it names: one number, or a whole {@code treatment_seconds} or
- * {@code stock_per_level} object. The EXP per healed health point is the job's {@code base_exp}.
+ * {@code stock_by_level} object. The EXP per healed health point is the job's {@code base_exp}.
  *
  * @param treatmentSeconds how long one treatment takes ({@code treatment_seconds})
  * @param pointsPerDose    the health one dose of water bottle and kelp gives ({@code points_per_dose})
  * @param bedsPerLevel     the beds an Infirmary takes per level ({@code beds_per_level})
- * @param stockPerLevel    what a Doctor holds per level of its Infirmary ({@code stock_per_level})
+ * @param stockByLevel     the most a Doctor holds on each level of its Infirmary ({@code stock_by_level})
  */
 public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optional<Integer> pointsPerDose, Optional<Integer> bedsPerLevel,
-        Optional<Stock> stockPerLevel) {
+        Optional<Stock> stockByLevel) {
 
     /** The longest treatment a file can set, in seconds. */
     private static final int MAX_TREATMENT_SECONDS = 600;
@@ -24,13 +26,14 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     private static final int MAX_POINTS_PER_DOSE = 1000;
     /** The most beds a level can add. */
     private static final int MAX_BEDS_PER_LEVEL = 16;
-    /** The most of one item a level can add to the stock. */
-    private static final int MAX_STOCK_PER_LEVEL = 64;
+    /** The most of one kind a file can put into the stock of a level. */
+    private static final int MAX_STOCK = 64;
 
     private static final TreatmentSeconds DEFAULT_TREATMENT_SECONDS = new TreatmentSeconds(10, 2);
     private static final int DEFAULT_POINTS_PER_DOSE = 2;
     private static final int DEFAULT_BEDS_PER_LEVEL = 2;
-    private static final Stock DEFAULT_STOCK_PER_LEVEL = new Stock(8, 8, 4, 4);
+    private static final List<Integer> DEFAULT_BOTTLES = List.of(2, 3, 4, 6, 8);
+    private static final Stock DEFAULT_STOCK = new Stock(DEFAULT_BOTTLES, List.of(64, 64, 64, 64, 64), DEFAULT_BOTTLES, DEFAULT_BOTTLES);
 
     /** Nothing set. */
     public static final DoctorNumbers NONE = new DoctorNumbers(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
@@ -40,7 +43,7 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
             TreatmentSeconds.CODEC.optionalFieldOf("treatment_seconds").forGetter(DoctorNumbers::treatmentSeconds),
             Codec.intRange(1, MAX_POINTS_PER_DOSE).optionalFieldOf("points_per_dose").forGetter(DoctorNumbers::pointsPerDose),
             Codec.intRange(0, MAX_BEDS_PER_LEVEL).optionalFieldOf("beds_per_level").forGetter(DoctorNumbers::bedsPerLevel),
-            Stock.CODEC.optionalFieldOf("stock_per_level").forGetter(DoctorNumbers::stockPerLevel)
+            Stock.CODEC.optionalFieldOf("stock_by_level").forGetter(DoctorNumbers::stockByLevel)
     ).apply(instance, DoctorNumbers::new));
 
     /**
@@ -58,20 +61,23 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     }
 
     /**
-     * What a Doctor holds per level of its Infirmary.
+     * The most a Doctor holds, one number for each Infirmary level from 1 to {@value SettlementRules#MAX_LEVEL}.
      *
      * @param waterBottles        water bottles
      * @param kelp                kelp
      * @param healingPotions      Potions of Healing
      * @param regenerationPotions Potions of Regeneration
      */
-    public record Stock(int waterBottles, int kelp, int healingPotions, int regenerationPotions) {
+    public record Stock(List<Integer> waterBottles, List<Integer> kelp, List<Integer> healingPotions, List<Integer> regenerationPotions) {
+
+        private static final Codec<List<Integer>> BY_LEVEL = Codec.intRange(0, MAX_STOCK)
+                .listOf(SettlementRules.MAX_LEVEL, SettlementRules.MAX_LEVEL);
 
         private static final Codec<Stock> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.intRange(0, MAX_STOCK_PER_LEVEL).fieldOf("water_bottles").forGetter(Stock::waterBottles),
-                Codec.intRange(0, MAX_STOCK_PER_LEVEL).fieldOf("kelp").forGetter(Stock::kelp),
-                Codec.intRange(0, MAX_STOCK_PER_LEVEL).fieldOf("healing_potions").forGetter(Stock::healingPotions),
-                Codec.intRange(0, MAX_STOCK_PER_LEVEL).fieldOf("regeneration_potions").forGetter(Stock::regenerationPotions)
+                BY_LEVEL.fieldOf("water_bottles").forGetter(Stock::waterBottles),
+                BY_LEVEL.fieldOf("kelp").forGetter(Stock::kelp),
+                BY_LEVEL.fieldOf("healing_potions").forGetter(Stock::healingPotions),
+                BY_LEVEL.fieldOf("regeneration_potions").forGetter(Stock::regenerationPotions)
         ).apply(instance, Stock::new));
     }
 
@@ -97,10 +103,10 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     }
 
     /**
-     * @return the stock per Infirmary level
+     * @return the most a Doctor holds, by Infirmary level
      */
-    public Stock stockPerLevelOrDefault() {
-        return stockPerLevel.orElse(DEFAULT_STOCK_PER_LEVEL);
+    public Stock stockByLevelOrDefault() {
+        return stockByLevel.orElse(DEFAULT_STOCK);
     }
 
     /**
@@ -109,6 +115,6 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
      */
     DoctorNumbers over(DoctorNumbers earlier) {
         return new DoctorNumbers(treatmentSeconds.or(earlier::treatmentSeconds), pointsPerDose.or(earlier::pointsPerDose),
-                bedsPerLevel.or(earlier::bedsPerLevel), stockPerLevel.or(earlier::stockPerLevel));
+                bedsPerLevel.or(earlier::bedsPerLevel), stockByLevel.or(earlier::stockByLevel));
     }
 }

@@ -7,15 +7,14 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
-import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.InnateRecipes;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
-import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
@@ -79,7 +78,7 @@ public final class ToolOrders {
             return false;
         }
         ReservedFor me = ReservedFor.settler(settler.getUUID());
-        Predicate<Item> kind = kindOf(tool);
+        Predicate<ItemKey> kind = byItem(kindOf(tool));
         // What the settler may still gain: a tool must rank above the best allowed one it carries, so it is never offered a
         // tool that is not better (and never moves down).
         int floor = settler.getWork().tool(job, tool).map(ToolTiers::tier).orElse(NO_TOOL);
@@ -126,7 +125,8 @@ public final class ToolOrders {
         }
         Settlement settlement = site.settlement();
         ReservedFor me = ReservedFor.settler(settler.getUUID());
-        Predicate<Item> kind = kindOf(tool);
+        Predicate<Item> items = kindOf(tool);
+        Predicate<ItemKey> kind = byItem(items);
         HeldSupply.Want want = new HeldSupply.Want(level, settlement, site, job, me, kind, stack -> true);
         HeldSupply.Held held = HeldSupply.handOver(want);
         if (held != HeldSupply.Held.NOTHING) {
@@ -135,14 +135,11 @@ public final class ToolOrders {
         if (HeldSupply.onItsWay(want) || HeldSupply.asked(want).isPresent()) {
             return false;
         }
-        Optional<ItemKey> inStore = ClerkStorage.stock(level, home.get(), true).counts().keySet().stream()
-                .filter(key -> kind.test(key.item()))
-                .min(Comparator.comparingInt((ItemKey key) -> -ToolTiers.tier(key.toStack())).thenComparing(vanillaFirst()));
-        if (inStore.isPresent()) {
-            Holds.hold(settlement, home.get(), me, inStore.get(), 1);
+        Comparator<ItemKey> highestTier = Comparator.comparingInt((ItemKey key) -> -ToolTiers.tier(key.toStack())).thenComparing(vanillaFirst());
+        if (HeldSupply.holdFromStore(want, home.get(), kind, highestTier, 1) > 0) {
             return HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
         }
-        List<Item> cheapestFirst = ToolStaircase.orderable(kind, ToolStaircase.Rule.NONE)
+        List<Item> cheapestFirst = ToolStaircase.orderable(items, ToolStaircase.Rule.NONE)
                 .sorted(Comparator.comparingInt((Item item) -> ToolTiers.tier(new ItemStack(item)))
                         .thenComparing(ItemKey::of, vanillaFirst()))
                 .toList();
@@ -161,7 +158,7 @@ public final class ToolOrders {
      * @param tool    the recipe's tool
      */
     static void recipeToolAtHand(ServerLevel level, UUID settler, Ingredient tool) {
-        cancel(level, settler, kindOf(tool));
+        cancel(level, settler, byItem(kindOf(tool)));
     }
 
     /**
@@ -177,7 +174,7 @@ public final class ToolOrders {
      *
      * @param floor the tier of the best allowed tool the settler carries, {@link #NO_TOOL} if it has none; only a better one is asked for
      */
-    private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, Predicate<Item> kind,
+    private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, Predicate<ItemKey> kind,
             ToolStaircase.Rule rule, BlockPos home, int floor) {
 
         /** What of the settler's tools waits in the Clerk and where it goes. */
@@ -193,12 +190,8 @@ public final class ToolOrders {
      * @return whether a tool is held for the settler now
      */
     private static boolean reserveFromStore(Need need) {
-        Stock store = ClerkStorage.stock(need.level(), need.home(), true);
-        Optional<ItemKey> best = store.counts().keySet().stream()
-                .filter(key -> need.kind().test(key.item()) && need.rule().meets(key.toStack()) && ToolTiers.tier(key.toStack()) > need.floor())
-                .min(bestFirst(need.rule()));
-        best.ifPresent(key -> Holds.hold(need.settlement(), need.home(), need.me(), key, 1));
-        return best.isPresent();
+        Predicate<ItemKey> fits = key -> need.kind().test(key) && need.rule().meets(key.toStack()) && ToolTiers.tier(key.toStack()) > need.floor();
+        return HeldSupply.holdFromStore(need.want(), need.home(), fits, bestFirst(need.rule()), 1) > 0;
     }
 
     /**
@@ -253,7 +246,7 @@ public final class ToolOrders {
         record Rated(Item item, int tier) {
         }
         Comparator<ItemKey> order = bestFirst(need.rule());
-        return ToolStaircase.orderable(need.kind(), need.rule())
+        return ToolStaircase.orderable(item -> need.kind().test(ItemKey.of(item)), need.rule())
                 .map(item -> new Rated(item, ToolTiers.tier(new ItemStack(item))))
                 .filter(rated -> rated.tier() > need.floor() && rated.tier() < below)
                 .sorted(Comparator.comparingInt((Rated rated) -> -rated.tier())
@@ -291,7 +284,7 @@ public final class ToolOrders {
     static void settled(ServerLevel level, Settler settler, SettlerJob job, ToolKind tool) {
         Optional<ItemStack> belt = settler.getWork().tool(job, tool);
         if (belt.isPresent() && settler.getWork().toolRule(job, tool).meets(belt.get())) {
-            cancel(level, settler.getUUID(), kindOf(tool));
+            cancel(level, settler.getUUID(), byItem(kindOf(tool)));
         }
     }
 
@@ -303,13 +296,16 @@ public final class ToolOrders {
      * @param job     the Job that goes away
      */
     public static void jobGone(ServerLevel level, Settler settler, SettlerJob job) {
-        ToolKind.of(job).filter(tool -> needsTool(job)).ifPresent(tool -> cancel(level, settler.getUUID(), kindOf(tool)));
+        ToolKind.of(job).filter(tool -> needsTool(job)).ifPresent(tool -> cancel(level, settler.getUUID(), byItem(kindOf(tool))));
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
         // the animal types seen since the last start: so everything reserved for it goes.
-        job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), item -> true));
+        job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), key -> true));
+        if (job.jobType() == ModJobs.DOCTOR.get()) {
+            cancel(level, settler.getUUID(), DoctorSupply::isSupply);
+        }
         List<Ingredient> recipeTools = InnateRecipes.of(level, job.jobType()).stream().flatMap(holder -> holder.value().tool().stream()).toList();
         if (!recipeTools.isEmpty()) {
-            cancel(level, settler.getUUID(), item -> recipeTools.stream().anyMatch(tool -> kindOf(tool).test(item)));
+            cancel(level, settler.getUUID(), key -> recipeTools.stream().anyMatch(tool -> kindOf(tool).test(key.item())));
         }
     }
 
@@ -320,18 +316,18 @@ public final class ToolOrders {
      * @param settler the settler
      */
     public static void settlerGone(ServerLevel level, UUID settler) {
-        cancel(level, settler, item -> true);
+        cancel(level, settler, key -> true);
     }
 
     /**
      * Ends the requests reserved for a settler and the stock held for it: a request nobody works on is withdrawn, one a
      * producer is crafting loses its reservation, so the finished tool stays as normal stock.
      */
-    static void cancel(ServerLevel level, UUID settler, Predicate<Item> kind) {
+    static void cancel(ServerLevel level, UUID settler, Predicate<ItemKey> kind) {
         SettlementData data = SettlementData.get(level);
         ReservedFor me = ReservedFor.settler(settler);
         for (Settlement settlement : data.settlements()) {
-            for (Request request : settlement.requests().stream().filter(found -> found.reservedFor().filter(me::equals).isPresent() && kind.test(found.item().item())).toList()) {
+            for (Request request : settlement.requests().stream().filter(found -> found.reservedFor().filter(me::equals).isPresent() && kind.test(found.item())).toList()) {
                 Requests.withdrawReserved(data, settlement, request.id());
             }
             Holds.release(settlement, me, kind);
@@ -341,6 +337,11 @@ public final class ToolOrders {
     /** A bare-handed Resource Collection Job has no tool to cancel; every other Job with a tool kind needs it. */
     private static boolean needsTool(SettlerJob job) {
         return job.jobType().profile(ResourceCollectionProfile.class).map(ResourceCollectionProfile::needsTool).orElse(true);
+    }
+
+    /** A kind given by item alone, for the hand-over and the requests, which go by {@link ItemKey}. */
+    static Predicate<ItemKey> byItem(Predicate<Item> items) {
+        return key -> items.test(key.item());
     }
 
     static Predicate<Item> kindOf(ToolKind tool) {
