@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:doctor_catch_up_no_work_in_bed",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

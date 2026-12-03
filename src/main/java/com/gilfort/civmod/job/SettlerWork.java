@@ -2156,6 +2156,12 @@ public final class SettlerWork {
         }
         long dayTime = from - day * DayClock.DAY_TICKS;
         long hourDayTime = dayTime;
+        // A patient does no work and goes nowhere in the evening.
+        bedRest.releaseIfFull(level);
+        boolean abed = bedRest.keptInBed(level);
+        if (abed) {
+            guards.restedInCatchUp(to);
+        }
 
         // The same need rules as live: the first hour of a day is its wake-up.
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
@@ -2178,22 +2184,23 @@ public final class SettlerWork {
         double share = Fatigue.expectedWorkShare();
         double factor = settler.getJobs().stream().filter(job -> !catchUpEnded(job.jobBlock()) && connected(level, job)).findFirst()
                 .map(job -> job.jobType().hungerFactor()).orElse(0.0);
-        meals.exhaust(level, awake, work * share * factor);
+        meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
         // After the hour's hunger: a meal if hungry; starving stops the work.
         int rolls = 0;
-        if (decideCatchUp(level, day, dayTime) == Intent.WORK && work > 0) {
+        if (decideCatchUp(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
             // The blessing counts where it falls into the simulated work time.
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
             rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
         healing.catchUpHour(level, dayTime);
+        bedRest.releaseIfFull(level);
         if (to >= workEndTick) {
             endDay(level);
             // Work is over: the evening meal.
             decideCatchUp(level, day, Math.max(dayTime, workEndDayTime));
         }
-        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler)) {
+        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler) && !abed) {
             // The whole Tavern evening was missed (one that is still going on is lived and counted live).
             Tavern.catchUp(level, settler, day);
             // The Bard's missed day: a flat point, nothing played.

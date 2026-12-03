@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.PriestLoop;
 import com.gilfort.civmod.job.SettlerSpeed;
 import com.gilfort.civmod.job.SettlerSkills;
@@ -13,6 +14,7 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Bonuses;
@@ -68,6 +70,7 @@ public final class PriestGameTests {
             register(helper, "priest_glow_rules", PriestGameTests::glowRules);
             register(helper, "priest_roll_chance", PriestGameTests::rollChance);
             register(helper, "priest_catch_up_chain", PriestGameTests::chain);
+            register(helper, "priest_catch_up_in_bed", PriestGameTests::inBed);
             register(helper, "priest_catch_up_new_settler", PriestGameTests::newSettler);
             register(helper, "priest_catch_up_no_free_bed", PriestGameTests::noBed);
             register(helper, "priest_catch_up_settler_cap", PriestGameTests::settlerCap);
@@ -238,6 +241,23 @@ public final class PriestGameTests {
                 settler.discard();
             }
         });
+        helper.succeed();
+    }
+
+    /** A Priest with an Infirmary bed does no work in missed time: no glow, no EXP. */
+    private static void inBed(GameTestHelper helper) {
+        Settlement settlement = settlement(helper);
+        Settler priest = priest(helper, settlement);
+        BlockPos infirmaryAt = new BlockPos(7, 1, 7);
+        TestSettlements.setBlock(helper, infirmaryAt, ModBlocks.INFIRMARY.get());
+        BlockPos infirmary = helper.absolutePos(infirmaryAt);
+        BlockPos bed = VillagerConversionGameTests.bed(helper, new BlockPos(4, 1, 6));
+        helper.assertTrue(InfirmaryBeds.toggle(helper.getLevel(), infirmary, bed) == InfirmaryBeds.Result.BOUND, "The bed is bound");
+        helper.assertTrue(InfirmaryBeds.assign(helper.getLevel(), infirmary, priest.getUUID()).isPresent(), "The Priest gets it");
+        priest.setHealth(10.0F);
+        Scripted random = catchUp(helper, priest, DAY, true, true, false);
+        helper.assertTrue(random.rolls() == 0 && totalExp(priest) == 0, "No prayer from bed: " + random.rolls() + " rolls");
+        cleanUp(priest);
         helper.succeed();
     }
 

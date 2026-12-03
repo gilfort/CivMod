@@ -292,6 +292,19 @@ final class GuardLoop implements CategoryLoop {
         duties.values().forEach(duty -> duty.catchUpPaidUntil = NOT_PAID);
     }
 
+    /**
+     * A Guard that lay in bed through missed time did no duty in it: the time up to there is not paid.
+     *
+     * @param until the clock value up to which it lay
+     */
+    void restedInCatchUp(long until) {
+        for (SettlerJob job : settler.getJobs()) {
+            if (loopOf(job)) {
+                duties.computeIfAbsent(job.jobBlock(), pos -> new Duty()).catchUpPaidUntil = until;
+            }
+        }
+    }
+
     /** Pays the missed time after the last simulated hour (the night at the end of the window, or all of a short window). */
     @Override
     public void catchUpFinished(ServerLevel level) {
@@ -299,7 +312,9 @@ final class GuardLoop implements CategoryLoop {
             if (loopOf(job) && JobBlockSite.blockAt(level, job.jobBlock()).filter(block -> block.connected()).isPresent()) {
                 Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
                 long from = duty.catchUpPaidUntil == NOT_PAID ? catchUpStart : duty.catchUpPaidUntil;
-                pay(level, job, shell.catchUpTo() - from);
+                if (!shell.bedRest().keptInBed(level)) {
+                    pay(level, job, shell.catchUpTo() - from);
+                }
                 duty.catchUpPaidUntil = NOT_PAID;
                 // Live duty counts from the end of the missed time.
                 duty.paidUntil = NOT_PAID;

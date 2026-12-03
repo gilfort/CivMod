@@ -28,7 +28,8 @@ import net.minecraft.world.level.block.BedBlock;
  * A meal that is running or a delivery is finished first, and a mission departure gets it up. A hungry patient eats from its
  * pockets where it lies; with empty pockets it gets up for its meal, keeps its bed and comes back. A hurt Doctor lies in bed
  * only while it has nothing to treat itself with ({@link DoctorLoop#treatsItself}). Like {@link SettlerRest} it answers the
- * shell with a {@link BodyStep}; only the shell walks the settler and sets its activity.
+ * shell with a {@link BodyStep}; only the shell walks the settler and sets its activity. In catch-up it walks nowhere: such a
+ * settler only does no work ({@link #keptInBed}).
  */
 final class InfirmaryBedRest {
 
@@ -92,19 +93,31 @@ final class InfirmaryBedRest {
     /** The Infirmary bed the settler keeps: a patient that is full, or a Doctor that can treat itself, gives it up. */
     private Optional<InfirmaryBeds.Given> keptBed(ServerLevel level, long day, long dayTime) {
         Optional<InfirmaryBeds.Given> given = given(level);
-        if (given.isPresent() && (settler.getHealth() >= settler.getMaxHealth() || shell.doctors().treatsItself(level, day, dayTime))) {
-            SettlementData.get(level).settlement(settler.getSettlementId())
-                    .ifPresent(settlement -> InfirmaryBeds.release(level, settlement, settler.getUUID()));
+        if (given.isPresent() && (full() || shell.doctors().treatsItself(level, day, dayTime))) {
+            release(level);
             return Optional.empty();
         }
         return given;
     }
 
+    private boolean full() {
+        return settler.getHealth() >= settler.getMaxHealth();
+    }
+
+    private void release(ServerLevel level) {
+        SettlementData.get(level).settlement(settler.getSettlementId())
+                .ifPresent(settlement -> InfirmaryBeds.release(level, settlement, settler.getUUID()));
+    }
+
     /** Whether the settler is hurt so badly that it lies at home unless an Infirmary has a bed or a treatment for it. */
     private boolean laidUp(ServerLevel level, long day, long dayTime) {
+        return badlyHurt() && !shell.doctors().treatsItself(level, day, dayTime);
+    }
+
+    /** Severely injured and a settler that lies down for it: not a Guard, which waits at its post, and not one that is away. */
+    private boolean badlyHurt() {
         return SettlerHealing.isSevere(settler) && !GuardDuty.holdsGuardJob(settler) && !settler.isHomeless() && !settler.isVisitor()
-                && !settler.isAway() && !shell.missions().departed() && !shell.missions().leading()
-                && !shell.doctors().treatsItself(level, day, dayTime);
+                && !settler.isAway() && !shell.missions().departed() && !shell.missions().leading();
     }
 
     private BodyStep inInfirmaryBed(ServerLevel level, InfirmaryBeds.Given given, boolean lies) {
@@ -184,6 +197,30 @@ final class InfirmaryBedRest {
      */
     boolean liesAt(ServerLevel level, BlockPos at) {
         return given(level).filter(given -> given.infirmary().equals(at) && liesIn(given.head())).isPresent();
+    }
+
+    // ---------------------------------------------------------------- catch-up
+
+    /**
+     * Whether the settler stays in bed through missed time and does no work: it is given an Infirmary bed, or it is severely
+     * injured and would lie at home.
+     *
+     * @param level the level
+     * @return whether it does
+     */
+    boolean keptInBed(ServerLevel level) {
+        return hasBed(level) || badlyHurt();
+    }
+
+    /**
+     * A patient that healed up in missed time gives its bed up and works again from the next simulated hour.
+     *
+     * @param level the level
+     */
+    void releaseIfFull(ServerLevel level) {
+        if (full() && hasBed(level)) {
+            release(level);
+        }
     }
 
     // ---------------------------------------------------------------- the treatment in bed
