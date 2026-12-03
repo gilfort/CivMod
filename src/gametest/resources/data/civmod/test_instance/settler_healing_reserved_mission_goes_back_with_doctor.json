@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:departure_morning",
-  "function": "civmod:settler_healing_severe_injury_cancels_reserved_mission",
+  "function": "civmod:settler_healing_reserved_mission_goes_back_with_doctor",
   "max_ticks": 1000,
   "structure": "minecraft:empty",
   "padding": 40
