@@ -214,7 +214,7 @@ The JobBlock of the Doctor: places `[1, 1, 2, 2, 3]`, recipe golden apple on top
 _Avoid_: Hospital, sickbay block
 
 **Infirmary bed**:
-A bed bound to an Infirmary with the Scroll of Assignment, within `bed_radius` (12) of it, at most `beds_per_level` (2) per level; no settler bed and no guest bed. The Infirmary saves per bed which patient it is given to. Code: `InfirmaryBeds` (bind, `assign`, `bedOf`, `release`), `InfirmaryState` (`SettlementBlock.infirmary()`), `InfirmaryBedRest` (the settler goes there and lies in it before the Schedule is asked; nothing gives a settler a bed yet).
+A bed bound to an Infirmary with the Scroll of Assignment, within `bed_radius` (12) of it, at most `beds_per_level` (2) per level; no settler bed and no guest bed. The Infirmary saves per bed which patient it is given to. Code: `InfirmaryBeds` (bind, `assign`, `bedOf`, `release`), `InfirmaryState` (`SettlementBlock.infirmary()`), `InfirmaryBedRest` (the settler goes there and lies in it before the Schedule is asked, except at a mission departure; nothing gives a settler a bed yet).
 _Avoid_: Sickbed, patient bed, hospital bed
 
 **Service act**:

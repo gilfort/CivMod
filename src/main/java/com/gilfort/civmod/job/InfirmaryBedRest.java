@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.BedBlock;
  * A settler as a patient with a bed of an Infirmary (vault {@code Jobs/Doctor.md}). While it is given one
  * ({@link InfirmaryBeds#assign}) it goes there and lies in it by day and by night, and the {@link Schedule} is not asked:
  * nothing wakes it or sends it elsewhere until it is {@link InfirmaryBeds#release released}. A meal that is running or a
- * delivery is finished first. A hungry patient eats from its pockets where it lies; with empty pockets it gets up for its
+ * delivery is finished first, and a mission departure gets it up. A hungry patient eats from its pockets where it lies; with empty pockets it gets up for its
  * meal, keeps the bed and comes back. Like {@link SettlerRest} it answers the shell with a {@link BodyStep}; only the shell walks
  * the settler and sets its activity.
  */
@@ -43,12 +43,13 @@ final class InfirmaryBedRest {
      * @param level   the level
      * @param day     the day
      * @param dayTime the day time of the decision
-     * @return walk to the bed, stay in it or wait; empty while the settler's normal day goes on (no bed, or something that
-     *         goes first)
+     * @return walk to the bed, stay in it or wait; empty while the settler's normal day goes on (no bed, a mission
+     *         departure, or something else that goes first)
      */
     Optional<BodyStep> step(ServerLevel level, long day, long dayTime) {
         Optional<BlockPos> bed = bed(level);
-        if (bed.isEmpty()) {
+        // A mission departure goes before the bed: a hurt settler's reservation goes back to the board there.
+        if (bed.isEmpty() || shell.missions().departureDue(dayTime)) {
             getUp();
             return Optional.empty();
         }

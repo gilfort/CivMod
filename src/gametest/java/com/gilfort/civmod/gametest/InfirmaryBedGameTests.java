@@ -10,6 +10,9 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.GuestBeds;
 import com.gilfort.civmod.job.InfirmaryBeds;
+import com.gilfort.civmod.job.MissionTrip;
+import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.registry.ModBlocks;
@@ -19,6 +22,7 @@ import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.InfirmaryState;
 import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
@@ -32,6 +36,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -73,6 +78,7 @@ public final class InfirmaryBedGameTests {
             register(helper, "infirmary_bed_broken", InfirmaryBedGameTests::brokenBed);
             register(helper, "infirmary_bed_infirmary_broken", InfirmaryBedGameTests::brokenInfirmary);
             register(helper, "infirmary_bed_patient_dies", InfirmaryBedGameTests::patientDies);
+            register(helper, "infirmary_bed_reserved_mission", InfirmaryBedGameTests::reservedMission);
         });
     }
 
@@ -370,6 +376,51 @@ public final class InfirmaryBedGameTests {
         BlockPos pantry = new BlockPos(7, 1, 1);
         TestSettlements.setBlock(helper, pantry, ModBlocks.PANTRY_BLOCK.get());
         return (Container) helper.getLevel().getBlockEntity(helper.absolutePos(pantry));
+    }
+
+    // ---------------------------------------------------------------- missions
+
+    /**
+     * An Adventurer with a reserved mission gets an Infirmary bed. The departure goes first: being hurt it stays, the mission
+     * goes back on the board, and it lies down.
+     */
+    private static void reservedMission(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Settler adventurer = MissionRunGameTests.adventurer(helper);
+        BlockPos pos = new BlockPos(6, 1, 4);
+        TestSettlements.setBlock(helper, pos, ModBlocks.INFIRMARY.get());
+        BlockPos infirmary = helper.absolutePos(pos);
+        BlockPos bed = bed(helper, 4, 4);
+        helper.assertTrue(toggle(helper, infirmary, bed) == InfirmaryBeds.Result.BOUND, "The bed is bound");
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        List<MissionOffer.Entry> offer = MissionRunGameTests.offer(helper);
+        int index = 0;
+        while (!offer.get(index).marked()) {
+            index++;
+        }
+        Identifier mission = offer.get(index).mission();
+        helper.assertTrue(MissionOffers.take(SettlementData.get(level), board, index, mission), "Taken off the board");
+        adventurer.getFood().setLevel(20);
+        adventurer.getFood().setMorningDay(DayClock.day(level));
+        adventurer.setHealth(10.0F);
+        adventurer.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+                Optional.of(new MissionTrip(board, mission, -1L))));
+        helper.assertTrue(InfirmaryBeds.assign(level, infirmary, adventurer.getUUID()).equals(Optional.of(bed)), "It gets the bed");
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(adventurer.getWork().missionTrip().isEmpty(), "The reservation is dropped");
+                    helper.assertTrue(MissionRunGameTests.offer(helper).stream().anyMatch(entry -> entry.mission().equals(mission)),
+                            "The mission is on the board again");
+                    helper.assertTrue(adventurer.getSleepingPos().equals(Optional.of(bed)), "Then it lies in its bed: "
+                            + adventurer.statusText().getString());
+                })
+                .thenExecute(() -> {
+                    helper.assertFalse(adventurer.isAway(), "It did not leave");
+                    adventurer.discard();
+                    forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+                })
+                .thenSucceed();
     }
 
     // ---------------------------------------------------------------- ends
