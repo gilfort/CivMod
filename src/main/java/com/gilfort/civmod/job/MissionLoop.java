@@ -124,6 +124,14 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
+     * @param dayTime the day time
+     * @return whether a reserved mission is due to leave now
+     */
+    boolean departureDue(long dayTime) {
+        return trip != null && !trip.departed() && dayTime < DEPARTURE_END;
+    }
+
+    /**
      * @param day the day
      * @return the day time the settler came back from a mission on that day; empty if it did not
      */

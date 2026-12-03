@@ -136,6 +136,8 @@ public final class SettlerWork {
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
     private final DoctorLoop doctors;
+    /** The visit of a hurt settler to an Infirmary. */
+    private final SettlerPatient patient;
     private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
@@ -204,6 +206,7 @@ public final class SettlerWork {
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
         doctors = new DoctorLoop(this);
+        patient = new SettlerPatient(this);
         services = new ServiceLoop(this);
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
@@ -375,6 +378,37 @@ public final class SettlerWork {
      */
     PriestLoop priests() {
         return priests;
+    }
+
+    /**
+     * @return the Doctor loop (shift and patient of a Doctor)
+     */
+    DoctorLoop doctors() {
+        return doctors;
+    }
+
+    /**
+     * @return the settler as a patient of an Infirmary
+     */
+    SettlerPatient patient() {
+        return patient;
+    }
+
+    /**
+     * @return whether the settler is a Guard that fights now
+     */
+    boolean fighting() {
+        return guards.fighting();
+    }
+
+    /**
+     * @return whether the settler is on its way to deliver: the delivery of a buffer, a Producing Job carrying its result
+     *         or a Deliveryman with its load
+     */
+    boolean delivering() {
+        SettlerJob job = activeJob;
+        return activity == Activity.DELIVER || activity == Activity.JOB && job != null
+                && (status(job.jobBlock()) == JobStatus.DELIVERING || loop(job) == deliverymen && deliverable(job));
     }
 
     /**
@@ -991,7 +1025,8 @@ public final class SettlerWork {
 
     /**
      * Whether the settler may be interrupted by company (vault {@code Systems/Entertainment.md}): awake and visible, and
-     * not away on a Mission, leading Villagers, serving a customer, eating, playing as a Bard or {@link #threatened}.
+     * not away on a Mission, leading Villagers, serving a customer, treating a patient or waiting at an Infirmary, eating,
+     * playing as a Bard or {@link #threatened}.
      * Walking, working (a Bard on its round included), a work break and sitting (also a seated Tavern guest) can be
      * interrupted. A new state that must not be interrupted is one more component of {@link SocialRules.Situation}.
      *
@@ -999,7 +1034,9 @@ public final class SettlerWork {
      * @return whether the meeting check may run for this settler
      */
     boolean interruptible(ServerLevel level) {
-        boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()));
+        // A conversation would break off a treatment, and a waiting patient would lose its place.
+        boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
+                || doctors.treating(level.getGameTime()) || activity == Activity.PATIENT && isAtTarget();
         return SocialRules.interruptible(new SocialRules.Situation(settler.isSleeping() || activity == Activity.SLEEP,
                 settler.isAway() || settler.isInvisible(), missions.departed(), missions.leading(), serving, activity == Activity.EATING,
                 playing(), social.inConversation(), threatened()));
@@ -1437,6 +1474,9 @@ public final class SettlerWork {
      */
     private void act(ServerLevel level, Decision decision, SettlerMeals.FoodLookup foodLookup, long day, long dayTime) {
         if (decision.intent() == Intent.CONTINUE) {
+            if (breakApplied) {
+                visitInfirmary(level, decision.intent(), dayTime);
+            }
             return;
         }
         meals.mark(decision, day, dayTime);
@@ -1462,6 +1502,9 @@ public final class SettlerWork {
         } else {
             resting.clear();
         }
+        if (visitInfirmary(level, decision.intent(), dayTime)) {
+            return;
+        }
         switch (decision.intent()) {
             case IDLE -> stop();
             case EAT_FROM_POCKETS -> go(level, meals.pocketMeal(false));
@@ -1483,6 +1526,24 @@ public final class SettlerWork {
             case WORK -> work(level, day, dayTime);
             default -> throw new IllegalStateException("Not a decision of Schedule.next: " + decision);
         }
+    }
+
+    /**
+     * A hurt settler goes to an Infirmary instead of its work, a work break, its rest or the Tavern
+     * ({@link SettlerPatient#visit}).
+     *
+     * @return whether it does
+     */
+    private boolean visitInfirmary(ServerLevel level, Intent intent, long dayTime) {
+        Optional<BodyStep> visit = patient.visit(level, intent, dayTime);
+        visit.ifPresent(step -> {
+            // A settler that leaves its break does not sit down again.
+            breakApplied = false;
+            laborer.interrupt(level);
+            tavern.leave();
+            go(level, step);
+        });
+        return visit.isPresent();
     }
 
     /**
@@ -2896,6 +2957,10 @@ public final class SettlerWork {
             return;
         }
         if (activity == Activity.FORAGE) {
+            return;
+        }
+        if (activity == Activity.PATIENT) {
+            patient.waitAt(level, target);
             return;
         }
         if (activity == Activity.WAIT_FOR_FOOD) {
