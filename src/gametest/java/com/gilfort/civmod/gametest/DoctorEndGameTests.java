@@ -11,6 +11,7 @@ import com.gilfort.civmod.job.TestDoctor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.registry.ModBlocks;
+import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.InfirmaryState;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -18,18 +19,25 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestSettlements;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -59,6 +67,8 @@ public final class DoctorEndGameTests {
             register(helper, "doctor_end_doctor_dies", DoctorEndGameTests::doctorDies);
             register(helper, "doctor_end_last_of_two_doctors", DoctorEndGameTests::lastOfTwoDoctors);
             register(helper, "doctor_end_doctor_in_bed_dismissed", DoctorEndGameTests::doctorInBedDismissed);
+            register(helper, "doctor_end_patient_reloads", DoctorEndGameTests::patientReloads);
+            register(helper, "doctor_end_guard_reloads", DoctorEndGameTests::guardReloads);
         });
     }
 
@@ -249,6 +259,85 @@ public final class DoctorEndGameTests {
                 })
                 .thenExecute(ward::close)
                 .thenSucceed();
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    /**
+     * A lying patient survives saving and loading: the settlement keeps its bed and the heal pool, and the loaded settler
+     * lies down in that bed again at its next decision.
+     */
+    private static void patientReloads(GameTestHelper helper) {
+        Ward ward = ward(helper, 10.0F);
+        Settler[] loaded = new Settler[1];
+        helper.startSequence()
+                .thenWaitUntil(ward::layDown)
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+                    var written = SettlementData.CODEC.encodeStart(ops, SettlementData.get(level)).getOrThrow();
+                    InfirmaryState saved = InfirmaryBedGameTests.infirmaryOf(SettlementData.CODEC.parse(ops, written).getOrThrow(),
+                            ward.infirmary());
+                    helper.assertTrue(saved.bedOf(ward.patient().getUUID()).equals(Optional.of(ward.bed())), "The bed is saved: " + saved);
+                    helper.assertValueEqual(saved.pool(), POOL, "The saved pool");
+                    loaded[0] = reload(level, ward.patient());
+                })
+                .thenWaitUntil(() -> assertLiesAfterDeciding(helper, loaded[0], ward.bed()))
+                .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), ward.scene(), loaded[0]))
+                .thenSucceed();
+    }
+
+    /**
+     * A Guard below half that lies in an Infirmary bed is loaded: the bed takes the place of its post, so it does not walk
+     * there first.
+     */
+    private static void guardReloads(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = GuardRetreatGameTests.scene(helper);
+        BlockPos at = new BlockPos(12, 1, 6);
+        TestSettlements.setBlock(helper, at, ModBlocks.INFIRMARY.get());
+        BlockPos bed = VillagerConversionGameTests.bed(helper, new BlockPos(9, 1, 4));
+        helper.assertTrue(InfirmaryBeds.toggle(helper.getLevel(), helper.absolutePos(at), bed) == InfirmaryBeds.Result.BOUND,
+                "The bed is bound");
+        Settler guard = scene.performer();
+        DoctorTreatmentGameTests.fed(helper, guard);
+        guard.setHealth(8.0F);
+        helper.assertTrue(InfirmaryBeds.assign(helper.getLevel(), helper.absolutePos(at), guard.getUUID()).isPresent(), "Given it");
+        Settler[] loaded = new Settler[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertLiesAfterDeciding(helper, guard, bed))
+                .thenExecute(() -> loaded[0] = reload(helper.getLevel(), guard))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    for (int decision = 0; decision < 3; decision++) {
+                        loaded[0].getWork().decideNow(helper.getLevel());
+                        helper.assertFalse(GuardRetreatGameTests.says(loaded[0], "civmod.settler.status.retreating"),
+                                "No walk to the post: " + where(helper, loaded[0]));
+                    }
+                })
+                .thenWaitUntil(() -> assertLiesAfterDeciding(helper, loaded[0], bed))
+                .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene, loaded[0]))
+                .thenSucceed();
+    }
+
+    /** Saves the settler, unloads it and loads it again, as a chunk or a world does. */
+    private static Settler reload(ServerLevel level, Settler settler) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        settler.saveWithoutId(output);
+        CompoundTag tag = output.buildResult();
+        settler.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        Settler loaded = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        if (!level.addFreshEntity(loaded)) {
+            throw new IllegalStateException("The loaded settler " + loaded.getUUID() + " did not join the level");
+        }
+        return loaded;
+    }
+
+    private static void assertLiesAfterDeciding(GameTestHelper helper, Settler settler, BlockPos bed) {
+        if (!settler.getSleepingPos().equals(Optional.of(bed))) {
+            settler.getWork().decideNow(helper.getLevel());
+        }
+        helper.assertTrue(settler.isSleeping() && settler.getSleepingPos().equals(Optional.of(bed)), "In the bed: " + where(helper, settler));
     }
 
     // ---------------------------------------------------------------- the broken Infirmary

@@ -157,7 +157,12 @@ final class GuardLoop implements CategoryLoop {
      */
     void visitsDoctor(ServerLevel level) {
         fatigue.endBreak();
-        shell.firstOpenJob(level).filter(this::loopOf).ifPresent(job -> fight.onDuty(job, level.getGameTime()));
+        shell.firstOpenJob(level).filter(this::loopOf).ifPresent(job -> {
+            if (shell.bedRest().hasBed(level)) {
+                retreat.foundInBed();
+            }
+            fight.onDuty(job, level.getGameTime());
+        });
     }
 
     /** An enemy ends a break at once: the Guard is up and its next break is not owed. */

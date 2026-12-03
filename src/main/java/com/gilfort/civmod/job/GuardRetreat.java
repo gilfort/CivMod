@@ -31,7 +31,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * <p>
  * The state is a handful of fields; the phase follows from the health and is looked at where it matters (the goals, the
  * decisions), never in a scan. The settler window shows "Retreating" and "Recovering" ({@link #statusText}). The phase and the
- * call are not saved: a Guard that is loaded again starts on duty and withdraws again at once if it is still below half.
+ * call are not saved: a Guard that is loaded again starts on duty and withdraws again at once if it is still below half, unless
+ * it lies in an Infirmary bed ({@link #foundInBed}).
  */
 public final class GuardRetreat {
 
@@ -85,6 +86,16 @@ public final class GuardRetreat {
      */
     void onDuty(SettlerJob guardJob) {
         job = guardJob;
+    }
+
+    /**
+     * Called before {@link #onDuty} for a Guard that is given an Infirmary bed. One that does not know its post yet, as
+     * after loading, and is below half rests already: the bed takes the place of the post, so it does not retreat there.
+     */
+    void foundInBed() {
+        if (job == null && belowHalf()) {
+            phase = Phase.RECOVERING;
+        }
     }
 
     /**
