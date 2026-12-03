@@ -84,7 +84,7 @@ final class ConsumableOrders {
         Settlement settlement = who.site().settlement();
         ReservedFor me = ReservedFor.settler(who.settler().getUUID());
         Set<Item> kind = Set.copyOf(need.items());
-        HeldSupply.Want want = new HeldSupply.Want(level, settlement, who.site(), who.job(), me, kind::contains, stack -> true);
+        HeldSupply.Want want = new HeldSupply.Want(level, settlement, who.site(), who.job(), me, key -> kind.contains(key.item()), stack -> true);
         HeldSupply.Held held = HeldSupply.handOver(want);
         if (held != HeldSupply.Held.NOTHING) {
             return held == HeldSupply.Held.IN_COLLECT;

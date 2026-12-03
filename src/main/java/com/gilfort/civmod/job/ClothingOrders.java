@@ -8,14 +8,11 @@ import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.clothing.SettlerClothing.Want;
-import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.ReservedFor;
-import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
-import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
@@ -94,8 +91,8 @@ public final class ClothingOrders {
         ReservedFor me = ReservedFor.settler(settler.getUUID());
         Outfit outfit = settler.getClothing().outfit();
         // A request or a held piece of an older, lower want (or of the outfit the settler had before) does not fit any more: it ends here.
-        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, want.slot()) && !fits(item, want, outfit));
-        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, item -> fits(item, want, outfit),
+        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPieceFor(item, want.slot()) && !fits(item, want, outfit)));
+        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, ToolOrders.byItem(item -> fits(item, want, outfit)),
                 stack -> !ClothingRules.isWornOut(stack));
         HeldSupply.Held state = HeldSupply.handOver(held);
         if (state != HeldSupply.Held.NOTHING) {
@@ -104,7 +101,7 @@ public final class ClothingOrders {
         if (HeldSupply.onItsWay(held) || HeldSupply.asked(held).isPresent()) {
             return false;
         }
-        if (reserveFromStore(level, place, me, want, outfit)) {
+        if (reserveFromStore(held, place.home(), want, outfit)) {
             return HeldSupply.handOver(held) == HeldSupply.Held.IN_COLLECT;
         }
         piece(level, settlement, want, outfit)
@@ -130,13 +127,9 @@ public final class ClothingOrders {
      *
      * @return whether a piece is held for the settler now
      */
-    private static boolean reserveFromStore(ServerLevel level, Place place, ReservedFor me, Want want, Outfit outfit) {
-        BlockPos home = place.home();
-        Stock store = ClerkStorage.stock(level, home, true);
-        Optional<ItemKey> best = store.counts().keySet().stream().filter(key -> fits(key.item(), want, outfit))
-                .min(Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())));
-        best.ifPresent(key -> Holds.hold(place.site().settlement(), home, me, key, 1));
-        return best.isPresent();
+    private static boolean reserveFromStore(HeldSupply.Want held, BlockPos home, Want want, Outfit outfit) {
+        return HeldSupply.holdFromStore(held, home, ToolOrders.byItem(item -> fits(item, want, outfit)),
+                Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())), 1) > 0;
     }
 
     /**
@@ -150,7 +143,7 @@ public final class ClothingOrders {
      */
     public static void settled(ServerLevel level, Settler settler, EquipmentSlot slot, int rank) {
         Outfit outfit = settler.getClothing().outfit();
-        ToolOrders.cancel(level, settler.getUUID(), item -> isPieceFor(item, slot) && outfit.rank(new ItemStack(item)) <= rank);
+        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPieceFor(item, slot) && outfit.rank(new ItemStack(item)) <= rank));
     }
 
     /**
@@ -160,7 +153,7 @@ public final class ClothingOrders {
      * @param settler the settler
      */
     public static void jobGone(ServerLevel level, Settler settler) {
-        ToolOrders.cancel(level, settler.getUUID(), item -> isPiece(new ItemStack(item)));
+        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPiece(new ItemStack(item))));
     }
 
     /** Whether the stack is a piece of cloth or armor: whatever outfit the settler has now, what it asked for before ends with the change. */

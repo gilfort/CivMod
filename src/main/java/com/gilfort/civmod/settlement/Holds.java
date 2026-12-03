@@ -10,7 +10,6 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.ReservedFor;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.Item;
 
 /**
  * The stock a settlement's Clerks hold back for someone (vault {@code Systems/Sub-Requests.md}): the result of a
@@ -119,10 +118,10 @@ public final class Holds {
      *
      * @param settlement the settlement
      * @param owner      the holder
-     * @param kind       which items: only holds of items that pass
+     * @param kind       which things: only holds of keys that pass
      */
-    public static void release(Settlement settlement, ReservedFor owner, Predicate<Item> kind) {
-        settlement.mutableHolds().values().forEach(ledger -> ledger.removeIf(hold -> hold.owner().equals(owner) && kind.test(hold.item().item())));
+    public static void release(Settlement settlement, ReservedFor owner, Predicate<ItemKey> kind) {
+        settlement.mutableHolds().values().forEach(ledger -> ledger.removeIf(hold -> hold.owner().equals(owner) && kind.test(hold.item())));
         settlement.mutableHolds().values().removeIf(List::isEmpty);
     }
 
@@ -133,10 +132,10 @@ public final class Holds {
      * @param settlement the settlement
      * @param from       the holder now
      * @param to         the holder after
-     * @param kind       which items: only holds of items that pass
+     * @param kind       which things: only holds of keys that pass
      */
-    public static void handOver(Settlement settlement, ReservedFor from, ReservedFor to, Predicate<Item> kind) {
-        settlement.mutableHolds().values().forEach(ledger -> ledger.replaceAll(hold -> hold.owner().equals(from) && kind.test(hold.item().item())
+    public static void handOver(Settlement settlement, ReservedFor from, ReservedFor to, Predicate<ItemKey> kind) {
+        settlement.mutableHolds().values().forEach(ledger -> ledger.replaceAll(hold -> hold.owner().equals(from) && kind.test(hold.item())
                 ? new Hold(hold.item(), hold.count(), to) : hold));
     }
 

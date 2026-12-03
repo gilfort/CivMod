@@ -463,7 +463,7 @@ public final class Deliveries {
             input.items().forEach((item, count) -> Reservations.reserve(settlement, task.source(), id, item, count, day));
         }));
         // What a tool supply held back for this task is reserved now.
-        Holds.release(settlement, ReservedFor.delivery(id), item -> true);
+        Holds.release(settlement, ReservedFor.delivery(id), key -> true);
     }
 
     /**
