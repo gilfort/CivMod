@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.job.TestDoctor;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
@@ -42,7 +43,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * GameTests for the Doctor's supply (vault {@code Jobs/Doctor.md}, spec #368, ticket #371): water bottles, kelp and potions
- * from the Home Clerk into the collect inventory, the requests for what is missing and the empty bottle.
+ * from the Home Clerk into the collect inventory, the requests for what is missing and the empty bottles. The Infirmary is
+ * on level 5 (8 water bottles, 64 kelp, 8 healing and 8 regeneration potions) unless a test sets another level.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class DoctorSupplyGameTests {
@@ -68,6 +70,9 @@ public final class DoctorSupplyGameTests {
             register(helper, "doctor_supply_shared_by_doctors", DoctorSupplyGameTests::sharedByDoctors);
             register(helper, "doctor_supply_requests_end", DoctorSupplyGameTests::requestsEnd);
             register(helper, "doctor_supply_claimed_part_is_coming", DoctorSupplyGameTests::claimedPartIsComing);
+            register(helper, "doctor_supply_refill_below_half", DoctorSupplyGameTests::refillBelowHalf);
+            register(helper, "doctor_supply_empties_in_one_trip", DoctorSupplyGameTests::emptiesInOneTrip);
+            register(helper, "doctor_supply_empties_after_work", DoctorSupplyGameTests::emptiesAfterWork);
         });
     }
 
@@ -118,6 +123,7 @@ public final class DoctorSupplyGameTests {
         TestSettlements.setBlock(helper, INFIRMARY, ModBlocks.INFIRMARY.get());
         BlockPos infirmary = helper.absolutePos(INFIRMARY);
         SettlementData data = SettlementData.get(level);
+        setInfirmaryLevel(helper, 5);
         Settlement settlement = data.settlementAt(clerk).orElseThrow();
         helper.setBlock(COLLECT_CHEST, Blocks.CHEST);
         helper.assertTrue(JobAssignments.cyclePoint(data, infirmary, helper.absolutePos(COLLECT_CHEST), false, true)
@@ -134,6 +140,18 @@ public final class DoctorSupplyGameTests {
         helper.assertTrue(SettlementWorld.assign(helper.getLevel(), infirmary, settler, ModJobs.DOCTOR.get()) == JobAssignments.AssignResult.OK,
                 "Doctor assigned");
         return settler;
+    }
+
+    /** Sets the Infirmary level on the block as well, which otherwise puts its own level back into the settlement. */
+    private static void setInfirmaryLevel(GameTestHelper helper, int level) {
+        helper.getBlockEntity(INFIRMARY, JobBlockEntity.class).setJobLevel(level);
+        SettlementManager.setLevel(SettlementData.get(helper.getLevel()), helper.absolutePos(INFIRMARY), level, SettlementManager.Listener.NONE);
+    }
+
+    /** Fills the collect chest with exactly these stacks. */
+    private static void refill(GameTestHelper helper, ItemStack... stacks) {
+        ((Container) helper.getLevel().getBlockEntity(helper.absolutePos(COLLECT_CHEST))).clearContent();
+        put(helper, COLLECT_CHEST, stacks);
     }
 
     private static void put(GameTestHelper helper, BlockPos chest, ItemStack... stacks) {
@@ -180,23 +198,25 @@ public final class DoctorSupplyGameTests {
     }
 
     /**
-     * The store holds more than a level 1 Doctor takes, healing and regeneration in two strengths each, and potions it has no
-     * use for. The Doctor ends up with 8 water bottles, 8 kelp, 4 healing and 4 regeneration potions in its collect chest;
+     * The store holds more than a level 3 Doctor takes, healing and regeneration in two strengths each, and potions it has no
+     * use for. The Doctor ends up with 4 water bottles, 64 kelp, 4 healing and 4 regeneration potions in its collect chest;
      * the splash, lingering and awkward potions stay in the store and nothing is asked for.
      */
     private static void fromStore(GameTestHelper helper) {
         ItemStack splash = PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING);
         ItemStack lingering = PotionContents.createItemStack(Items.LINGERING_POTION, Potions.REGENERATION);
         Ward ward = ward(helper, join(
-                bottles(Potions.WATER, 9), new ItemStack[] {new ItemStack(Items.KELP, 20), splash, lingering, potion(Potions.AWKWARD)},
+                bottles(Potions.WATER, 5), new ItemStack[] {new ItemStack(Items.KELP, 64), new ItemStack(Items.KELP, 6), splash, lingering,
+                        potion(Potions.AWKWARD)},
                 bottles(Potions.HEALING, 2), bottles(Potions.STRONG_HEALING, 3),
                 bottles(Potions.REGENERATION, 2), bottles(Potions.LONG_REGENERATION, 3)));
+        setInfirmaryLevel(helper, 3);
         Predicate<ItemStack> healing = isPotion(Potions.HEALING).or(isPotion(Potions.STRONG_HEALING));
         Predicate<ItemStack> regeneration = isPotion(Potions.REGENERATION).or(isPotion(Potions.LONG_REGENERATION));
         helper.succeedWhen(() -> {
             ward.decide();
-            helper.assertValueEqual(ward.collected(isPotion(Potions.WATER)), 8, "Water bottles");
-            helper.assertValueEqual(ward.collected(stack -> stack.is(Items.KELP)), 8, "Kelp");
+            helper.assertValueEqual(ward.collected(isPotion(Potions.WATER)), 4, "Water bottles");
+            helper.assertValueEqual(ward.collected(stack -> stack.is(Items.KELP)), 64, "Kelp");
             helper.assertValueEqual(ward.collected(healing), 4, "Healing potions");
             helper.assertValueEqual(ward.collected(regeneration), 4, "Regeneration potions");
             helper.assertValueEqual(ward.stored(stack -> stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION)
@@ -217,9 +237,9 @@ public final class DoctorSupplyGameTests {
             ward.decide();
             helper.assertValueEqual(ward.requests().size(), 4, "One request per kind");
             assertAsked(helper, ward, potion(Potions.WATER), 7);
-            assertAsked(helper, ward, new ItemStack(Items.KELP), 8);
-            assertAsked(helper, ward, potion(Potions.HEALING), 3);
-            assertAsked(helper, ward, potion(Potions.REGENERATION), 4);
+            assertAsked(helper, ward, new ItemStack(Items.KELP), 64);
+            assertAsked(helper, ward, potion(Potions.HEALING), 7);
+            assertAsked(helper, ward, potion(Potions.REGENERATION), 8);
             helper.assertTrue(ward.requests().stream().allMatch(request -> request.target().equals(Optional.of(ward.clerk()))),
                     "They go to the Home Clerk");
             ward.decide();
@@ -250,14 +270,14 @@ public final class DoctorSupplyGameTests {
                     ward.decide();
                     helper.assertValueEqual(ward.collected(kelp), 3, "Kelp taken from the store");
                     helper.assertValueEqual(ward.collected(isPotion(Potions.STRONG_HEALING)), 1, "The strong potion taken from the store");
-                    assertAsked(helper, ward, new ItemStack(Items.KELP), 5);
-                    assertAsked(helper, ward, potion(Potions.HEALING), 3);
+                    assertAsked(helper, ward, new ItemStack(Items.KELP), 61);
+                    assertAsked(helper, ward, potion(Potions.HEALING), 7);
                 })
-                .thenExecute(() -> put(helper, STORE, new ItemStack(Items.KELP, 20)))
+                .thenExecute(() -> put(helper, STORE, new ItemStack(Items.KELP, 64)))
                 .thenWaitUntil(() -> {
                     ward.decide();
-                    helper.assertValueEqual(ward.collected(kelp), 8, "Filled up to 8, not more");
-                    helper.assertValueEqual(ward.stored(kelp), 15, "The rest stays in the store");
+                    helper.assertValueEqual(ward.collected(kelp), 64, "Filled up to 64, not more");
+                    helper.assertValueEqual(ward.stored(kelp), 3, "The rest stays in the store");
                     helper.assertTrue(ward.requests().stream().noneMatch(request -> request.item().is(Items.KELP)),
                             "No kelp asked for: " + ward.requests());
                 })
@@ -277,22 +297,20 @@ public final class DoctorSupplyGameTests {
         ward.decide();
         helper.assertValueEqual(ward.collected(isPotion(Potions.WATER)), 2, "The held water bottles are handed over");
         helper.assertTrue(Holds.heldFor(ward.settlement(), ward.me()).isEmpty(), "Nothing is held any more");
-        assertAsked(helper, ward, potion(Potions.HEALING), 4);
-        assertAsked(helper, ward, potion(Potions.REGENERATION), 4);
+        assertAsked(helper, ward, potion(Potions.HEALING), 8);
+        assertAsked(helper, ward, potion(Potions.REGENERATION), 8);
         ward.close();
         helper.succeed();
     }
 
     /**
-     * A used dose takes a water bottle and kelp from the collect chest; the empty glass bottle goes to the drop-off point.
-     * Without kelp no dose is there and the water bottle stays.
+     * A used dose takes a water bottle and kelp from the collect chest; on level 1 (2 water bottles) a single empty glass
+     * bottle already goes to the drop-off point. Without kelp no dose is there and the water bottle stays.
      */
     private static void emptyBottle(GameTestHelper helper) {
         Ward ward = ward(helper);
-        helper.setBlock(DROP_CHEST, Blocks.CHEST);
-        point(ward, DROP_CHEST, JobAssignments.PointResult.COLLECT);
-        point(ward, DROP_CHEST, JobAssignments.PointResult.DROP_OFF);
-        point(ward, COLLECT_CHEST, JobAssignments.PointResult.COLLECT);
+        setInfirmaryLevel(helper, 1);
+        dropChest(ward);
         put(helper, COLLECT_CHEST, potion(Potions.WATER), potion(Potions.WATER), new ItemStack(Items.KELP));
         helper.assertTrue(TestDoctor.useDose(helper.getLevel(), ward.doctor(), ward.infirmary()), "A dose is used");
         helper.assertValueEqual(ward.collected(isPotion(Potions.WATER)), 1, "One water bottle is left");
@@ -305,6 +323,14 @@ public final class DoctorSupplyGameTests {
         });
     }
 
+    /** Sets the drop-off point of the Infirmary to a chest, keeping the collect chest. */
+    private static void dropChest(Ward ward) {
+        ward.helper().setBlock(DROP_CHEST, Blocks.CHEST);
+        point(ward, DROP_CHEST, JobAssignments.PointResult.COLLECT);
+        point(ward, DROP_CHEST, JobAssignments.PointResult.DROP_OFF);
+        point(ward, COLLECT_CHEST, JobAssignments.PointResult.COLLECT);
+    }
+
     private static void point(Ward ward, BlockPos chest, JobAssignments.PointResult expected) {
         JobAssignments.PointResult result = JobAssignments.cyclePoint(SettlementData.get(ward.helper().getLevel()), ward.infirmary(),
                 ward.helper().absolutePos(chest), false, true);
@@ -312,19 +338,19 @@ public final class DoctorSupplyGameTests {
     }
 
     /**
-     * The stock belongs to the Infirmary: on level 3 it is three times as large, and a second Doctor there asks for nothing
-     * the first one asked for already.
+     * The stock belongs to the Infirmary: on level 3 (4 bottles of each kind) a second Doctor there asks for nothing the
+     * first one asked for already.
      */
     private static void sharedByDoctors(GameTestHelper helper) {
         Ward ward = ward(helper);
-        SettlementData data = SettlementData.get(helper.getLevel());
-        SettlementManager.setLevel(data, ward.infirmary(), 3, SettlementManager.Listener.NONE);
+        setInfirmaryLevel(helper, 3);
         Settler second = doctor(helper, "Second", new BlockPos(2, 1, 9));
         ward.decide();
         second.getWork().decideNow(helper.getLevel());
         helper.assertValueEqual(ward.settlement().requests().size(), 4, "One request per kind for the Infirmary: " + ward.settlement().requests());
-        assertAsked(helper, ward, potion(Potions.WATER), 24);
-        assertAsked(helper, ward, potion(Potions.HEALING), 12);
+        assertAsked(helper, ward, potion(Potions.WATER), 4);
+        assertAsked(helper, ward, new ItemStack(Items.KELP), 64);
+        assertAsked(helper, ward, potion(Potions.HEALING), 4);
         second.discard();
         ward.close();
         helper.succeed();
@@ -369,9 +395,9 @@ public final class DoctorSupplyGameTests {
                 })
                 .thenWaitUntil(() -> {
                     ward.decide();
-                    assertAsked(helper, ward, new ItemStack(Items.KELP), 5);
+                    assertAsked(helper, ward, new ItemStack(Items.KELP), 61);
                 })
-                .thenExecute(() -> put(helper, COLLECT_CHEST, new ItemStack(Items.KELP, 5)))
+                .thenExecute(() -> put(helper, COLLECT_CHEST, new ItemStack(Items.KELP, 61)))
                 .thenWaitUntil(() -> {
                     ward.decide();
                     helper.assertValueEqual(ward.requests().size(), 3, "The request for kelp ends");
@@ -382,5 +408,70 @@ public final class DoctorSupplyGameTests {
                     ward.close();
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Nothing is asked for while a kind is at half its number or more: 4 of 8 water bottles and 32 of 64 kelp are enough.
+     * Below half the Doctor asks for the whole rest.
+     */
+    private static void refillBelowHalf(GameTestHelper helper) {
+        Ward ward = ward(helper);
+        helper.startSequence()
+                .thenExecute(() -> refill(helper, join(bottles(Potions.WATER, 4), bottles(Potions.HEALING, 7), bottles(Potions.REGENERATION, 8),
+                        new ItemStack[] {new ItemStack(Items.KELP, 32)})))
+                // The new chest content is seen from the next ticks on.
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    ward.decide();
+                    helper.assertTrue(ward.requests().isEmpty(), "Half or more of everything: " + ward.requests());
+                    refill(helper, join(bottles(Potions.WATER, 3), bottles(Potions.HEALING, 7), bottles(Potions.REGENERATION, 8),
+                            new ItemStack[] {new ItemStack(Items.KELP, 31)}));
+                })
+                .thenWaitUntil(() -> {
+                    ward.decide();
+                    assertAsked(helper, ward, potion(Potions.WATER), 5);
+                    assertAsked(helper, ward, new ItemStack(Items.KELP), 33);
+                    helper.assertValueEqual(ward.requests().size(), 2, "Only the kinds below half");
+                })
+                .thenExecute(ward::close)
+                .thenSucceed();
+    }
+
+    /**
+     * The empties of three doses stay with the Doctor; with the fourth, half of its 8 water bottles, it carries all four to
+     * the drop-off point in one trip.
+     */
+    private static void emptiesInOneTrip(GameTestHelper helper) {
+        Ward ward = ward(helper);
+        dropChest(ward);
+        put(helper, COLLECT_CHEST, join(bottles(Potions.WATER, 8), new ItemStack[] {new ItemStack(Items.KELP, 64)}));
+        Predicate<ItemStack> empty = stack -> stack.is(Items.GLASS_BOTTLE);
+        for (int dose = 0; dose < 3; dose++) {
+            helper.assertTrue(TestDoctor.useDose(helper.getLevel(), ward.doctor(), ward.infirmary()), "Dose " + dose);
+        }
+        helper.startSequence()
+                .thenExecute(ward::decide)
+                // Long enough that a trip would have arrived.
+                .thenIdle(500)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, DROP_CHEST, empty), 0, "Three empties are not worth a trip");
+                    helper.assertTrue(TestDoctor.useDose(helper.getLevel(), ward.doctor(), ward.infirmary()), "Fourth dose");
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, DROP_CHEST, empty), 4, "All four at the drop-off point"))
+                .thenExecute(ward::close)
+                .thenSucceed();
+    }
+
+    /** After the work day a single empty bottle goes to the drop-off point too, however few are worth a trip before. */
+    private static void emptiesAfterWork(GameTestHelper helper) {
+        Ward ward = ward(helper);
+        dropChest(ward);
+        put(helper, COLLECT_CHEST, potion(Potions.WATER), new ItemStack(Items.KELP));
+        helper.assertTrue(TestDoctor.useDose(helper.getLevel(), ward.doctor(), ward.infirmary()), "A dose");
+        helper.succeedWhen(() -> {
+            ward.decide();
+            helper.assertValueEqual(count(helper, DROP_CHEST, stack -> stack.is(Items.GLASS_BOTTLE)), 1, "At the drop-off point");
+            ward.close();
+        });
     }
 }

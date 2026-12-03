@@ -27,7 +27,8 @@ import net.minecraft.world.item.Item;
  * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the Doctor's stock ({@link DoctorSupply}). A thing that lies
  * in the Home Clerk's store is held for the settler first; otherwise a request goes to the Home Clerk, reserved for the
  * settler, for the first item of the kind a producer of the settlement can make (or the first one when none can). The
- * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory.
+ * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest} says what becomes of
+ * the rest where the store has only a part.
  * <p>
  * The store is looked into also while a request is open: no producer takes a request for kelp, wheat and the like, so what
  * a collecting Job brought is taken from there. An open request shrinks to what is still missing, however the rest arrived;
@@ -55,8 +56,17 @@ final class ConsumableOrders {
      * @param kind      the things that count as it
      * @param preferred what is asked for, the first a producer can make; also the order in which the store is searched
      * @param amount    how many are missing
+     * @param rest      what becomes of the rest where the store has only a part
      */
-    record Wanted(Predicate<ItemKey> kind, List<ItemKey> preferred, int amount) {
+    record Wanted(Predicate<ItemKey> kind, List<ItemKey> preferred, int amount, Rest rest) {
+    }
+
+    /** What becomes of the rest where the store has only a part of what is wanted. */
+    enum Rest {
+        /** Nothing: what the store gave does for now, and the rest is asked for once the thing is missing again. */
+        LATER,
+        /** It is asked for in the same step, so the supply goes on until the whole amount is there. */
+        AT_ONCE
     }
 
     private ConsumableOrders() {
@@ -96,7 +106,8 @@ final class ConsumableOrders {
     /** @return whether the need reached the collect inventory */
     private static boolean supply(Worker who, BlockPos home, ConsumablesProfile.Need need) {
         Set<Item> kind = Set.copyOf(need.items());
-        Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount());
+        Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount(),
+                Rest.LATER);
         return fetch(who, ReservedFor.settler(who.settler().getUUID()), home, wanted);
     }
 
@@ -123,20 +134,17 @@ final class ConsumableOrders {
         }
         Optional<Request> asked = HeldSupply.asked(want);
         // What a producer already works on is coming: only the rest is taken from the store or stays asked for.
-        int rest = wanted.amount() - asked.map(Request::crafting).orElse(0);
-        int reserved = reserveFromStore(want, home, wanted, rest);
-        int stillOpen = Math.max(0, rest - reserved);
+        int toCover = wanted.amount() - asked.map(Request::crafting).orElse(0);
+        int reserved = reserveFromStore(want, home, wanted, toCover);
+        int stillOpen = Math.max(0, toCover - reserved);
         asked.filter(request -> request.amount() > stillOpen)
                 .ifPresent(request -> Requests.cover(SettlementData.get(level), settlement, request.id(), request.amount() - stillOpen));
-        if (reserved > 0) {
-            return HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
-        }
-        if (asked.isEmpty()) {
+        if (asked.isEmpty() && stillOpen > 0 && (reserved == 0 || wanted.rest() == Rest.AT_ONCE)) {
             ItemKey item = wanted.preferred().stream().filter(candidate -> Producers.canMake(level, settlement, candidate)).findFirst()
                     .orElse(wanted.preferred().getFirst());
-            Requests.postReserved(SettlementData.get(level), settlement, item, wanted.amount(), home, me);
+            Requests.postReserved(SettlementData.get(level), settlement, item, stillOpen, home, me);
         }
-        return false;
+        return reserved > 0 && HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
     }
 
     /**

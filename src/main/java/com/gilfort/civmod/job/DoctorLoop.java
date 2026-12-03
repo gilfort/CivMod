@@ -23,8 +23,7 @@ final class DoctorLoop implements CategoryLoop {
     @Override
     public JobStep plan(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
         DoctorSupply.fill(new ConsumableOrders.Worker(level, shell.settler(), job, site));
-        if (shell.deliverable(job)) {
-            // Carry the empty bottles of used doses away.
+        if (DoctorSupply.emptiesWorthATrip(shell, job, site)) {
             return JobStep.DELIVER;
         }
         return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.SERVING);

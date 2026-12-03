@@ -11,6 +11,7 @@ import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -29,9 +30,10 @@ import net.minecraft.world.item.alchemy.Potions;
 
 /**
  * The Doctor's stock (vault {@code Jobs/Doctor.md}, spec #368): water bottles, kelp, Potions of Healing and Potions of
- * Regeneration of any strength, up to the numbers of {@code civmod_jobs/doctor.json} times the Infirmary level, kept in the
- * collect inventory of the Infirmary and fetched through the Home Clerk ({@link ConsumableOrders}). Splash and lingering
- * potions and potions without a healing effect are never asked for and never taken.
+ * Regeneration of any strength, kept in the collect inventory of the Infirmary and fetched through the Home Clerk
+ * ({@link ConsumableOrders}). {@code civmod_jobs/doctor.json} names the most of each kind for every Infirmary level. A kind
+ * is fetched once less than half of that is left, then up to the full number, so the Doctor is not on its way after every
+ * dose. Splash and lingering potions and potions without a healing effect are never asked for and never taken.
  * <p>
  * The stock belongs to the Infirmary, so its Doctors share one order per kind: whoever works moves on the order that runs,
  * also when another Doctor of the Infirmary started it.
@@ -63,7 +65,7 @@ final class DoctorSupply {
             };
         }
 
-        int perLevel(DoctorNumbers.Stock stock) {
+        List<Integer> byLevel(DoctorNumbers.Stock stock) {
             return switch (this) {
                 case WATER_BOTTLES -> stock.waterBottles();
                 case KELP -> stock.kelp();
@@ -77,8 +79,8 @@ final class DoctorSupply {
     }
 
     /**
-     * Fills up the supplies of the Doctor's Infirmary: takes over what was made for it, takes from the Home Clerk's store and
-     * asks for the rest. A request for a kind whose stock is full ends.
+     * Fills up the supplies of the Doctor's Infirmary: a kind below half of its number is taken from the Home Clerk's store
+     * and the rest asked for, and what was made for it is taken over. A request for a kind whose stock is full ends.
      *
      * @param who the Doctor and its Job
      */
@@ -89,18 +91,32 @@ final class DoctorSupply {
         if (home.isEmpty() || !who.level().isLoaded(collect) || !who.level().isLoaded(home.get())) {
             return;
         }
-        DoctorNumbers.Stock perLevel = JobBalancing.of(who.job().jobType()).doctor().orElse(DoctorNumbers.NONE).stockPerLevelOrDefault();
         Map<ItemKey, Integer> atHand = ClerkStorage.stock(who.level(), collect, true).counts();
         for (Kind kind : Kind.values()) {
-            int missing = kind.perLevel(perLevel) * who.site().level() - count(atHand, kind::matches);
+            int most = most(kind, who.job(), who.site());
+            int there = count(atHand, kind::matches);
             Optional<ReservedFor> orderer = orderer(who.site(), kind::matches);
-            if (missing <= 0) {
+            if (there >= most) {
                 orderer.ifPresent(found -> ToolOrders.cancel(who.level(), found.id(), kind::matches));
-            } else {
+            } else if (orderer.isPresent() || belowHalf(there, most)) {
+                // An order that runs goes on until the stock is full, also past the half.
                 ConsumableOrders.fetch(who, orderer.orElse(ReservedFor.settler(who.settler().getUUID())), home.get(),
-                        new ConsumableOrders.Wanted(kind::matches, kind.preferred(), missing));
+                        new ConsumableOrders.Wanted(kind::matches, kind.preferred(), most - there, ConsumableOrders.Rest.AT_ONCE));
             }
         }
+    }
+
+    /**
+     * Whether the empty glass bottles in the Doctor's buffer are worth the way to the drop-off point: half as many as the
+     * water bottles it holds at most. Fewer wait there until the end of the work day.
+     *
+     * @param shell the Doctor's Settler Shell
+     * @param job   its Job
+     * @param site  its Infirmary
+     */
+    static boolean emptiesWorthATrip(SettlerWork shell, SettlerJob job, JobBlockSite site) {
+        int empties = shell.buffer(site.pos()).count(Items.GLASS_BOTTLE);
+        return empties > 0 && !belowHalf(empties, most(Kind.WATER_BOTTLES, job, site));
     }
 
     /**
@@ -127,6 +143,16 @@ final class DoctorSupply {
     /** @return whether the thing is of one of the kinds the Doctor is supplied with */
     static boolean isSupply(ItemKey key) {
         return Arrays.stream(Kind.values()).anyMatch(kind -> kind.matches(key));
+    }
+
+    /** The most of the kind a Doctor of this Infirmary holds. */
+    private static int most(Kind kind, SettlerJob job, JobBlockSite site) {
+        DoctorNumbers numbers = JobBalancing.of(job.jobType()).doctor().orElse(DoctorNumbers.NONE);
+        return kind.byLevel(numbers.stockByLevelOrDefault()).get(site.level() - 1);
+    }
+
+    private static boolean belowHalf(int count, int most) {
+        return 2 * count < most;
     }
 
     private static int count(Map<ItemKey, Integer> stock, Predicate<ItemKey> kind) {

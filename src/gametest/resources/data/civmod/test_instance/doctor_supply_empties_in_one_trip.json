@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_supply_empties_in_one_trip",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
