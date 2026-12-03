@@ -129,15 +129,24 @@ final class DoctorSupply {
      * @return whether both were there
      */
     static boolean useDose(ServerLevel level, SettlerWork shell, JobBlockSite site) {
-        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
-        ItemKey kelp = ItemKey.of(Items.KELP);
-        if (atHand.count(waterBottle()) == 0 || atHand.count(kelp) == 0) {
+        if (!hasDose(level, site)) {
             return false;
         }
+        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
         atHand.take(waterBottle(), 1);
-        atHand.take(kelp, 1);
+        atHand.take(ItemKey.of(Items.KELP), 1);
         shell.workplace(site.pos()).buffer().add(new ItemStack(Items.GLASS_BOTTLE));
         return true;
+    }
+
+    /**
+     * @param level the level
+     * @param site  an Infirmary
+     * @return whether a water bottle and kelp are there for a dose
+     */
+    static boolean hasDose(ServerLevel level, JobBlockSite site) {
+        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
+        return atHand.count(waterBottle()) > 0 && atHand.count(ItemKey.of(Items.KELP)) > 0;
     }
 
     /** @return whether the thing is of one of the kinds the Doctor is supplied with */

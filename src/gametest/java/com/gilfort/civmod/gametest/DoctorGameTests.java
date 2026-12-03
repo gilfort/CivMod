@@ -43,8 +43,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * GameTests for the Infirmary and the Doctor job (vault {@code Jobs/Doctor.md}, spec #368, ticket #369): the block and the
- * job, its recipe and drop, a settler taking the job and standing at the block, and the datapack numbers. The Doctor treats
- * nobody in this step.
+ * job, its recipe and drop, a settler taking the job and standing at the block, and the datapack numbers. The treatments
+ * are in {@link DoctorTreatmentGameTests}.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class DoctorGameTests {

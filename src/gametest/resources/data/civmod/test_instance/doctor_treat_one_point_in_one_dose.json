@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_treat_one_point_in_one_dose",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
