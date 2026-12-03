@@ -780,6 +780,17 @@ public final class SettlerWork {
     }
 
     /**
+     * A JobBlock the settler works at is about to leave its settlement. It is still on record, which it is not any more
+     * when {@link #forget} follows.
+     *
+     * @param level the level
+     * @param site  the JobBlock
+     */
+    public void jobBlockClosing(ServerLevel level, JobBlockSite site) {
+        doctors.closing(level, site);
+    }
+
+    /**
      * Forgets everything about a removed job: its whole Workplace goes (the buffer is dropped at the settler's position).
      *
      * @param jobBlock the JobBlock position

@@ -157,8 +157,26 @@ final class DoctorLoop implements CategoryLoop {
         return new SimulatedWork(0, 0.0);
     }
 
+    /**
+     * The block is about to go: the Doctor of an Infirmary hands back its empty bottles. An Infirmary that is its own
+     * drop-off point takes nothing any more, so they drop with what is left in the buffer.
+     *
+     * @param level the level
+     * @param site  a JobBlock of the settler
+     */
+    void closing(ServerLevel level, JobBlockSite site) {
+        if (InfirmaryBeds.isInfirmary(site.block()) && !site.dropOff().equals(site.pos())) {
+            DoctorSupply.handBackEmpties(level, shell, site);
+        }
+    }
+
+    /** A Doctor that loses its Job hands back its empty bottles while the buffer is still there. */
     @Override
     public void forget(BlockPos jobBlock) {
+        if (shell.settler().level() instanceof ServerLevel level) {
+            JobBlockSite.at(level, jobBlock).filter(site -> InfirmaryBeds.isInfirmary(site.block()))
+                    .ifPresent(site -> DoctorSupply.handBackEmpties(level, shell, site));
+        }
         endShift(jobBlock);
         treatment.forget(jobBlock);
     }

@@ -392,6 +392,12 @@ public final class SettlementWorld {
      * @param pos   the JobBlock position
      */
     public static void remove(ServerLevel level, BlockPos pos) {
+        // While the block is still on record: what its settlers hand back needs its drop-off point.
+        JobBlockSite.at(level, pos).ifPresent(site -> List.copyOf(site.block().assignees()).forEach(assignee -> {
+            if (level.getEntity(assignee.id()) instanceof Settler settler) {
+                settler.getWork().jobBlockClosing(level, site);
+            }
+        }));
         SettlementManager.remove(SettlementData.get(level), pos, DayClock.day(level), listener(level));
     }
 

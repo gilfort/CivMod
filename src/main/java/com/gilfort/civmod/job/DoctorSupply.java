@@ -120,6 +120,21 @@ final class DoctorSupply {
     }
 
     /**
+     * Takes what is in a Doctor's buffer, its empty glass bottles, to the drop-off point at once: the Doctor Job or its
+     * Infirmary goes, so there is no later trip. What does not fit stays in the buffer.
+     *
+     * @param level the level
+     * @param shell the Doctor's Settler Shell
+     * @param site  its Infirmary
+     */
+    static void handBackEmpties(ServerLevel level, SettlerWork shell, JobBlockSite site) {
+        if (level.isLoaded(site.dropOff())) {
+            Stock dropOff = ClerkStorage.dropOff(level, site.dropOff());
+            shell.buffer(site.pos()).deliver(stack -> stack.getCount() - dropOff.insert(stack).getCount());
+        }
+    }
+
+    /**
      * Uses up one dose of the stock: a water bottle and kelp. The empty glass bottle goes into the Doctor's buffer and from
      * there to the drop-off point.
      *

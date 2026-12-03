@@ -109,6 +109,13 @@ public record InfirmaryState(List<Bed> beds, int pool) {
     }
 
     /**
+     * @return the state with every bed free
+     */
+    InfirmaryState withoutPatients() {
+        return changed(bed -> new Bed(bed.head(), Optional.empty()));
+    }
+
+    /**
      * @param points the points in the heal pool
      * @return the state with that many points
      */
