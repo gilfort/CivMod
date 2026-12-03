@@ -48,6 +48,7 @@ public final class TreatmentRulesGameTests {
             register(helper, "treatment_rules_skill_table", TreatmentRulesGameTests::skillTable);
             register(helper, "treatment_rules_order_by_cost", TreatmentRulesGameTests::orderByCost);
             register(helper, "treatment_rules_exp", TreatmentRulesGameTests::expPerPoint);
+            register(helper, "treatment_rules_points_needed", TreatmentRulesGameTests::pointsNeeded);
         });
     }
 
@@ -186,6 +187,25 @@ public final class TreatmentRulesGameTests {
     private static void assertTreatment(GameTestHelper helper, Injury injury, Means means, Treatment expected) {
         Treatment treatment = TreatmentRules.treatment(injury, means);
         helper.assertTrue(treatment == expected, injury + " with " + means + ": " + treatment + ", expected " + expected);
+    }
+
+    /**
+     * A treatment may give the missing health rounded up; a severe injury only what is missing to 6 of 20, where the
+     * patient stops being severely injured.
+     */
+    private static void pointsNeeded(GameTestHelper helper) {
+        assertNeeded(helper, Injury.MINOR, 19.5F, 1);
+        assertNeeded(helper, Injury.NORMAL, 8, 12);
+        assertNeeded(helper, Injury.SEVERE, 3, 3);
+        assertNeeded(helper, Injury.SEVERE, 5.5F, 1);
+        // A Doctor treats itself as with a minor injury, so up to full health.
+        assertNeeded(helper, Injury.MINOR, 5, 15);
+        helper.succeed();
+    }
+
+    private static void assertNeeded(GameTestHelper helper, Injury injury, float health, int expected) {
+        int needed = TreatmentRules.pointsNeeded(injury, health, MAX_HEALTH);
+        helper.assertTrue(needed == expected, injury + " at " + health + " of 20: " + needed + ", expected " + expected);
     }
 
     /** One EXP per point really moved, times the level of the Infirmary: a zombie hit of 3 pays 3 at level 1 and 15 at level 5. */

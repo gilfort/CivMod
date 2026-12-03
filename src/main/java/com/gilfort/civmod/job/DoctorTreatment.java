@@ -11,12 +11,12 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 
 /**
  * The treatments of one Doctor (vault {@code Jobs/Doctor.md}, spec #368): at its Infirmary it takes the patient that waits
- * longest ({@link InfirmaryQueue}) and treats it with one dose of water bottle and kelp after the other until it is full.
- * Each dose takes the treatment time of the Doctor's skill and pays EXP for the health it really gave. A Doctor that is
+ * longest ({@link InfirmaryQueue}) and gives it one treatment after the other until it is full. Before each one the rules
+ * ({@link TreatmentRules#treatment}) choose between a dose of water bottle and kelp and points of the {@link HealPool}.
+ * Each treatment takes the treatment time of the Doctor's skill and pays EXP for the points it handed out. A Doctor that is
  * hurt itself waits in the same queue and treats itself. A patient the Doctor has nothing for is sent home.
  * <p>
  * Not saved: after loading the patient comes again and its treatment starts over.
@@ -31,10 +31,11 @@ final class DoctorTreatment {
      *
      * @param infirmary where it is treated
      * @param patient   the patient
+     * @param source    where the points of the running or last treatment come from
      * @param ticksLeft how long the running treatment still takes, 0 between two treatments
      * @param lastTick  game time of the Doctor's last tick with this patient
      */
-    private record Care(BlockPos infirmary, UUID patient, int ticksLeft, long lastTick) {
+    private record Care(BlockPos infirmary, UUID patient, TreatmentRules.Source source, int ticksLeft, long lastTick) {
     }
 
     DoctorTreatment(SettlerWork shell) {
@@ -65,11 +66,11 @@ final class DoctorTreatment {
         }
         shell.settler().getLookControl().setLookAt(patient);
         int ticksLeft = current.ticksLeft() - 1;
-        care = new Care(site.pos(), patient.getUUID(), ticksLeft, level.getGameTime());
+        care = new Care(site.pos(), patient.getUUID(), current.source(), ticksLeft, level.getGameTime());
         if (ticksLeft > 0) {
             return JobStep.WORK;
         }
-        giveDose(level, job, site, patient);
+        finish(level, job, site, patient, current.source());
         return JobStep.WORKED_AND_DONE;
     }
 
@@ -130,38 +131,52 @@ final class DoctorTreatment {
 
     /** Starts the next treatment of the patient, or sends it home if there is none for it. */
     private void begin(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient) {
-        if (choose(level, site, patient) != TreatmentRules.Treatment.DOSES_STANDING) {
+        Optional<TreatmentRules.Source> source = switch (choose(level, site, patient)) {
+            case DOSES_STANDING -> Optional.of(TreatmentRules.Source.DOSE);
+            case POOL_STANDING -> Optional.of(TreatmentRules.Source.POOL);
+            // No patient is given a bed yet.
+            case BED_WITH_DOSES, BED_WITH_POOL, BED_REST, OWN_BED, HOME -> Optional.empty();
+        };
+        if (source.isEmpty()) {
             sendHome(level, site, patient);
             return;
         }
         int ticks = TreatmentRules.treatmentTicks(shell.effectiveLevel(job), numbers(job).treatmentSecondsOrDefault());
-        care = new Care(site.pos(), patient.getUUID(), ticks, level.getGameTime());
+        care = new Care(site.pos(), patient.getUUID(), source.get(), ticks, level.getGameTime());
     }
 
-    /** What the rules of the Doctor give the patient with what lies at hand: no bed and no heal pool yet. */
+    /** What the rules of the Doctor give the patient with what lies at hand; no bed yet. */
     private TreatmentRules.Treatment choose(ServerLevel level, JobBlockSite site, Settler patient) {
-        // A Doctor treats itself standing in every injury class, as it would a minor one.
-        TreatmentRules.Injury injury = patient == shell.settler() ? TreatmentRules.Injury.MINOR
-                : TreatmentRules.injury(patient.getHealth(), patient.getMaxHealth()).orElseThrow();
-        return TreatmentRules.treatment(injury, new TreatmentRules.Means(false, DoctorSupply.hasDose(level, site), 0, false));
+        return TreatmentRules.treatment(injury(patient), new TreatmentRules.Means(false, DoctorSupply.hasDose(level, site),
+                HealPool.points(site), HealPool.hasPotion(level, site)));
     }
 
-    private void giveDose(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient) {
-        if (!DoctorSupply.useDose(level, shell, site)) {
-            // Used up meanwhile, by another Doctor of the Infirmary or by a player.
-            sendHome(level, site, patient);
-            return;
+    /** The class of a hurt patient. A Doctor treats itself standing in every injury class, as it would a minor one. */
+    private TreatmentRules.Injury injury(Settler patient) {
+        return patient == shell.settler() ? TreatmentRules.Injury.MINOR
+                : TreatmentRules.injury(patient.getHealth(), patient.getMaxHealth()).orElseThrow();
+    }
+
+    /**
+     * Hands out the points of a treatment that has taken its time. If its material is gone meanwhile, used up by another
+     * Doctor of the Infirmary or by a player, nothing happens and the next treatment is chosen anew.
+     */
+    private void finish(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient, TreatmentRules.Source source) {
+        int most = TreatmentRules.treatmentPoints(source, shell.effectiveLevel(job), numbers(job).pointsPerDoseOrDefault());
+        int wanted = Math.min(most, TreatmentRules.pointsNeeded(injury(patient), patient.getHealth(), patient.getMaxHealth()));
+        int handed = switch (source) {
+            case DOSE -> DoctorSupply.useDose(level, shell, site) ? wanted : 0;
+            case POOL -> HealPool.draw(level, shell, site, wanted);
+        };
+        if (handed > 0) {
+            patient.heal(handed);
+            shell.gainExp(level, job, TreatmentRules.exp(handed, job.jobType().baseExp(), site.level()), site.skillCap());
         }
-        int points = TreatmentRules.treatmentPoints(TreatmentRules.Source.DOSE, shell.effectiveLevel(job),
-                numbers(job).pointsPerDoseOrDefault());
-        int handed = Math.min(points, Mth.ceil(patient.getMaxHealth() - patient.getHealth()));
-        patient.heal(handed);
-        shell.gainExp(level, job, TreatmentRules.exp(handed, job.jobType().baseExp(), site.level()), site.skillCap());
         if (patient.getHealth() >= patient.getMaxHealth()) {
             InfirmaryQueue.leave(level, site.pos(), patient.getUUID());
             care = null;
         } else {
-            care = new Care(site.pos(), patient.getUUID(), 0, level.getGameTime());
+            care = new Care(site.pos(), patient.getUUID(), source, 0, level.getGameTime());
         }
     }
 

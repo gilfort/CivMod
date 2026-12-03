@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_pool_several_potions",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

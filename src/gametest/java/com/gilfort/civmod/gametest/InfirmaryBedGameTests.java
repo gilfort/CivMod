@@ -503,12 +503,12 @@ public final class InfirmaryBedGameTests {
         helper.succeed();
     }
 
-    private static InfirmaryState infirmaryOf(SettlementData data, BlockPos infirmary) {
+    static InfirmaryState infirmaryOf(SettlementData data, BlockPos infirmary) {
         return data.settlementAt(infirmary).orElseThrow().block(infirmary).orElseThrow().infirmary();
     }
 
     /** Removes a key everywhere in a saved tree; returns how often it was there. */
-    private static int removeKey(JsonElement tree, String key) {
+    static int removeKey(JsonElement tree, String key) {
         int removed = 0;
         if (tree.isJsonObject()) {
             removed = tree.getAsJsonObject().remove(key) == null ? 0 : 1;

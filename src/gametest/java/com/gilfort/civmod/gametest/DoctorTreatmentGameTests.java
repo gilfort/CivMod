@@ -61,14 +61,14 @@ public final class DoctorTreatmentGameTests {
     }
 
     /** An Infirmary on a stone floor with its Doctor next to it. */
-    private static ServiceGameTests.Scene infirmary(GameTestHelper helper) {
+    static ServiceGameTests.Scene infirmary(GameTestHelper helper) {
         ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, CivMod.id("infirmary"), CivMod.id("doctor"));
         fed(helper, scene.performer());
         return scene;
     }
 
     /** A hurt settler of the settlement, some blocks from the Infirmary. */
-    private static Settler patient(GameTestHelper helper, ServiceGameTests.Scene scene, BlockPos at, String name, float health) {
+    static Settler patient(GameTestHelper helper, ServiceGameTests.Scene scene, BlockPos at, String name, float health) {
         Settler patient = ServiceGameTests.settler(helper, scene.settlement(), Vec3.atBottomCenterOf(helper.absolutePos(at)), name, true);
         fed(helper, patient);
         patient.setHealth(health);
@@ -76,7 +76,7 @@ public final class DoctorTreatmentGameTests {
     }
 
     /** Full, with the morning plan made, so no meal comes in between. */
-    private static void fed(GameTestHelper helper, Settler settler) {
+    static void fed(GameTestHelper helper, Settler settler) {
         settler.getFood().setLevel(20);
         settler.getFood().setMorningDay(DayClock.day(helper.getLevel()));
     }
@@ -93,21 +93,21 @@ public final class DoctorTreatmentGameTests {
         }
     }
 
-    private static Container inventory(GameTestHelper helper) {
+    static Container inventory(GameTestHelper helper) {
         return (Container) helper.getLevel().getBlockEntity(helper.absolutePos(ServiceGameTests.JOB_BLOCK));
     }
 
-    private static int stocked(GameTestHelper helper, Item item) {
+    static int stocked(GameTestHelper helper, Item item) {
         return inventory(helper).countItem(item);
     }
 
-    private static void setInfirmaryLevel(GameTestHelper helper, int level) {
+    static void setInfirmaryLevel(GameTestHelper helper, int level) {
         helper.getBlockEntity(ServiceGameTests.JOB_BLOCK, JobBlockEntity.class).setJobLevel(level);
         SettlementManager.setLevel(SettlementData.get(helper.getLevel()), helper.absolutePos(ServiceGameTests.JOB_BLOCK), level,
                 SettlementManager.Listener.NONE);
     }
 
-    private static int totalExp(Settler settler, Job job) {
+    static int totalExp(Settler settler, Job job) {
         var skill = settler.getSkills().get(job);
         int total = skill.exp();
         for (int level = 1; level < skill.level(); level++) {
@@ -117,7 +117,7 @@ public final class DoctorTreatmentGameTests {
     }
 
     /** Lets the Doctor start its shift, then the patient decide. */
-    private static void decide(GameTestHelper helper, Settler... settlers) {
+    static void decide(GameTestHelper helper, Settler... settlers) {
         for (Settler settler : settlers) {
             settler.getWork().decideNow(helper.getLevel());
         }

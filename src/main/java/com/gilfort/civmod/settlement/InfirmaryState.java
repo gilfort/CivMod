@@ -11,21 +11,25 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.ExtraCodecs;
 
 /**
- * What an Infirmary keeps (vault {@code Jobs/Doctor.md}): the beds bound to it and the patient each one is given to. Saved
- * with the JobBlock, so it goes with the block. Immutable: change it with {@link SettlementData#updateInfirmary}.
+ * What an Infirmary keeps (vault {@code Jobs/Doctor.md}): the beds bound to it with the patient each one is given to, and
+ * its heal pool. Saved with the JobBlock, so it goes with the block. Immutable: change it with
+ * {@link SettlementData#updateInfirmary}.
  *
  * @param beds the bound beds in the order they were bound
+ * @param pool the heal pool: the points of used up potions that no patient has got yet
  */
-public record InfirmaryState(List<Bed> beds) {
+public record InfirmaryState(List<Bed> beds, int pool) {
 
-    /** No bed is bound. */
-    public static final InfirmaryState NONE = new InfirmaryState(List.of());
+    /** No bed is bound and the pool is empty. */
+    public static final InfirmaryState NONE = new InfirmaryState(List.of(), 0);
 
-    /** Save codec; a save from before the Infirmary had beds holds none. */
+    /** Save codec; a save from before the Infirmary had beds or a pool holds none. */
     static final Codec<InfirmaryState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Bed.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(InfirmaryState::beds)
+            Bed.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(InfirmaryState::beds),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("pool", 0).forGetter(InfirmaryState::pool)
     ).apply(instance, InfirmaryState::new));
 
     /**
@@ -68,7 +72,7 @@ public record InfirmaryState(List<Bed> beds) {
     public InfirmaryState withBed(BlockPos head) {
         List<Bed> bound = new ArrayList<>(beds);
         bound.add(new Bed(head.immutable(), Optional.empty()));
-        return new InfirmaryState(bound);
+        return new InfirmaryState(bound, pool);
     }
 
     /**
@@ -76,7 +80,7 @@ public record InfirmaryState(List<Bed> beds) {
      * @return the state without that bed; its patient has none any more
      */
     public InfirmaryState withoutBed(BlockPos head) {
-        return new InfirmaryState(beds.stream().filter(bed -> !bed.head().equals(head)).toList());
+        return new InfirmaryState(beds.stream().filter(bed -> !bed.head().equals(head)).toList(), pool);
     }
 
     /**
@@ -96,7 +100,15 @@ public record InfirmaryState(List<Bed> beds) {
         return changed(bed -> bed.patient().filter(patient::equals).isPresent() ? new Bed(bed.head(), Optional.empty()) : bed);
     }
 
+    /**
+     * @param points the points in the heal pool
+     * @return the state with that many points
+     */
+    public InfirmaryState withPool(int points) {
+        return new InfirmaryState(beds, points);
+    }
+
     private InfirmaryState changed(UnaryOperator<Bed> change) {
-        return new InfirmaryState(beds.stream().map(change).toList());
+        return new InfirmaryState(beds.stream().map(change).toList(), pool);
     }
 }

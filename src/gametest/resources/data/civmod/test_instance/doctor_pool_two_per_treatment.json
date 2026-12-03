@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_pool_two_per_treatment",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

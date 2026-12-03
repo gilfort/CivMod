@@ -320,7 +320,7 @@ public final class SettlementBlock {
      * @param soundCenter the Sound center of a Stage, empty for every other JobBlock and while the Stage block is the center
      * @param treasure   whether a Fisherman may catch treasure
      * @param guard      the mode and the picks of a Guard Post
-     * @param infirmary  the beds of an Infirmary, none for every other JobBlock
+     * @param infirmary  the beds and the heal pool of an Infirmary, nothing for every other JobBlock
      */
     private record PlaceFields(List<Job> autoAssign, List<Identifier> legacyExcluded, Optional<SavedScan> legacyScan, List<Item> stationTypes,
             List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure,
@@ -394,7 +394,7 @@ public final class SettlementBlock {
     private boolean treasure = true;
     /** The mode and the picks of a Guard Post (vault {@code Jobs/Guard.md}); plain defaults for every other JobBlock. */
     private final GuardPost guard;
-    /** The beds of an Infirmary (vault {@code Jobs/Doctor.md}); {@link InfirmaryState#NONE} for every other JobBlock. */
+    /** What an Infirmary keeps (vault {@code Jobs/Doctor.md}); {@link InfirmaryState#NONE} for every other JobBlock. */
     private InfirmaryState infirmary;
     private MissionOffer missionOffer;
     private final List<BlockPos> storage = new ArrayList<>();
@@ -503,7 +503,7 @@ public final class SettlementBlock {
     }
 
     /**
-     * @return the beds of an Infirmary and their patients
+     * @return the beds of an Infirmary with their patients, and its heal pool
      */
     public InfirmaryState infirmary() {
         return infirmary;
