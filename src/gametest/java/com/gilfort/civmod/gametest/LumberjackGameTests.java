@@ -371,7 +371,7 @@ public final class LumberjackGameTests {
      * {@link #forceChunks(GameTestHelper, BlockPos)} for an area that does not start at the test origin, e.g. one that
      * reaches to both sides of it.
      */
-    static List<long[]> forceChunks(GameTestHelper helper, BlockPos from, BlockPos to) {
+    public static List<long[]> forceChunks(GameTestHelper helper, BlockPos from, BlockPos to) {
         ServerLevel level = helper.getLevel();
         BlockPos min = helper.absolutePos(from);
         BlockPos max = helper.absolutePos(to);

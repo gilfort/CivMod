@@ -87,10 +87,18 @@ public final class TavernGameTests {
         helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
     }
 
+    /**
+     * The first corner of {@link #floor}. A live test forces the chunks from here to {@link #FLOOR_TO}: a settler that
+     * strolls into a chunk that is not forced stops ticking and never sits down.
+     */
+    public static final BlockPos FLOOR_FROM = new BlockPos(-8, 0, -8);
+    /** The opposite corner of {@link #floor}. */
+    public static final BlockPos FLOOR_TO = new BlockPos(15, 0, 15);
+
     /** A stone floor under the whole test area. */
     public static void floor(GameTestHelper helper) {
-        for (int x = -8; x < 16; x++) {
-            for (int z = -8; z < 16; z++) {
+        for (int x = FLOOR_FROM.getX(); x <= FLOOR_TO.getX(); x++) {
+            for (int z = FLOOR_FROM.getZ(); z <= FLOOR_TO.getZ(); z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
