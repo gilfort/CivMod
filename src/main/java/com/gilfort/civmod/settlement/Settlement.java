@@ -109,6 +109,8 @@ public final class Settlement {
     private int hearthBorderHash;
     /** The settlers given an Infirmary bed, collected from the blocks when asked after a change (not saved). */
     private @Nullable Set<UUID> infirmaryPatients;
+    /** The heads of the Infirmary beds, collected once after a change like the patients; null until asked. */
+    private @Nullable Set<BlockPos> infirmaryHeads;
     /** Goes up with every change of the hearths (not saved). */
     private int hearthRevision;
     /** Set while the settlement has no Center Block. */
@@ -319,7 +321,22 @@ public final class Settlement {
      * @return the heads of the beds bound to any Infirmary of the settlement: they are no settler beds and no guest beds
      */
     public Set<BlockPos> infirmaryBeds() {
-        return blocks.values().stream().flatMap(block -> block.infirmary().heads().stream()).collect(Collectors.toSet());
+        Set<BlockPos> heads = infirmaryHeads;
+        if (heads == null) {
+            heads = blocks.values().stream().flatMap(block -> block.infirmary().heads().stream())
+                    .collect(Collectors.toUnmodifiableSet());
+            infirmaryHeads = heads;
+        }
+        return heads;
+    }
+
+    /**
+     * @param head the head of a bed
+     * @return whether the bed is spoken for: a settler owns it, a converting Villager has it reserved, or an inn or an
+     *         Infirmary holds it
+     */
+    public boolean bedTaken(BlockPos head) {
+        return beds.containsKey(head) || bedReservations.containsValue(head) || inn.isGuestBed(head) || infirmaryBeds().contains(head);
     }
 
     /**
@@ -336,9 +353,10 @@ public final class Settlement {
         return patients.contains(settler);
     }
 
-    /** An Infirmary changed, came or went: the patients are collected anew when asked next. */
-    void forgetInfirmaryPatients() {
+    /** An Infirmary changed, came or went: its beds and patients are collected anew when asked next. */
+    void forgetInfirmaryCaches() {
         infirmaryPatients = null;
+        infirmaryHeads = null;
     }
 
     void setCenterGrace(Optional<CenterGrace> centerGrace) {
@@ -504,7 +522,7 @@ public final class Settlement {
     }
 
     void put(SettlementBlock block) {
-        forgetInfirmaryPatients();
+        forgetInfirmaryCaches();
         blocks.put(block.pos(), block);
     }
 
@@ -525,7 +543,7 @@ public final class Settlement {
         occupied.values().removeIf(occupation -> occupation.jobBlock().equals(pos));
         // Its Laborers stop helping there.
         crews.remove(pos);
-        forgetInfirmaryPatients();
+        forgetInfirmaryCaches();
         return blocks.remove(pos);
     }
 }

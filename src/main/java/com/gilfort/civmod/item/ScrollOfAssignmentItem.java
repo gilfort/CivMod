@@ -13,8 +13,8 @@ import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.entertainment.Stage;
 import com.gilfort.civmod.inn.GuestBeds;
 import com.gilfort.civmod.inn.InnRules;
-import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.BiomeBonuses;
+import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.BiomeBonusText;
 import com.gilfort.civmod.npc.Settler;
@@ -233,7 +233,7 @@ public class ScrollOfAssignmentItem extends Item {
         ServerLevel level = player.level();
         InfirmaryBeds.Result result = InfirmaryBeds.toggle(level, infirmary, bed);
         Optional<SettlementBlock> block = JobBlockSite.blockAt(level, infirmary);
-        int held = block.map(found -> found.infirmary().beds().size()).orElse(0);
+        int held = block.map(InfirmaryBeds::bound).orElse(0);
         int capacity = block.map(InfirmaryBeds::capacity).orElse(0);
         Component message = switch (result) {
             case BOUND -> Component.translatable("civmod.scroll.infirmary_bed.bound", held, capacity);

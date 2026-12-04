@@ -61,7 +61,15 @@ public final class InfirmaryBeds {
      * @return the beds it takes at its level
      */
     public static int capacity(SettlementBlock infirmary) {
-        return numbers(infirmary).bedsPerLevelOrDefault() * infirmary.level();
+        return DoctorNumbers.of(infirmary.jobType()).bedsPerLevelOrDefault() * infirmary.level();
+    }
+
+    /**
+     * @param infirmary an Infirmary
+     * @return how many beds are bound to it
+     */
+    public static int bound(SettlementBlock infirmary) {
+        return infirmary.infirmary().beds().size();
     }
 
     /**
@@ -69,11 +77,7 @@ public final class InfirmaryBeds {
      * @return how far from it a bed can be bound, in blocks
      */
     public static int radius(SettlementBlock infirmary) {
-        return numbers(infirmary).bedRadiusOrDefault();
-    }
-
-    private static DoctorNumbers numbers(SettlementBlock infirmary) {
-        return JobBalancing.of(infirmary.jobType()).doctor().orElse(DoctorNumbers.NONE);
+        return DoctorNumbers.of(infirmary.jobType()).bedRadiusOrDefault();
     }
 
     /**
@@ -114,8 +118,7 @@ public final class InfirmaryBeds {
 
     private static Optional<Result> refusal(ServerLevel level, JobBlockSite infirmary, BlockPos bed) {
         Settlement settlement = infirmary.settlement();
-        if (settlement.infirmaryBeds().contains(bed) || settlement.inn().isGuestBed(bed) || settlement.beds().containsKey(bed)
-                || settlement.bedReservations().containsValue(bed)) {
+        if (settlement.bedTaken(bed)) {
             return Optional.of(Result.TAKEN);
         }
         if (!JobAssignments.insideBorder(settlement, bed)) {
@@ -128,7 +131,7 @@ public final class InfirmaryBeds {
         if (bed.distSqr(infirmary.pos()) > radius * radius) {
             return Optional.of(Result.TOO_FAR);
         }
-        if (infirmary.block().infirmary().beds().size() >= capacity(infirmary.block())) {
+        if (bound(infirmary.block()) >= capacity(infirmary.block())) {
             return Optional.of(Result.FULL);
         }
         return Optional.empty();

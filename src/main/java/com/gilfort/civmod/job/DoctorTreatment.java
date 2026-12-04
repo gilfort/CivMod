@@ -156,8 +156,7 @@ final class DoctorTreatment {
      */
     void checkShortage(ServerLevel level, JobBlockSite site) {
         boolean helped = shortageAt(site.pos())
-                .filter(lack -> HealPool.points(site) > 0 || HealPool.hasPotion(level, site)
-                        || !lack.potion() && DoctorSupply.hasDose(level, site))
+                .filter(lack -> HealPool.available(level, site) || !lack.potion() && DoctorSupply.hasDose(level, site))
                 .isPresent();
         if (helped) {
             shortage = null;
@@ -230,16 +229,16 @@ final class DoctorTreatment {
 
     /** Hurt and not sent home; a patient with a bed is treated only while it lies in one of this Infirmary. */
     private static boolean treatable(ServerLevel level, JobBlockSite site, Settler patient) {
-        InfirmaryBedRest bedRest = patient.getWork().bedRest();
-        return patient.getWork().patient().needsTreatment(level) && (!bedRest.hasBed(level) || bedRest.liesAt(level, site.pos()));
+        InfirmaryBedRest bedRest = InfirmaryBedRest.of(patient);
+        return SettlerPatient.of(patient).needsTreatment(level) && (!bedRest.hasBed(level) || bedRest.liesAt(level, site.pos()));
     }
 
     /** A free bed goes to a severe patient that waits without one, before the patient whose turn it is can get it. */
     private void bedSevereFirst(ServerLevel level, JobBlockSite site) {
         for (UUID id : InfirmaryQueue.waiting(level, site.pos(), shell.settler().getUUID())) {
             if (level.getEntity(id) instanceof Settler patient && patient != shell.settler() && patient.isAlive()
-                    && SettlerHealing.isSevere(patient) && patient.getWork().patient().needsTreatment(level)
-                    && !patient.getWork().bedRest().hasBed(level) && !onShiftHere(level, site.pos(), id)) {
+                    && SettlerHealing.isSevere(patient) && SettlerPatient.of(patient).needsTreatment(level)
+                    && !InfirmaryBedRest.of(patient).hasBed(level) && !onShiftHere(level, site.pos(), id)) {
                 admit(level, site, patient);
             }
         }
@@ -248,7 +247,7 @@ final class DoctorTreatment {
     /** Gives the patient a bed of the Infirmary, if one is free. */
     private static void admit(ServerLevel level, JobBlockSite site, Settler patient) {
         InfirmaryBeds.assign(level, site.pos(), patient.getUUID())
-                .ifPresent(bed -> patient.getWork().patient().admitted(level, site.pos()));
+                .ifPresent(bed -> SettlerPatient.of(patient).admitted(level, site.pos()));
     }
 
     private static boolean onShiftHere(ServerLevel level, BlockPos infirmary, UUID id) {
@@ -257,7 +256,7 @@ final class DoctorTreatment {
 
     /** Starts the next treatment of the patient, or does what else the rules say: a bed, or home. */
     private void begin(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient) {
-        boolean abed = patient.getWork().bedRest().liesAt(level, site.pos());
+        boolean abed = InfirmaryBedRest.of(patient).liesAt(level, site.pos());
         TreatmentRules.Treatment treatment = choose(level, site, patient, abed);
         noteShortage(level, site, patient, treatment);
         Optional<TreatmentRules.Source> source = abed ? inBed(level, site, patient, treatment) : standing(level, site, patient, treatment);
@@ -265,7 +264,7 @@ final class DoctorTreatment {
             care = null;
             return;
         }
-        int ticks = TreatmentRules.treatmentTicks(shell.effectiveLevel(job), numbers(job).treatmentSecondsOrDefault());
+        int ticks = TreatmentRules.treatmentTicks(shell.effectiveLevel(job), DoctorNumbers.of(job.jobType()).treatmentSecondsOrDefault());
         care = new Care(site.pos(), patient.getUUID(), source.get(), ticks, level.getGameTime());
     }
 
@@ -280,8 +279,8 @@ final class DoctorTreatment {
                 return Optional.of(TreatmentRules.Source.POOL);
             }
             case BED_WITH_DOSES, BED_WITH_POOL, BED_REST -> admit(level, site, patient);
-            case OWN_BED -> patient.getWork().patient().sendToOwnBed(level, site.pos());
-            case HOME -> patient.getWork().patient().sendHome(level, site.pos());
+            case OWN_BED -> SettlerPatient.of(patient).sendToOwnBed(level, site.pos());
+            case HOME -> SettlerPatient.of(patient).sendHome(level, site.pos());
         }
         return Optional.empty();
     }
@@ -292,7 +291,7 @@ final class DoctorTreatment {
      */
     private static Optional<TreatmentRules.Source> inBed(ServerLevel level, JobBlockSite site, Settler patient,
             TreatmentRules.Treatment treatment) {
-        InfirmaryBedRest bedRest = patient.getWork().bedRest();
+        InfirmaryBedRest bedRest = InfirmaryBedRest.of(patient);
         if (treatment == TreatmentRules.Treatment.BED_WITH_DOSES && bedRest.doseDue(level)) {
             return Optional.of(TreatmentRules.Source.DOSE);
         }
@@ -328,7 +327,9 @@ final class DoctorTreatment {
 
     /** The class of a hurt patient. One in bed stays there until it is full, so below severe it counts as a normal one. */
     private static TreatmentRules.Injury classOf(Settler patient, boolean abed) {
-        TreatmentRules.Injury injury = TreatmentRules.injury(patient.getHealth(), patient.getMaxHealth()).orElseThrow();
+        TreatmentRules.Injury injury = TreatmentRules.injury(patient.getHealth(), patient.getMaxHealth())
+                .orElseThrow(() -> new IllegalStateException(
+                        "A patient to treat is not hurt: health " + patient.getHealth() + " of " + patient.getMaxHealth()));
         return abed && injury == TreatmentRules.Injury.MINOR ? TreatmentRules.Injury.NORMAL : injury;
     }
 
@@ -337,8 +338,8 @@ final class DoctorTreatment {
      * Doctor of the Infirmary or by a player, nothing happens and the next treatment is chosen anew.
      */
     private void finish(ServerLevel level, SettlerJob job, JobBlockSite site, Settler patient, TreatmentRules.Source source) {
-        int most = TreatmentRules.treatmentPoints(source, shell.effectiveLevel(job), numbers(job).pointsPerDoseOrDefault());
-        InfirmaryBedRest bedRest = patient.getWork().bedRest();
+        int most = TreatmentRules.treatmentPoints(source, shell.effectiveLevel(job), DoctorNumbers.of(job.jobType()).pointsPerDoseOrDefault());
+        InfirmaryBedRest bedRest = InfirmaryBedRest.of(patient);
         boolean abed = bedRest.liesAt(level, site.pos());
         int wanted = Math.min(most,
                 TreatmentRules.pointsNeeded(treatedAs(patient, abed), patient.getHealth(), patient.getMaxHealth()));
@@ -360,9 +361,5 @@ final class DoctorTreatment {
         } else {
             care = new Care(site.pos(), patient.getUUID(), source, 0, level.getGameTime());
         }
-    }
-
-    private static DoctorNumbers numbers(SettlerJob job) {
-        return JobBalancing.of(job.jobType()).doctor().orElse(DoctorNumbers.NONE);
     }
 }

@@ -88,8 +88,7 @@ public final class GuestBeds {
     }
 
     private static Optional<Result> refusal(ServerLevel level, Settlement settlement, SettlementBlock pantry, BlockPos bed) {
-        if (settlement.inn().isGuestBed(bed) || settlement.infirmaryBeds().contains(bed) || settlement.beds().containsKey(bed)
-                || settlement.bedReservations().containsValue(bed)) {
+        if (settlement.bedTaken(bed)) {
             return Optional.of(Result.TAKEN);
         }
         if (!JobAssignments.insideBorder(settlement, bed)) {

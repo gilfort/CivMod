@@ -206,11 +206,11 @@ public final class SettlerWork {
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
         doctors = new DoctorLoop(this);
-        patient = new SettlerPatient(this);
         services = new ServiceLoop(this);
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
         loops.put(JobCategory.GUARD, guards);
+        patient = new SettlerPatient(this, guards);
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
         meals = new SettlerMeals(this);
@@ -399,13 +399,6 @@ public final class SettlerWork {
      */
     SettlerPatient patient() {
         return patient;
-    }
-
-    /**
-     * @return whether the settler is a Guard that fights now
-     */
-    boolean fighting() {
-        return guards.fighting();
     }
 
     /**

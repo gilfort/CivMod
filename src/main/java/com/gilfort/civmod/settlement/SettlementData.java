@@ -280,7 +280,7 @@ public final class SettlementData extends SavedData {
         infirmary.setInfirmary(change.apply(infirmary.infirmary()));
         Settlement settlement = byPos.get(infirmary.pos());
         if (settlement != null) {
-            settlement.forgetInfirmaryPatients();
+            settlement.forgetInfirmaryCaches();
         }
         setDirty();
     }

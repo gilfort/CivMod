@@ -165,14 +165,10 @@ public final class SettlerBeds {
     }
 
     private static List<BlockPos> freeBeds(ServerLevel level, Settlement settlement, BlockPos from, int radius) {
-        Set<BlockPos> owned = settlement.beds().keySet();
-        Collection<BlockPos> reserved = settlement.bedReservations().values();
         Set<BlockPos> spawnBeds = spawnBeds(level);
-        Set<BlockPos> infirmaryBeds = settlement.infirmaryBeds();
         return level.getPoiManager().findAllClosestFirstWithType(
                 type -> type.is(PoiTypes.HOME),
-                pos -> !owned.contains(pos) && !reserved.contains(pos) && !spawnBeds.contains(pos) && !settlement.inn().isGuestBed(pos)
-                        && !infirmaryBeds.contains(pos) && JobAssignments.insideBorder(settlement, pos),
+                pos -> !settlement.bedTaken(pos) && !spawnBeds.contains(pos) && JobAssignments.insideBorder(settlement, pos),
                 from, radius, PoiManager.Occupancy.ANY)
                 .map(Pair::getSecond)
                 .toList();

@@ -56,6 +56,14 @@ final class InfirmaryBedRest {
     }
 
     /**
+     * @param settler a settler
+     * @return it as a patient in bed
+     */
+    static InfirmaryBedRest of(Settler settler) {
+        return settler.getWork().bedRest();
+    }
+
+    /**
      * What the patient does at this decision.
      *
      * @param level   the level

@@ -90,8 +90,7 @@ final class DoctorLoop implements CategoryLoop {
             return true;
         }
         fill(level, job.get(), site.get());
-        boolean material = DoctorSupply.hasDose(level, site.get()) || HealPool.points(site.get()) > 0
-                || HealPool.hasPotion(level, site.get());
+        boolean material = DoctorSupply.hasDose(level, site.get()) || HealPool.available(level, site.get());
         if (material) {
             shell.patient().stopWaitingForBed();
         }

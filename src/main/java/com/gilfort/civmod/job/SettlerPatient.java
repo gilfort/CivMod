@@ -37,6 +37,7 @@ final class SettlerPatient {
     private static final String RESTING_KEY = "civmod.settler.status.resting_at_infirmary";
 
     private final SettlerWork shell;
+    private final GuardLoop guards;
     private final Settler settler;
     /** The Infirmary the settler visits, null while it visits none. */
     private @Nullable BlockPos infirmary;
@@ -48,9 +49,18 @@ final class SettlerPatient {
      */
     private boolean waitsForBed;
 
-    SettlerPatient(SettlerWork shell) {
+    SettlerPatient(SettlerWork shell, GuardLoop guards) {
         this.shell = shell;
+        this.guards = guards;
         this.settler = shell.settler();
+    }
+
+    /**
+     * @param settler a settler
+     * @return it as a patient of an Infirmary
+     */
+    static SettlerPatient of(Settler settler) {
+        return settler.getWork().patient();
     }
 
     /**
@@ -149,7 +159,7 @@ final class SettlerPatient {
      * @return the status, empty while the settler is none
      */
     Optional<Component> statusText() {
-        if (!(settler.level() instanceof ServerLevel level) || shell.fighting()) {
+        if (!(settler.level() instanceof ServerLevel level) || guards.fighting()) {
             return Optional.empty();
         }
         InfirmaryBedRest bedRest = shell.bedRest();
@@ -180,7 +190,7 @@ final class SettlerPatient {
         MissionLoop missions = shell.missions();
         return !settler.isHomeless() && !settler.isVisitor() && !settler.isAway()
                 && !missions.departed() && !missions.leading() && !missions.departureDue(dayTime)
-                && !shell.fighting() && !shell.delivering() && (waitsForBed || !shell.doctors().worksAsDoctor(level))
+                && !guards.fighting() && !shell.delivering() && (waitsForBed || !shell.doctors().worksAsDoctor(level))
                 // A patient with a bed goes there, also while something else goes first.
                 && !shell.bedRest().hasBed(level);
     }

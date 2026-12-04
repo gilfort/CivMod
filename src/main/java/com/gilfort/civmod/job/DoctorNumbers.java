@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -85,6 +86,14 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
                 BY_LEVEL.fieldOf("healing_potions").forGetter(Stock::healingPotions),
                 BY_LEVEL.fieldOf("regeneration_potions").forGetter(Stock::regenerationPotions)
         ).apply(instance, Stock::new));
+    }
+
+    /**
+     * @param job a job
+     * @return the numbers its job file sets, {@link #NONE} without any
+     */
+    static DoctorNumbers of(Job job) {
+        return JobBalancing.of(job).doctor().orElse(NONE);
     }
 
     /**

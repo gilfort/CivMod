@@ -91,7 +91,7 @@ final class DoctorSupply {
         if (home.isEmpty() || !who.level().isLoaded(collect) || !who.level().isLoaded(home.get())) {
             return;
         }
-        Map<ItemKey, Integer> atHand = ClerkStorage.stock(who.level(), collect, true).counts();
+        Map<ItemKey, Integer> atHand = atHand(who.level(), who.site()).counts();
         for (Kind kind : Kind.values()) {
             int most = most(kind, who.job(), who.site());
             int there = count(atHand, kind::matches);
@@ -147,7 +147,7 @@ final class DoctorSupply {
         if (!hasDose(level, site)) {
             return false;
         }
-        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
+        Stock atHand = atHand(level, site);
         atHand.take(waterBottle(), 1);
         atHand.take(ItemKey.of(Items.KELP), 1);
         shell.workplace(site.pos()).buffer().add(new ItemStack(Items.GLASS_BOTTLE));
@@ -160,8 +160,13 @@ final class DoctorSupply {
      * @return whether a water bottle and kelp are there for a dose
      */
     static boolean hasDose(ServerLevel level, JobBlockSite site) {
-        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
+        Stock atHand = atHand(level, site);
         return atHand.count(waterBottle()) > 0 && atHand.count(ItemKey.of(Items.KELP)) > 0;
+    }
+
+    /** @return what the Doctors of the Infirmary reach at its collect inventory */
+    static Stock atHand(ServerLevel level, JobBlockSite site) {
+        return ClerkStorage.stock(level, site.collect(), true);
     }
 
     /** @return whether the thing is of one of the kinds the Doctor is supplied with */
@@ -171,7 +176,7 @@ final class DoctorSupply {
 
     /** The most of the kind a Doctor of this Infirmary holds. */
     private static int most(Kind kind, SettlerJob job, JobBlockSite site) {
-        DoctorNumbers numbers = JobBalancing.of(job.jobType()).doctor().orElse(DoctorNumbers.NONE);
+        DoctorNumbers numbers = DoctorNumbers.of(job.jobType());
         return kind.byLevel(numbers.stockByLevelOrDefault()).get(site.level() - 1);
     }
 

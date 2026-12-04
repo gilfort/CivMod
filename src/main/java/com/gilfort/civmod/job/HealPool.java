@@ -3,7 +3,6 @@ package com.gilfort.civmod.job;
 import java.util.List;
 import java.util.OptionalInt;
 
-import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -40,7 +39,16 @@ final class HealPool {
      * @return whether a potion is there that can be opened for the pool
      */
     static boolean hasPotion(ServerLevel level, JobBlockSite site) {
-        return atHand(level, site).contains(stack -> TreatmentRules.healValue(stack) > 0);
+        return DoctorSupply.atHand(level, site).contains(stack -> TreatmentRules.healValue(stack) > 0);
+    }
+
+    /**
+     * @param level the level
+     * @param site  an Infirmary
+     * @return whether the pool can give: it holds points or a potion is there to open
+     */
+    static boolean available(ServerLevel level, JobBlockSite site) {
+        return points(site) > 0 || hasPotion(level, site);
     }
 
     /**
@@ -71,7 +79,7 @@ final class HealPool {
 
     /** Uses up the first potion of the stock that is worth something; returns its points. */
     private static OptionalInt openPotion(ServerLevel level, SettlerWork shell, JobBlockSite site) {
-        Stock atHand = atHand(level, site);
+        Stock atHand = DoctorSupply.atHand(level, site);
         List<ItemStack> slots = atHand.contents();
         for (int slot = 0; slot < slots.size(); slot++) {
             int value = TreatmentRules.healValue(slots.get(slot));
@@ -81,9 +89,5 @@ final class HealPool {
             }
         }
         return OptionalInt.empty();
-    }
-
-    private static Stock atHand(ServerLevel level, JobBlockSite site) {
-        return ClerkStorage.stock(level, site.collect(), true);
     }
 }
