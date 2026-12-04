@@ -24,10 +24,11 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * which Doctor treats whom. One Doctor has one patient at a time.
  * <p>
  * The queue is loose and not saved, like the one at a Clerk's counter: a patient says every tick that it is there, a
- * Doctor says every tick whom it treats, and whoever stops saying so drops out after {@value #STALE_TICKS} ticks.
+ * Doctor says every tick whom it treats, and whoever stops saying so drops out after {@value #STALE_TICKS} ticks. A
+ * removed Infirmary takes its queue with it ({@link #forget}).
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
-final class InfirmaryQueue {
+public final class InfirmaryQueue {
 
     /** A patient or Doctor that has not been heard of for this many ticks is gone. */
     static final long STALE_TICKS = 40L;
@@ -135,6 +136,16 @@ final class InfirmaryQueue {
     static boolean treated(ServerLevel level, BlockPos infirmary, UUID patient) {
         Place place = QUEUES.getOrDefault(key(level, infirmary), Map.of()).get(patient);
         return place != null && place.doctor != null && level.getGameTime() - place.treated <= STALE_TICKS;
+    }
+
+    /**
+     * The JobBlock is removed: its queue goes.
+     *
+     * @param level    the level
+     * @param jobBlock the JobBlock, an Infirmary or any other (which has no queue)
+     */
+    public static void forget(ServerLevel level, BlockPos jobBlock) {
+        QUEUES.remove(key(level, jobBlock));
     }
 
     private static GlobalPos key(ServerLevel level, BlockPos infirmary) {

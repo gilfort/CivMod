@@ -12,6 +12,7 @@ import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.inn.Inns;
+import com.gilfort.civmod.job.InfirmaryQueue;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.Missions;
@@ -398,6 +399,7 @@ public final class SettlementWorld {
                 settler.getWork().jobBlockClosing(level, site);
             }
         }));
+        InfirmaryQueue.forget(level, pos);
         SettlementManager.remove(SettlementData.get(level), pos, DayClock.day(level), listener(level));
     }
 
