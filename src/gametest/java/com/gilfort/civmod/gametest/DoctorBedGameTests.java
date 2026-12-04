@@ -208,10 +208,15 @@ public final class DoctorBedGameTests {
         BlockPos bed = infirmaryBed(helper, BED);
         Settler first = DoctorTreatmentGameTests.patient(helper, scene, NEAR_INFIRMARY, "First", 10.0F);
         Settler second = DoctorTreatmentGameTests.patient(helper, scene, new BlockPos(3, 1, 3), "Second", 10.0F);
+        // The bed goes by arrival order: a decision of its own would let the second, which stands nearer, get there first.
+        second.setNoAi(true);
         helper.startSequence()
                 .thenExecute(() -> DoctorTreatmentGameTests.decide(helper, scene.performer(), first))
                 .thenWaitUntil(() -> assertLiesAfterDeciding(helper, first, bed))
-                .thenExecute(() -> DoctorTreatmentGameTests.decide(helper, second))
+                .thenExecute(() -> {
+                    second.setNoAi(false);
+                    DoctorTreatmentGameTests.decide(helper, second);
+                })
                 .thenWaitUntil(() -> {
                     DoctorTreatmentGameTests.decide(helper, second);
                     helper.assertTrue(ServiceGameTests.horizontalDistance(helper, second, ServiceGameTests.JOB_BLOCK) < 3.0
