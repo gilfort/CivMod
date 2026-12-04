@@ -1,5 +1,6 @@
 package com.gilfort.civmod.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -166,6 +167,13 @@ public final class MissionVillagerGameTests {
         forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
     }
 
+    /** Where the Adventurer vanished and where each Villager is now, relative to the test, for a failure message. */
+    private static String whereabouts(GameTestHelper helper, List<BlockPos> exits, List<Villager> arrived) {
+        return "exit " + exits.stream().map(exit -> helper.relativePos(exit).toShortString()).toList() + ", Villagers "
+                + arrived.stream().map(villager -> helper.relativePos(villager.blockPosition()).toShortString()
+                        + (villager.onGround() ? " on the ground" : " in the air")).toList();
+    }
+
     /**
      * A successful Adventurer reappears with the mission's Villagers where it vanished; they follow it to the Mission Board.
      */
@@ -173,9 +181,13 @@ public final class MissionVillagerGameTests {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler adventurer = villagerAdventurer(helper);
+        // The Villagers appear stacked at the spot the Adventurer vanished from, which is at the edge of the open floor:
+        // one that is pushed off cannot get back to the board.
+        GuardCombatGameTests.wallAroundFloor(helper, MissionRunGameTests.FLOOR_FAR_CORNER);
         adventurer.getWork().forceMissionOutcome(MissionRules.Outcome.SUCCESS);
         BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
         boolean[] returned = new boolean[1];
+        List<BlockPos> vanishedAt = new ArrayList<>();
         helper.onEachTick(() -> {
             if (returned[0] || !adventurer.getWork().isAway()) {
                 return;
@@ -188,6 +200,7 @@ public final class MissionVillagerGameTests {
             List<Villager> arrived = villagers(helper);
             assertArrived(helper, arrived, mission);
             BlockPos exit = trip.exit().orElseThrow();
+            vanishedAt.add(exit);
             helper.assertTrue(arrived.stream().allMatch(villager -> villager.blockPosition().closerThan(exit, 4.0)),
                     "The Villagers appear with the Adventurer at " + exit);
         });
@@ -195,7 +208,7 @@ public final class MissionVillagerGameTests {
             helper.assertTrue(returned[0], "The Adventurer should return");
             List<Villager> arrived = villagers(helper);
             helper.assertTrue(!arrived.isEmpty() && arrived.stream().allMatch(villager -> villager.blockPosition().closerThan(board, 6.0)),
-                    "The Villagers should follow the Adventurer to the board");
+                    "The Villagers should follow the Adventurer to the board, " + whereabouts(helper, vanishedAt, arrived));
             cleanUp(helper, adventurer, forced);
         });
     }

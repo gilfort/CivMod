@@ -10,6 +10,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.Roaming;
 import com.gilfort.civmod.job.RoamingContext;
 import com.gilfort.civmod.job.RoamingProfile;
+import com.gilfort.civmod.job.RoamingDiagnostics;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModBlocks;
@@ -321,7 +322,8 @@ public final class RoamingGameTests {
         Settler settler = VeggyFarmerGameTests.veggyFarmer(helper, jobBlock);
         helper.succeedWhen(() -> {
             double away = Math.sqrt(settler.position().distanceToSqr(Vec3.atBottomCenterOf(scarecrow)));
-            helper.assertTrue(away > 3.0, "Still at the Scarecrow (" + away + ", status " + settler.getWork().status(jobBlock) + ")");
+            helper.assertTrue(away > 3.0, "Still at the Scarecrow (" + away + ", status " + settler.getWork().status(jobBlock) + "), "
+                    + RoamingDiagnostics.describe(helper, settler, jobBlock));
             helper.assertTrue(settler.getWork().buffer(jobBlock).count() > 0, "Nothing produced yet");
             for (int x = 4; x <= 14; x++) {
                 for (int z = 4; z <= 14; z++) {

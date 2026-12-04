@@ -1,10 +1,12 @@
 package com.gilfort.civmod.gametest;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -174,9 +176,18 @@ public final class JobDropGameTests {
     private static void addKeepsLoot(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ResourceCollectionProfile profile = ModJobs.GATHERER.get().profile(ResourceCollectionProfile.class).orElseThrow();
+        Map<Item, Integer> expected = Map.of(Items.BIG_DRIPLEAF, 1, Items.STICK, 1);
+        List<String> differing = new ArrayList<>();
         Map<Item, Integer> drops = roll(level, profile, helper.absolutePos(BlockPos.ZERO), new BlockCountScan.Result(Map.of(BIG_DRIPLEAF, 3)),
-                ItemStack.EMPTY, Set.of());
-        helper.assertValueEqual(drops, Map.of(Items.BIG_DRIPLEAF, SAMPLES, Items.STICK, SAMPLES), "Own loot and the stick each roll");
+                ItemStack.EMPTY, Set.of(), (index, produced) -> {
+                    Map<Item, Integer> counts = new HashMap<>();
+                    count(counts, produced);
+                    if (differing.isEmpty() && !counts.equals(expected)) {
+                        differing.add("roll " + index + ": " + (produced.isPresent() ? counts.toString() : "nothing produced"));
+                    }
+                });
+        helper.assertTrue(drops.equals(Map.of(Items.BIG_DRIPLEAF, SAMPLES, Items.STICK, SAMPLES)),
+                "Own loot and the stick each roll: " + drops + ", first roll that differs: " + differing);
         helper.succeed();
     }
 
@@ -335,14 +346,27 @@ public final class JobDropGameTests {
         return settler;
     }
 
+    /** Adds the items of one roll to the counts. */
+    private static void count(Map<Item, Integer> counts, Optional<ResourceCollectionProfile.Produced> produced) {
+        produced.ifPresent(found -> found.stacks().forEach(stack -> counts.merge(stack.getItem(), stack.getCount(), Integer::sum)));
+    }
+
     /** Rolls {@value #SAMPLES} times with a tool; counts the items produced. */
     static Map<Item, Integer> roll(ServerLevel level, ResourceCollectionProfile profile, BlockPos poi, ScanResult scan, ItemStack tool, Set<Item> atMax) {
+        return roll(level, profile, poi, scan, tool, atMax, (index, produced) -> {
+        });
+    }
+
+    /** {@link #roll} that also shows every single roll with its index to {@code each}. */
+    private static Map<Item, Integer> roll(ServerLevel level, ResourceCollectionProfile profile, BlockPos poi, ScanResult scan, ItemStack tool,
+            Set<Item> atMax, BiConsumer<Integer, Optional<ResourceCollectionProfile.Produced>> each) {
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         Map<Item, Integer> counts = new HashMap<>();
         for (int i = 0; i < SAMPLES; i++) {
             Optional<ResourceCollectionProfile.Produced> produced = profile.produce(new ResourceCollectionProfile.Context(level, settler, scan, poi,
                     tool, Set.of(), 1, atMax, type -> profile.droppedItems(level, poi, type, tool)));
-            produced.ifPresent(found -> found.stacks().forEach(stack -> counts.merge(stack.getItem(), stack.getCount(), Integer::sum)));
+            each.accept(i, produced);
+            count(counts, produced);
         }
         settler.discard();
         return counts;

@@ -79,7 +79,7 @@ public final class GuardCombatGameTests {
     private static final int TOP_LEVEL = 5;
     /** Health of the zombie that fights back, far more than a wooden sword takes off in the time the zombie needs for one hit. */
     private static final float TOUGH_ZOMBIE_HEALTH = 200.0F;
-    /** Height of the wall around the floor of the scene: higher than a knocked-back zombie jumps. */
+    /** Height of the wall around a floor: higher than a knocked-back zombie jumps. */
     private static final int ARENA_WALL_HEIGHT = 3;
 
     private GuardCombatGameTests() {
@@ -417,7 +417,7 @@ public final class GuardCombatGameTests {
     private static void mobHurtsGuard(GameTestHelper helper) {
         ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.WOODEN_SWORD));
         ServerLevel level = helper.getLevel();
-        wallAroundFloor(helper);
+        wallAroundFloor(helper, new BlockPos(ServiceGameTests.FLOOR_LAST_X, 0, ServiceGameTests.FLOOR_LAST_Z));
         Zombie zombie = spawnLive(helper, EntityTypes.ZOMBIE, IN_SIGHT);
         // Too tough to die before it has hit back, so the test does not depend on who strikes first.
         zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_ZOMBIE_HEALTH);
@@ -436,18 +436,23 @@ public final class GuardCombatGameTests {
     }
 
     /**
-     * A wall around the floor of the scene. A hit knocks a mob back, and a zombie with its AI on that lands over the edge falls to the
-     * ground far below, where the Guard cannot follow it and the fight never ends.
+     * A wall around a floor that starts at the test origin. A mob that is knocked or pushed over the edge falls to the
+     * ground far below: a Guard cannot follow it there, and the fight never ends.
+     *
+     * @param helper    the test
+     * @param farCorner the floor's block furthest from the origin
      */
-    private static void wallAroundFloor(GameTestHelper helper) {
+    static void wallAroundFloor(GameTestHelper helper, BlockPos farCorner) {
+        int lastX = farCorner.getX();
+        int lastZ = farCorner.getZ();
         for (int y = 1; y <= ARENA_WALL_HEIGHT; y++) {
-            for (int x = -1; x <= ServiceGameTests.FLOOR_LAST_X + 1; x++) {
+            for (int x = -1; x <= lastX + 1; x++) {
                 helper.setBlock(new BlockPos(x, y, -1), Blocks.STONE);
-                helper.setBlock(new BlockPos(x, y, ServiceGameTests.FLOOR_LAST_Z + 1), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, y, lastZ + 1), Blocks.STONE);
             }
-            for (int z = 0; z <= ServiceGameTests.FLOOR_LAST_Z; z++) {
+            for (int z = 0; z <= lastZ; z++) {
                 helper.setBlock(new BlockPos(-1, y, z), Blocks.STONE);
-                helper.setBlock(new BlockPos(ServiceGameTests.FLOOR_LAST_X + 1, y, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(lastX + 1, y, z), Blocks.STONE);
             }
         }
     }

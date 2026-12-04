@@ -180,7 +180,7 @@ public final class ConversationGameTests {
      */
     private static void walk(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         Rolls rolls = new Rolls(NOTHING);
         Settler roller = SocialGameTests.settler(helper, pantry, 2, 4, rolls);
@@ -464,7 +464,7 @@ public final class ConversationGameTests {
     /** A guest sits on a Cushion at the Pantry's Tavern after work; the Tavern Host stands next to it. */
     private static void seatedGuest(GameTestHelper helper, boolean guestRolls) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         Settler host = TavernGameTests.settler(helper, pantry, new BlockPos(2, 1, 2));
         TavernGameTests.host(helper, pantry, host);
@@ -802,7 +802,7 @@ public final class ConversationGameTests {
 
     /** A Guard that hits a monster is left alone. */
     private static void guardFighting(GameTestHelper helper) {
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         Rolls rolls = new Rolls(NOTHING);
         Settler guard = guard(helper, pantry, 2, 4, rolls);
@@ -833,7 +833,7 @@ public final class ConversationGameTests {
     /** A Guard with AI that only sees a monster finishes its conversation, and fights the monster afterwards. */
     private static void guardSight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         Rolls rolls = new Rolls(NOTHING);
         Settler guard = guard(helper, pantry, 2, 4, rolls);
@@ -898,7 +898,7 @@ public final class ConversationGameTests {
     /** A civilian that is picked while it talks runs to the Guard Post at once. */
     private static void threatenedRuns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         BlockPos post = new BlockPos(12, 1, 4);
         TestSettlements.setBlock(helper, post, ModBlocks.GUARD_POST.get());

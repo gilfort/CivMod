@@ -1,5 +1,6 @@
 package com.gilfort.civmod.gametest;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
@@ -145,12 +146,16 @@ public final class HandHealingGameTests {
 
     /** A Potion of Regeneration puts the effect on the settler and the effect heals it over time. */
     private static void regenerationPotion(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // The effect heals on the settler's own ticks.
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = hurtSettler(helper, HURT);
         ServerPlayer player = player(helper);
         rightClick(player, settler, potion(Potions.REGENERATION, 1));
         helper.assertTrue(settler.hasEffect(MobEffects.REGENERATION), "The settler has Regeneration");
         helper.runAfterDelay(REGENERATION_WAIT_TICKS, () -> {
             helper.assertTrue(settler.getHealth() > HURT, "Regeneration healed it over time: " + settler.getHealth());
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
             finish(helper, settler, player);
         });
     }

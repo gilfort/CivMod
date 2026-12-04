@@ -73,6 +73,8 @@ public final class MissionRunGameTests {
     private static final double EPSILON = 1.0E-9;
     private static final long DAY = 24000L;
     public static final BlockPos BOARD = new BlockPos(1, 1, 1);
+    /** The block of the {@link #missionSettler} floor furthest from the test origin. */
+    static final BlockPos FLOOR_FAR_CORNER = new BlockPos(8, 0, 8);
     /** Bed head of the settler in the death tests (only the settlement entry, no bed block). */
     private static final BlockPos BED = new BlockPos(7, 1, 7);
     /** Level of the test board (skill cap 40). */
@@ -242,8 +244,8 @@ public final class MissionRunGameTests {
      */
     public static Settler missionSettler(GameTestHelper helper, Job missionJob, String name, java.util.function.Predicate<Mission> wanted) {
         ServerLevel level = helper.getLevel();
-        for (int x = 0; x < 9; x++) {
-            for (int z = 0; z < 9; z++) {
+        for (int x = 0; x <= FLOOR_FAR_CORNER.getX(); x++) {
+            for (int z = 0; z <= FLOOR_FAR_CORNER.getZ(); z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }

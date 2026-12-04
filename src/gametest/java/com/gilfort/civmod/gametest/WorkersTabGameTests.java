@@ -346,31 +346,28 @@ public final class WorkersTabGameTests {
      * the settler, as long as the settler works there; one opened at the settler closes when the player walks away.
      */
     private static void settlerWindow(GameTestHelper helper) {
-        // The test position is random and its far side may not be loaded. A settler moved into an unloaded chunk is no
-        // longer found by its UUID, so the unassign would skip its job list.
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(40, 0, 8));
         ServerLevel level = helper.getLevel();
-        try {
-            Settlement settlement = clerkBlock(helper);
-            Settler alice = settler(helper, settlement, "Alice", new BlockPos(3, 1, 3));
-            hire(helper, alice, ModJobs.DELIVERYMAN.get());
-            alice.snapTo(alice.getX() + 30, alice.getY(), alice.getZ());
-            Player player = player(helper);
-            BlockPos pos = helper.absolutePos(CLERK);
-            SettlerMenu fromBlock = new SettlerMenu(2, player.getInventory(), alice, SettlerInfo.of(alice), Optional.of(pos));
-            helper.assertTrue(fromBlock.stillValid(player), "Valid at the JobBlock, far from the settler");
-            SettlerMenu atSettler = new SettlerMenu(3, player.getInventory(), alice, SettlerInfo.of(alice), Optional.empty());
-            helper.assertFalse(atSettler.stillValid(player), "Opened at the settler: closes away from it");
-            SettlementWorld.unassign(level, pos, alice.getUUID());
-            helper.assertFalse(fromBlock.stillValid(player), "No longer assigned to the JobBlock: the JobBlock stops counting");
-            hire(helper, alice, ModJobs.DELIVERYMAN.get());
-            player.snapTo(pos.getX() + 20.5, pos.getY() + 1, pos.getZ() + 0.5);
-            helper.assertFalse(fromBlock.stillValid(player), "Away from the JobBlock and the settler: closes");
-            alice.discard();
-            helper.succeed();
-        } finally {
-            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
-        }
+        Settlement settlement = clerkBlock(helper);
+        Settler alice = settler(helper, settlement, "Alice", new BlockPos(3, 1, 3));
+        hire(helper, alice, ModJobs.DELIVERYMAN.get());
+        // Far beyond menu reach, but at most two chunks from the test origin's chunk wherever the test stands: a chunk
+        // further out shows its entities only after a queued server task, so the unassign would not find the settler by
+        // its UUID and would leave its job list alone.
+        alice.snapTo(alice.getX() + 16, alice.getY(), alice.getZ());
+        Player player = player(helper);
+        BlockPos pos = helper.absolutePos(CLERK);
+        SettlerMenu fromBlock = new SettlerMenu(2, player.getInventory(), alice, SettlerInfo.of(alice), Optional.of(pos));
+        helper.assertTrue(fromBlock.stillValid(player), "Valid at the JobBlock, far from the settler");
+        SettlerMenu atSettler = new SettlerMenu(3, player.getInventory(), alice, SettlerInfo.of(alice), Optional.empty());
+        helper.assertFalse(atSettler.stillValid(player), "Opened at the settler: closes away from it");
+        SettlementWorld.unassign(level, pos, alice.getUUID());
+        helper.assertFalse(fromBlock.stillValid(player), "No longer assigned to the JobBlock: the JobBlock stops counting");
+        hire(helper, alice, ModJobs.DELIVERYMAN.get());
+        // Along z, so the player also moves away from the settler, which stands east.
+        player.snapTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 20.5);
+        helper.assertFalse(fromBlock.stillValid(player), "Away from the JobBlock and the settler: closes");
+        alice.discard();
+        helper.succeed();
     }
 
     /** "back in x d": whole days rounded up, at least 1. */
@@ -388,6 +385,9 @@ public final class WorkersTabGameTests {
      * data does not change while the mission runs.
      */
     private static void awayAbsolute(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // The settler must tick: only then can a decision of its own change the data while the test waits.
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settlement settlement = clerkBlock(helper);
         Settler alice = settler(helper, settlement, "Alice", new BlockPos(3, 1, 3));
         hire(helper, alice, ModJobs.CLERK.get());
@@ -405,6 +405,7 @@ public final class WorkersTabGameTests {
         helper.runAfterDelay(40, () -> {
             helper.assertTrue(sees(menu).equals(first), "The data does not change while the mission runs");
             alice.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
             helper.succeed();
         });
     }

@@ -190,6 +190,8 @@ public final class ScheduleGameTests {
     /** A settler sleeps in a bed (bed occupied) and on a straw bed (keeps sleeping without bed block) and wakes up. */
     private static void sleeping(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        // "Keeps sleeping" only says something if the settler ticks while the test waits.
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         BlockPos head = placeBed(helper, new BlockPos(2, 1, 1));
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         Vec3 spawn = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 1, 4)));
@@ -218,6 +220,7 @@ public final class ScheduleGameTests {
                 settler.wakeUp();
                 helper.assertFalse(settler.isSleeping() || settler.isSleepingWithoutBed(), "Woke up from straw");
                 settler.discard();
+                forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
                 helper.succeed();
             });
         });

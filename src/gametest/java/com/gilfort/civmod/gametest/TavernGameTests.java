@@ -87,10 +87,18 @@ public final class TavernGameTests {
         helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
     }
 
+    /**
+     * The first corner of {@link #floor}. A live test forces the chunks from here to {@link #FLOOR_TO}: a settler that
+     * strolls into a chunk that is not forced stops ticking and never sits down.
+     */
+    public static final BlockPos FLOOR_FROM = new BlockPos(-8, 0, -8);
+    /** The opposite corner of {@link #floor}. */
+    public static final BlockPos FLOOR_TO = new BlockPos(15, 0, 15);
+
     /** A stone floor under the whole test area. */
     public static void floor(GameTestHelper helper) {
-        for (int x = -8; x < 16; x++) {
-            for (int z = -8; z < 16; z++) {
+        for (int x = FLOOR_FROM.getX(); x <= FLOOR_TO.getX(); x++) {
+            for (int z = FLOOR_FROM.getZ(); z <= FLOOR_TO.getZ(); z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
@@ -424,7 +432,7 @@ public final class TavernGameTests {
     /** A guest walks to its seat, sits down looking the way of the Cushion, and nobody rides the Cushion. */
     private static void walkAndSit(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
         host(helper, pantry, host);
@@ -449,7 +457,7 @@ public final class TavernGameTests {
     /** At bedtime a seated guest stands up and goes to bed. */
     private static void bedtime(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         long day = DayClock.day(level);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
@@ -614,6 +622,8 @@ public final class TavernGameTests {
 
     /** The server tick runs the count in the evening (environment civmod:evening) without any call from the test. */
     private static void minuteCount(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
         host(helper, pantry, host);
@@ -625,6 +635,7 @@ public final class TavernGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(all.stream().allMatch(settler -> Math.abs(value(settler) - 2.0) < EPSILON), "Paid by the tick, day time " + DayClock.dayTime(helper.getLevel()) + ", host value " + value(host));
             end(helper, pantry, all);
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
     }
 }
