@@ -273,7 +273,7 @@ public final class SocialGameTests {
     /** A guest sits on a Cushion at the Pantry's Tavern after work; the Tavern Host and the guest greet or are greeted. */
     private static void seatedGuest(GameTestHelper helper, boolean guestRolls) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         BlockPos pantry = TavernGameTests.pantry(helper);
         Settler host = TavernGameTests.settler(helper, pantry, new BlockPos(2, 1, 2));
         TavernGameTests.host(helper, pantry, host);

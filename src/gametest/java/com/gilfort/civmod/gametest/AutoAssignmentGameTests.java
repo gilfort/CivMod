@@ -209,19 +209,23 @@ public final class AutoAssignmentGameTests {
 
     /** A place freed while the toggle is on stays free until the next morning, which fills it again. */
     private static void freedPlace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // The place must stay free while the settler ticks.
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settlement settlement = jobBlock(helper, LUMBERJACK, ModBlocks.LUMBERJACK_BLOCK.get());
         Settler settler = settler(helper, settlement, "Settler", new BlockPos(4, 1, 4));
         Job lumberjack = ModJobs.LUMBERJACK.get();
         toggle(helper, LUMBERJACK, lumberjack, true);
         helper.assertTrue(holds(helper, settler, LUMBERJACK, lumberjack), "Assigned when switched on");
-        SettlementWorld.unassign(helper.getLevel(), helper.absolutePos(LUMBERJACK));
+        SettlementWorld.unassign(level, helper.absolutePos(LUMBERJACK));
         helper.assertTrue(settler.getJobs().isEmpty(), "Place freed");
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(settler.getJobs().isEmpty() && block(helper, LUMBERJACK).assignees().isEmpty(),
                     "The freed place stays free until the morning: " + settler.getJobs());
-            AutoAssignment.morning(helper.getLevel(), settlement);
+            AutoAssignment.morning(level, settlement);
             helper.assertTrue(holds(helper, settler, LUMBERJACK, lumberjack), "The morning fills it again");
             settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
             helper.succeed();
         });
     }

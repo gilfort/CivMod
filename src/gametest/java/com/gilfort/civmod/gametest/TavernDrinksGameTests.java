@@ -163,7 +163,7 @@ public final class TavernDrinksGameTests {
     private static void evening(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         long day = DayClock.day(level);
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         Scene scene = scene(helper, 5, true);
         Settler guest = scene.guest();
         long[] taken = new long[1];
@@ -211,7 +211,7 @@ public final class TavernDrinksGameTests {
     private static void noCondition(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         long day = DayClock.day(level);
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         Scene scene = scene(helper, 3, false);
         Settler guest = scene.guest();
         helper.startSequence()
@@ -232,11 +232,11 @@ public final class TavernDrinksGameTests {
     private static void noBeer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         long day = DayClock.day(level);
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         Scene scene = scene(helper, 0, true);
         Settler guest = scene.guest();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(guest.isSitting(), "The guest sits down"))
+                .thenWaitUntil(() -> helper.assertTrue(guest.isSitting(), "The guest sits down, now at " + guest.position()))
                 .thenExecuteAfter(450, () -> {
                     helper.assertTrue(guest.isSitting() && guest.getMainHandItem().isEmpty(), "It stays at its seat with empty hands");
                     helper.assertTrue(guest.getWork().entertainment().drinks().on(day) == 0, "No beer was fetched");
@@ -252,7 +252,7 @@ public final class TavernDrinksGameTests {
     /** With less than 1000 ticks left until 20:00 no beer is fetched; with 1000 or more it is. */
     private static void lastHour(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         Scene scene = scene(helper, 3, true);
         Settler guest = scene.guest();
         // 19:05: 950 ticks are left.
@@ -278,7 +278,7 @@ public final class TavernDrinksGameTests {
     private static void begunBeerAfterShift(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         long day = DayClock.day(level);
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, TavernGameTests.FLOOR_FROM, TavernGameTests.FLOOR_TO);
         Scene scene = scene(helper, 4, true);
         Settler guest = scene.guest();
         ServiceGameTests.setDayTime(level, 13000L);

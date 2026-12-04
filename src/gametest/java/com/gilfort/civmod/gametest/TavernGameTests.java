@@ -432,7 +432,7 @@ public final class TavernGameTests {
     /** A guest walks to its seat, sits down looking the way of the Cushion, and nobody rides the Cushion. */
     private static void walkAndSit(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
         host(helper, pantry, host);
@@ -457,7 +457,7 @@ public final class TavernGameTests {
     /** At bedtime a seated guest stands up and goes to bed. */
     private static void bedtime(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(15, 0, 15));
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         long day = DayClock.day(level);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
@@ -622,6 +622,8 @@ public final class TavernGameTests {
 
     /** The server tick runs the count in the evening (environment civmod:evening) without any call from the test. */
     private static void minuteCount(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper, FLOOR_FROM, FLOOR_TO);
         BlockPos pantry = pantry(helper);
         Settler host = settler(helper, pantry, new BlockPos(2, 1, 2));
         host(helper, pantry, host);
@@ -633,6 +635,7 @@ public final class TavernGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(all.stream().allMatch(settler -> Math.abs(value(settler) - 2.0) < EPSILON), "Paid by the tick, day time " + DayClock.dayTime(helper.getLevel()) + ", host value " + value(host));
             end(helper, pantry, all);
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
     }
 }

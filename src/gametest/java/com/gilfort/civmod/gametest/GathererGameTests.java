@@ -1,6 +1,7 @@
 package com.gilfort.civmod.gametest;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -55,6 +57,12 @@ public final class GathererGameTests {
     private static final Identifier SHORT_GRASS = Identifier.withDefaultNamespace("short_grass");
     private static final int SAMPLES = 4000;
 
+    /**
+     * Berry bushes that must not grow: random ticks run in the GameTest server, and a bush that ripens gives the
+     * Gatherer something to collect. Other bushes keep growing.
+     */
+    private static final Set<BlockPos> FROZEN_BUSHES = new HashSet<>();
+
     private GathererGameTests() {
     }
 
@@ -66,6 +74,13 @@ public final class GathererGameTests {
             register(helper, "gatherer_seeds_from_grass", GathererGameTests::seedsFromGrass);
             register(helper, "gatherer_bush_rolls_its_age", GathererGameTests::bushRollsItsAge);
         });
+    }
+
+    @SubscribeEvent
+    static void onBushGrowth(CropGrowEvent.Pre event) {
+        if (FROZEN_BUSHES.contains(event.getPos())) {
+            event.setResult(CropGrowEvent.Pre.Result.DO_NOT_GROW);
+        }
     }
 
     private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
@@ -138,19 +153,27 @@ public final class GathererGameTests {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         BlockPos jobBlockRelative = gathererBlock(helper);
-        helper.setBlock(new BlockPos(5, 1, 5), bush(0));
-        helper.setBlock(new BlockPos(6, 1, 5), bush(1));
+        BlockPos young = new BlockPos(5, 1, 5);
+        BlockPos older = new BlockPos(6, 1, 5);
+        List<BlockPos> bushes = List.of(helper.absolutePos(young), helper.absolutePos(older));
+        FROZEN_BUSHES.addAll(bushes);
+        helper.setBlock(young, bush(0));
+        helper.setBlock(older, bush(1));
         BlockPos jobBlock = helper.absolutePos(jobBlockRelative);
         ResourceCollectionProfile profile = ModJobs.GATHERER.get().profile(ResourceCollectionProfile.class).orElseThrow();
-        ScanResult unripe = profile.createScan(helper.absolutePos(new BlockPos(5, 1, 5)), 10).runAll(level);
+        ScanResult unripe = profile.createScan(helper.absolutePos(young), 10).runAll(level);
         helper.assertTrue(unripe.isEmpty(), "Unripe bushes are not counted: " + unripe);
         Settler settler = settler(helper, jobBlock, new BlockPos(3, 1, 3), "Picker");
         SettlementData data = SettlementData.get(level);
         TestAssignments.assign(data, jobBlock, settler.getUUID(), "Picker", data.settlementAt(jobBlock).orElseThrow().id(), List.of());
         settler.addJob(new SettlerJob(ModJobs.GATHERER.get(), jobBlock));
         helper.succeedWhen(() -> {
-            helper.assertTrue(settler.getWork().status(jobBlock) == JobStatus.NO_RESOURCES, "Status " + settler.getWork().status(jobBlock));
+            helper.assertTrue(settler.getWork().status(jobBlock) == JobStatus.NO_RESOURCES, "Status " + settler.getWork().status(jobBlock)
+                    + ", bush ages " + helper.getBlockState(young).getValue(SweetBerryBushBlock.AGE) + " and "
+                    + helper.getBlockState(older).getValue(SweetBerryBushBlock.AGE) + ", first scan pending "
+                    + settler.getWork().scan(jobBlock).isEmpty());
             helper.assertTrue(settler.getWork().buffer(jobBlock).count() == 0, "Nothing collected");
+            FROZEN_BUSHES.removeAll(bushes);
             settler.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
