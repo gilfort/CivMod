@@ -33,7 +33,7 @@ import net.minecraft.world.item.alchemy.Potions;
  * Regeneration of any strength, kept in the collect inventory of the Infirmary and fetched through the Home Clerk
  * ({@link ConsumableOrders}). {@code civmod_jobs/doctor.json} names the most of each kind for every Infirmary level. A kind
  * is fetched once less than half of that is left, then up to the full number, so the Doctor is not on its way after every
- * dose. Splash and lingering potions and potions without a healing effect are never asked for and never taken.
+ * dose. Splash and lingering potions and potions the heal pool gets nothing from are never asked for, taken or counted.
  * <p>
  * The stock belongs to the Infirmary, so its Doctors share one order per kind: whoever works moves on the order that runs,
  * also when another Doctor of the Infirmary started it.
@@ -203,10 +203,11 @@ final class DoctorSupply {
         return ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.WATER));
     }
 
-    /** Whether the thing is a drinkable potion with the effect. */
+    /** Whether the thing is a potion with the effect that can be opened for the heal pool ({@link TreatmentRules#healValue}). */
     private static boolean gives(ItemKey key, Holder<MobEffect> effect) {
-        return key.item() == Items.POTION && StreamSupport
-                .stream(key.toStack().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects().spliterator(), false)
+        ItemStack potion = key.toStack();
+        return TreatmentRules.healValue(potion) > 0 && StreamSupport
+                .stream(potion.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects().spliterator(), false)
                 .anyMatch(instance -> instance.is(effect));
     }
 }
