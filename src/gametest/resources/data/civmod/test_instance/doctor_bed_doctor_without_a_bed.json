@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_bed_doctor_without_a_bed",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -13,8 +13,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * The call for help of a threatened civilian (vault {@code Systems/Health.md} and {@code Jobs/Guard.md}, spec #357): every Guard of
  * its settlement within {@value ThreatRules#GUARD_SEARCH_BLOCKS} blocks answers it. A Guard leaves its post or route, a meal or a
- * delivery, walks to the settler and fights there, and goes back to its duty afterwards ({@link GuardRetreat}). A Guard below 30 %
- * health stays at its post and answers nothing.
+ * delivery, walks to the settler and fights there, and goes back to its duty afterwards ({@link GuardRetreat}). A Guard that visits
+ * a Doctor answers too and goes back to the Infirmary afterwards. A Guard below 30 % health answers nothing.
  * <p>
  * Cost: a call is an event, never a scan. It starts when a mob picks a settler ({@link MobTargetsSettlerEvent}) or when a mob
  * hurts a civilian ({@link com.gilfort.civmod.npc.SettlerFlight#hurtBy}), and costs one query of the entities around the settler.

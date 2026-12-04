@@ -43,8 +43,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * GameTests for the Infirmary and the Doctor job (vault {@code Jobs/Doctor.md}, spec #368, ticket #369): the block and the
- * job, its recipe and drop, a settler taking the job and standing at the block, and the datapack numbers. The Doctor treats
- * nobody in this step.
+ * job, its recipe and drop, a settler taking the job and standing at the block, and the datapack numbers. The treatments
+ * are in {@link DoctorTreatmentGameTests}.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class DoctorGameTests {
@@ -148,7 +148,7 @@ public final class DoctorGameTests {
         helper.assertTrue(loaded.baseExp().equals(Optional.of(1)), "base_exp in the file: " + loaded.baseExp());
         helper.assertTrue(doctor.hungerFactor() == 0.5, "Hunger factor " + doctor.hungerFactor());
         DoctorNumbers expected = new DoctorNumbers(Optional.of(new DoctorNumbers.TreatmentSeconds(10, 2)), Optional.of(2), Optional.of(2),
-                Optional.of(shippedStock()));
+                Optional.of(12), Optional.of(shippedStock()));
         helper.assertTrue(loaded.doctor().equals(Optional.of(expected)), "The file names every Doctor number: " + loaded.doctor());
         DoctorNumbers merged = JobBalancing.merge(List.<JsonElement>of(
                 JsonParser.parseString("{\"doctor\": {\"points_per_dose\": 3, \"beds_per_level\": 4}}"),
@@ -157,6 +157,7 @@ public final class DoctorGameTests {
         helper.assertTrue(merged.treatmentSecondsOrDefault().equals(new DoctorNumbers.TreatmentSeconds(10, 2))
                 && merged.stockByLevelOrDefault().equals(shippedStock()), "What no file names keeps its default: " + merged);
         helper.assertTrue(refused("{\"doctor\": {\"points_per_dose\": 0}}"), "A dose of nothing is refused");
+        helper.assertTrue(refused("{\"doctor\": {\"bed_radius\": 65}}"), "A bed radius beyond 64 blocks is refused");
         helper.assertTrue(refused("{\"doctor\": {\"treatment_seconds\": {\"at_skill_1\": 0, \"at_skill_100\": 2}}}"),
                 "A treatment of no time is refused");
         helper.assertTrue(refused("{\"doctor\": {\"stock_by_level\": {\"water_bottles\": [2, 3, 4, 6], \"kelp\": [64, 64, 64, 64, 64], "

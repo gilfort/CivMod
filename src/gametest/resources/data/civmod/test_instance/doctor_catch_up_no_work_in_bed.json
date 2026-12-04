@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:day",
-  "function": "civmod:settler_healing_severe_injury_blocks_mission",
-  "max_ticks": 3000,
+  "function": "civmod:doctor_catch_up_no_work_in_bed",
+  "max_ticks": 1200,
   "structure": "minecraft:empty",
   "padding": 40
 }

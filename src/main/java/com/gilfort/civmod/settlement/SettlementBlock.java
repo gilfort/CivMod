@@ -320,9 +320,11 @@ public final class SettlementBlock {
      * @param soundCenter the Sound center of a Stage, empty for every other JobBlock and while the Stage block is the center
      * @param treasure   whether a Fisherman may catch treasure
      * @param guard      the mode and the picks of a Guard Post
+     * @param infirmary  the beds and the heal pool of an Infirmary, nothing for every other JobBlock
      */
     private record PlaceFields(List<Job> autoAssign, List<Identifier> legacyExcluded, Optional<SavedScan> legacyScan, List<Item> stationTypes,
-            List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure, GuardPost.Saved guard) {
+            List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure,
+            GuardPost.Saved guard, InfirmaryState infirmary) {
 
         static final MapCodec<PlaceFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Job.CODEC.listOf().optionalFieldOf("auto_assign", List.of()).forGetter(PlaceFields::autoAssign),
@@ -333,11 +335,12 @@ public final class SettlementBlock {
                 Identifier.CODEC.optionalFieldOf("center_race").forGetter(PlaceFields::centerRace),
                 BlockPos.CODEC.optionalFieldOf("sound_center").forGetter(PlaceFields::soundCenter),
                 Codec.BOOL.optionalFieldOf("treasure", true).forGetter(PlaceFields::treasure),
-                GuardPost.Saved.CODEC.optionalFieldOf("guard", GuardPost.Saved.NONE).forGetter(PlaceFields::guard)
+                GuardPost.Saved.CODEC.optionalFieldOf("guard", GuardPost.Saved.NONE).forGetter(PlaceFields::guard),
+                InfirmaryState.CODEC.optionalFieldOf("infirmary", InfirmaryState.NONE).forGetter(PlaceFields::infirmary)
         ).apply(instance, PlaceFields::new));
 
         static final PlaceFields NONE = new PlaceFields(List.of(), List.of(), Optional.empty(), List.of(), List.of(), Optional.empty(), Optional.empty(), true,
-                GuardPost.Saved.NONE);
+                GuardPost.Saved.NONE, InfirmaryState.NONE);
     }
 
     /**
@@ -391,6 +394,8 @@ public final class SettlementBlock {
     private boolean treasure = true;
     /** The mode and the picks of a Guard Post (vault {@code Jobs/Guard.md}); plain defaults for every other JobBlock. */
     private final GuardPost guard;
+    /** What an Infirmary keeps (vault {@code Jobs/Doctor.md}); {@link InfirmaryState#NONE} for every other JobBlock. */
+    private InfirmaryState infirmary;
     private MissionOffer missionOffer;
     private final List<BlockPos> storage = new ArrayList<>();
     private final List<WorkPoint> standSpots = new ArrayList<>();
@@ -473,6 +478,7 @@ public final class SettlementBlock {
         this.soundCenter = place.soundCenter();
         this.treasure = place.treasure();
         this.guard = new GuardPost(place.guard());
+        this.infirmary = place.infirmary();
         place.found().forEach(saved -> {
             FoundState state = foundState(saved.job());
             state.excluded.addAll(saved.excluded());
@@ -493,7 +499,18 @@ public final class SettlementBlock {
         List<SavedFound> saved = found.entrySet().stream()
                 .map(entry -> new SavedFound(entry.getKey(), entry.getValue().excluded.stream().sorted().toList(), entry.getValue().scan)).toList();
         return new PlaceFields(List.copyOf(autoAssign), List.of(), Optional.empty(), List.copyOf(stationTypes), saved, centerRace, soundCenter, treasure,
-                guard.saved());
+                guard.saved(), infirmary);
+    }
+
+    /**
+     * @return the beds of an Infirmary with their patients, and its heal pool
+     */
+    public InfirmaryState infirmary() {
+        return infirmary;
+    }
+
+    void setInfirmary(InfirmaryState state) {
+        this.infirmary = state;
     }
 
     private FoundState foundState(Job job) {

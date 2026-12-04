@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:after_work",
+  "function": "civmod:doctor_treat_after_hours",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

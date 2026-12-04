@@ -180,9 +180,10 @@ public final class Schedule {
 
     /**
      * What a settler is doing right now. {@code JOB} is a step of the active job's category loop; {@code TALK} is a
-     * conversation (it holds the decisions, see {@link SettlerSocial}).
+     * conversation (it holds the decisions, see {@link SettlerSocial}); {@code PATIENT} is a visit to an Infirmary, the walk
+     * there and the wait for the Doctor ({@link SettlerPatient}).
      */
-    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK }
+    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK, PATIENT }
 
     /** Why a settler walks to a food point. */
     public enum MealPurpose { MORNING, HUNGRY, EVENING }

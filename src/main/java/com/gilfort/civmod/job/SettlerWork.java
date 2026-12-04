@@ -136,6 +136,8 @@ public final class SettlerWork {
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
     private final DoctorLoop doctors;
+    /** The visit of a hurt settler to an Infirmary. */
+    private final SettlerPatient patient;
     private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
@@ -155,6 +157,8 @@ public final class SettlerWork {
     private final SettlerMeals meals;
     /** Rest: carries out the rest intents of the Schedule. */
     private final SettlerRest resting;
+    /** A patient with a bed of an Infirmary: goes before the Schedule. */
+    private final InfirmaryBedRest bedRest;
     /** Tavern: books a seat in the evening and sits there. */
     private final SettlerDrinks drinks;
     private final SettlerTavern tavern;
@@ -206,15 +210,17 @@ public final class SettlerWork {
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
         loops.put(JobCategory.GUARD, guards);
+        patient = new SettlerPatient(this, guards);
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
         meals = new SettlerMeals(this);
         resting = new SettlerRest(settler);
+        bedRest = new InfirmaryBedRest(this);
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
-        healing = new SettlerHealing(settler, meals, resting);
+        healing = new SettlerHealing(settler, meals, resting, bedRest);
     }
 
     /**
@@ -375,6 +381,37 @@ public final class SettlerWork {
     }
 
     /**
+     * @return the Doctor loop (shift and patient of a Doctor)
+     */
+    DoctorLoop doctors() {
+        return doctors;
+    }
+
+    /**
+     * @return the settler as a patient in bed
+     */
+    InfirmaryBedRest bedRest() {
+        return bedRest;
+    }
+
+    /**
+     * @return the settler as a patient of an Infirmary
+     */
+    SettlerPatient patient() {
+        return patient;
+    }
+
+    /**
+     * @return whether the settler is on its way to deliver: the delivery of a buffer, a Producing Job carrying its result
+     *         or a Deliveryman with its load
+     */
+    boolean delivering() {
+        SettlerJob job = activeJob;
+        return activity == Activity.DELIVER || activity == Activity.JOB && job != null
+                && (status(job.jobBlock()) == JobStatus.DELIVERING || loop(job) == deliverymen && deliverable(job));
+    }
+
+    /**
      * @return the settler
      */
     Settler settler() {
@@ -429,8 +466,17 @@ public final class SettlerWork {
         return guards.retreat();
     }
 
+    /**
+     * @return what the settler window says while the settler is a patient, empty while it is none
+     */
+    public Optional<net.minecraft.network.chat.Component> patientStatus() {
+        return patient.statusText();
+    }
+
     /** A Guard that is called away or withdraws leaves a meal or a delivery; a job step goes on, the Guard's own walk moves it. */
     void leaveActivity() {
+        // A Guard that is called from its bed stands up first.
+        getOutOfBed();
         if (activity != Activity.JOB && activity != Activity.IDLE && activity != Activity.TALK) {
             stop();
             deliveryVisit = null;
@@ -734,6 +780,17 @@ public final class SettlerWork {
     }
 
     /**
+     * A JobBlock the settler works at is about to leave its settlement. It is still on record, which it is not any more
+     * when {@link #forget} follows.
+     *
+     * @param level the level
+     * @param site  the JobBlock
+     */
+    public void jobBlockClosing(ServerLevel level, JobBlockSite site) {
+        doctors.closing(level, site);
+    }
+
+    /**
      * Forgets everything about a removed job: its whole Workplace goes (the buffer is dropped at the settler's position).
      *
      * @param jobBlock the JobBlock position
@@ -878,6 +935,14 @@ public final class SettlerWork {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
+        if (guards.fighting() && (activity == Activity.PATIENT || bedRest.holdsInfirmaryBed())) {
+            // A Guard that hits back on its visit to a Doctor, or from its bed there, goes on once the fight is over.
+            return;
+        }
+        if (restsAsPatient(level, day, dayTime)) {
+            // Before the Schedule, which would wake a patient in the morning or send it to its own bed.
+            return;
+        }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.
         boolean woke = false;
         Optional<Intent> body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime),
@@ -912,10 +977,7 @@ public final class SettlerWork {
         checkStuck(level);
 
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-        if (!window.pending() && dayTime >= dayTimes(day).wake()) {
-            // Missed days first: catch-up checks them in their order.
-            needs.step(level, day, dayTime, foodLookup::hasFood);
-        }
+        checkNeeds(level, day, dayTime, foodLookup);
         if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision() && !window.pending() && !quiet) {
             // Live only: greetings and conversations are not simulated in catch-up. A seated Tavern guest never starts one.
             social.meet(level, interruptible(level), !tavern.sitsAtSeat(activity));
@@ -929,9 +991,79 @@ public final class SettlerWork {
         act(level, decision, foodLookup, day, dayTime);
     }
 
+    private void checkNeeds(ServerLevel level, long day, long dayTime, SettlerMeals.FoodLookup foodLookup) {
+        if (!window.pending() && dayTime >= dayTimes(day).wake()) {
+            // Missed days first: catch-up checks them in their order.
+            needs.step(level, day, dayTime, foodLookup::hasFood);
+        }
+    }
+
+    /** The decision of a patient in bed ({@link InfirmaryBedRest}); false while the normal day goes on. */
+    private boolean restsAsPatient(ServerLevel level, long day, long dayTime) {
+        Optional<BodyStep> step = bedRest.step(level, day, dayTime);
+        if (step.isEmpty()) {
+            return false;
+        }
+        meals.checkHunger();
+        if (activity == Activity.GO_TO_BED || activity == Activity.PATIENT) {
+            checkStuck(level);
+        }
+        checkNeeds(level, day, dayTime, meals.lookup(level, dayTime));
+        // A Guard in bed knows its post and weapon, to hit back and to answer a call.
+        guards.visitsDoctor(level);
+        go(level, step.get());
+        return true;
+    }
+
+    /**
+     * Whether the Schedule would send the settler, up and with nothing else to do, to a meal now: to a food point, to wait
+     * for food or out foraging. A settler that finds none complains as usual.
+     */
+    boolean mealDue(ServerLevel level, long day, long dayTime) {
+        // The facts of a catch-up decision say just that: awake, idle, nothing to deliver, no job step that holds it.
+        Decision decision = Schedule.next(snapshot(level, day, dayTime, meals.lookup(level, dayTime), SnapshotFacts.catchUp(false)));
+        if (decision.complain()) {
+            meals.complain(level, day);
+        }
+        return switch (decision.intent()) {
+            case EAT_FROM_POCKETS, EAT_UNTIL_FULL, FETCH_FOOD, WAIT_FOR_FOOD, START_FORAGING -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * The settler is a patient now: it stops helping as a Laborer, leaves the Tavern, is off shift as a Doctor and its job
+     * shows idle. A full drop-off stays shown, and a Doctor keeps showing what it misses.
+     */
+    void dropOtherPlans(ServerLevel level) {
+        doctors.goOffShift();
+        laborer.interrupt(level);
+        tavern.leave();
+        SettlerJob job = activeJob;
+        if (job != null && !status(job.jobBlock()).waitsForRoom() && !doctors.lacksMaterial(job.jobBlock())) {
+            setStatus(job.jobBlock(), JobStatus.IDLE);
+        }
+    }
+
+    /** A sleeping settler gets up, as after the night; one that is up stays as it is. */
+    void getOutOfBed() {
+        if (activity == Activity.SLEEP) {
+            wake();
+        }
+    }
+
+    /** The patient gets up from the bed it was sent to, or stops walking there. */
+    void leaveBed(BlockPos bed) {
+        if (bed.equals(target) && (activity == Activity.SLEEP || activity == Activity.GO_TO_BED)) {
+            wake();
+            settler.getNavigation().stop();
+        }
+    }
+
     /**
      * Whether the settler may be interrupted by company (vault {@code Systems/Entertainment.md}): awake and visible, and
-     * not away on a Mission, leading Villagers, serving a customer, eating, playing as a Bard or {@link #threatened}.
+     * not away on a Mission, leading Villagers, serving a customer, treating a patient or waiting at an Infirmary, eating,
+     * playing as a Bard or {@link #threatened}.
      * Walking, working (a Bard on its round included), a work break and sitting (also a seated Tavern guest) can be
      * interrupted. A new state that must not be interrupted is one more component of {@link SocialRules.Situation}.
      *
@@ -939,7 +1071,9 @@ public final class SettlerWork {
      * @return whether the meeting check may run for this settler
      */
     boolean interruptible(ServerLevel level) {
-        boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()));
+        // A conversation would break off a treatment, and a waiting patient would lose its place.
+        boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
+                || doctors.treating(level.getGameTime()) || activity == Activity.PATIENT && isAtTarget();
         return SocialRules.interruptible(new SocialRules.Situation(settler.isSleeping() || activity == Activity.SLEEP,
                 settler.isAway() || settler.isInvisible(), missions.departed(), missions.leading(), serving, activity == Activity.EATING,
                 playing(), social.inConversation(), threatened()));
@@ -1377,6 +1511,9 @@ public final class SettlerWork {
      */
     private void act(ServerLevel level, Decision decision, SettlerMeals.FoodLookup foodLookup, long day, long dayTime) {
         if (decision.intent() == Intent.CONTINUE) {
+            if (breakApplied) {
+                visitInfirmary(level, decision.intent(), dayTime);
+            }
             return;
         }
         meals.mark(decision, day, dayTime);
@@ -1402,6 +1539,9 @@ public final class SettlerWork {
         } else {
             resting.clear();
         }
+        if (visitInfirmary(level, decision.intent(), dayTime)) {
+            return;
+        }
         switch (decision.intent()) {
             case IDLE -> stop();
             case EAT_FROM_POCKETS -> go(level, meals.pocketMeal(false));
@@ -1423,6 +1563,24 @@ public final class SettlerWork {
             case WORK -> work(level, day, dayTime);
             default -> throw new IllegalStateException("Not a decision of Schedule.next: " + decision);
         }
+    }
+
+    /**
+     * A hurt settler goes to an Infirmary instead of its work, a work break, its rest or the Tavern
+     * ({@link SettlerPatient#visit}).
+     *
+     * @return whether it does
+     */
+    private boolean visitInfirmary(ServerLevel level, Intent intent, long dayTime) {
+        Optional<BodyStep> visit = patient.visit(level, intent, dayTime);
+        visit.ifPresent(step -> {
+            // A settler that leaves its break does not sit down again.
+            breakApplied = false;
+            guards.visitsDoctor(level);
+            dropOtherPlans(level);
+            go(level, step);
+        });
+        return visit.isPresent();
     }
 
     /**
@@ -1578,7 +1736,7 @@ public final class SettlerWork {
                 yield true;
             }
             case JobStep.Hold hold -> {
-                setStatus(jobBlock, hold.status());
+                setStatus(jobBlock, hold.status(), hold.subject());
                 yield true;
             }
             case JobStep.AtTarget at -> {
@@ -1653,6 +1811,16 @@ public final class SettlerWork {
      */
     Optional<Workplace> existingWorkplace(BlockPos jobBlock) {
         return Optional.ofNullable(jobWorkplaces.get(jobBlock));
+    }
+
+    /**
+     * @param level the level
+     * @return the job of the highest priority that is not blocked now
+     */
+    Optional<SettlerJob> firstOpenJob(ServerLevel level) {
+        return jobs().stream()
+                .filter(job -> existingWorkplace(job.jobBlock()).filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
+                .findFirst();
     }
 
     /**
@@ -1739,11 +1907,13 @@ public final class SettlerWork {
         }
     }
 
-    /** At the rest place: the settler lies down there. */
+    /** At the rest place, or at its Infirmary bed: the settler lies down there. */
     private void sleep(ServerLevel level) {
         settler.getNavigation().stop();
         activity = Activity.SLEEP;
-        resting.lieDown(level);
+        if (!bedRest.lieDown(level, target)) {
+            resting.lieDown(level);
+        }
     }
 
     /** Up after the night: idle with nothing to walk to. */
@@ -1985,6 +2155,12 @@ public final class SettlerWork {
         }
         long dayTime = from - day * DayClock.DAY_TICKS;
         long hourDayTime = dayTime;
+        // A patient does no work and goes nowhere in the evening.
+        bedRest.releaseIfFull(level);
+        boolean abed = bedRest.keptInBed(level);
+        if (abed) {
+            guards.restedInCatchUp(to);
+        }
 
         // The same need rules as live: the first hour of a day is its wake-up.
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
@@ -2007,22 +2183,23 @@ public final class SettlerWork {
         double share = Fatigue.expectedWorkShare();
         double factor = settler.getJobs().stream().filter(job -> !catchUpEnded(job.jobBlock()) && connected(level, job)).findFirst()
                 .map(job -> job.jobType().hungerFactor()).orElse(0.0);
-        meals.exhaust(level, awake, work * share * factor);
+        meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
         // After the hour's hunger: a meal if hungry; starving stops the work.
         int rolls = 0;
-        if (decideCatchUp(level, day, dayTime) == Intent.WORK && work > 0) {
+        if (decideCatchUp(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
             // The blessing counts where it falls into the simulated work time.
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
             rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
         healing.catchUpHour(level, dayTime);
+        bedRest.releaseIfFull(level);
         if (to >= workEndTick) {
             endDay(level);
             // Work is over: the evening meal.
             decideCatchUp(level, day, Math.max(dayTime, workEndDayTime));
         }
-        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler)) {
+        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler) && !abed) {
             // The whole Tavern evening was missed (one that is still going on is lived and counted live).
             Tavern.catchUp(level, settler, day);
             // The Bard's missed day: a flat point, nothing played.
@@ -2457,6 +2634,7 @@ public final class SettlerWork {
         }
         existingWorkplace(jobBlock).ifPresent(Workplace::forgetWaits);
         needs.tools().forgetSearch(jobBlock);
+        doctors.forgetShortage(jobBlock);
         return true;
     }
 
@@ -2806,7 +2984,11 @@ public final class SettlerWork {
             go(level, meals.eatTick(level));
             return;
         }
-        if (activity == Activity.IDLE || activity == Activity.SLEEP || target == null) {
+        if (activity == Activity.SLEEP) {
+            bedRest.waitForDoctor(level);
+            return;
+        }
+        if (activity == Activity.IDLE || target == null) {
             return;
         }
         if (!isAtTarget()) {
@@ -2834,6 +3016,10 @@ public final class SettlerWork {
             return;
         }
         if (activity == Activity.FORAGE) {
+            return;
+        }
+        if (activity == Activity.PATIENT) {
+            patient.waitAt(level, target);
             return;
         }
         if (activity == Activity.WAIT_FOR_FOOD) {

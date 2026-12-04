@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:doctor_display_clock",
+  "function": "civmod:doctor_display_day_end",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

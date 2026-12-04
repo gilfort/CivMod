@@ -6,10 +6,18 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-/** Lets GameTests use up the Doctor's stock before any treatment does. */
+/** Lets GameTests use up the Doctor's stock and see who visits an Infirmary. */
 public final class TestDoctor {
 
     private TestDoctor() {
+    }
+
+    /**
+     * @param settler a settler
+     * @return whether it walks to an Infirmary or waits there
+     */
+    public static boolean visits(Settler settler) {
+        return settler.getWork().activity() == Schedule.Activity.PATIENT;
     }
 
     /**

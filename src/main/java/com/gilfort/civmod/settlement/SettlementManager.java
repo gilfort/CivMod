@@ -113,6 +113,14 @@ public final class SettlementManager {
         default void jobRemoved(UUID settler, BlockPos jobBlock) {
         }
 
+        /**
+         * A bed bound to an Infirmary lost its binding with the record of that JobBlock.
+         *
+         * @param head the head of the bed
+         */
+        default void infirmaryBedUnbound(BlockPos head) {
+        }
+
         /** Listener that ignores everything. */
         Listener NONE = new Listener() {
             @Override
@@ -189,7 +197,7 @@ public final class SettlementManager {
      * @return how the block was integrated
      */
     public static Placement place(SettlementData data, BlockPos pos, Job jobType, int level, Listener listener) {
-        data.removeBlock(pos);
+        unregister(data, pos, listener);
         int clamped = SettlementRules.clampLevel(level);
 
         Nearest join = nearestConnected(data, pos, (block, distance) -> distance <= SettlementRules.joinRadius(block));
@@ -234,7 +242,7 @@ public final class SettlementManager {
         if (registered.isPresent()) {
             return new Placement(Optional.of(registered.get().settlement()), Outcome.JOINED, 0, 0);
         }
-        data.removeBlock(pos);
+        unregister(data, pos, listener);
         SettlementBlock center = SettlementBlock.center(pos, jobType, SettlementRules.clampLevel(level), race);
         Settlement owner = zoneOwner(data, pos);
         if (owner == null) {
@@ -329,7 +337,7 @@ public final class SettlementManager {
     public static Optional<Settlement> remove(SettlementData data, BlockPos pos, long day, Listener listener) {
         List<SettlementBlock.Assignee> assignees = JobBlockSite.at(data, pos).map(site -> site.block().assignees())
                 .map(List::copyOf).orElse(List.of());
-        Optional<Settlement> removed = data.removeBlock(pos);
+        Optional<Settlement> removed = unregister(data, pos, listener);
         assignees.forEach(assignee -> listener.jobRemoved(assignee.id(), pos));
         removed.ifPresent(settlement -> {
             if (!settlement.hasCenter() && settlement.centerGrace().isEmpty()) {
@@ -357,9 +365,15 @@ public final class SettlementManager {
         }
     }
 
+    /** Takes a JobBlock out of the records with all they hold for it, the bed bindings of an Infirmary included. */
+    private static Optional<Settlement> unregister(SettlementData data, BlockPos pos, Listener listener) {
+        JobBlockSite.blockAt(data, pos).ifPresent(block -> block.infirmary().heads().forEach(listener::infirmaryBedUnbound));
+        return data.removeBlock(pos);
+    }
+
     private static void dissolve(SettlementData data, Settlement settlement, Listener listener) {
         for (SettlementBlock block : List.copyOf(settlement.blocks())) {
-            data.removeBlock(block.pos());
+            unregister(data, block.pos(), listener);
             data.addUnsettled(new SettlementBlock(block.pos(), block.jobType(), block.level(), false));
             listener.blockChanged(block.pos(), Settlement.NO_SETTLEMENT, false);
         }

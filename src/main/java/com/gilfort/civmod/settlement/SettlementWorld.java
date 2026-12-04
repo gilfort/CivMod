@@ -12,10 +12,12 @@ import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.inn.Inns;
+import com.gilfort.civmod.job.InfirmaryQueue;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Rescuer;
 
@@ -391,6 +393,13 @@ public final class SettlementWorld {
      * @param pos   the JobBlock position
      */
     public static void remove(ServerLevel level, BlockPos pos) {
+        // While the block is still on record: what its settlers hand back needs its drop-off point.
+        JobBlockSite.at(level, pos).ifPresent(site -> List.copyOf(site.block().assignees()).forEach(assignee -> {
+            if (level.getEntity(assignee.id()) instanceof Settler settler) {
+                settler.getWork().jobBlockClosing(level, site);
+            }
+        }));
+        InfirmaryQueue.forget(level, pos);
         SettlementManager.remove(SettlementData.get(level), pos, DayClock.day(level), listener(level));
     }
 
@@ -443,6 +452,11 @@ public final class SettlementWorld {
                 if (level.getEntity(settler) instanceof Settler entity) {
                     entity.removeJob(jobBlock);
                 }
+            }
+
+            @Override
+            public void infirmaryBedUnbound(BlockPos head) {
+                SettlerBeds.releasePoi(level, head);
             }
 
             @Override

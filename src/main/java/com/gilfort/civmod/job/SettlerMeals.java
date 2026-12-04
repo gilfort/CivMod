@@ -518,13 +518,13 @@ final class SettlerMeals {
         return away;
     }
 
-    // ---------------------------------------------------------------- catch-up meals (on the spot)
+    // ---------------------------------------------------------------- meals on the spot (catch-up, an Infirmary bed)
 
     /**
-     * Eats one item from the pockets on the spot (catch-up).
+     * Eats one item from the pockets on the spot: in catch-up, and a patient where it lies.
      *
      * @param level the level
-     * @param day   the simulated day
+     * @param day   the day the meal counts for
      * @return whether there was something to eat
      */
     boolean eatFromPockets(ServerLevel level, long day) {

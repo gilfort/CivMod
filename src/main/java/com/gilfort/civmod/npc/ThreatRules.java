@@ -109,6 +109,14 @@ public final class ThreatRules {
     }
 
     /**
+     * @param maxHealth the maximum health
+     * @return the least health that is no severe injury ({@link #isSevere}): 6 of 20
+     */
+    public static float severeBelow(float maxHealth) {
+        return maxHealth * SEVERE_BELOW_PERCENT / PERCENT;
+    }
+
+    /**
      * @param health    the current health
      * @param maxHealth the maximum health
      * @return whether less than {@value #MINOR_LOST_BELOW_PERCENT} % of the maximum is lost, so an injury is minor; the edge is

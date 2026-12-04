@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:doctor_bed_clock",
+  "function": "civmod:doctor_bed_hourly_doses",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

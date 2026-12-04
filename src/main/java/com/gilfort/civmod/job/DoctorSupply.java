@@ -33,7 +33,7 @@ import net.minecraft.world.item.alchemy.Potions;
  * Regeneration of any strength, kept in the collect inventory of the Infirmary and fetched through the Home Clerk
  * ({@link ConsumableOrders}). {@code civmod_jobs/doctor.json} names the most of each kind for every Infirmary level. A kind
  * is fetched once less than half of that is left, then up to the full number, so the Doctor is not on its way after every
- * dose. Splash and lingering potions and potions without a healing effect are never asked for and never taken.
+ * dose. Splash and lingering potions and potions the heal pool gets nothing from are never asked for, taken or counted.
  * <p>
  * The stock belongs to the Infirmary, so its Doctors share one order per kind: whoever works moves on the order that runs,
  * also when another Doctor of the Infirmary started it.
@@ -91,7 +91,7 @@ final class DoctorSupply {
         if (home.isEmpty() || !who.level().isLoaded(collect) || !who.level().isLoaded(home.get())) {
             return;
         }
-        Map<ItemKey, Integer> atHand = ClerkStorage.stock(who.level(), collect, true).counts();
+        Map<ItemKey, Integer> atHand = atHand(who.level(), who.site()).counts();
         for (Kind kind : Kind.values()) {
             int most = most(kind, who.job(), who.site());
             int there = count(atHand, kind::matches);
@@ -120,6 +120,21 @@ final class DoctorSupply {
     }
 
     /**
+     * Takes what is in a Doctor's buffer, its empty glass bottles, to the drop-off point at once: the Doctor Job or its
+     * Infirmary goes, so there is no later trip. What does not fit stays in the buffer.
+     *
+     * @param level the level
+     * @param shell the Doctor's Settler Shell
+     * @param site  its Infirmary
+     */
+    static void handBackEmpties(ServerLevel level, SettlerWork shell, JobBlockSite site) {
+        if (level.isLoaded(site.dropOff())) {
+            Stock dropOff = ClerkStorage.dropOff(level, site.dropOff());
+            shell.buffer(site.pos()).deliver(stack -> stack.getCount() - dropOff.insert(stack).getCount());
+        }
+    }
+
+    /**
      * Uses up one dose of the stock: a water bottle and kelp. The empty glass bottle goes into the Doctor's buffer and from
      * there to the drop-off point.
      *
@@ -129,15 +144,29 @@ final class DoctorSupply {
      * @return whether both were there
      */
     static boolean useDose(ServerLevel level, SettlerWork shell, JobBlockSite site) {
-        Stock atHand = ClerkStorage.stock(level, site.collect(), true);
-        ItemKey kelp = ItemKey.of(Items.KELP);
-        if (atHand.count(waterBottle()) == 0 || atHand.count(kelp) == 0) {
+        if (!hasDose(level, site)) {
             return false;
         }
+        Stock atHand = atHand(level, site);
         atHand.take(waterBottle(), 1);
-        atHand.take(kelp, 1);
+        atHand.take(ItemKey.of(Items.KELP), 1);
         shell.workplace(site.pos()).buffer().add(new ItemStack(Items.GLASS_BOTTLE));
         return true;
+    }
+
+    /**
+     * @param level the level
+     * @param site  an Infirmary
+     * @return whether a water bottle and kelp are there for a dose
+     */
+    static boolean hasDose(ServerLevel level, JobBlockSite site) {
+        Stock atHand = atHand(level, site);
+        return atHand.count(waterBottle()) > 0 && atHand.count(ItemKey.of(Items.KELP)) > 0;
+    }
+
+    /** @return what the Doctors of the Infirmary reach at its collect inventory */
+    static Stock atHand(ServerLevel level, JobBlockSite site) {
+        return ClerkStorage.stock(level, site.collect(), true);
     }
 
     /** @return whether the thing is of one of the kinds the Doctor is supplied with */
@@ -147,7 +176,7 @@ final class DoctorSupply {
 
     /** The most of the kind a Doctor of this Infirmary holds. */
     private static int most(Kind kind, SettlerJob job, JobBlockSite site) {
-        DoctorNumbers numbers = JobBalancing.of(job.jobType()).doctor().orElse(DoctorNumbers.NONE);
+        DoctorNumbers numbers = DoctorNumbers.of(job.jobType());
         return kind.byLevel(numbers.stockByLevelOrDefault()).get(site.level() - 1);
     }
 
@@ -179,10 +208,11 @@ final class DoctorSupply {
         return ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.WATER));
     }
 
-    /** Whether the thing is a drinkable potion with the effect. */
+    /** Whether the thing is a potion with the effect that can be opened for the heal pool ({@link TreatmentRules#healValue}). */
     private static boolean gives(ItemKey key, Holder<MobEffect> effect) {
-        return key.item() == Items.POTION && StreamSupport
-                .stream(key.toStack().getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects().spliterator(), false)
+        ItemStack potion = key.toStack();
+        return TreatmentRules.healValue(potion) > 0 && StreamSupport
+                .stream(potion.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects().spliterator(), false)
                 .anyMatch(instance -> instance.is(effect));
     }
 }

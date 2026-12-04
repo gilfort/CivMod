@@ -7,6 +7,7 @@
     },
     "points_per_dose": 2,
     "beds_per_level": 2,
+    "bed_radius": 12,
     "stock_by_level": {
       "water_bottles": [2, 3, 4, 6, 8],
       "kelp": [64, 64, 64, 64, 64],

@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -15,10 +16,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * @param treatmentSeconds how long one treatment takes ({@code treatment_seconds})
  * @param pointsPerDose    the health one dose of water bottle and kelp gives ({@code points_per_dose})
  * @param bedsPerLevel     the beds an Infirmary takes per level ({@code beds_per_level})
+ * @param bedRadius        how far from its Infirmary a bed can be bound, in blocks ({@code bed_radius})
  * @param stockByLevel     the most a Doctor holds on each level of its Infirmary ({@code stock_by_level})
  */
 public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optional<Integer> pointsPerDose, Optional<Integer> bedsPerLevel,
-        Optional<Stock> stockByLevel) {
+        Optional<Integer> bedRadius, Optional<Stock> stockByLevel) {
 
     /** The longest treatment a file can set, in seconds. */
     private static final int MAX_TREATMENT_SECONDS = 600;
@@ -26,23 +28,28 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     private static final int MAX_POINTS_PER_DOSE = 1000;
     /** The most beds a level can add. */
     private static final int MAX_BEDS_PER_LEVEL = 16;
+    /** The furthest from its Infirmary a file can let a bed be bound. */
+    private static final int MAX_BED_RADIUS = 64;
     /** The most of one kind a file can put into the stock of a level. */
     private static final int MAX_STOCK = 64;
 
     private static final TreatmentSeconds DEFAULT_TREATMENT_SECONDS = new TreatmentSeconds(10, 2);
     private static final int DEFAULT_POINTS_PER_DOSE = 2;
     private static final int DEFAULT_BEDS_PER_LEVEL = 2;
+    private static final int DEFAULT_BED_RADIUS = 12;
     private static final List<Integer> DEFAULT_BOTTLES = List.of(2, 3, 4, 6, 8);
     private static final Stock DEFAULT_STOCK = new Stock(DEFAULT_BOTTLES, List.of(64, 64, 64, 64, 64), DEFAULT_BOTTLES, DEFAULT_BOTTLES);
 
     /** Nothing set. */
-    public static final DoctorNumbers NONE = new DoctorNumbers(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    public static final DoctorNumbers NONE = new DoctorNumbers(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty());
 
     /** Codec of the {@code doctor} object. */
     public static final Codec<DoctorNumbers> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             TreatmentSeconds.CODEC.optionalFieldOf("treatment_seconds").forGetter(DoctorNumbers::treatmentSeconds),
             Codec.intRange(1, MAX_POINTS_PER_DOSE).optionalFieldOf("points_per_dose").forGetter(DoctorNumbers::pointsPerDose),
             Codec.intRange(0, MAX_BEDS_PER_LEVEL).optionalFieldOf("beds_per_level").forGetter(DoctorNumbers::bedsPerLevel),
+            Codec.intRange(0, MAX_BED_RADIUS).optionalFieldOf("bed_radius").forGetter(DoctorNumbers::bedRadius),
             Stock.CODEC.optionalFieldOf("stock_by_level").forGetter(DoctorNumbers::stockByLevel)
     ).apply(instance, DoctorNumbers::new));
 
@@ -82,6 +89,14 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     }
 
     /**
+     * @param job a job
+     * @return the numbers its job file sets, {@link #NONE} without any
+     */
+    static DoctorNumbers of(Job job) {
+        return JobBalancing.of(job).doctor().orElse(NONE);
+    }
+
+    /**
      * @return how long one treatment takes
      */
     public TreatmentSeconds treatmentSecondsOrDefault() {
@@ -103,6 +118,13 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
     }
 
     /**
+     * @return how far from its Infirmary a bed can be bound, in blocks
+     */
+    public int bedRadiusOrDefault() {
+        return bedRadius.orElse(DEFAULT_BED_RADIUS);
+    }
+
+    /**
      * @return the most a Doctor holds, by Infirmary level
      */
     public Stock stockByLevelOrDefault() {
@@ -115,6 +137,6 @@ public record DoctorNumbers(Optional<TreatmentSeconds> treatmentSeconds, Optiona
      */
     DoctorNumbers over(DoctorNumbers earlier) {
         return new DoctorNumbers(treatmentSeconds.or(earlier::treatmentSeconds), pointsPerDose.or(earlier::pointsPerDose),
-                bedsPerLevel.or(earlier::bedsPerLevel), stockByLevel.or(earlier::stockByLevel));
+                bedsPerLevel.or(earlier::bedsPerLevel), bedRadius.or(earlier::bedRadius), stockByLevel.or(earlier::stockByLevel));
     }
 }

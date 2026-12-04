@@ -140,7 +140,8 @@ public record SocialRules(double conversationChance, double greetingChance, int 
 
     /**
      * Whether the meeting check may run for a settler: it is awake and visible and neither away on a Mission, nor leading
-     * Villagers, nor serving a customer, nor eating, nor playing as a Bard, nor in a conversation already, nor threatened.
+     * Villagers, nor serving a customer or patient, nor a patient at an Infirmary, nor eating, nor playing as a Bard, nor in a
+     * conversation already, nor threatened.
      *
      * @param situation what the settler is doing
      * @return whether it can be interrupted

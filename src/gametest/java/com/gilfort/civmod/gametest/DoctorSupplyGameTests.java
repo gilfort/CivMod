@@ -26,11 +26,14 @@ import com.gilfort.civmod.settlement.TestSettlements;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
@@ -228,11 +231,15 @@ public final class DoctorSupplyGameTests {
 
     /**
      * With an empty store the Doctor asks its Home Clerk for each kind it lacks, reserved for itself, as the plain potion.
-     * What already lies in its chest counts, a potion without healing effect does not.
+     * What already lies in its chest counts, a potion without healing effect does not, and neither does a Regeneration
+     * potion too short for a single heal, which is never opened.
      */
     private static void asksForMissing(GameTestHelper helper) {
         Ward ward = ward(helper);
-        put(helper, COLLECT_CHEST, potion(Potions.WATER), potion(Potions.STRONG_HEALING), potion(Potions.AWKWARD));
+        ItemStack tooShort = new ItemStack(Items.POTION);
+        tooShort.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
+                List.of(new MobEffectInstance(MobEffects.REGENERATION, 40)), Optional.empty()));
+        put(helper, COLLECT_CHEST, potion(Potions.WATER), potion(Potions.STRONG_HEALING), potion(Potions.AWKWARD), tooShort);
         helper.succeedWhen(() -> {
             ward.decide();
             helper.assertValueEqual(ward.requests().size(), 4, "One request per kind");

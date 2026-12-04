@@ -580,6 +580,7 @@ public final class JobAssignments {
         if (!previous.isEmpty()) {
             block.get().clearAssignees();
             previous.forEach(settler -> MissionOffers.removeAssignee(data, jobBlock, settler));
+            releaseUntendedPatients(data, block.get());
             data.changed();
         }
         return previous;
@@ -601,9 +602,21 @@ public final class JobAssignments {
         boolean removed = block.map(b -> b.removeAssignee(settler)).orElse(false);
         if (removed) {
             MissionOffers.removeAssignee(data, jobBlock, settler);
+            releaseUntendedPatients(data, block.orElseThrow());
             data.changed();
         }
         return removed;
+    }
+
+    /**
+     * With no Doctor left, the patients of an Infirmary get up (vault {@code Jobs/Doctor.md}); its beds stay bound and its
+     * heal pool stays. A Doctor that is replaced hands them over to the new one.
+     */
+    private static void releaseUntendedPatients(SettlementData data, SettlementBlock block) {
+        if (!block.infirmary().beds().isEmpty()
+                && block.assignees().stream().noneMatch(assignee -> assignee.job() == ModJobs.DOCTOR.get())) {
+            data.updateInfirmary(block, InfirmaryState::withoutPatients);
+        }
     }
 
     /**

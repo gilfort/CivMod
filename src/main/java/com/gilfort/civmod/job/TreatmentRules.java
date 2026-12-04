@@ -184,6 +184,18 @@ final class TreatmentRules {
     }
 
     /**
+     * @param injury    how badly the patient is treated as hurt
+     * @param health    its current health, below the maximum
+     * @param maxHealth its maximum health
+     * @return the points a treatment may still give it, rounded up: up to full health, for a severe injury only until it
+     *         is no longer severe ({@link ThreatRules#isSevere}), from where the patient is classed again
+     */
+    static int pointsNeeded(Injury injury, float health, float maxHealth) {
+        float goal = injury == Injury.SEVERE ? ThreatRules.severeBelow(maxHealth) : maxHealth;
+        return Mth.ceil(goal - health);
+    }
+
+    /**
      * @param healedPoints  the health points really moved to a patient
      * @param baseExp       the EXP per point on a level 1 Infirmary ({@code base_exp})
      * @param jobBlockLevel the level of the Infirmary

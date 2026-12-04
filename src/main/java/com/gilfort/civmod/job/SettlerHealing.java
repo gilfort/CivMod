@@ -8,8 +8,9 @@ import net.minecraft.server.level.ServerLevel;
 
 /**
  * Natural healing of a settler (vault {@code Systems/Health.md}): one health per in-game hour while the settler is not hungry,
- * twice that while it sleeps in its own bed, and none below {@value ThreatRules#SEVERE_BELOW_PERCENT} % of its health. Below that the
- * settler is severely injured and needs a Doctor or a potion.
+ * twice that while it sleeps in its own bed or lies in its Infirmary bed, and none below
+ * {@value ThreatRules#SEVERE_BELOW_PERCENT} % of its health. Below that the settler is severely injured and needs a Doctor or a
+ * potion.
  *
  * <p>Live play asks once per decision whether a new clock hour began ({@link #step}); that is a comparison of two numbers, no
  * scan. Catch-up heals once per simulated hour ({@link #catchUpHour}), without the bed bonus because the night is not simulated.
@@ -18,7 +19,7 @@ public final class SettlerHealing {
 
     /** Health a settler regains in one hour. */
     private static final float HEALTH_PER_HOUR = 1.0F;
-    /** Factor on the healing while the settler sleeps in its own bed. */
+    /** Factor on the healing while the settler sleeps in its own bed or lies in its Infirmary bed. */
     private static final int BED_FACTOR = 2;
     /** Marks that no hour was seen yet. */
     private static final long NO_HOUR = Long.MIN_VALUE;
@@ -26,6 +27,7 @@ public final class SettlerHealing {
     private final Settler settler;
     private final SettlerMeals meals;
     private final SettlerRest resting;
+    private final InfirmaryBedRest bedRest;
     /**
      * The clock hour the settler last looked at (not saved: the first look after loading only notes the hour, so a settler loaded
      * again and again does not heal on every load; the hours it missed are caught up).
@@ -36,11 +38,13 @@ public final class SettlerHealing {
      * @param settler the settler
      * @param meals   its meals, which tell whether it is hungry
      * @param resting its rest, which tells whether it sleeps in its own bed
+     * @param bedRest which tells whether it lies in its Infirmary bed
      */
-    SettlerHealing(Settler settler, SettlerMeals meals, SettlerRest resting) {
+    SettlerHealing(Settler settler, SettlerMeals meals, SettlerRest resting, InfirmaryBedRest bedRest) {
         this.settler = settler;
         this.meals = meals;
         this.resting = resting;
+        this.bedRest = bedRest;
     }
 
     /**
@@ -69,7 +73,7 @@ public final class SettlerHealing {
         if (firstLook || settler.isAway() || !canHeal(level, dayTime)) {
             return;
         }
-        settler.heal(sleepsInOwnBed(level) ? HEALTH_PER_HOUR * BED_FACTOR : HEALTH_PER_HOUR);
+        settler.heal(restsInBed(level) ? HEALTH_PER_HOUR * BED_FACTOR : HEALTH_PER_HOUR);
     }
 
     /**
@@ -90,7 +94,7 @@ public final class SettlerHealing {
                 && meals.hungerState(meals.lookup(level, dayTime)::hasFood).isEmpty();
     }
 
-    private boolean sleepsInOwnBed(ServerLevel level) {
-        return settler.isSleeping() && resting.sleepsInOwnBed(level);
+    private boolean restsInBed(ServerLevel level) {
+        return settler.isSleeping() && resting.sleepsInOwnBed(level) || bedRest.liesInBed(level);
     }
 }

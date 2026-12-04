@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:doctor_end_guard_reloads",
+  "max_ticks": 800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

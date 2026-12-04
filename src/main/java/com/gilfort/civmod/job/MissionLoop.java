@@ -124,6 +124,14 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
+     * @param dayTime the day time
+     * @return whether a reserved mission is due to leave now
+     */
+    boolean departureDue(long dayTime) {
+        return trip != null && !trip.departed() && dayTime < DEPARTURE_END;
+    }
+
+    /**
      * @param day the day
      * @return the day time the settler came back from a mission on that day; empty if it did not
      */
@@ -204,6 +212,14 @@ final class MissionLoop implements CategoryLoop {
         }
     }
 
+    /**
+     * @param settler a settler
+     * @return whether it takes no mission: any health is missing, with or without a Doctor (vault {@code Jobs/Doctor.md})
+     */
+    static boolean tooHurt(Settler settler) {
+        return settler.getHealth() < settler.getMaxHealth();
+    }
+
     private JobStep depart(ServerLevel level, long day) {
         MissionTrip reserved = trip;
         Optional<Mission> mission = reserved == null ? Optional.empty() : Missions.get(level.registryAccess(), reserved.mission());
@@ -212,8 +228,8 @@ final class MissionLoop implements CategoryLoop {
             trip = null;
             return JobStep.skip(JobStatus.IDLE);
         }
-        if (SettlerHealing.isSevere(settler)) {
-            // Hurt badly since the mission was reserved: it stays home, and the mission goes back to the board.
+        if (tooHurt(settler)) {
+            // Hurt since the mission was reserved: it stays home, and the mission goes back to the board.
             MissionOffers.giveBack(SettlementData.get(level), reserved.board(), reserved.mission(),
                     reserved.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), reserved.assigned());
             trip = null;
