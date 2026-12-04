@@ -174,6 +174,7 @@ public final class InfirmaryBeds {
             return Optional.empty();
         }
         SettlementBlock block = site.get().block();
+        dropGone(level, block);
         Optional<BlockPos> held = block.infirmary().bedOf(patient);
         if (held.isPresent()) {
             return held;
@@ -205,11 +206,22 @@ public final class InfirmaryBeds {
         return given(level, settlement, patient).map(Given::head);
     }
 
-    /** {@link #bedOf} with the Infirmary the bed belongs to. */
+    /** {@link #bedOf} with the Infirmary the bed belongs to. It changes nothing, as it is asked every tick. */
     static Optional<Given> given(ServerLevel level, Settlement settlement, UUID patient) {
-        Optional<SettlementBlock> holding = holding(settlement, patient);
-        holding.ifPresent(block -> dropGone(level, block));
-        return holding.flatMap(block -> block.infirmary().bedOf(patient).map(head -> new Given(block.pos(), head)));
+        return holding(settlement, patient).flatMap(block -> block.infirmary().bedOf(patient)
+                .filter(head -> !isGone(level, head))
+                .map(head -> new Given(block.pos(), head)));
+    }
+
+    /**
+     * Drops the bindings of gone beds at the Infirmary whose bed the patient is given.
+     *
+     * @param level      the level
+     * @param settlement the patient's settlement
+     * @param patient    a settler, with a bed or without
+     */
+    static void dropGoneBeds(ServerLevel level, Settlement settlement, UUID patient) {
+        holding(settlement, patient).ifPresent(block -> dropGone(level, block));
     }
 
     /**
@@ -239,10 +251,13 @@ public final class InfirmaryBeds {
         return JobBlockSite.at(level, infirmary).filter(site -> isInfirmary(site.block()));
     }
 
+    private static boolean isGone(ServerLevel level, BlockPos head) {
+        return level.isLoaded(head) && SettlerBeds.head(level, head).filter(head::equals).isEmpty();
+    }
+
     /** A bound bed that is no bed any more falls away, as at the inn. One in an unloaded chunk is left as it is. */
     private static void dropGone(ServerLevel level, SettlementBlock infirmary) {
-        List<BlockPos> gone = infirmary.infirmary().heads().stream()
-                .filter(head -> level.isLoaded(head) && SettlerBeds.head(level, head).filter(head::equals).isEmpty()).toList();
+        List<BlockPos> gone = infirmary.infirmary().heads().stream().filter(head -> isGone(level, head)).toList();
         for (BlockPos head : gone) {
             SettlementData.get(level).updateInfirmary(infirmary, state -> state.withoutBed(head));
             SettlerBeds.releasePoi(level, head);

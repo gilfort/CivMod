@@ -100,6 +100,7 @@ final class InfirmaryBedRest {
 
     /** The Infirmary bed the settler keeps: a patient that is full, or a Doctor that can treat itself, gives it up. */
     private Optional<InfirmaryBeds.Given> keptBed(ServerLevel level, long day, long dayTime) {
+        dropGoneBeds(level);
         Optional<InfirmaryBeds.Given> given = given(level);
         if (given.isPresent() && (full() || shell.doctors().treatsItself(level, day, dayTime))) {
             release(level);
@@ -110,6 +111,11 @@ final class InfirmaryBedRest {
 
     private boolean full() {
         return settler.getHealth() >= settler.getMaxHealth();
+    }
+
+    private void dropGoneBeds(ServerLevel level) {
+        SettlementData.get(level).settlement(settler.getSettlementId())
+                .ifPresent(settlement -> InfirmaryBeds.dropGoneBeds(level, settlement, settler.getUUID()));
     }
 
     private void release(ServerLevel level) {
@@ -236,6 +242,7 @@ final class InfirmaryBedRest {
      * @param level the level
      */
     void releaseIfFull(ServerLevel level) {
+        dropGoneBeds(level);
         if (full() && hasBed(level)) {
             release(level);
         }

@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -72,23 +73,25 @@ final class DoctorTreatment {
      */
     JobStep tick(ServerLevel level, SettlerJob job, JobBlockSite site) {
         queueSelf(level, site);
-        if (!running(level.getGameTime())) {
-            bedSevereFirst(level, site);
-        }
         Optional<Settler> next = nextPatient(level, site);
+        if (next.filter(this::startsAnew).isPresent()) {
+            // Before the next treatment is chosen, a free bed goes to a severe patient, maybe the one whose turn it is.
+            bedSevereFirst(level, site);
+            next = nextPatient(level, site);
+        }
         if (next.isEmpty()) {
             care = null;
             return JobStep.WORK;
         }
         Settler patient = next.get();
-        Care current = care;
-        if (current == null || !current.patient().equals(patient.getUUID()) || current.ticksLeft() == 0) {
+        if (startsAnew(patient)) {
             begin(level, job, site, patient);
             // A Doctor that just got a bed, or was sent to its own, decides at once and goes there.
             boolean toBed = patient == shell.settler() && (shell.bedRest().hasBed(level) || shell.patient().waitsForBed());
             return toBed ? JobStep.WORKED_AND_DONE : JobStep.WORK;
         }
         shell.settler().getLookControl().setLookAt(patient);
+        Care current = Objects.requireNonNull(care);
         int ticksLeft = current.ticksLeft() - 1;
         care = new Care(site.pos(), patient.getUUID(), current.source(), ticksLeft, level.getGameTime());
         if (ticksLeft > 0) {
@@ -96,6 +99,12 @@ final class DoctorTreatment {
         }
         finish(level, job, site, patient, current.source());
         return JobStep.WORKED_AND_DONE;
+    }
+
+    /** Whether no treatment of this patient is under way, so one has to be chosen. */
+    private boolean startsAnew(Settler patient) {
+        Care current = care;
+        return current == null || !current.patient().equals(patient.getUUID()) || current.ticksLeft() == 0;
     }
 
     /**
