@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:guard_doctor_no_duty_exp_in_bed",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

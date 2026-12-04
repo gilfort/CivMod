@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.HelpCall;
 import com.gilfort.civmod.job.JobStatus;
@@ -12,6 +13,8 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestSettlements;
 
@@ -70,6 +73,7 @@ public final class GuardDoctorGameTests {
             register(helper, "guard_doctor_hits_back_from_bed", GuardDoctorGameTests::hitsBackFromBed);
             register(helper, "guard_doctor_answers_a_call_from_bed", GuardDoctorGameTests::answersCallFromBed);
             register(helper, "guard_doctor_retreats_from_bed", GuardDoctorGameTests::retreatsFromBed);
+            register(helper, "guard_doctor_no_duty_exp_in_bed", GuardDoctorGameTests::noDutyExpInBed);
         });
     }
 
@@ -205,6 +209,50 @@ public final class GuardDoctorGameTests {
                         "Waits at the Infirmary: " + where(helper, guard)))
                 .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene, doctor))
                 .thenSucceed();
+    }
+
+    /**
+     * Duty EXP stops while the Guard is away for treatment: the hour on duty before it leaves is paid, the time in bed is
+     * not, and the half hour it was on duty beyond that hour counts again once it is back. The clock is moved and put back
+     * within one tick, as other tests share it.
+     */
+    private static void noDutyExpInBed(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = guard(helper);
+        infirmary(helper);
+        ServerLevel level = helper.getLevel();
+        BlockPos post = helper.absolutePos(ServiceGameTests.JOB_BLOCK);
+        helper.getBlockEntity(ServiceGameTests.JOB_BLOCK, JobBlockEntity.class).setJobLevel(3);
+        SettlementManager.setLevel(SettlementData.get(level), post, 3, SettlementManager.Listener.NONE);
+        Settler guard = scene.performer();
+        guard.setNoAi(true);
+        long start = DayClock.dayTime(level);
+        long half = DayClock.HOUR_TICKS / 2;
+        decide(helper, guard);
+        int before = DoctorTreatmentGameTests.totalExp(guard, scene.job());
+
+        ServiceGameTests.setDayTime(level, start + 3 * half);
+        guard.setHealth(HURT_IN_BED);
+        bedFor(helper, guard);
+        decide(helper, guard);
+        int leaving = DoctorTreatmentGameTests.totalExp(guard, scene.job());
+        helper.assertTrue(leaving - before >= 3 && leaving - before < 6,
+                "The hour before it left pays 3 EXP at level 3 (a talent may add some): " + (leaving - before));
+
+        ServiceGameTests.setDayTime(level, start + 6 * half);
+        decide(helper, guard);
+        guard.setHealth(guard.getMaxHealth());
+        decide(helper, guard);
+        decide(helper, guard);
+        helper.assertValueEqual(DoctorTreatmentGameTests.totalExp(guard, scene.job()), leaving, "The time in bed pays nothing");
+
+        ServiceGameTests.setDayTime(level, start + 7 * half);
+        decide(helper, guard);
+        int back = DoctorTreatmentGameTests.totalExp(guard, scene.job());
+        helper.assertTrue(back - leaving >= 3 && back - leaving < 6,
+                "Half an hour before and half an hour after make the next hour: " + (back - leaving));
+        ServiceGameTests.setDayTime(level, start);
+        ServiceGameTests.cleanUp(level, scene);
+        helper.succeed();
     }
 
     // ---------------------------------------------------------------- what goes first

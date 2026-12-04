@@ -39,7 +39,8 @@ import net.minecraft.world.phys.Vec3;
  * takes the loot of the kills to the drop-off point.
  * <p>
  * Duty EXP is the Job's base EXP times the level of the Guard Post for every in-game hour: live from the clock at each
- * decision, in catch-up for the whole missed time, nights included.
+ * decision, in catch-up for the whole missed time, nights included. Live, the time at a Doctor or in a bed of its
+ * Infirmary is no duty.
  */
 final class GuardLoop implements CategoryLoop {
 
@@ -77,6 +78,8 @@ final class GuardLoop implements CategoryLoop {
         private double reach = SettlerWork.REACH;
         /** The clock value up to which live duty is paid. */
         private long paidUntil = NOT_PAID;
+        /** The clock value at which the Guard left its duty for treatment, {@link #NOT_PAID} while it is on duty. */
+        private long leftAt = NOT_PAID;
         /** The clock value up to which duty is paid in the running catch-up. */
         private long catchUpPaidUntil = NOT_PAID;
         /** The mode of the Guard Post as of the last decision outside a fight: the one the Guard acts on. */
@@ -149,7 +152,8 @@ final class GuardLoop implements CategoryLoop {
     }
 
     /**
-     * The settler walks to a Doctor instead of doing its job. A break ends. A Guard whose Guard Job is next in line learns
+     * The settler walks to a Doctor, or to its bed there, instead of doing its job. A break ends, and what it earned on
+     * duty up to here is paid. A Guard whose Guard Job is next in line learns
      * its post and weapon here as it does at a decision of the loop, so it can hit back and answer a call even when the
      * visit is the first thing it does after loading.
      *
@@ -162,6 +166,7 @@ final class GuardLoop implements CategoryLoop {
                 retreat.foundInBed();
             }
             fight.onDuty(job, level.getGameTime());
+            Optional.ofNullable(duties.get(job.jobBlock())).ifPresent(duty -> leaveDuty(level, job, duty));
         });
     }
 
@@ -323,6 +328,7 @@ final class GuardLoop implements CategoryLoop {
                 duty.catchUpPaidUntil = NOT_PAID;
                 // Live duty counts from the end of the missed time.
                 duty.paidUntil = NOT_PAID;
+                duty.leftAt = NOT_PAID;
             }
         }
     }
@@ -526,12 +532,25 @@ final class GuardLoop implements CategoryLoop {
 
     // ---------------------------------------------------------------- duty EXP
 
+    /** Pays the duty up to now once; the time from here until the Guard is back on duty is not paid. */
+    private void leaveDuty(ServerLevel level, SettlerJob job, Duty duty) {
+        if (!shell.quiet() && duty.leftAt == NOT_PAID) {
+            payLiveDuty(level, job, duty);
+            duty.leftAt = level.getOverworldClockTime();
+        }
+    }
+
     /** Pays the whole hours on duty since the last payment; a long gap is not paid. */
     private void payLiveDuty(ServerLevel level, SettlerJob job, Duty duty) {
         if (shell.quiet()) {
             return;
         }
         long clock = level.getOverworldClockTime();
+        if (duty.leftAt != NOT_PAID) {
+            // Back on duty: the time away drops out, what was on duty before it stays.
+            duty.paidUntil += clock - duty.leftAt;
+            duty.leftAt = NOT_PAID;
+        }
         if (duty.paidUntil == NOT_PAID || clock < duty.paidUntil || clock - duty.paidUntil > MAX_UNPAID_GAP_TICKS) {
             duty.paidUntil = clock;
             return;
