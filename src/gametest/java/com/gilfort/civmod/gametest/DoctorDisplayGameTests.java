@@ -7,6 +7,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -119,6 +120,9 @@ public final class DoctorDisplayGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(says(patient, TREATED), "Treated: " + where(helper, patient)))
                 .thenExecute(() -> {
                     helper.assertValueEqual(jobStatus(helper, doctor), treatingPatient, "The Doctor names its patient");
+                    helper.assertValueEqual(doctor.statusText(),
+                            Component.translatable("civmod.settler.status.job", treatingPatient, ModJobs.DOCTOR.get().displayName()),
+                            "The top line of its window names the patient too");
                     DoctorTreatmentGameTests.decide(helper, doctor);
                     helper.assertValueEqual(jobStatus(helper, doctor), treatingPatient, "Also after a decision");
                 })

@@ -16,6 +16,7 @@ import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
 import com.gilfort.civmod.job.InfirmaryBeds;
+import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -918,8 +919,14 @@ public class Settler extends PathfinderMob {
             return foodStatus.get();
         }
         return work.activeJob()
-                .map(job -> Component.translatable("civmod.settler.status.job", work.status(job.jobBlock()).displayName(), job.jobType().displayName()))
+                .map(job -> Component.translatable("civmod.settler.status.job", headline(job.jobBlock()), job.jobType().displayName()))
                 .orElse(Component.translatable("civmod.settler.status.idle"));
+    }
+
+    /** A treating Doctor is named with its patient here too; every other job status stands without what it is about. */
+    private Component headline(BlockPos jobBlock) {
+        JobStatus status = work.status(jobBlock);
+        return status == JobStatus.TREATING ? work.statusText(jobBlock) : status.displayName();
     }
 
     @Override
