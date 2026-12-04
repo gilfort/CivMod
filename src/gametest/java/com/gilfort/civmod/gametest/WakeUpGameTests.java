@@ -39,7 +39,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests for the night (environment {@code civmod:night}: the clock stands at 20:00): a settler goes to bed, the
  * night is skipped like a sleeping player does, and the woken settler stands on the ground next to its bed (or where it
- * lay) and walks normally – no floating, no teleport.
+ * lay) and walks normally – no floating, no teleport. A test that skips the night moves the clock to the next day for its
+ * whole batch, so it has an environment of its own.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class WakeUpGameTests {
