@@ -6,9 +6,7 @@ import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
-import com.gilfort.civmod.config.CivModClientConfig;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.SettlerSkins;
 import com.gilfort.civmod.npc.SleepingPose;
 
 import net.minecraft.client.Minecraft;
@@ -18,14 +16,12 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.core.ClientAsset;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelType;
-import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,7 +33,8 @@ import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 /**
- * Renders settlers with the player model and their vanilla default skin (wide or slim arms).
+ * Renders settlers with the player model and their vanilla default skin (wide or slim arms). Skin and worn pieces come
+ * from {@link SettlerLook}; this class adds what only a living settler does.
  * <p>
  * The name tag is shown within {@value #NAME_DISTANCE} blocks and only with line of sight. Sleeping settlers lie on their
  * left side, right side or back ({@link SleepingPose}). Sitting settlers take the vanilla passenger pose, lowered to the
@@ -68,22 +65,6 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
     /** The rod the cast copy was made from, and that copy (render thread only). */
     private static ItemStack lastRod = ItemStack.EMPTY;
     private static ItemStack lastCastRod = ItemStack.EMPTY;
-    private static final PlayerSkin[] SKINS = new PlayerSkin[SettlerSkins.COUNT];
-
-    static {
-        for (int i = 0; i < SKINS.length; i++) {
-            SKINS[i] = new PlayerSkin(new ClientAsset.ResourceTexture(SettlerSkins.asset(i)), null, null,
-                    SettlerSkins.isSlim(i) ? PlayerModelType.SLIM : PlayerModelType.WIDE, true);
-        }
-    }
-
-    /**
-     * @param skin a settler's skin index ({@link Settler#getSkin()})
-     * @return its skin (also for the head in the JobBlock's Workers tab)
-     */
-    public static PlayerSkin skin(int skin) {
-        return SKINS[Math.floorMod(skin, SKINS.length)];
-    }
 
     /**
      * @param context the renderer context
@@ -100,11 +81,8 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
     @Override
     public void extractRenderState(Settler settler, AvatarRenderState state, float partialTicks) {
         super.extractRenderState(settler, state, partialTicks);
-        state.skin = SKINS[Math.floorMod(settler.getSkin(), SKINS.length)];
-        state.showCape = false;
-        if (!CivModClientConfig.RENDER_SETTLER_CLOTHING.get()) {
-            hideClothing(state);
-        }
+        // The worn clothes are the settler's equipment (SettlerClothing#showWorn), which super has just put into the state.
+        SettlerLook.apply(state, settler.getSkin());
         SettlerRenderState settlerState = (SettlerRenderState) state;
         settlerState.roll = null;
         settlerState.line = FishingLineRenderer.extract(settler, partialTicks);
@@ -140,17 +118,6 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         } else {
             state.leftArmPose = HumanoidModel.ArmPose.TOOT_HORN;
         }
-    }
-
-    /**
-     * The armour layer draws what the state holds: the worn clothes arrive as the settler's equipment (see
-     * {@code SettlerClothing#showWorn}), so the client config takes them out of the state again.
-     */
-    private static void hideClothing(AvatarRenderState state) {
-        state.headEquipment = ItemStack.EMPTY;
-        state.chestEquipment = ItemStack.EMPTY;
-        state.legsEquipment = ItemStack.EMPTY;
-        state.feetEquipment = ItemStack.EMPTY;
     }
 
     /**

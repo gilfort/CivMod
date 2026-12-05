@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.gilfort.civmod.api.JobCategory;
-import com.gilfort.civmod.client.SettlerRenderer;
+import com.gilfort.civmod.client.SettlerLook;
 import com.gilfort.civmod.job.FishermanProfile;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.menu.WorkersTabData;
@@ -363,7 +363,7 @@ final class WorkersTabView implements JobBlockTabView {
         int mouseY = canvas.mouseY();
         int x = CivGui.PADDING + INDENT;
         boolean grey = !worker.opensWindow();
-        PlayerFaceExtractor.extractRenderState(graphics, SettlerRenderer.skin(Math.max(0, worker.skin())), x, y + (ROW_HEIGHT - HEAD) / 2, HEAD,
+        PlayerFaceExtractor.extractRenderState(graphics, SettlerLook.skin(Math.max(0, worker.skin())), x, y + (ROW_HEIGHT - HEAD) / 2, HEAD,
                 grey ? GREY_HEAD : 0xFFFFFFFF);
         int textY = y + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
         boolean deliveryman = isDeliveryman(worker);
