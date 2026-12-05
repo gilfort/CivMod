@@ -1,11 +1,15 @@
 package com.gilfort.civmod.npc;
 
+import java.util.Optional;
+
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.mojang.logging.LogUtils;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.storage.ValueInput;
@@ -36,10 +41,12 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Corpse extends Entity {
 
-    /** The length of the lying body, head to feet: the 32 px of the player model at its scale of 0.9375. */
-    public static final float LENGTH = 32.0F / 16.0F * 0.9375F;
-    /** The width of the lying body, arm to arm: 16 px at the model's scale. */
-    public static final float WIDTH = 16.0F / 16.0F * 0.9375F;
+    /** How many blocks one pixel of the player model covers: 16 px a block, drawn at the model's scale of 0.9375. */
+    public static final float BLOCKS_PER_MODEL_PIXEL = 0.9375F / 16.0F;
+    /** The length of the lying body, head to feet: 32 px of the model. */
+    public static final float LENGTH = 32.0F * BLOCKS_PER_MODEL_PIXEL;
+    /** The width of the lying body, arm to arm: 16 px of the model. */
+    public static final float WIDTH = 16.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The height of the hitbox: a little above the body, so the corpse is easy to aim at. */
     public static final float HEIGHT = 0.4F;
 
@@ -52,8 +59,8 @@ public final class Corpse extends Entity {
     private static final EntityDataAccessor<ItemStack> LEGS = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> FEET = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
 
-    /** Server: whom the corpse is of; only a client's copy has none. */
-    private FallenSettler fallen;
+    /** Server: whom the corpse is of; a client's copy has none. */
+    private @Nullable FallenSettler fallen;
 
     /**
      * @param type  the entity type
@@ -74,7 +81,7 @@ public final class Corpse extends Entity {
      */
     static Corpse lay(ServerLevel level, Vec3 at, float facing, FallenSettler fallen) {
         Corpse corpse = new Corpse(ModEntityTypes.CORPSE.get(), level);
-        corpse.snapTo(at.x, at.y, at.z, net.minecraft.core.Direction.fromYRot(facing).toYRot(), 0.0F);
+        corpse.snapTo(at.x, at.y, at.z, Direction.fromYRot(facing).toYRot(), 0.0F);
         corpse.remember(fallen);
         level.addFreshEntity(corpse);
         return corpse;
@@ -108,10 +115,10 @@ public final class Corpse extends Entity {
     }
 
     /**
-     * @return server: whom the corpse is of
+     * @return whom the corpse is of; empty on the client, which only gets what the body shows
      */
-    public FallenSettler fallen() {
-        return fallen;
+    public Optional<FallenSettler> fallen() {
+        return Optional.ofNullable(fallen);
     }
 
     /**
@@ -132,7 +139,7 @@ public final class Corpse extends Entity {
     /** The hitbox follows the lying body, which is longer than it is wide, along the direction of the head. */
     @Override
     protected AABB makeBoundingBox(Vec3 position) {
-        boolean alongX = getDirection().getAxis() == net.minecraft.core.Direction.Axis.X;
+        boolean alongX = getDirection().getAxis() == Direction.Axis.X;
         return AABB.ofSize(position.add(0.0, HEIGHT / 2.0, 0.0), alongX ? LENGTH : WIDTH, HEIGHT, alongX ? WIDTH : LENGTH);
     }
 
@@ -165,7 +172,7 @@ public final class Corpse extends Entity {
     }
 
     @Override
-    public boolean ignoreExplosion(net.minecraft.world.level.Explosion explosion) {
+    public boolean ignoreExplosion(Explosion explosion) {
         return true;
     }
 
@@ -199,13 +206,16 @@ public final class Corpse extends Entity {
     /** {@code /kill}: the corpse goes for good and its gear drops, so an operator can clean up. */
     @Override
     public void kill(ServerLevel level) {
-        Containers.dropContents(level, this, new SimpleContainer(fallen.gear(level).toArray(ItemStack[]::new)));
+        FallenSettler dead = fallen().orElseThrow(
+                () -> new IllegalStateException("The corpse " + getUUID() + " at " + position() + " has no settler data"));
+        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
         super.kill(level);
     }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
-        output.store(SAVE_KEY, FallenSettler.CODEC, fallen);
+        // A client's copy has nothing to save, but the debug copy of an entity (F3 + I) asks it to.
+        fallen().ifPresent(dead -> output.store(SAVE_KEY, FallenSettler.CODEC, dead));
     }
 
     @Override

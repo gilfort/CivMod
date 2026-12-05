@@ -14,7 +14,7 @@ final class CorpseSpot {
 
     static final int RANGE_BLOCKS = 8;
     /** The room the middle of a corpse needs on its spot, as wide as a settler stands. */
-    private static final double FOOTPRINT = 0.6;
+    private static final double FOOTPRINT_WIDTH_BLOCKS = 0.6;
 
     private CorpseSpot() {
     }
@@ -53,6 +53,6 @@ final class CorpseSpot {
     }
 
     private static boolean hasRoom(ServerLevel level, Vec3 spot) {
-        return level.noCollision(AABB.ofSize(spot.add(0.0, Corpse.HEIGHT / 2.0, 0.0), FOOTPRINT, Corpse.HEIGHT, FOOTPRINT));
+        return level.noCollision(AABB.ofSize(spot.add(0.0, Corpse.HEIGHT / 2.0, 0.0), FOOTPRINT_WIDTH_BLOCKS, Corpse.HEIGHT, FOOTPRINT_WIDTH_BLOCKS));
     }
 }

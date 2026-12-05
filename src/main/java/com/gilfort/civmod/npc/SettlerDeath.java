@@ -1,19 +1,31 @@
 package com.gilfort.civmod.npc;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.mojang.logging.LogUtils;
+
+import org.slf4j.Logger;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -23,6 +35,8 @@ import net.minecraft.world.phys.Vec3;
  * ({@link Settler#perish}).
  */
 public final class SettlerDeath {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     private SettlerDeath() {
     }
@@ -48,12 +62,43 @@ public final class SettlerDeath {
     private static void leaveCorpse(ServerLevel level, Settler settler, Settlement settlement) {
         // Before the release, which takes the settler off its bed: the death point is where it died.
         Vec3 spot = CorpseSpot.near(level, settler.position());
-        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), FallenSettler.release(level, settler, settlement));
+        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), release(level, settler, settlement));
         BlockPos at = corpse.blockPosition();
         tell(level, settler, Optional.of(settlement),
                 Component.translatable("civmod.settler.died.corpse", settler.getName(), at.getX(), at.getY(), at.getZ()));
         // The corpse takes the place of the death animation: the settler is removed now, the way the animation ends.
         settler.remove(Entity.RemovalReason.KILLED);
+    }
+
+    /**
+     * Releases a dead member from its settlement as every death does and keeps what a revival needs. The gear stays with
+     * the settler; the buffers of its jobs are handled as when a job is taken away.
+     */
+    private static FallenSettler release(ServerLevel level, Settler settler, Settlement settlement) {
+        // Read before the release, which forgets them.
+        List<FallenSettler.OldJob> jobs = settler.getJobs().stream()
+                .map(job -> new FallenSettler.OldJob(job, JobBlockSite.blockAt(level, job.jobBlock())
+                        .flatMap(block -> block.workerLimit(job.jobType(), settler.getUUID()))))
+                .toList();
+        Optional<BlockPos> bed = settlement.bedOf(settler.getUUID());
+        // The release runs on empty hands and pockets, so nothing in it can use or move the gear.
+        SimpleContainer inventory = settler.getInventory();
+        List<ItemStack> gear = new ArrayList<>(inventory.getItems());
+        inventory.clearContent();
+        settler.leaveSettlement(level);
+        for (int slot = 0; slot < gear.size(); slot++) {
+            inventory.setItem(slot, gear.get(slot));
+        }
+        return new FallenSettler(save(level, settler), settlement.id(), jobs, bed, DayClock.day(level),
+                FallenSettler.Look.of(settler));
+    }
+
+    private static CompoundTag save(ServerLevel level, Settler settler) {
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(settler.problemPath(), LOGGER)) {
+            TagValueOutput output = TagValueOutput.createWithContext(reporter, level.registryAccess());
+            settler.saveWithoutId(output);
+            return output.buildResult();
+        }
     }
 
     private static void dieForGood(ServerLevel level, Settler settler, Optional<Settlement> settlement) {

@@ -159,7 +159,7 @@ public final class CorpseGameTests {
         settler.kill(level);
 
         Corpse corpse = onlyCorpse(helper, settler.blockPosition());
-        FallenSettler fallen = corpse.fallen();
+        FallenSettler fallen = corpse.fallen().orElseThrow();
         helper.assertTrue(fallen.settlementId() == scene.settlement().id(), "Its settlement: " + fallen.settlementId());
         helper.assertTrue(fallen.jobs().stream().map(FallenSettler.OldJob::job).toList().equals(jobs),
                 "Its jobs in order with the Auto switch: " + fallen.jobs());
@@ -169,7 +169,7 @@ public final class CorpseGameTests {
         helper.assertTrue(fallen.deathDay() == DayClock.day(level), "The day of death: " + fallen.deathDay());
 
         Settler saved = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
-        saved.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), fallen.settler()));
+        saved.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), fallen.savedSettler()));
         helper.assertTrue(saved.getUUID().equals(id), "The same settler: " + saved);
         assertPast(helper, saved, diary);
         helper.assertTrue(saved.getJobs().isEmpty() && saved.getSettlementId() < 0, "The saved settler holds no claim itself");
@@ -217,9 +217,9 @@ public final class CorpseGameTests {
     private static void assertSameAfterReload(GameTestHelper helper, Corpse corpse) {
         ServerLevel level = helper.getLevel();
         Corpse loaded = reload(level, corpse);
-        FallenSettler before = corpse.fallen();
-        FallenSettler after = loaded.fallen();
-        helper.assertTrue(after.settler().equals(before.settler()) && after.settlementId() == before.settlementId()
+        FallenSettler before = corpse.fallen().orElseThrow();
+        FallenSettler after = loaded.fallen().orElseThrow();
+        helper.assertTrue(after.savedSettler().equals(before.savedSettler()) && after.settlementId() == before.settlementId()
                 && after.jobs().equals(before.jobs()) && after.bed().equals(before.bed()) && after.deathDay() == before.deathDay(),
                 "Reloaded, it remembers the same: " + after);
         helper.assertTrue(loaded.skin() == SKIN && loaded.worn(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "and looks the same");

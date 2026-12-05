@@ -6,7 +6,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 
@@ -16,15 +15,12 @@ import net.minecraft.world.phys.Vec3;
  * Vanilla submits every {@link AvatarRenderState} with its player renderer, so only extracting the state runs here, and
  * what places the body has to be in the state too.
  */
-public class CorpseRenderer extends EntityRenderer<Corpse, AvatarRenderState> {
+class CorpseRenderer extends EntityRenderer<Corpse, AvatarRenderState> {
 
-    /** Half the body depth (4 px at the player model's scale): the model's axis lies this far above its back. */
-    private static final double HALF_DEPTH = 2.0 / 16.0 * 0.9375;
+    /** Half the body depth (4 px of the model): the model's axis lies this far above its back. */
+    private static final double HALF_DEPTH = 2.0 * Corpse.BLOCKS_PER_MODEL_PIXEL;
 
-    /**
-     * @param context the renderer context
-     */
-    public CorpseRenderer(EntityRendererProvider.Context context) {
+    CorpseRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
 
@@ -36,11 +32,7 @@ public class CorpseRenderer extends EntityRenderer<Corpse, AvatarRenderState> {
     @Override
     public void extractRenderState(Corpse corpse, AvatarRenderState state, float partialTicks) {
         super.extractRenderState(corpse, state, partialTicks);
-        state.headEquipment = corpse.worn(EquipmentSlot.HEAD);
-        state.chestEquipment = corpse.worn(EquipmentSlot.CHEST);
-        state.legsEquipment = corpse.worn(EquipmentSlot.LEGS);
-        state.feetEquipment = corpse.worn(EquipmentSlot.FEET);
-        SettlerLook.apply(state, corpse.skin());
+        SettlerLook.apply(state, corpse.skin(), corpse::worn);
         Direction head = corpse.getDirection();
         state.pose = Pose.SLEEPING;
         // Vanilla turns a sleeper without a bed by its body rotation; this value puts the head toward the corpse's direction.
