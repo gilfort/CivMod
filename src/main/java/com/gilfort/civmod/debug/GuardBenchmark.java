@@ -6,6 +6,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerSkins;
 import com.gilfort.civmod.registry.ModBlocks;
@@ -18,6 +19,7 @@ import com.gilfort.civmod.settlement.SettlementWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.entity.EntityTypes;
@@ -46,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
  * <p>
  * The arena keeps its scale for the whole run: {@link #topUp} replaces every monster a Guard kills, every Guard that dies (at its
  * own Guard Post, with new gear) and every civilian that dies (at its own Clerk Block), and counts them
- * ({@link #monstersSpawned}, {@link #guardsLost}, {@link #civiliansLost}). What the dead drop is cleared, so the arena does not
- * fill up with items.
+ * ({@link #monstersSpawned}, {@link #guardsLost}, {@link #civiliansLost}). Dropped items and the corpses of the dead are
+ * cleared, so the arena does not fill up with them.
  */
 public final class GuardBenchmark {
 
@@ -223,7 +225,7 @@ public final class GuardBenchmark {
 
     /**
      * Brings the arena back to its scale: replaces the Guards and civilians that died and the monsters that were killed, and
-     * clears what the dead dropped. Call it about once a second.
+     * clears what the dead left. Call it about once a second.
      */
     public void topUp() {
         replaceFallen();
@@ -252,7 +254,12 @@ public final class GuardBenchmark {
                 }
             }
         }
-        level.getEntitiesOfClass(ItemEntity.class, arena).forEach(ItemEntity::discard);
+        clearRemains();
+    }
+
+    private void clearRemains() {
+        level.getEntitiesOfClass(Entity.class, arena, entity -> entity instanceof ItemEntity || entity instanceof Corpse)
+                .forEach(Entity::discard);
     }
 
     private void spawnMonsters() {
@@ -295,12 +302,12 @@ public final class GuardBenchmark {
         return civilians;
     }
 
-    /** Removes the Guards, the civilians, the monsters and what the dead dropped. */
+    /** Removes the Guards, the civilians, the monsters and what the dead left. */
     public void finish() {
         guards.forEach(Settler::discard);
         civilians.forEach(Settler::discard);
         level.getEntitiesOfClass(Zombie.class, arena).forEach(Zombie::discard);
-        level.getEntitiesOfClass(ItemEntity.class, arena).forEach(ItemEntity::discard);
+        clearRemains();
     }
 
     /**

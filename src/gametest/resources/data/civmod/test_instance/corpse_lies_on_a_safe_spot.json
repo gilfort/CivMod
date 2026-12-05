@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:corpse_lies_on_a_safe_spot",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

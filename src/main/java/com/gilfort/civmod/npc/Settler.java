@@ -977,13 +977,13 @@ public class Settler extends PathfinderMob {
         discard();
     }
 
-    /** A settler that dies of damage drops what it carries and frees its claims ({@link SettlerDeath#afterDamage}). */
+    /** A settler that dies of damage frees its claims and leaves a corpse or drops what it carries ({@link SettlerDeath#afterDeath}). */
     @Override
     public void die(DamageSource source) {
         boolean wasAlive = !dead;
         super.die(source);
         if (wasAlive && dead && level() instanceof ServerLevel level) {
-            SettlerDeath.afterDamage(level, this);
+            SettlerDeath.afterDeath(level, this, source);
         }
     }
 

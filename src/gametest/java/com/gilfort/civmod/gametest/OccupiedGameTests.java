@@ -193,22 +193,16 @@ public final class OccupiedGameTests {
         Settler cyd = CraftspersonGameTests.craftsperson(helper, craft, new BlockPos(4, 1, 7), "Cyd");
         cyd.getWork().decideNow(level);
         helper.assertTrue(cyd.getWork().status(craft) == JobStatus.NO_FREE_WORK_PLACE, "Cid holds the table: " + cyd.getWork().status(craft));
-        // Entities only tick (and finish dying) in forced chunks on the GameTest server.
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        // A member is gone with the killing blow: its corpse takes its place.
         cid.kill(level);
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(cid.isRemoved(), "Cid still dying"))
-                .thenExecute(() -> {
-                    // A new start of the job: the blocked wait of "No free work place" ends.
-                    cyd.removeJob(craft);
-                    cyd.addJob(new SettlerJob(ModJobs.CRAFTSPERSON.get(), craft));
-                    cyd.getWork().decideNow(level);
-                    helper.assertTrue(workPlace(cyd, craft).equals(Optional.of(table)), "Cid died: Cyd takes the table " + workPlace(cyd, craft));
-                    cora.discard();
-                    cyd.discard();
-                    forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
-                })
-                .thenSucceed();
+        // A new start of the job: the blocked wait of "No free work place" ends.
+        cyd.removeJob(craft);
+        cyd.addJob(new SettlerJob(ModJobs.CRAFTSPERSON.get(), craft));
+        cyd.getWork().decideNow(level);
+        helper.assertTrue(workPlace(cyd, craft).equals(Optional.of(table)), "Cid died: Cyd takes the table " + workPlace(cyd, craft));
+        cora.discard();
+        cyd.discard();
+        helper.succeed();
     }
 
     /**

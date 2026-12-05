@@ -3,6 +3,7 @@ package com.gilfort.civmod.registry;
 import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.core.registries.Registries;
@@ -30,6 +31,18 @@ public final class ModEntityTypes {
                     .sized(0.6F, 1.8F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** What a dead settlement member leaves. Its box turns with the body, see {@code Corpse#makeBoundingBox}. */
+    public static final Supplier<EntityType<Corpse>> CORPSE = ENTITY_TYPES.register("corpse",
+            id -> EntityType.Builder.<Corpse>of(Corpse::new, MobCategory.MISC)
+                    .sized(Corpse.WIDTH, Corpse.HEIGHT)
+                    .fireImmune()
+                    .noSummon()
+                    .noLootTable()
+                    .clientTrackingRange(10)
+                    // It never moves, so there is no position to send regularly.
+                    .updateInterval(Integer.MAX_VALUE)
                     .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
 
     private ModEntityTypes() {

@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:night",
-  "function": "civmod:settler_death_drops_items_and_frees_claims",
+  "function": "civmod:settler_death_keeps_gear_and_frees_claims",
   "max_ticks": 100,
   "structure": "minecraft:empty",
   "padding": 40
