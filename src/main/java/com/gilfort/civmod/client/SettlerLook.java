@@ -1,10 +1,13 @@
 package com.gilfort.civmod.client;
 
+import java.util.function.Function;
+
 import com.gilfort.civmod.config.CivModClientConfig;
 import com.gilfort.civmod.npc.SettlerSkins;
 
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
@@ -39,10 +42,27 @@ public final class SettlerLook {
     }
 
     /**
-     * Gives the state the settler skin without a cape, and takes the worn pieces out again if the client config hides them.
-     * The armour layer draws what the four equipment fields of the state hold, so the caller fills them before this call.
+     * Dresses the state of an entity whose renderer has no humanoid super to fill the equipment: puts copies of the worn
+     * pieces into the state, then does what {@link #apply(AvatarRenderState, int)} does.
      *
-     * @param state a state whose equipment is filled
+     * @param state the state to dress
+     * @param skin  a settler's skin index
+     * @param worn  the piece worn in an armour slot, {@link ItemStack#EMPTY} if none
+     */
+    static void apply(AvatarRenderState state, int skin, Function<EquipmentSlot, ItemStack> worn) {
+        state.headEquipment = worn.apply(EquipmentSlot.HEAD).copy();
+        state.chestEquipment = worn.apply(EquipmentSlot.CHEST).copy();
+        state.legsEquipment = worn.apply(EquipmentSlot.LEGS).copy();
+        state.feetEquipment = worn.apply(EquipmentSlot.FEET).copy();
+        apply(state, skin);
+    }
+
+    /**
+     * Gives the state the settler skin without a cape, and removes the worn pieces if the client config hides them. For a
+     * renderer whose super has filled the equipment from a living entity; others pass the pieces to
+     * {@link #apply(AvatarRenderState, int, Function)}.
+     *
+     * @param state the state to dress
      * @param skin  a settler's skin index
      */
     static void apply(AvatarRenderState state, int skin) {
