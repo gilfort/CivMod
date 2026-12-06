@@ -521,6 +521,8 @@ public class Settler extends PathfinderMob {
             OccupiedPlaces.releaseAll(SettlementData.get(server), getUUID());
             // It helps nowhere any more.
             com.gilfort.civmod.settlement.Laborers.leave(SettlementData.get(server), getUUID());
+            // The dead settler it carries lies down where it stands; the corpse it was on its way to is free for the others.
+            work.settlerGone(server);
         }
         super.remove(reason);
     }
@@ -923,10 +925,10 @@ public class Settler extends PathfinderMob {
                 .orElse(Component.translatable("civmod.settler.status.idle"));
     }
 
-    /** A treating Doctor is named with its patient here too; every other job status stands without what it is about. */
+    /** A treating Doctor and an Undertaker with the dead are named with them here too; every other job status stands without what it is about. */
     private Component headline(BlockPos jobBlock) {
         JobStatus status = work.status(jobBlock);
-        return status == JobStatus.TREATING ? work.statusText(jobBlock) : status.displayName();
+        return status.namesSubject() ? work.statusText(jobBlock) : status.displayName();
     }
 
     @Override

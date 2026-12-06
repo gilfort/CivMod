@@ -54,6 +54,8 @@ public final class SettlerDeath {
      * @param source  what killed it
      */
     static void afterDeath(ServerLevel level, Settler settler, DamageSource source) {
+        // An Undertaker's own corpse must not hold the dead settler it carried: that one lies down where the Undertaker fell.
+        settler.getWork().settlerGone(level);
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isPresent() && !source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
             leaveCorpse(level, settler, settlement.get(), source);

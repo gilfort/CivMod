@@ -1,6 +1,7 @@
 package com.gilfort.civmod.npc;
 
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import com.gilfort.civmod.settlement.DeadEntry;
 import com.gilfort.civmod.settlement.DeadState;
@@ -53,5 +54,30 @@ final class DeadRecords {
                 SettlementData.get(level).updateDead(settlement, record -> record.without(dead.settlerId()));
             }
         });
+    }
+
+    /**
+     * Takes the dead settler off the record whatever state it is in: an Undertaker revived it from its arms, or its window ended
+     * while it was carried.
+     *
+     * @param level the level
+     * @param dead  whom the entry is of
+     */
+    static void forget(ServerLevel level, FallenSettler dead) {
+        dead.settlement(level).ifPresent(
+                settlement -> SettlementData.get(level).updateDead(settlement, record -> record.without(dead.settlerId())));
+    }
+
+    /**
+     * Changes the entry of a dead settler: where it is, in what state, and whom it is claimed by. Nothing happens when the
+     * settlement or the entry is gone.
+     *
+     * @param level  the level
+     * @param dead   whom the entry is of
+     * @param change what to change
+     */
+    static void update(ServerLevel level, FallenSettler dead, UnaryOperator<DeadEntry> change) {
+        dead.settlement(level).ifPresent(settlement -> settlement.dead().find(dead.settlerId())
+                .ifPresent(entry -> SettlementData.get(level).updateDead(settlement, record -> record.with(change.apply(entry)))));
     }
 }

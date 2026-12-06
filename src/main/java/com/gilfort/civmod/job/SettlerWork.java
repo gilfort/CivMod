@@ -207,7 +207,7 @@ public final class SettlerWork {
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
         doctors = new DoctorLoop(this);
-        undertakers = new UndertakerLoop();
+        undertakers = new UndertakerLoop(this);
         services = new ServiceLoop(this);
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
@@ -530,7 +530,7 @@ public final class SettlerWork {
             workplace.savedScan().ifPresent(saved::add);
         });
         long clock = settler.level() instanceof ServerLevel level ? level.getOverworldClockTime() : -1L;
-        return new BuffersSnapshot(buffers, workPlaces, saved, window.save(clock), missions.trip());
+        return new BuffersSnapshot(buffers, workPlaces, saved, window.save(clock), missions.trip(), undertakers.carried());
     }
 
     /**
@@ -589,9 +589,22 @@ public final class SettlerWork {
      * @param scans      the scans
      * @param catchUp    the catch-up bookkeeping
      * @param trip       the reserved or current mission
+     * @param carried    the dead settler an Undertaker carries
      */
     public record BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
-            Optional<MissionTrip> trip) {
+            Optional<MissionTrip> trip, Optional<CarriedDead> carried) {
+
+        /**
+         * @param entries    the buffers
+         * @param workPlaces the work places of the day
+         * @param scans      the scans
+         * @param catchUp    the catch-up bookkeeping
+         * @param trip       the reserved or current mission
+         */
+        public BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
+                Optional<MissionTrip> trip) {
+            this(entries, workPlaces, scans, catchUp, trip, Optional.empty());
+        }
 
         /**
          * @param entries    the buffers
@@ -616,7 +629,8 @@ public final class SettlerWork {
                 WorkPlaceEntry.CODEC.listOf().optionalFieldOf("work_places", List.of()).forGetter(BuffersSnapshot::workPlaces),
                 SavedScan.CODEC.listOf().optionalFieldOf("scans", List.of()).forGetter(BuffersSnapshot::scans),
                 CatchUpState.CODEC.optionalFieldOf("catch_up", CatchUpState.NONE).forGetter(BuffersSnapshot::catchUp),
-                MissionTrip.CODEC.optionalFieldOf("mission").forGetter(BuffersSnapshot::trip)
+                MissionTrip.CODEC.optionalFieldOf("mission").forGetter(BuffersSnapshot::trip),
+                CarriedDead.CODEC.optionalFieldOf("carried").forGetter(BuffersSnapshot::carried)
         ).apply(instance, BuffersSnapshot::new));
 
         /** Save codec; also reads the earlier format (a plain list of buffers). */
@@ -797,6 +811,16 @@ public final class SettlerWork {
     }
 
     /**
+     * The settler dies or is removed for good: an Undertaker puts down the dead settler it carries where it stands and frees the
+     * corpse it was on its way to. Call before the settler is saved for its own corpse.
+     *
+     * @param level the level
+     */
+    public void settlerGone(ServerLevel level) {
+        undertakers.settlerGone(level);
+    }
+
+    /**
      * Forgets everything about a removed job: its whole Workplace goes (the buffer is dropped at the settler's position).
      *
      * @param jobBlock the JobBlock position
@@ -861,6 +885,8 @@ public final class SettlerWork {
 
     /** Decides the next step, then shows what changed (pose, thought bubble, held item). */
     private void decide(ServerLevel level) {
+        // A settler loaded without the job it carried a dead settler for puts it down first.
+        undertakers.putDownWithoutJob(level);
         startDecision();
         decideStep(level);
         endDecision();
@@ -1079,7 +1105,7 @@ public final class SettlerWork {
     boolean interruptible(ServerLevel level) {
         // A conversation would break off a treatment, and a waiting patient would lose its place.
         boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
-                || doctors.treating(level.getGameTime()) || activity == Activity.PATIENT && isAtTarget();
+                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && isAtTarget();
         return SocialRules.interruptible(new SocialRules.Situation(settler.isSleeping() || activity == Activity.SLEEP,
                 settler.isAway() || settler.isInvisible(), missions.departed(), missions.leading(), serving, activity == Activity.EATING,
                 playing(), social.inConversation(), threatened()));
@@ -1405,6 +1431,7 @@ public final class SettlerWork {
                 case DELIVERING, UNLOADING -> ThoughtBubble.DROP_OFF;
                 case ON_MISSION -> ThoughtBubble.MISSION;
                 case PLAYING -> ThoughtBubble.PLAYING;
+                case CARRYING_THE_DEAD -> ThoughtBubble.CARRYING;
                 default -> null;
             };
             default -> null;
@@ -1504,8 +1531,8 @@ public final class SettlerWork {
         if (kind.isPresent()) {
             return tool(job, kind.get()).map(ItemStack::copy).orElse(ItemStack.EMPTY);
         }
-        if (type.category() == JobCategory.SERVICE && status != JobStatus.PLAYING) {
-            // A performer holds its instrument only while it plays.
+        if (type.category() == JobCategory.SERVICE && status != JobStatus.PLAYING && !UndertakerLoop.holdsItem(status)) {
+            // A performer holds its instrument only while it plays; an Undertaker holds its bone while it carries.
             return ItemStack.EMPTY;
         }
         return type.displayItem().map(ItemStack::new).orElse(ItemStack.EMPTY);
@@ -1982,7 +2009,7 @@ public final class SettlerWork {
         if (distance < bestDistance - 1.0) {
             bestDistance = distance;
             lastProgressTick = level.getGameTime();
-        } else if (level.getGameTime() - lastProgressTick > CivModConfig.antiStuckTicks()) {
+        } else if (level.getGameTime() - lastProgressTick > CivModConfig.antiStuckTicks() && teleportsWhenStuck()) {
             Vec3 spot = StandingSpots.standingSpot(level, target, reach());
             settler.teleportTo(spot.x, spot.y, spot.z);
             settler.getNavigation().stop();
@@ -1991,6 +2018,13 @@ public final class SettlerWork {
             stepOffBed(level);
             settler.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.6);
         }
+    }
+
+    /** Whether the loop of the job the settler walks for lets the shell teleport it when stuck ({@link CategoryLoop#teleportsWhenStuck}). */
+    private boolean teleportsWhenStuck() {
+        SettlerJob job = activeJob;
+        CategoryLoop loop = job == null || activity != Activity.JOB ? null : loop(job);
+        return loop == null || loop.teleportsWhenStuck(job);
     }
 
     /** Gets down from a bed the settler stands on before it walks ({@link SettlerRest#offBedSpot}). */

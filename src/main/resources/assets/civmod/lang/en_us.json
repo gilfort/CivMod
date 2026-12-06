@@ -1070,5 +1070,11 @@
   "job.civmod.undertaker": "Undertaker",
   "job.civmod.undertaker.indefinite": "an Undertaker",
   "job.civmod.undertaker.description": "Brings the dead of the settlement to the Mortuary",
-  "civmod.scroll.work_place.undertaker": "no work place (the Undertaker stays at the Mortuary)"
+  "civmod.scroll.work_place.undertaker": "no work place (the Undertaker stays at the Mortuary)",
+  "civmod.job.status.fetching_the_dead": "Fetching the dead",
+  "civmod.job.status.fetching_the_dead.of": "Fetching %s",
+  "civmod.job.status.carrying_the_dead": "Carrying the dead",
+  "civmod.job.status.carrying_the_dead.of": "Carrying %s",
+  "civmod.job.status.reviving": "Reviving",
+  "civmod.job.status.reviving.of": "Reviving %s"
 }

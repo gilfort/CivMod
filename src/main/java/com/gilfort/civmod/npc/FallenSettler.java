@@ -25,6 +25,8 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -92,7 +94,8 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    static final Codec<FallenSettler> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    /** Save codec; an Undertaker saves the settler it carries with it. */
+    public static final Codec<FallenSettler> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             CompoundTag.CODEC.fieldOf("settler").forGetter(FallenSettler::savedSettler),
             Codec.INT.fieldOf("settlement").forGetter(FallenSettler::settlementId),
             // A removed addon's Job costs the old jobs, not the settler.
@@ -131,6 +134,17 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
             ContainerHelper.loadAllItems(input, slots);
             return slots;
         });
+    }
+
+    /**
+     * Drops the gear on the ground where an entity stands: a corpse whose window is over, or an Undertaker that carries the
+     * dead settler.
+     *
+     * @param level the level
+     * @param at    the entity the gear drops at
+     */
+    void dropGear(ServerLevel level, Entity at) {
+        Containers.dropContents(level, at, new SimpleContainer(gear(level).toArray(ItemStack[]::new)));
     }
 
     /**

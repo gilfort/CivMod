@@ -116,6 +116,18 @@ interface CategoryLoop {
     SimulatedWork simulateWork(ServerLevel level, SettlerJob job, long day, double workTicks, SimulatedSpan span);
 
     /**
+     * Whether the shell may teleport the settler to the target of its step when it makes no progress there for the anti-stuck
+     * time ({@code CivModConfig.antiStuckTicks()}). A loop that must never beam the settler somewhere (an Undertaker on its way to
+     * a corpse) says no and gives up on a target it cannot reach by itself.
+     *
+     * @param job the active job
+     * @return whether a settler that is stuck is teleported; by default it is
+     */
+    default boolean teleportsWhenStuck(SettlerJob job) {
+        return true;
+    }
+
+    /**
      * Whether the settler, standing at the target of its current step, works the block there in a way players must
      * not disturb (vault {@code Systems/Jobs.md}: a Producing Job crafting at its station). Players cannot open the
      * block's GUI then.

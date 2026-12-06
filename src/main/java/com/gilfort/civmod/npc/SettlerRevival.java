@@ -25,15 +25,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Brings a dead settler back from its {@link Corpse} (vault {@code Jobs/Undertaker.md}): the settler stands where the corpse
- * lay, with the health and gear it was saved with, and is given back what it held, as far as that is still free.
+ * Brings a dead settler back (vault {@code Jobs/Undertaker.md}) from its {@link Corpse} for a player, or from the arms of an
+ * Undertaker: the settler stands where the corpse lay or where the Undertaker puts it, with the health and gear it was saved
+ * with, and is given back what it held, as far as that is still free.
  * <p>
  * The membership comes back even into a full settlement; without its settlement the settler is homeless. Its jobs come back
  * one by one in their priority order, each with its "Auto" switch and library limit, where the JobBlock is still there, connected
  * and has a free place. The bed comes back if it still stands in the settlement and nobody has it. A guard point pick and a mission
  * offer assignment do not come back. Nothing simulates the time it was dead, and nothing protects it afterwards.
  */
-final class SettlerRevival {
+public final class SettlerRevival {
 
     /** The items that revive a corpse; a data pack tunes it, by default only the Totem of Undying. */
     static final TagKey<Item> REVIVAL_ITEMS = TagKey.create(Registries.ITEM, CivMod.id("revival_items"));
@@ -49,7 +50,7 @@ final class SettlerRevival {
      * @param stack an item stack
      * @return whether it revives a corpse
      */
-    static boolean isRevivalItem(ItemStack stack) {
+    public static boolean isRevivalItem(ItemStack stack) {
         return stack.is(REVIVAL_ITEMS);
     }
 
@@ -64,27 +65,48 @@ final class SettlerRevival {
      */
     static void revive(ServerLevel level, Corpse corpse, FallenSettler fallen, Player player, ItemStack held) {
         held.consume(1, player);
-        Settler settler = standUp(level, corpse, fallen);
+        bringBack(level, fallen, corpse.position(), player.getName());
+        corpse.discard();
+    }
+
+    /**
+     * Revives the settler an Undertaker carries. The revival item is not used up here: the Undertaker takes it from its
+     * Mortuary, or keeps it. The settler leaves the record of the dead of its settlement.
+     *
+     * @param level   the level
+     * @param fallen  the dead settler
+     * @param at      where it stands up
+     * @param reviver the Undertaker, named in the settler's diary and in the chat line
+     * @return the revived settler
+     */
+    public static Settler reviveCarried(ServerLevel level, FallenSettler fallen, Vec3 at, Component reviver) {
+        DeadRecords.forget(level, fallen);
+        return bringBack(level, fallen, at, reviver);
+    }
+
+    /** The settler stands up at a place, joins its settlement again and tells who brought it back. */
+    private static Settler bringBack(ServerLevel level, FallenSettler fallen, Vec3 at, Component reviver) {
+        Settler settler = standUp(level, fallen, at);
         Optional<Settlement> settlement = fallen.settlement(level);
         // The saved settler still has the home of the old settlement; without it, it gets the homeless one.
         settlement.ifPresentOrElse(home -> takeBack(level, settler, home, fallen), settler::becomeHomeless);
-        corpse.discard();
-        Diary.nearDeath(settler, player.getName().getString());
+        Diary.nearDeath(settler, reviver.getString());
         celebrate(level, settler);
-        SettlerDeath.tell(level, settler, settlement, Component.translatable("civmod.settler.revived", settler.getName(), player.getName()));
+        SettlerDeath.tell(level, settler, settlement, Component.translatable("civmod.settler.revived", settler.getName(), reviver));
+        return settler;
     }
 
-    /** The settler as it was saved, at the place of the corpse. */
-    private static Settler standUp(ServerLevel level, Corpse corpse, FallenSettler fallen) {
+    /** The settler as it was saved, at a place. */
+    private static Settler standUp(ServerLevel level, FallenSettler fallen, Vec3 at) {
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
         if (settler == null) {
-            throw new IllegalStateException("The settler type made no settler for the corpse " + corpse.getUUID() + " at " + corpse.position());
+            throw new IllegalStateException("The settler type made no settler for the dead " + fallen.settlerId() + " at " + at);
         }
         fallen.read(level, settler.problemPath(), input -> {
             settler.load(input);
             return settler;
         });
-        settler.snapTo(corpse.position(), settler.getYRot(), 0.0F);
+        settler.snapTo(at, settler.getYRot(), 0.0F);
         level.addFreshEntity(settler);
         return settler;
     }
