@@ -73,6 +73,8 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> HUMAN_CENTER_BLOCK = jobBlockItem(ModBlocks.HUMAN_CENTER_BLOCK);
     /** Item of the {@link ModBlocks#SCARECROW}. */
     public static final DeferredItem<BlockItem> SCARECROW = ITEMS.registerSimpleBlockItem(ModBlocks.SCARECROW);
+    /** Item of the {@link ModBlocks#GRAVESTONE}: it never carries a dead settler. */
+    public static final DeferredItem<BlockItem> GRAVESTONE = ITEMS.registerSimpleBlockItem(ModBlocks.GRAVESTONE);
 
     /** The Scroll of Assignment. */
     public static final DeferredItem<ScrollOfAssignmentItem> SCROLL_OF_ASSIGNMENT = ITEMS.registerItem("scroll_of_assignment",

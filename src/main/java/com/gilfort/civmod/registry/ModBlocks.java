@@ -6,6 +6,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.CenterBlock;
+import com.gilfort.civmod.block.GravestoneBlock;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.ScarecrowBlock;
 import com.gilfort.civmod.npc.Races;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -26,6 +28,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * ({@link CivModApi#jobBlock}), like an addon's.
  */
 public final class ModBlocks {
+
+    /** How long a Gravestone takes to break, like stone. */
+    private static final float GRAVESTONE_HARDNESS = 2.0F;
+    /** The blast resistance of a Gravestone: that of bedrock, so no explosion removes one. */
+    private static final float GRAVESTONE_BLAST_RESISTANCE = 3_600_000.0F;
 
     /** Deferred register for blocks in the {@code civmod} namespace. */
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(CivMod.MOD_ID);
@@ -70,6 +77,14 @@ public final class ModBlocks {
     public static final DeferredBlock<ScarecrowBlock> SCARECROW = BLOCKS.registerBlock("scarecrow", ScarecrowBlock::new,
             properties -> properties.mapColor(MapColor.COLOR_YELLOW).strength(1.0F).sound(SoundType.WOOD).noOcclusion().forceSolidOff()
                     .ignitedByLava());
+
+    /**
+     * The Gravestone: a crafted block that an Undertaker puts on a grave spot and that holds the dead settler. Every Gravestone resists
+     * explosions and no piston moves it; a player can still break one with any tool.
+     */
+    public static final DeferredBlock<GravestoneBlock> GRAVESTONE = BLOCKS.registerBlock("gravestone", GravestoneBlock::new,
+            properties -> properties.mapColor(MapColor.STONE).instrument(NoteBlockInstrument.BASEDRUM).sound(SoundType.STONE)
+                    .strength(GRAVESTONE_HARDNESS, GRAVESTONE_BLAST_RESISTANCE).pushReaction(PushReaction.IMMOVEABLE));
 
     /**
      * The Center Block of the humans: founds a settlement. One block per race is planned (vault

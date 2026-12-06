@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "D": [
+      "minecraft:dirt",
+      "minecraft:moss_block"
+    ],
+    "S": "minecraft:stone"
+  },
+  "pattern": [
+    "SS",
+    "SD"
+  ],
+  "result": {
+    "id": "civmod:gravestone"
+  }
+}

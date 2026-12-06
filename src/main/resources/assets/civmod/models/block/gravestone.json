@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/stone",
+    "stone": "minecraft:block/stone"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 2, 14],
+      "faces": {
+        "north": {"texture": "#stone"},
+        "east": {"texture": "#stone"},
+        "south": {"texture": "#stone"},
+        "west": {"texture": "#stone"},
+        "up": {"texture": "#stone"},
+        "down": {"texture": "#stone", "cullface": "down"}
+      }
+    },
+    {
+      "from": [4, 2, 9],
+      "to": [12, 14, 13],
+      "faces": {
+        "north": {"texture": "#stone"},
+        "east": {"texture": "#stone"},
+        "south": {"texture": "#stone"},
+        "west": {"texture": "#stone"},
+        "up": {"texture": "#stone"},
+        "down": {"texture": "#stone"}
+      }
+    }
+  ]
+}

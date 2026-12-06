@@ -57,6 +57,22 @@ final class DeadRecords {
     }
 
     /**
+     * Takes the dead settler off the record after its grave ended for good: the Gravestone was broken. A settler that is a corpse or
+     * carried again is on the record for another reason, and its entry stays.
+     *
+     * @param level the level
+     * @param dead  whom the grave held
+     */
+    static void graveEnded(ServerLevel level, FallenSettler dead) {
+        dead.settlement(level).ifPresent(settlement -> {
+            Optional<DeadEntry> entry = settlement.dead().find(dead.settlerId());
+            if (entry.isPresent() && entry.get().state() == DeadState.GRAVE) {
+                SettlementData.get(level).updateDead(settlement, record -> record.without(dead.settlerId()));
+            }
+        });
+    }
+
+    /**
      * Takes the dead settler off the record whatever state it is in: an Undertaker revived it from its arms, or its window ended
      * while it was carried.
      *

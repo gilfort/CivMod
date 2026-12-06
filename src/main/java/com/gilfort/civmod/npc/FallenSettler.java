@@ -137,6 +137,16 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
     }
 
     /**
+     * @return the same dead settler with an empty inventory: what a grave holds once the gear went to the drop-off of the Mortuary,
+     *         so a settler revived from it comes back without its former gear
+     */
+    public FallenSettler withoutGear() {
+        CompoundTag stripped = savedSettler.copy();
+        stripped.remove(ContainerHelper.TAG_ITEMS);
+        return new FallenSettler(stripped, settlementId, jobs, bed, deathDay, look, cause);
+    }
+
+    /**
      * Drops the gear on the ground where an entity stands: a corpse whose window is over, or an Undertaker that carries the
      * dead settler.
      *
