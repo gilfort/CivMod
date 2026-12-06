@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -14,9 +15,12 @@ import org.slf4j.Logger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.TagValueInput;
 
@@ -89,6 +93,18 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
             Codec.LONG.fieldOf("death_day").forGetter(FallenSettler::deathDay),
             Look.CODEC.fieldOf("look").forGetter(FallenSettler::look)
     ).apply(instance, FallenSettler::new));
+
+    /**
+     * @param level the level
+     * @return the name the settler had, or the plain name of its kind if it had none
+     */
+    public Component name(ServerLevel level) {
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(LOGGER)) {
+            return TagValueInput.create(reporter, level.registryAccess(), savedSettler)
+                    .read(Entity.TAG_CUSTOM_NAME, ComponentSerialization.CODEC)
+                    .orElseGet(() -> ModEntityTypes.SETTLER.get().getDescription());
+        }
+    }
 
     /**
      * @param level the level

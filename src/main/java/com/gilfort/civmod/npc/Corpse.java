@@ -4,12 +4,15 @@ import java.util.Optional;
 
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.SettlementData;
 import com.mojang.logging.LogUtils;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -38,8 +41,9 @@ import net.minecraft.world.phys.Vec3;
  * everything a revival needs ({@link FallenSettler}). It is an entity of its own and no {@link Settler}, so no look for
  * settlers or members finds it and no mob goes for it.
  * <p>
- * Nothing harms or moves it, and it does nothing of its own. A right click with a revival item brings the settler back
- * ({@link SettlerRevival}); {@code /kill} removes it and drops the gear.
+ * Nothing harms or moves it. A right click with a revival item brings the settler back ({@link SettlerRevival}); {@code /kill}
+ * removes it and drops the gear. Left alone, it ends the same way when its window is over ({@link CorpseWindow}), with a line in
+ * chat for the players who heard of the death.
  * <p>
  * The entity sits at the middle of the lying body; {@link #getDirection()} is where the head points.
  */
@@ -53,6 +57,12 @@ public final class Corpse extends Entity {
     public static final float WIDTH = 16.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The height of the hitbox: a little above the body, so the corpse is easy to aim at. */
     public static final float HEIGHT = 0.4F;
+
+    /**
+     * How often a corpse looks at the day: every 5 seconds, each at its own tick of the cycle. The end of the window is a
+     * morning, so a delay of this size is not noticed.
+     */
+    public static final int EXPIRY_CHECK_TICKS = 100;
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String SAVE_KEY = "fallen";
@@ -147,9 +157,32 @@ public final class Corpse extends Entity {
         return AABB.ofSize(position.add(0.0, HEIGHT / 2.0, 0.0), alongX ? LENGTH : WIDTH, HEIGHT, alongX ? WIDTH : LENGTH);
     }
 
-    /** No physics: no gravity, no fluids, no fire, no portals. */
+    /**
+     * No physics: no gravity, no fluids, no fire, no portals. All it does is look at the day now and then: once the window
+     * is over, the corpse is gone. A corpse in an unloaded chunk does not tick, so it looks soon after the chunk loads.
+     */
     @Override
     public void tick() {
+        if (level() instanceof ServerLevel server && (server.getGameTime() + getId()) % EXPIRY_CHECK_TICKS == 0) {
+            fallen().filter(dead -> isWindowOver(dead, server)).ifPresent(dead -> expire(server, dead));
+        }
+    }
+
+    private static boolean isWindowOver(FallenSettler dead, ServerLevel level) {
+        long endDay = CorpseWindow.endDay(dead.deathDay(), CorpseRules.get().windowDays());
+        return CorpseWindow.isOver(endDay, DayClock.day(level));
+    }
+
+    /** Nobody fetched the corpse in time: it disappears for good and drops its gear. */
+    private void expire(ServerLevel level, FallenSettler dead) {
+        dropGear(level, dead);
+        SettlerDeath.tell(level, this, SettlementData.get(level).settlement(dead.settlementId()),
+                Component.translatable("civmod.settler.corpse_expired", dead.name(level)));
+        discard();
+    }
+
+    private void dropGear(ServerLevel level, FallenSettler dead) {
+        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
     }
 
     @Override
@@ -225,7 +258,7 @@ public final class Corpse extends Entity {
     public void kill(ServerLevel level) {
         FallenSettler dead = fallen().orElseThrow(
                 () -> new IllegalStateException("The corpse " + getUUID() + " at " + position() + " has no settler data"));
-        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
+        dropGear(level, dead);
         super.kill(level);
     }
 

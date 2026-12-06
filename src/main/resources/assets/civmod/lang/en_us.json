@@ -531,6 +531,7 @@
   "civmod.settler.died": "%s was killed",
   "civmod.settler.died.corpse": "%s was killed. The corpse lies at %s, %s, %s",
   "civmod.settler.revived": "%1$s was brought back by %2$s",
+  "civmod.settler.corpse_expired": "Nobody revived %s in time. The corpse is gone and its gear lies on the ground",
   "block.civmod.clerk_block": "Clerk Block",
   "block.civmod.pantry_block": "Pantry",
   "block.civmod.stage_block": "Stage",
