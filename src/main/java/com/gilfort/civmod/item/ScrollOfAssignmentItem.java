@@ -20,6 +20,7 @@ import com.gilfort.civmod.menu.BiomeBonusText;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.registry.ModDataComponents;
+import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -300,6 +301,10 @@ public class ScrollOfAssignmentItem extends Item {
             toggleGuardPoint(player, jobBlock, target);
             return;
         }
+        if (GraveSpots.isMortuary(block.get()) && !isContainer(level, target)) {
+            toggleGraveSpot(player, jobBlock, target);
+            return;
+        }
         // A station of a Specialization offered here is a work point too; each Job then works only at its own stations.
         Optional<Job> workJob = workPlaceJob(level, block.get(), target);
         boolean container = isContainer(level, target);
@@ -414,6 +419,23 @@ public class ScrollOfAssignmentItem extends Item {
             case TOO_MANY -> Component.translatable("civmod.scroll.point.too_many_guard_points", GuardPosts.MAX_POINTS)
                     .withStyle(ChatFormatting.RED);
             case NOT_STANDABLE -> Component.translatable("civmod.scroll.point.guard_invalid").withStyle(ChatFormatting.RED);
+        };
+        player.sendOverlayMessage(message);
+    }
+
+    /** Bound to a Mortuary: a click on a block that is no container sets a grave spot, a second click removes it. */
+    private static void toggleGraveSpot(ServerPlayer player, BlockPos mortuary, BlockPos target) {
+        ServerLevel level = player.level();
+        SettlementData data = SettlementData.get(level);
+        Direction facing = clickFacing(player);
+        GraveSpots.Toggle result = GraveSpots.toggle(data, mortuary, target, isStandable(level, target), facing);
+        Component message = switch (result) {
+            case ADDED -> Component.translatable("civmod.scroll.point.grave_spot", GraveSpots.openSpots(data, mortuary).size(), facing.getName());
+            case REMOVED -> Component.translatable("civmod.scroll.point.removed");
+            case NO_MORTUARY -> Component.translatable("civmod.scroll.binding_lost").withStyle(ChatFormatting.RED);
+            case OUTSIDE -> Component.translatable("civmod.scroll.point.outside").withStyle(ChatFormatting.RED);
+            case TOO_MANY -> Component.translatable("civmod.scroll.point.too_many_grave_spots", GraveSpots.MAX_SPOTS).withStyle(ChatFormatting.RED);
+            case NOT_STANDABLE -> Component.translatable("civmod.scroll.point.grave_invalid").withStyle(ChatFormatting.RED);
         };
         player.sendOverlayMessage(message);
     }

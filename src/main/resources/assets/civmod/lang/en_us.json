@@ -1070,5 +1070,8 @@
   "job.civmod.undertaker": "Undertaker",
   "job.civmod.undertaker.indefinite": "an Undertaker",
   "job.civmod.undertaker.description": "Brings the dead of the settlement to the Mortuary",
-  "civmod.scroll.work_place.undertaker": "no work place (the Undertaker stays at the Mortuary)"
+  "civmod.scroll.work_place.undertaker": "a block for a grave (the Gravestone goes on top of it)",
+  "civmod.scroll.point.grave_spot": "Grave spot %s set, facing %s",
+  "civmod.scroll.point.too_many_grave_spots": "At most %s open grave spots per Mortuary",
+  "civmod.scroll.point.grave_invalid": "A grave spot needs a block with two blocks of air above it"
 }

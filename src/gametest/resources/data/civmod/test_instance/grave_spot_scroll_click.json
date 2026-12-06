@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_spot_scroll_click",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
