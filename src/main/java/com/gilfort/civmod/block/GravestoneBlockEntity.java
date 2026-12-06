@@ -24,8 +24,10 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class GravestoneBlockEntity extends BlockEntity {
 
     private static final String GRAVE_TAG = "grave";
+    private static final String MORTUARY_TAG = "mortuary";
 
     private Optional<FallenSettler> grave = Optional.empty();
+    private Optional<BlockPos> mortuary = Optional.empty();
 
     /**
      * @param pos   the position of the Gravestone
@@ -43,12 +45,22 @@ public final class GravestoneBlockEntity extends BlockEntity {
     }
 
     /**
+     * @return the JobBlock of the Mortuary whose Undertaker buried the settler, empty for a Gravestone that holds nobody; the Mortuary
+     *         may be gone by now
+     */
+    public Optional<BlockPos> mortuary() {
+        return mortuary;
+    }
+
+    /**
      * Lets the Gravestone hold a dead settler.
      *
-     * @param dead the dead settler, without its gear
+     * @param dead     the dead settler, without its gear
+     * @param mortuary the Mortuary whose Undertaker buried it; the spot of the grave goes back to it when the settler is revived
      */
-    public void hold(FallenSettler dead) {
+    public void hold(FallenSettler dead, BlockPos mortuary) {
         grave = Optional.of(dead);
+        this.mortuary = Optional.of(mortuary.immutable());
         setChanged();
     }
 
@@ -56,12 +68,14 @@ public final class GravestoneBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         grave.ifPresent(dead -> output.store(GRAVE_TAG, FallenSettler.CODEC, dead));
+        mortuary.ifPresent(at -> output.store(MORTUARY_TAG, BlockPos.CODEC, at));
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         grave = input.read(GRAVE_TAG, FallenSettler.CODEC);
+        mortuary = input.read(MORTUARY_TAG, BlockPos.CODEC);
     }
 
     /** Breaking the stone, by a player or a command, loses the settler: it leaves the record of the dead. */

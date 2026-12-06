@@ -1,5 +1,7 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.function.IntSupplier;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -9,7 +11,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 final class ListScroller {
 
-    private final CivContainerScreen<?> screen;
+    private final IntSupplier left;
+    private final IntSupplier top;
     private int offset;
     private boolean dragging;
 
@@ -17,7 +20,16 @@ final class ListScroller {
      * @param screen the screen the list is drawn on
      */
     ListScroller(CivContainerScreen<?> screen) {
-        this.screen = screen;
+        this(screen::left, screen::top);
+    }
+
+    /**
+     * @param left the left edge of the panel the list is drawn on
+     * @param top  the top edge of the panel
+     */
+    ListScroller(IntSupplier left, IntSupplier top) {
+        this.left = left;
+        this.top = top;
     }
 
     /**
@@ -85,8 +97,8 @@ final class ListScroller {
      * @return whether the click was on the scrollbar
      */
     boolean press(double mouseX, double mouseY, int x, int y, int height, int maxOffset) {
-        double relX = mouseX - screen.left();
-        double relY = mouseY - screen.top();
+        double relX = mouseX - left.getAsInt();
+        double relY = mouseY - top.getAsInt();
         if (maxOffset <= 0 || relX < x || relX >= x + CivGui.SCROLLBAR_WIDTH || relY < y || relY >= y + height) {
             return false;
         }
@@ -111,7 +123,7 @@ final class ListScroller {
         int scroller = CivGui.scrollerHeight(height);
         int track = height - scroller;
         if (track > 0 && maxOffset > 0) {
-            double at = mouseY - screen.top() - y - scroller / 2.0;
+            double at = mouseY - top.getAsInt() - y - scroller / 2.0;
             offset = Math.clamp((int) Math.round(at / track * maxOffset), 0, maxOffset);
         }
         return true;

@@ -70,13 +70,14 @@ public final class SettlerRevival {
     }
 
     /**
-     * Revives the settler an Undertaker carries. The revival item is not used up here: the Undertaker takes it from its
-     * Mortuary, or keeps it. The settler leaves the record of the dead of its settlement.
+     * Revives the settler an Undertaker carries, or the one a Gravestone held. The revival item is not used up here: the Undertaker
+     * takes it from its Mortuary, or keeps it, and a player pays it at the grave. The settler leaves the record of the dead of its
+     * settlement.
      *
      * @param level   the level
-     * @param fallen  the dead settler
+     * @param fallen  the dead settler; the settler of a grave has no gear
      * @param at      where it stands up
-     * @param reviver the Undertaker, named in the settler's diary and in the chat line
+     * @param reviver who brings it back, named in the settler's diary and in the chat line
      * @return the revived settler
      */
     public static Settler reviveCarried(ServerLevel level, FallenSettler fallen, Vec3 at, Component reviver) {

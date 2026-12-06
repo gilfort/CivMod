@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_revive_drops_the_spot_when_the_mortuary_is_full",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

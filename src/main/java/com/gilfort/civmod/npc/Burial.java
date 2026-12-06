@@ -27,13 +27,14 @@ public final class Burial {
      * Puts a Gravestone in a free block, lets it hold the dead settler, and records the settler as buried there. Nothing is
      * destroyed: a block that is not air is left alone.
      *
-     * @param level  the level
-     * @param dead   the dead settler as the grave keeps it, without its gear
-     * @param at     the block the Gravestone stands in
-     * @param facing the way the Gravestone faces
+     * @param level    the level
+     * @param dead     the dead settler as the grave keeps it, without its gear
+     * @param mortuary the Mortuary whose Undertaker buries it; the grave remembers it, so a revival can give the spot back
+     * @param at       the block the Gravestone stands in
+     * @param facing   the way the Gravestone faces
      * @return whether the Gravestone was placed
      */
-    public static boolean bury(ServerLevel level, FallenSettler dead, BlockPos at, Direction facing) {
+    public static boolean bury(ServerLevel level, FallenSettler dead, BlockPos mortuary, BlockPos at, Direction facing) {
         if (!level.isLoaded(at) || !level.getBlockState(at).isAir()) {
             return false;
         }
@@ -41,7 +42,7 @@ public final class Burial {
         if (!(level.getBlockEntity(at) instanceof GravestoneBlockEntity grave)) {
             throw new IllegalStateException("The Gravestone at " + at + " has no block entity: " + level.getBlockEntity(at));
         }
-        grave.hold(dead);
+        grave.hold(dead, mortuary);
         BlockPos graveAt = at.immutable();
         DeadRecords.update(level, dead, entry -> new DeadEntry(entry.settler(), entry.name(), graveAt, DeadState.GRAVE, entry.deathDay(),
                 entry.endDay(), entry.cause(), Optional.empty()));

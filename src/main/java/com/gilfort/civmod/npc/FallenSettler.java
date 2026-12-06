@@ -5,7 +5,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import com.gilfort.civmod.chronicle.Chronicle;
+import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
@@ -134,6 +137,15 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
             ContainerHelper.loadAllItems(input, slots);
             return slots;
         });
+    }
+
+    /**
+     * @param level the level
+     * @return the diary the settler kept, oldest entry first; empty for a settler without one
+     */
+    public List<DiaryEntry> diary(ServerLevel level) {
+        return read(level, ProblemReporter.Collector.EMPTY_ROOT,
+                input -> input.read(SettlerPast.CHRONICLE_KEY, Chronicle.CODEC).map(Chronicle::entries).orElse(List.of()));
     }
 
     /**

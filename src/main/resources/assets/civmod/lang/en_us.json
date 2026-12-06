@@ -1093,5 +1093,12 @@
   "block.civmod.gravestone": "Gravestone",
   "civmod.job.status.burying": "Burying",
   "civmod.job.status.burying.of": "Burying %s",
-  "civmod.blocked.no_grave_spot": "No grave spot"
+  "civmod.blocked.no_grave_spot": "No grave spot",
+  "civmod.gui.grave.title": "Grave of %s",
+  "civmod.gui.grave.died": "Died on day %1$s: %2$s",
+  "civmod.gui.grave.cause_unknown": "Unknown",
+  "civmod.gui.grave.memorial": "Memorial",
+  "civmod.gui.grave.no_diary": "No diary entries.",
+  "civmod.gui.grave.help.revive": "Right click with a revival item to revive",
+  "civmod.gui.grave.help.memorial": "After the last day only a memorial is left"
 }
