@@ -680,6 +680,15 @@ public final class SettlementBlock {
     }
 
     /**
+     * @param job     a Job of this JobBlock
+     * @param settler the settler UUID
+     * @return the checkmark limit the Job's library keeps for the settler, empty if it keeps none
+     */
+    public Optional<Integer> workerLimit(Job job, UUID settler) {
+        return Optional.ofNullable(libraries.get(job)).map(library -> library.workerLimits().get(settler));
+    }
+
+    /**
      * @param job a Producing Job of this JobBlock
      * @return the points the Composter kept toward its next bone meal, in hundredths of a point (0 for other Jobs)
      */

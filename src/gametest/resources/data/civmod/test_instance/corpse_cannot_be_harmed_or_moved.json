@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:corpse_cannot_be_harmed_or_moved",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

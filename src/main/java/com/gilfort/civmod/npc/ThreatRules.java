@@ -12,6 +12,8 @@ public final class ThreatRules {
 
     /** The maximum health of a settler, in health points (ten hearts). */
     public static final double SETTLER_MAX_HEALTH = 20.0;
+    /** The health a revived settler has, in health points. */
+    public static final float REVIVED_HEALTH = 1.0F;
     /** A settler below this share of its maximum health, in percent, is severely injured. */
     public static final int SEVERE_BELOW_PERCENT = 30;
     /** A settler that has lost less than this share of its maximum health, in percent, has a minor injury (vault {@code Jobs/Doctor.md}). */

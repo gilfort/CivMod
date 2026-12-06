@@ -105,6 +105,14 @@ _Avoid_: "Assigned bed" as "sleeps in a real bed" (`Settlement.bedOf` also holds
 Homeless: no settlement (`Settler.isHomeless`); needs are not checked. Bedless: in a settlement without a real bed; sleeps at the camp and takes every check.
 _Avoid_: "Homeless" for a settler without a bed
 
+**Corpse**:
+What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
+_Avoid_: Body, grave
+
+**Fallen settler**:
+What a **Corpse** keeps of its dead settler: the settler as saved right after the release (`savedSettler`; saved alive with `ThreatRules.REVIVED_HEALTH`, without effects, fire or catch-up time), its settlement, its old jobs in priority order with their library limits, its bed, the day of death and what the body shows. It is what a revival of a settler reads (spec #393; the settlement revival of **Center grace** is another thing). Code: `FallenSettler`, `FallenSettler.OldJob`, built in `SettlerDeath`.
+_Avoid_: Snapshot, dead settler data
+
 **Sitting**:
 A settler state shown by pose: vanilla `Pose.SITTING` (synced like `Pose.SLEEPING`), drawn as the vanilla passenger pose lowered to the seat, hitbox about 1.3 blocks high (eye height, name tag and thought bubble follow), not pushable; the body keeps its facing, the head looks around, a held tool stays in the hand. A settler sits exactly while its job step is a work break (`JobStep.Pause` with `JobStatus.PAUSING`), on the ground at its own position, if it is on the ground and out of fluids when the break starts (decided once; neither the pose nor the decision is saved, the next decision after loading sets it again); any other step, a job step ended outside a decision (job removed, JobBlock broken) and damage stand it up. No seat entity. Code: `Settler.sitDown(seat, facing)` / `Settler.standUp()` (internal hook for later Tavern seats), decided in `SettlerWork.endDecision`, drawn by `SettlerRenderer`.
 _Avoid_: Seat entity, riding; a timer or cancel list of its own for the sitting

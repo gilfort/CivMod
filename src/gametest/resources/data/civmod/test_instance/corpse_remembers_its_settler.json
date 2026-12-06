@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:corpse_remembers_its_settler",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
