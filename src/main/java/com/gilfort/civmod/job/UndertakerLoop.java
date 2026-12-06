@@ -175,6 +175,15 @@ final class UndertakerLoop implements CategoryLoop {
 
     /**
      * @param dead the UUID of a dead settler
+     * @return whether the Undertaker is on its way to its corpse or to its grave, which is what a claim on the record stands for
+     */
+    boolean goesTo(UUID dead) {
+        Fetch going = fetch;
+        return going != null && going.dead.equals(dead) || graves.goingTo(dead);
+    }
+
+    /**
+     * @param dead the UUID of a dead settler
      * @return whether the Undertaker gave up on it today
      */
     boolean gaveUpOn(UUID dead) {

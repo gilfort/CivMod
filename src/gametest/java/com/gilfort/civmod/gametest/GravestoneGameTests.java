@@ -24,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -70,6 +71,7 @@ public final class GravestoneGameTests {
             TestFunctions.register(helper, "gravestone_recipe_crafts_one_from_stone_and_dirt_or_moss", GravestoneGameTests::recipe);
             TestFunctions.register(helper, "gravestone_stonemason_crafts_it_as_a_pattern", GravestoneGameTests::stonemason);
             TestFunctions.register(helper, "gravestone_resists_explosions_and_pistons", GravestoneGameTests::resists);
+            TestFunctions.register(helper, "gravestone_withers_and_dragons_leave_it_alone", GravestoneGameTests::withersAndDragonsLeaveItAlone);
             TestFunctions.register(helper, "gravestone_placed_by_hand_holds_nobody", GravestoneGameTests::placedByHand);
             TestFunctions.register(helper, "gravestone_holds_the_dead_settler", GravestoneGameTests::holdsTheDead);
             TestFunctions.register(helper, "gravestone_keeps_the_dead_settler_in_a_save", GravestoneGameTests::saved);
@@ -161,6 +163,14 @@ public final class GravestoneGameTests {
         level.explode(null, center.x, center.y, center.z, BLAST_POWER, Level.ExplosionInteraction.TNT);
         helper.assertTrue(level.getBlockState(helper.absolutePos(NEIGHBOUR)).isAir(), "The explosion destroys dirt next to it");
         helper.assertTrue(level.getBlockState(helper.absolutePos(AT)).is(ModBlocks.GRAVESTONE.get()), "The Gravestone stands");
+        helper.succeed();
+    }
+
+    /** The Wither and the Ender Dragon break blocks that explosions leave alone, unless the block is on their lists: only a player breaks a Gravestone. */
+    private static void withersAndDragonsLeaveItAlone(GameTestHelper helper) {
+        BlockState stone = ModBlocks.GRAVESTONE.get().defaultBlockState();
+        helper.assertTrue(stone.is(BlockTags.WITHER_IMMUNE), "The Wither cannot break it");
+        helper.assertTrue(stone.is(BlockTags.DRAGON_IMMUNE), "The Ender Dragon cannot break it");
         helper.succeed();
     }
 

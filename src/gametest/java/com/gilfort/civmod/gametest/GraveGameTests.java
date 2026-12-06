@@ -51,7 +51,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class GraveGameTests {
 
     private static final String REVIVED_LINE = "civmod.settler.revived";
-    private static final String EXPIRED_LINE = "civmod.settler.corpse_expired";
+    private static final String EXPIRED_LINE = "civmod.settler.grave_expired";
     private static final String NEAR_DEATH_TYPE = "near_death";
     private static final BlockPos AT = new BlockPos(3, 1, 6);
     private static final BlockPos FAR_AWAY = new BlockPos(100_000, 64, 100_000);

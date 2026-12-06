@@ -13,8 +13,10 @@ import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.Burial;
 import com.gilfort.civmod.npc.FallenSettler;
+import com.gilfort.civmod.npc.Graves;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModBlocks;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.DeadEntry;
@@ -60,6 +62,10 @@ public final class UndertakerUnburiesGameTests {
     private static final BlockPos GRAVE_NEAR = new BlockPos(4, 1, 6);
     private static final BlockPos GRAVE_FAR = new BlockPos(12, 1, 7);
     private static final BlockPos SECOND_MORTUARY = new BlockPos(12, 1, 1);
+    /** A grave spot, the floor block of a Gravestone that could stand above it. */
+    private static final BlockPos SPOT = new BlockPos(4, 0, 4);
+    /** Where no chunk is loaded. */
+    private static final BlockPos UNLOADED = new BlockPos(100_000, 64, 100_000);
     private static final BlockPos ENCLOSED = new BlockPos(10, 1, 4);
     private static final int ENCLOSURE_FIRST_X = 8;
     private static final int ENCLOSURE_LAST_X = 12;
@@ -86,6 +92,8 @@ public final class UndertakerUnburiesGameTests {
             TestFunctions.register(helper, "undertaker_unburies_totem_is_used_up", UndertakerUnburiesGameTests::totemIsUsedUp);
             TestFunctions.register(helper, "undertaker_unburies_totem_is_kept_by_skill", UndertakerUnburiesGameTests::totemIsKept);
             TestFunctions.register(helper, "undertaker_unburies_needs_a_totem", UndertakerUnburiesGameTests::needsATotem);
+            TestFunctions.register(helper, "undertaker_unburies_no_grave_when_the_corpse_is_let_go_without_a_totem",
+                    UndertakerUnburiesGameTests::noGraveWithoutTheTotem);
             TestFunctions.register(helper, "undertaker_unburies_stops_when_the_totem_is_gone", UndertakerUnburiesGameTests::stopsWithoutTheTotem);
             TestFunctions.register(helper, "undertaker_unburies_takes_the_oldest_grave", UndertakerUnburiesGameTests::takesTheOldest);
             TestFunctions.register(helper, "undertaker_unburies_corpse_before_grave", UndertakerUnburiesGameTests::corpseFirst);
@@ -93,6 +101,8 @@ public final class UndertakerUnburiesGameTests {
             TestFunctions.register(helper, "undertaker_unburies_two_undertakers_never_share_a_grave", UndertakerUnburiesGameTests::oneGraveOneUndertaker);
             TestFunctions.register(helper, "undertaker_unburies_two_undertakers_share_two_graves", UndertakerUnburiesGameTests::twoUndertakersTwoGraves);
             TestFunctions.register(helper, "undertaker_unburies_ignores_a_stale_claim", UndertakerUnburiesGameTests::ignoresAStaleClaim);
+            TestFunctions.register(helper, "undertaker_unburies_ignores_the_claim_of_an_undertaker_that_is_not_on_its_way",
+                    UndertakerUnburiesGameTests::ignoresAClaimLeftBehind);
             TestFunctions.register(helper, "undertaker_unburies_range_past_the_border", UndertakerUnburiesGameTests::rangePastTheBorder);
             TestFunctions.register(helper, "undertaker_unburies_leaves_a_grave_it_cannot_reach", UndertakerUnburiesGameTests::cannotReach);
             TestFunctions.register(helper, "undertaker_unburies_flight_restarts_the_ceremony", UndertakerUnburiesGameTests::flightRestarts);
@@ -333,6 +343,36 @@ public final class UndertakerUnburiesGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Without a Totem the Undertaker may still go for a corpse, to bury it. When that corpse is no longer wanted on the way, it does not
+     * turn to the grave instead: the walk to a grave is for a Totem.
+     */
+    private static void noGraveWithoutTheTotem(GameTestHelper helper) {
+        UndertakerFetchGameTests.Fixture fixture = buried(helper, 0);
+        ServerLevel level = fixture.level();
+        UndertakerFetchGameTests.Victim corpse = UndertakerFetchGameTests.die(helper, fixture.scene(), UndertakerFetchGameTests.FAR);
+        fixture.storage().setItem(0, new ItemStack(ModItems.GRAVESTONE.get()));
+        helper.assertTrue(GraveSpots.toggle(SettlementData.get(level), fixture.mortuary(), helper.absolutePos(SPOT), true, Direction.EAST)
+                == GraveSpots.Toggle.ADDED, "A grave spot is free, so a burial is possible");
+        Settler undertaker = fixture.undertaker();
+        helper.startSequence()
+                .thenExecute(() -> decide(undertaker))
+                .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.fetching(undertaker), "It goes for the corpse to bury it"))
+                .thenExecute(() -> {
+                    // The corpse is no longer wanted: its chunk is not loaded any more.
+                    UndertakerFetchGameTests.changeEntry(level, fixture.settlement(), corpse.id(), entry -> at(entry, UNLOADED));
+                    decide(undertaker);
+                })
+                .thenExecuteFor(40, () -> {
+                    helper.assertFalse(TestUndertaker.fetching(undertaker), "The corpse is let go");
+                    helper.assertFalse(visiting(undertaker), "It does not walk to the grave without a Totem");
+                    helper.assertTrue(claimOf(fixture, fixture.victim()).isEmpty(), "The grave is not claimed: " + fixture.entry());
+                    decide(undertaker);
+                })
+                .thenExecute(() -> finish(helper, fixture))
+                .thenSucceed();
+    }
+
     // ---------------------------------------------------------------- which grave
 
     /** Of two graves the older one is visited first, although the other lies closer. */
@@ -499,6 +539,30 @@ public final class UndertakerUnburiesGameTests {
                 .thenExecute(() -> decide(fixture.undertaker()))
                 .thenWaitUntil(() -> helper.assertTrue(fixture.living().isPresent(), "The stale claim is ignored and the settler stands up"))
                 .thenExecute(() -> finish(helper, fixture))
+                .thenSucceed();
+    }
+
+    /**
+     * An Undertaker that was saved on its way to a grave comes back without that walk, but its claim stays on the record. A living
+     * Undertaker that is not on its way to the grave does not keep it from the others.
+     */
+    private static void ignoresAClaimLeftBehind(GameTestHelper helper) {
+        UndertakerFetchGameTests.Fixture fixture = buried(helper, 0);
+        Settler second = secondUndertaker(helper, fixture);
+        Graves.claim(fixture.level(), fixture.settlement().id(), fixture.victim().id(), fixture.undertaker().getUUID());
+        helper.assertTrue(claimOf(fixture, fixture.victim()).equals(Optional.of(fixture.undertaker().getUUID())), "The claim is on the record");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    decide(fixture.undertaker());
+                    decide(second);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(visiting(second), "The other Undertaker walks to the grave: " + fixture.entry()))
+                .thenExecute(() -> {
+                    helper.assertFalse(visiting(fixture.undertaker()), "The first one has nothing to do with it");
+                    helper.assertTrue(claimOf(fixture, fixture.victim()).equals(Optional.of(second.getUUID())),
+                            "The grave is claimed by the one that goes there: " + fixture.entry());
+                    finish(helper, fixture, second);
+                })
                 .thenSucceed();
     }
 

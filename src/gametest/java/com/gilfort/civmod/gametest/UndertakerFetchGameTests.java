@@ -13,6 +13,7 @@ import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.Corpse;
+import com.gilfort.civmod.npc.CorpseCarry;
 import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.ThoughtBubble;
@@ -101,6 +102,8 @@ public final class UndertakerFetchGameTests {
             TestFunctions.register(helper, "undertaker_fetch_takes_the_oldest_corpse", UndertakerFetchGameTests::takesTheOldest);
             TestFunctions.register(helper, "undertaker_fetch_one_corpse_goes_to_one_undertaker", UndertakerFetchGameTests::oneCorpseOneUndertaker);
             TestFunctions.register(helper, "undertaker_fetch_two_undertakers_share_two_corpses", UndertakerFetchGameTests::twoUndertakersTwoCorpses);
+            TestFunctions.register(helper, "undertaker_fetch_ignores_the_claim_of_an_undertaker_that_is_not_on_its_way",
+                    UndertakerFetchGameTests::ignoresAClaimLeftBehind);
             TestFunctions.register(helper, "undertaker_fetch_range_past_the_border", UndertakerFetchGameTests::rangePastTheBorder);
             TestFunctions.register(helper, "undertaker_fetch_leaves_a_corpse_it_cannot_reach", UndertakerFetchGameTests::cannotReach);
             TestFunctions.register(helper, "undertaker_carry_flight_interrupts_and_it_goes_on", UndertakerFetchGameTests::flightInterrupts);
@@ -439,6 +442,30 @@ public final class UndertakerFetchGameTests {
                     Optional<UUID> claimOfSecond = fixture.entry(other).flatMap(DeadEntry::claim);
                     helper.assertTrue(claimOfFirst.isPresent() && claimOfSecond.isPresent() && !claimOfFirst.equals(claimOfSecond),
                             "Each corpse has its own Undertaker: " + claimOfFirst + " / " + claimOfSecond);
+                    fixture.cleanUp(helper, second);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An Undertaker that was saved while it was on its way to a corpse comes back without that walk, but its claim stays on the record.
+     * A living Undertaker that is not on its way to the corpse does not keep it from the others, however long ago the claim was made.
+     */
+    private static void ignoresAClaimLeftBehind(GameTestHelper helper) {
+        Fixture fixture = fixture(helper, NEAR, 0);
+        Settler second = secondUndertaker(helper, fixture);
+        CorpseCarry.claim(fixture.level(), fixture.settlement().id(), fixture.victim().id(), fixture.undertaker().getUUID());
+        helper.assertTrue(fixture.entry().flatMap(DeadEntry::claim).equals(Optional.of(fixture.undertaker().getUUID())), "The claim is on the record");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    decide(fixture.undertaker());
+                    decide(second);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(busy(second), "The other Undertaker takes the corpse: " + fixture.entry()))
+                .thenExecute(() -> {
+                    helper.assertFalse(busy(fixture.undertaker()), "The first one has nothing to do with it");
+                    helper.assertTrue(fixture.entry().flatMap(DeadEntry::claim).equals(Optional.of(second.getUUID())),
+                            "The corpse is claimed by the one that goes for it: " + fixture.entry());
                     fixture.cleanUp(helper, second);
                 })
                 .thenSucceed();

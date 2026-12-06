@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_puts_the_dead_down_when_the_stone_is_gone",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

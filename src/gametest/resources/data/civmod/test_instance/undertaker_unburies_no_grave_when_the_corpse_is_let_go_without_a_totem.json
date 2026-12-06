@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_unburies_no_grave_when_the_corpse_is_let_go_without_a_totem",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

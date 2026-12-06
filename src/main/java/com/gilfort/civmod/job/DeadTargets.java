@@ -30,8 +30,8 @@ final class DeadTargets {
     /**
      * The oldest corpse the Undertaker can go for: it lies in a loaded chunk, inside the border or up to
      * {@value UndertakerRules#FETCH_RANGE_PAST_BORDER_BLOCKS} blocks past it, its window still runs, and no other Undertaker that
-     * is at work has claimed it. A claim of a settler that is gone or does not work as an Undertaker is ignored, so a claim that was
-     * never taken back cannot keep a corpse from the others.
+     * is on its way to it. A claim of a settler that is gone, does not work as an Undertaker or is not on its way to this corpse is
+     * ignored, so a claim that was never taken back cannot keep a corpse from the others.
      *
      * @param level      the level
      * @param settlement the settlement of the Undertaker
@@ -55,7 +55,7 @@ final class DeadTargets {
     /**
      * The oldest grave the Undertaker can go for: its Gravestone stands in a loaded chunk, inside the border or up to
      * {@value UndertakerRules#FETCH_RANGE_PAST_BORDER_BLOCKS} blocks past it, its window still runs (a memorial is left alone), and no
-     * other Undertaker that is at work has claimed it. The record is only an index: whether the Gravestone holds a settler is found
+     * other Undertaker is on its way to it (a claim of one that is not is ignored). The record is only an index: whether the Gravestone holds a settler is found
      * out when the Undertaker is there.
      *
      * @param level      the level
@@ -79,14 +79,16 @@ final class DeadTargets {
      * @param level      the level
      * @param entry      a dead settler on the record
      * @param undertaker the UUID of the Undertaker that asks
-     * @return whether another Undertaker that is at work has claimed it
+     * @return whether another Undertaker is on its way to it; a claim of an Undertaker that is gone or is not on its way to this dead
+     *         settler (it was saved on the way and started over) is ignored
      */
     static boolean claimedByAnother(ServerLevel level, DeadEntry entry, UUID undertaker) {
-        return entry.claim().filter(claimer -> !claimer.equals(undertaker)).filter(claimer -> worksAsUndertaker(level, claimer)).isPresent();
+        return entry.claim().filter(claimer -> !claimer.equals(undertaker)).filter(claimer -> goesTo(level, claimer, entry.settler())).isPresent();
     }
 
-    private static boolean worksAsUndertaker(ServerLevel level, UUID settler) {
+    private static boolean goesTo(ServerLevel level, UUID settler, UUID dead) {
         return level.getEntity(settler) instanceof Settler found && found.isAlive()
-                && found.getJobs().stream().anyMatch(job -> job.jobType() == ModJobs.UNDERTAKER.get());
+                && found.getJobs().stream().anyMatch(job -> job.jobType() == ModJobs.UNDERTAKER.get())
+                && found.getWork().undertakerLoop().goesTo(dead);
     }
 }

@@ -76,6 +76,8 @@ public final class UndertakerBurialGameTests {
             TestFunctions.register(helper, "undertaker_burial_waits_when_the_drop_off_is_full", UndertakerBurialGameTests::dropOffFull);
             TestFunctions.register(helper, "undertaker_burial_blocked_without_a_stone", UndertakerBurialGameTests::withoutAStone);
             TestFunctions.register(helper, "undertaker_burial_blocked_without_a_spot", UndertakerBurialGameTests::withoutASpot);
+            TestFunctions.register(helper, "undertaker_burial_puts_the_dead_down_when_the_stone_is_gone",
+                    UndertakerBurialGameTests::putsTheDeadDownWhenTheStoneIsGone);
             TestFunctions.register(helper, "undertaker_burial_skips_a_spot_that_is_built_on", UndertakerBurialGameTests::skipsABuiltOnSpot);
             TestFunctions.register(helper, "undertaker_burial_leaves_a_spot_built_on_midway", UndertakerBurialGameTests::leavesASpotBuiltOnMidway);
             TestFunctions.register(helper, "undertaker_burial_resumes_after_a_restart", UndertakerBurialGameTests::resumesAfterARestart);
@@ -370,6 +372,40 @@ public final class UndertakerBurialGameTests {
                     helper.assertTrue(level.getBlockState(grave).getValue(GravestoneBlock.FACING) == Direction.SOUTH, "It faces the way the new spot was marked");
                     fixture.cleanUp(helper);
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * The Gravestone is taken out of the storage while the Undertaker is on its way to the spot: it does not wait with the dead settler
+     * in its arms for the end of the window but lays it down, so the corpse is there for any Undertaker again, and it may talk to others
+     * meanwhile. Once a stone is back it fetches and buries it.
+     */
+    private static void putsTheDeadDownWhenTheStoneIsGone(GameTestHelper helper) {
+        Yard yard = yard(helper, 1, true);
+        Fixture fixture = yard.fixture();
+        Settler undertaker = yard.undertaker();
+        ServerLevel level = yard.level();
+        helper.startSequence()
+                .thenExecute(() -> UndertakerFetchGameTests.decide(undertaker))
+                .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.burying(undertaker), "It buries the dead settler"))
+                .thenExecute(() -> {
+                    fixture.storage().clearContent();
+                    UndertakerFetchGameTests.decide(undertaker);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(UndertakerFetchGameTests.corpseOf(level, fixture.victim(), fixture.mortuary()),
+                        "A corpse lies there again: " + fixture.status()))
+                .thenExecute(() -> {
+                    helper.assertFalse(TestUndertaker.burying(undertaker), "The burial is over");
+                    helper.assertFalse(TestUndertaker.carrying(undertaker), "It carries nobody: it may talk to others again");
+                    helper.assertTrue(fixture.entry().filter(entry -> entry.state() == DeadState.CORPSE && entry.claim().isEmpty()).isPresent(),
+                            "A corpse on the record, claimed by nobody: " + fixture.entry());
+                    helper.assertFalse(standsAt(level, stoneAt(helper, SPOT_A)) || standsAt(level, stoneAt(helper, SPOT_B)), "No grave");
+                    stones(fixture.storage(), 1);
+                    helper.assertTrue(undertaker.getWork().tryAgain(fixture.mortuary()), "The player asks it to try again");
+                    UndertakerFetchGameTests.decide(undertaker);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(standsAt(level, stoneAt(helper, SPOT_A)), "With a new stone it fetches and buries it"))
+                .thenExecute(() -> fixture.cleanUp(helper))
                 .thenSucceed();
     }
 
