@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:undertaker_window",
+  "environment": "civmod:undertaker_window_grave_memorial",
   "function": "civmod:grave_window_over_makes_a_memorial",
   "max_ticks": 1200,
   "structure": "minecraft:empty",

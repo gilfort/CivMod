@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:undertaker_window",
+  "environment": "civmod:undertaker_window_burial",
   "function": "civmod:undertaker_burial_ends_with_the_window",
   "max_ticks": 900,
   "structure": "minecraft:empty",

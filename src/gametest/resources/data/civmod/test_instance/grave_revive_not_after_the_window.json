@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:undertaker_window",
+  "environment": "civmod:undertaker_window_grave_revive",
   "function": "civmod:grave_revive_not_after_the_window",
   "max_ticks": 600,
   "structure": "minecraft:empty",
