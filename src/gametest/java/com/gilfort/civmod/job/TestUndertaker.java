@@ -74,6 +74,32 @@ public final class TestUndertaker {
 
     /**
      * @param settler a settler with the Undertaker job
+     * @return whether it is on its way to a grave or holds the ceremony there
+     */
+    public static boolean visiting(Settler settler) {
+        return loop(settler).visiting();
+    }
+
+    /**
+     * @param settler a settler with the Undertaker job
+     * @param dead    the UUID of a dead settler
+     * @return whether it is on its way to the grave of that settler
+     */
+    public static boolean visitingGraveOf(Settler settler, UUID dead) {
+        return loop(settler).visitingGraveOf(dead);
+    }
+
+    /**
+     * @param settler a settler with the Undertaker job
+     * @param dead    the UUID of a dead settler
+     * @return whether it gave up on the grave of that settler today
+     */
+    public static boolean gaveUpOnGraveOf(Settler settler, UUID dead) {
+        return loop(settler).gaveUpOnGraveOf(dead);
+    }
+
+    /**
+     * @param settler a settler with the Undertaker job
      * @return the game time its ceremony started at, -1 while none runs
      */
     public static long ceremonyStart(Settler settler) {

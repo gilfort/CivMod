@@ -122,7 +122,7 @@ public final class CorpseCarry {
         DeadRecords.forget(level, dead);
     }
 
-    private static void change(ServerLevel level, int settlementId, UUID dead, UnaryOperator<DeadEntry> change) {
+    static void change(ServerLevel level, int settlementId, UUID dead, UnaryOperator<DeadEntry> change) {
         SettlementData data = SettlementData.get(level);
         Optional<Settlement> settlement = data.settlement(settlementId);
         settlement.flatMap(found -> found.dead().find(dead)).ifPresent(entry -> {
@@ -133,7 +133,7 @@ public final class CorpseCarry {
         });
     }
 
-    private static DeadEntry withClaim(DeadEntry entry, Optional<UUID> claim) {
+    static DeadEntry withClaim(DeadEntry entry, Optional<UUID> claim) {
         return new DeadEntry(entry.settler(), entry.name(), entry.pos(), entry.state(), entry.deathDay(), entry.endDay(), entry.cause(), claim);
     }
 }

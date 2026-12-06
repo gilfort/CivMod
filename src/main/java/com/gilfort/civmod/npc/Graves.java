@@ -2,6 +2,7 @@ package com.gilfort.civmod.npc;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.gilfort.civmod.block.GravestoneBlock;
 import com.gilfort.civmod.block.GravestoneBlockEntity;
@@ -48,6 +49,33 @@ public final class Graves {
      */
     public static Optional<FallenSettler> revivable(ServerLevel level, GravestoneBlockEntity grave) {
         return grave.grave().filter(dead -> daysLeft(level, dead.deathDay()) > 0);
+    }
+
+    /**
+     * Writes the Undertaker as the claim of a grave nobody else is on the way to, so no other Undertaker goes for it.
+     *
+     * @param level        the level
+     * @param settlementId the settlement the dead settler belonged to
+     * @param dead         the UUID of the dead settler
+     * @param undertaker   the UUID of the Undertaker
+     */
+    public static void claim(ServerLevel level, int settlementId, UUID dead, UUID undertaker) {
+        CorpseCarry.change(level, settlementId, dead,
+                entry -> entry.state() == DeadState.GRAVE ? CorpseCarry.withClaim(entry, Optional.of(undertaker)) : entry);
+    }
+
+    /**
+     * Takes the claim of the Undertaker off a grave, if it is the one that holds it.
+     *
+     * @param level        the level
+     * @param settlementId the settlement the dead settler belonged to
+     * @param dead         the UUID of the dead settler
+     * @param undertaker   the UUID of the Undertaker
+     */
+    public static void release(ServerLevel level, int settlementId, UUID dead, UUID undertaker) {
+        CorpseCarry.change(level, settlementId, dead,
+                entry -> entry.state() == DeadState.GRAVE && entry.claim().filter(undertaker::equals).isPresent()
+                        ? CorpseCarry.withClaim(entry, Optional.empty()) : entry);
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:undertaker_unburies_revives_the_buried_settler",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

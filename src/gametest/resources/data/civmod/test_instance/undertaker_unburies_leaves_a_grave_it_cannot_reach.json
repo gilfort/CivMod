@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_unburies_leaves_a_grave_it_cannot_reach",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

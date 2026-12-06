@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerRevival;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
@@ -37,6 +38,22 @@ final class MortuaryTotems {
         Stock storage = storage(level, site);
         return storage.entries().keySet().stream().filter(resource -> SettlerRevival.isRevivalItem(resource.toStack())).findFirst()
                 .map(resource -> !storage.take(resource, 1).isEmpty()).orElse(false);
+    }
+
+    /**
+     * A revival is done: the Totem is used up unless the Undertaker's skill keeps it. The roll is the settler's own, so a test can seed it.
+     *
+     * @param level      the level
+     * @param site       the Mortuary
+     * @param undertaker the Undertaker that revived
+     * @param skill      its skill level
+     * @param numbers    the numbers of its job
+     */
+    static void spend(ServerLevel level, JobBlockSite site, Settler undertaker, int skill, UndertakerNumbers numbers) {
+        double chance = UndertakerRules.keepChancePercent(skill, numbers);
+        if (!UndertakerRules.keepsTotem(chance, undertaker.getRandom().nextDouble() * 100.0)) {
+            take(level, site);
+        }
     }
 
     private static Stock storage(ServerLevel level, JobBlockSite site) {
