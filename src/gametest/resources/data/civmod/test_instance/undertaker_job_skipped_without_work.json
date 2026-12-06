@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:undertaker_job_skipped_without_work",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

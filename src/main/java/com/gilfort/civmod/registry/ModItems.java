@@ -63,6 +63,8 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> STAGE_BLOCK = jobBlockItem(ModBlocks.STAGE_BLOCK);
     /** Item of the {@link ModBlocks#INFIRMARY}. */
     public static final DeferredItem<BlockItem> INFIRMARY = jobBlockItem(ModBlocks.INFIRMARY);
+    /** Item of the {@link ModBlocks#MORTUARY}. */
+    public static final DeferredItem<BlockItem> MORTUARY = jobBlockItem(ModBlocks.MORTUARY);
     /** Item of the {@link ModBlocks#CRAFTSPERSON_BLOCK}. */
     public static final DeferredItem<BlockItem> CRAFTSPERSON_BLOCK = jobBlockItem(ModBlocks.CRAFTSPERSON_BLOCK);
     /** Item of the {@link ModBlocks#SMELTER_BLOCK}. */

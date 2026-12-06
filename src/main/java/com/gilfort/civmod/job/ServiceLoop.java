@@ -30,8 +30,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The work loop of the Service category (vault {@code Systems/Job Categories.md}): it plays the {@link ServiceAct}s of every
- * Job with a {@link ServiceProfile}. The Priest, the Doctor, the Tavern Host and the Administrator keep their own
- * handling ({@link SettlerWork#loop}).
+ * Job with a {@link ServiceProfile}. The Priest, the Doctor, the Undertaker, the Tavern Host and the Administrator keep
+ * their own handling ({@link SettlerWork#loop}).
  * <p>
  * A stationary act sends the settler to the Job's place, next to its JobBlock (a Bard stands on its Stage block), for the
  * whole window. When the settler has reached its place, the act plays once a day: one scan for listeners (awake settlers of

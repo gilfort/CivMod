@@ -57,6 +57,9 @@ public final class ModBlocks {
     /** JobBlock offering the Doctor: the Infirmary, the settlement's sickbay. */
     public static final DeferredBlock<JobBlock> INFIRMARY = jobBlock("infirmary", ModJobs.DOCTOR);
 
+    /** JobBlock offering the Undertaker: the Mortuary, where the settlement's dead are brought. */
+    public static final DeferredBlock<JobBlock> MORTUARY = jobBlock("mortuary", ModJobs.UNDERTAKER);
+
     /** JobBlock offering the Craftsperson: the pattern library of the first Producing Job. */
     public static final DeferredBlock<JobBlock> CRAFTSPERSON_BLOCK = jobBlock("craftsperson_block", ModJobs.CRAFTSPERSON);
 

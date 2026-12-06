@@ -1065,5 +1065,10 @@
   "job.civmod.doctor": "Doctor",
   "job.civmod.doctor.indefinite": "a Doctor",
   "job.civmod.doctor.description": "Looks after hurt settlers at the Infirmary",
-  "civmod.scroll.work_place.doctor": "no work place (the Doctor stays at the Infirmary)"
+  "civmod.scroll.work_place.doctor": "no work place (the Doctor stays at the Infirmary)",
+  "block.civmod.mortuary": "Mortuary",
+  "job.civmod.undertaker": "Undertaker",
+  "job.civmod.undertaker.indefinite": "an Undertaker",
+  "job.civmod.undertaker.description": "Brings the dead of the settlement to the Mortuary",
+  "civmod.scroll.work_place.undertaker": "no work place (the Undertaker stays at the Mortuary)"
 }

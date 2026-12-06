@@ -31,6 +31,8 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> TAVERN_HOST = job("tavern_host");
     /** Service: works at the Infirmary, the settlement's sickbay. */
     public static final DeferredHolder<Job, Job> DOCTOR = job("doctor");
+    /** Service: works at the Mortuary, where the settlement's dead are brought. */
+    public static final DeferredHolder<Job, Job> UNDERTAKER = job("undertaker");
     /** Logistics (internal): the storage terminal of a settlement. */
     public static final DeferredHolder<Job, Job> CLERK = job("clerk");
     /** Logistics (internal): carries items between JobBlocks; works on the Clerk JobBlock. */

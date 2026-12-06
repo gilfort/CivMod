@@ -1,0 +1,19 @@
+{
+  "base_exp": 100,
+  "undertaker": {
+    "ceremony_seconds": 30,
+    "keep_chance": {
+      "percent_per_level": 0.25,
+      "max_percent": 25
+    },
+    "speed_bonus_percent": {
+      "at_skill_1": 10,
+      "at_skill_100": 40
+    },
+    "extra_hearts": {
+      "at_skill_1": 4,
+      "at_skill_100": 10
+    },
+    "gravestone_stock": 2
+  }
+}

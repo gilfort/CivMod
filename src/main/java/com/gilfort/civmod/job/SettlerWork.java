@@ -136,6 +136,7 @@ public final class SettlerWork {
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
     private final DoctorLoop doctors;
+    private final UndertakerLoop undertakers;
     /** The visit of a hurt settler to an Infirmary. */
     private final SettlerPatient patient;
     private final ServiceLoop services;
@@ -206,6 +207,7 @@ public final class SettlerWork {
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
         doctors = new DoctorLoop(this);
+        undertakers = new UndertakerLoop();
         services = new ServiceLoop(this);
         loops.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(this);
@@ -231,6 +233,7 @@ public final class SettlerWork {
         all.add(deliverymen);
         all.add(priests);
         all.add(doctors);
+        all.add(undertakers);
         return all;
     }
 
@@ -427,8 +430,8 @@ public final class SettlerWork {
             return deliverymen;
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Doctor stays at its Infirmary; any other
-            // Service Job plays the acts of its profile; the Administrator has none and no work.
+            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Doctor stays at its Infirmary; the Undertaker
+            // has no work yet; any other Service Job plays the acts of its profile; the Administrator has none and no work.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
@@ -437,6 +440,9 @@ public final class SettlerWork {
             }
             if (job.jobType() == ModJobs.DOCTOR.get()) {
                 return doctors;
+            }
+            if (job.jobType() == ModJobs.UNDERTAKER.get()) {
+                return undertakers;
             }
             return job.jobType().profile(ServiceProfile.class).isPresent() ? services : null;
         }

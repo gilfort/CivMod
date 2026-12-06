@@ -217,10 +217,10 @@ public final class JobBlockTabGameTests {
         helper.succeed();
     }
 
-    /** A Service JobBlock and a Logistics JobBlock other than the Clerk: Workers and Storage only. */
+    /** A Service JobBlock, the Mortuary and a Logistics JobBlock other than the Clerk: Workers and Storage only. */
     private static void standard(GameTestHelper helper) {
         Job service = ModJobs.REGISTRY.getValue(Identifier.fromNamespaceAndPath(CivMod.MOD_ID, "gametest_no_costs"));
-        for (Job job : List.of(service, ModJobs.DELIVERYMAN.get())) {
+        for (Job job : List.of(service, ModJobs.DELIVERYMAN.get(), ModJobs.UNDERTAKER.get())) {
             assertTabs(helper, job, List.of(WORKERS, STORAGE), List.of(Items.NAME_TAG, Items.CHEST), false, List.of(1));
         }
         helper.succeed();

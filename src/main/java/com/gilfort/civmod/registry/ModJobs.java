@@ -84,6 +84,9 @@ public final class ModJobs {
     /** See vault {@code Jobs/Doctor.md}; a Service Job on the Infirmary with its own loop ({@code DoctorLoop}). */
     public static final DeferredHolder<Job, Job> DOCTOR = JOBS.register("doctor", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.INFIRMARY).bubbleIcon(() -> Items.GOLDEN_APPLE).hungerFactor(0.5).baseExp(1).build());
+    /** See vault {@code Jobs/Undertaker.md}; a Service Job on the Mortuary with its own loop ({@code UndertakerLoop}). */
+    public static final DeferredHolder<Job, Job> UNDERTAKER = JOBS.register("undertaker", () -> Job.builder(JobCategory.SERVICE)
+            .icon(ModItems.MORTUARY).bubbleIcon(() -> Items.BONE).displayItem(() -> Items.BONE).hungerFactor(0.5).baseExp(100).build());
     /** See vault {@code Jobs/Administrator.md}; works at the Center Block, has no work yet: a settler moves on to its next job. */
     public static final DeferredHolder<Job, Job> ADMINISTRATOR = JOBS.register("administrator", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.HUMAN_CENTER_BLOCK).bubbleIcon(() -> Items.WRITABLE_BOOK).build());
