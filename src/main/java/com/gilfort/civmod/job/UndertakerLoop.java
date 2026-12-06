@@ -20,7 +20,6 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -53,12 +52,10 @@ import net.minecraft.world.phys.Vec3;
  */
 final class UndertakerLoop implements CategoryLoop {
 
-    /** Within this many blocks of its Mortuary the Undertaker has arrived. */
-    private static final double ARRIVED_BLOCKS = SettlerWork.REACH + 1.0;
     /** How far from the Mortuary the settler stands up after the ceremony. */
     private static final double STAND_UP_REACH_BLOCKS = 2.0;
-    private static final int PARTICLE_INTERVAL_TICKS = 20;
-    private static final long NO_CEREMONY = -1L;
+    /** The particles of the ceremony rise this high above the block of the Mortuary. */
+    private static final double PARTICLES_ABOVE_MORTUARY_BLOCKS = 1.2;
 
     private final SettlerWork shell;
     /** The corpse the Undertaker is on its way to. */
@@ -199,7 +196,7 @@ final class UndertakerLoop implements CategoryLoop {
             return current.ceremony.start();
         }
         long burying = burial.ceremonyStart();
-        return burying != NO_CEREMONY ? burying : graves.ceremonyStart();
+        return burying != CeremonyClock.NOT_STARTED ? burying : graves.ceremonyStart();
     }
 
     /**
@@ -449,9 +446,8 @@ final class UndertakerLoop implements CategoryLoop {
 
     /** The Undertaker sets out for a corpse: it walks faster and gets its extra hearts, full, for this trip. */
     private void beginTrip(SettlerJob job) {
-        UndertakerNumbers numbers = UndertakerNumbers.of(job.jobType());
-        int skill = shell.effectiveLevel(job);
-        boost.begin(shell.settler(), UndertakerRules.speedBonusPercent(skill, numbers), UndertakerRules.extraHearts(skill, numbers));
+        TripBonus bonus = bonusFor(job);
+        boost.begin(shell.settler(), bonus.speedPercent(), bonus.hearts());
     }
 
     /** A carry that a restart found goes on with its bonus; the hearts that were left are not filled again. */
@@ -459,9 +455,18 @@ final class UndertakerLoop implements CategoryLoop {
         if (boost.active()) {
             return;
         }
+        TripBonus bonus = bonusFor(job);
+        boost.resume(shell.settler(), bonus.speedPercent(), bonus.hearts());
+    }
+
+    /** What the Undertaker's skill level gives it for a trip. */
+    private record TripBonus(double speedPercent, int hearts) {
+    }
+
+    private TripBonus bonusFor(SettlerJob job) {
         UndertakerNumbers numbers = UndertakerNumbers.of(job.jobType());
         int skill = shell.effectiveLevel(job);
-        boost.resume(shell.settler(), UndertakerRules.speedBonusPercent(skill, numbers), UndertakerRules.extraHearts(skill, numbers));
+        return new TripBonus(UndertakerRules.speedBonusPercent(skill, numbers), UndertakerRules.extraHearts(skill, numbers));
     }
 
     /** The trip is over when the Undertaker is neither on its way to a corpse nor carrying one: the bonus and the hearts go. */
@@ -492,7 +497,7 @@ final class UndertakerLoop implements CategoryLoop {
         }
         Settler settler = shell.settler();
         double distance = settler.position().distanceTo(Vec3.atCenterOf(current.mortuary));
-        if (distance <= ARRIVED_BLOCKS) {
+        if (distance <= Ceremony.ARRIVED_BLOCKS) {
             current.progress.arrived(level.getGameTime());
             return false;
         }
@@ -518,10 +523,6 @@ final class UndertakerLoop implements CategoryLoop {
      * next to the Mortuary.
      */
     private JobStep ceremony(ServerLevel level, SettlerJob job, Carry current) {
-        Settler settler = shell.settler();
-        long now = level.getGameTime();
-        boolean started = current.ceremony.tick(now, settler.getFlight().holdsSettler(now));
-        settler.getLookControl().setLookAt(Vec3.atCenterOf(current.mortuary));
         Optional<JobBlockSite> site = JobBlockSite.at(level, current.mortuary);
         if (site.isEmpty()) {
             putDown(level, current);
@@ -538,15 +539,9 @@ final class UndertakerLoop implements CategoryLoop {
             }
             return JobStep.DONE;
         }
-        if (started) {
-            shell.setStatus(job.jobBlock(), JobStatus.REVIVING, current.name(level));
-            shell.observe();
-        }
-        if (!current.ceremony.over(now, UndertakerRules.ceremonyTicks(UndertakerNumbers.of(job.jobType())))) {
-            if (now % PARTICLE_INTERVAL_TICKS == 0) {
-                level.sendParticles(ParticleTypes.ENCHANT, current.mortuary.getX() + 0.5, current.mortuary.getY() + 1.2,
-                        current.mortuary.getZ() + 0.5, 6, 0.4, 0.3, 0.4, 0.5);
-            }
+        Vec3 particles = Vec3.atBottomCenterOf(current.mortuary).add(0.0, PARTICLES_ABOVE_MORTUARY_BLOCKS, 0.0);
+        Ceremony.Scene scene = new Ceremony.Scene(JobStatus.REVIVING, current.name(level), current.mortuary, particles);
+        if (!Ceremony.step(current.ceremony, level, shell, job, scene)) {
             return JobStep.WORK;
         }
         revive(level, job, current, site.get());

@@ -78,8 +78,7 @@ public final class GraveScreen extends CivScreen {
         if (reading.memorial()) {
             return Component.translatable("civmod.gui.grave.memorial");
         }
-        return reading.daysLeft() == 1 ? Component.translatable("civmod.gui.dead.last_day")
-                : Component.translatable("civmod.gui.dead.days_left", reading.daysLeft());
+        return DeadTabView.daysLeft(reading.daysLeft());
     }
 
     private int append(List<Line> into, Component text, int width, int color, int y) {

@@ -22,7 +22,6 @@ import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.WorkPoint;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -42,9 +41,6 @@ import net.minecraft.world.phys.Vec3;
  */
 final class BurialWork {
 
-    /** Within this many blocks of its grave spot the Undertaker has arrived. */
-    private static final double ARRIVED_BLOCKS = SettlerWork.REACH + 1.0;
-    private static final int PARTICLE_INTERVAL_TICKS = 20;
     private static final float PLACE_VOLUME = 1.0F;
     private static final float PLACE_PITCH = 0.8F;
 
@@ -124,7 +120,7 @@ final class BurialWork {
      */
     long ceremonyStart() {
         Burying current = burying;
-        return current == null ? -1L : current.ceremony.start();
+        return current == null ? CeremonyClock.NOT_STARTED : current.ceremony.start();
     }
 
     /**
@@ -262,7 +258,7 @@ final class BurialWork {
             return true;
         }
         double distance = shell.settler().position().distanceTo(Vec3.atCenterOf(spot.pos()));
-        if (distance <= ARRIVED_BLOCKS) {
+        if (distance <= Ceremony.ARRIVED_BLOCKS) {
             current.progress.arrived(level.getGameTime());
             return false;
         }
@@ -304,19 +300,9 @@ final class BurialWork {
             current.choose(null);
             return JobStep.DONE;
         }
-        Settler settler = shell.settler();
-        long now = level.getGameTime();
-        boolean started = current.ceremony.tick(now, settler.getFlight().holdsSettler(now));
         BlockPos stone = GraveSpots.gravestoneAt(spot);
-        settler.getLookControl().setLookAt(Vec3.atCenterOf(stone));
-        if (started) {
-            shell.setStatus(job.jobBlock(), JobStatus.BURYING, current.name(level));
-            shell.observe();
-        }
-        if (!current.ceremony.over(now, UndertakerRules.ceremonyTicks(UndertakerNumbers.of(job.jobType())))) {
-            if (now % PARTICLE_INTERVAL_TICKS == 0) {
-                level.sendParticles(ParticleTypes.ENCHANT, stone.getX() + 0.5, stone.getY() + 0.5, stone.getZ() + 0.5, 6, 0.4, 0.3, 0.4, 0.5);
-            }
+        Ceremony.Scene scene = new Ceremony.Scene(JobStatus.BURYING, current.name(level), stone, Vec3.atCenterOf(stone));
+        if (!Ceremony.step(current.ceremony, level, shell, job, scene)) {
             return JobStep.WORK;
         }
         return place(level, job, current, spot) ? JobStep.WORKED_AND_DONE : JobStep.DONE;

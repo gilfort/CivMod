@@ -21,6 +21,8 @@ final class DeadTabView implements JobBlockTabView {
 
     /** Top of the list inset (panel coordinates). */
     private static final int LIST_Y = 34;
+    /** Top of the line that counts the dead (panel coordinates). */
+    private static final int COUNT_Y = 22;
     /** Height of a row: two lines of text and a gap. */
     private static final int ROW_HEIGHT = 22;
     /** Gap between a row's two lines. */
@@ -104,7 +106,11 @@ final class DeadTabView implements JobBlockTabView {
         return List.of(Component.translatable("civmod.gui.dead.help.what"), Component.translatable("civmod.gui.dead.help.days_left"));
     }
 
-    private static Component daysLeft(int days) {
+    /**
+     * @param days the days the window of a dead settler still runs
+     * @return the text for it: "last day" for the final one, else the count
+     */
+    static Component daysLeft(int days) {
         return days == 1 ? Component.translatable("civmod.gui.dead.last_day") : Component.translatable("civmod.gui.dead.days_left", days);
     }
 
@@ -121,7 +127,7 @@ final class DeadTabView implements JobBlockTabView {
     public void extractLabels(GuiGraphicsExtractor graphics, JobBlockTab shown, int mouseX, int mouseY) {
         Font font = screen.getFont();
         List<DeadTabData.Row> rows = rows();
-        graphics.text(font, Component.translatable("civmod.gui.dead.count", rows.size()), CivGui.PADDING, 22, CivGui.LABEL_COLOR, false);
+        graphics.text(font, Component.translatable("civmod.gui.dead.count", rows.size()), CivGui.PADDING, COUNT_Y, CivGui.LABEL_COLOR, false);
         int left = CivGui.PADDING + CivGui.INSET_PADDING;
         int right = screen.panelWidth() - left;
         if (rows.isEmpty()) {

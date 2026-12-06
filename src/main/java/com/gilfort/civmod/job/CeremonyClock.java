@@ -8,7 +8,8 @@ final class CeremonyClock {
 
     /** A gap this long between two ticks says the settler was held away, so the ceremony starts over. */
     private static final long GAP_TICKS = 5L;
-    private static final long NOT_STARTED = -1L;
+    /** What {@link #start()} says while no ceremony runs. */
+    static final long NOT_STARTED = -1L;
 
     private long start = NOT_STARTED;
     private long lastTick;

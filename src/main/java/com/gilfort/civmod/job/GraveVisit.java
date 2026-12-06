@@ -18,7 +18,6 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -36,9 +35,6 @@ import net.minecraft.world.phys.Vec3;
  */
 final class GraveVisit {
 
-    /** Within this many blocks of the Gravestone the Undertaker has arrived. */
-    private static final double ARRIVED_BLOCKS = SettlerWork.REACH + 1.0;
-    private static final int PARTICLE_INTERVAL_TICKS = 20;
 
     private final SettlerWork shell;
     private final BiConsumer<ServerLevel, SettlerJob> earnExp;
@@ -96,7 +92,7 @@ final class GraveVisit {
      */
     long ceremonyStart() {
         Visit current = visit;
-        return current == null ? -1L : current.ceremony.start();
+        return current == null ? CeremonyClock.NOT_STARTED : current.ceremony.start();
     }
 
     /**
@@ -202,7 +198,7 @@ final class GraveVisit {
             return true;
         }
         double distance = shell.settler().position().distanceTo(Vec3.atCenterOf(current.stone));
-        if (distance <= ARRIVED_BLOCKS) {
+        if (distance <= Ceremony.ARRIVED_BLOCKS) {
             current.way.arrived(level.getGameTime());
             return false;
         }
@@ -240,19 +236,8 @@ final class GraveVisit {
             abandon(level);
             return JobStep.DONE;
         }
-        Settler settler = shell.settler();
-        long now = level.getGameTime();
-        boolean started = current.ceremony.tick(now, settler.getFlight().holdsSettler(now));
-        settler.getLookControl().setLookAt(Vec3.atCenterOf(current.stone));
-        if (started) {
-            shell.setStatus(job.jobBlock(), JobStatus.REVIVING, current.name);
-            shell.observe();
-        }
-        if (!current.ceremony.over(now, UndertakerRules.ceremonyTicks(UndertakerNumbers.of(job.jobType())))) {
-            if (now % PARTICLE_INTERVAL_TICKS == 0) {
-                level.sendParticles(ParticleTypes.ENCHANT, current.stone.getX() + 0.5, current.stone.getY() + 0.5, current.stone.getZ() + 0.5,
-                        6, 0.4, 0.3, 0.4, 0.5);
-            }
+        Ceremony.Scene scene = new Ceremony.Scene(JobStatus.REVIVING, current.name, current.stone, Vec3.atCenterOf(current.stone));
+        if (!Ceremony.step(current.ceremony, level, shell, job, scene)) {
             return JobStep.WORK;
         }
         return revive(level, job, current, site.get()) ? JobStep.WORKED_AND_DONE : JobStep.DONE;
