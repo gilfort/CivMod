@@ -164,6 +164,27 @@ public final class Corpse extends Entity {
         return AABB.ofSize(position.add(0.0, HEIGHT / 2.0, 0.0), alongX ? LENGTH : WIDTH, HEIGHT, alongX ? WIDTH : LENGTH);
     }
 
+    /** The settlement's record of the dead gets the corpse, if it has not got it already (see {@link DeadRecords}). */
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (level() instanceof ServerLevel server) {
+            fallen().ifPresent(dead -> DeadRecords.ensure(server, dead, blockPosition()));
+        }
+    }
+
+    /**
+     * A corpse that is revived, expires or is removed leaves the record; one that only unloads with its chunk does not
+     * ({@link RemovalReason#shouldDestroy()}).
+     */
+    @Override
+    public void onRemoval(RemovalReason reason) {
+        super.onRemoval(reason);
+        if (reason.shouldDestroy() && level() instanceof ServerLevel server) {
+            fallen().ifPresent(dead -> DeadRecords.corpseEnded(server, dead));
+        }
+    }
+
     /**
      * No physics: no gravity, no fluids, no fire, no portals. All it does is look at the day now and then: once the window
      * is over, the corpse is gone, and until then the days left in its name follow the day. A corpse in an unloaded chunk does

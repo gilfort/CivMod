@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:corpse_record_stays_while_unloaded",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

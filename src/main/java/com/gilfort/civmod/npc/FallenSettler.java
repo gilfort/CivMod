@@ -2,6 +2,7 @@ package com.gilfort.civmod.npc;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 
 import com.gilfort.civmod.clothing.ClothingRules;
@@ -17,6 +18,7 @@ import org.slf4j.Logger;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -41,9 +43,11 @@ import net.minecraft.world.level.storage.ValueInput;
  * @param bed          the head of the bed it owned
  * @param deathDay     the day it died ({@link DayClock})
  * @param look         what the lying body shows
+ * @param cause        how it died, as the death message of the settler (it names the attacker, if there was one); empty for
+ *                     a corpse made before the cause was kept
  */
 public record FallenSettler(CompoundTag savedSettler, int settlementId, List<OldJob> jobs, Optional<BlockPos> bed, long deathDay,
-        Look look) {
+        Look look, Optional<Component> cause) {
 
     /**
      * A job the dead settler held.
@@ -95,8 +99,18 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
             OldJob.CODEC.listOf().lenientOptionalFieldOf("jobs", List.of()).forGetter(FallenSettler::jobs),
             BlockPos.CODEC.optionalFieldOf("bed").forGetter(FallenSettler::bed),
             Codec.LONG.fieldOf("death_day").forGetter(FallenSettler::deathDay),
-            Look.CODEC.fieldOf("look").forGetter(FallenSettler::look)
+            Look.CODEC.fieldOf("look").forGetter(FallenSettler::look),
+            ComponentSerialization.CODEC.optionalFieldOf("cause").forGetter(FallenSettler::cause)
     ).apply(instance, FallenSettler::new));
+
+    /**
+     * @return the UUID of the settler, which a revival gives back
+     * @throws IllegalStateException if the saved settler has none
+     */
+    public UUID settlerId() {
+        return savedSettler.read(Entity.TAG_UUID, UUIDUtil.CODEC)
+                .orElseThrow(() -> new IllegalStateException("The saved settler has no UUID: " + savedSettler));
+    }
 
     /**
      * @param level the level
