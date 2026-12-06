@@ -265,6 +265,9 @@ public final class RevivalGameTests {
 
         helper.assertTrue(revived.isHomeless() && revived.getJobs().isEmpty(), "Homeless, without jobs: " + revived.getSettlementId());
         helper.assertTrue(revived.getHealth() == REVIVED_HEALTH, "1 health: " + revived.getHealth());
+        helper.assertTrue(revived.hasHome() && revived.getHomeRadius() == Settler.HOMELESS_RADIUS
+                && revived.getHomePosition().equals(revived.blockPosition()),
+                "Only a short stroll around where it stands, not the area of the old settlement: " + revived.getHomePosition() + " / " + revived.getHomeRadius());
         helper.assertTrue(CorpseGameTests.same(revived.getInventory().getItems(), fixture.gear()), "Its gear");
         helper.assertTrue(revived.getPast().chronicle().entries().contains(nearDeathEntry(level, REVIVER)), "The diary tells who did it");
         helper.assertTrue(says(fixture.heard(), REVIVED_LINE), "The players near it hear of it: " + fixture.heard());

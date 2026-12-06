@@ -104,7 +104,7 @@ public class Settler extends PathfinderMob {
     /** Homeless settlers join settlements with a connected JobBlock within this distance. */
     public static final double HOMELESS_JOIN_DISTANCE = 32.0;
     /** Stroll radius around the last position while homeless. */
-    private static final int HOMELESS_RADIUS = 8;
+    public static final int HOMELESS_RADIUS = 8;
 
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     /** Sleeping without bed: -1 = no, 0–3 = straw bed facing (2D value), 4–7 = bare ground facing. */

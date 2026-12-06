@@ -72,7 +72,8 @@ final class SettlerRevival {
         held.consume(1, player);
         Settler settler = standUp(level, corpse, fallen);
         Optional<Settlement> settlement = SettlementData.get(level).settlement(fallen.settlementId());
-        settlement.ifPresent(home -> takeBack(level, settler, home, fallen));
+        // The saved settler still has the home of the old settlement; without it, it gets the homeless one.
+        settlement.ifPresentOrElse(home -> takeBack(level, settler, home, fallen), settler::becomeHomeless);
         corpse.discard();
         Diary.nearDeath(settler, player.getName().getString());
         celebrate(level, settler);
