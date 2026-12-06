@@ -46,6 +46,9 @@ import net.minecraft.world.phys.Vec3;
  * chat for the players who heard of the death.
  * <p>
  * The entity sits at the middle of the lying body; {@link #getDirection()} is where the head points.
+ * <p>
+ * A player who aims at it reads "name (N days left)": the custom name carries that line, vanilla syncs it, and the renderer
+ * shows a custom name for the entity under the crosshair. Only the server writes it, and only when N changes.
  */
 public final class Corpse extends Entity {
 
@@ -59,13 +62,15 @@ public final class Corpse extends Entity {
     public static final float HEIGHT = 0.4F;
 
     /**
-     * How often a corpse looks at the day: every 5 seconds, each at its own tick of the cycle. The end of the window is a
-     * morning, so a delay of this size is not noticed.
+     * How often a corpse looks at the day: every 5 seconds, each at its own tick of the cycle. The end of the window and the
+     * fall of the days left are mornings, so a delay of this size is not noticed.
      */
     public static final int EXPIRY_CHECK_TICKS = 100;
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String SAVE_KEY = "fallen";
+    private static final String NAME_KEY = "civmod.corpse.name_days_left";
+    private static final String NAME_LAST_DAY_KEY = "civmod.corpse.name_last_day";
 
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> HEAD = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
@@ -75,6 +80,8 @@ public final class Corpse extends Entity {
 
     /** Server: whom the corpse is of; a client's copy has none. */
     private @Nullable FallenSettler fallen;
+    /** Server: the days left the custom name says now; -1 until the name is written, so a loaded corpse always writes it. */
+    private int shownDaysLeft = -1;
 
     /**
      * @param type  the entity type
@@ -97,6 +104,7 @@ public final class Corpse extends Entity {
         Corpse corpse = new Corpse(ModEntityTypes.CORPSE.get(), level);
         corpse.snapTo(at.x, at.y, at.z, Direction.fromYRot(facing).toYRot(), 0.0F);
         corpse.remember(fallen);
+        corpse.showDaysLeft(level, fallen);
         level.addFreshEntity(corpse);
         return corpse;
     }
@@ -159,18 +167,38 @@ public final class Corpse extends Entity {
 
     /**
      * No physics: no gravity, no fluids, no fire, no portals. All it does is look at the day now and then: once the window
-     * is over, the corpse is gone. A corpse in an unloaded chunk does not tick, so it looks soon after the chunk loads.
+     * is over, the corpse is gone, and until then the days left in its name follow the day. A corpse in an unloaded chunk does
+     * not tick, so it looks soon after the chunk loads.
      */
     @Override
     public void tick() {
         if (level() instanceof ServerLevel server && (server.getGameTime() + getId()) % EXPIRY_CHECK_TICKS == 0) {
-            fallen().filter(dead -> isWindowOver(dead, server)).ifPresent(dead -> expire(server, dead));
+            fallen().ifPresent(dead -> {
+                if (CorpseWindow.isOver(endDay(dead), DayClock.day(server))) {
+                    expire(server, dead);
+                } else {
+                    showDaysLeft(server, dead);
+                }
+            });
         }
     }
 
-    private static boolean isWindowOver(FallenSettler dead, ServerLevel level) {
-        long endDay = CorpseWindow.endDay(dead.deathDay(), CorpseRules.get().windowDays());
-        return CorpseWindow.isOver(endDay, DayClock.day(level));
+    private static long endDay(FallenSettler dead) {
+        return CorpseWindow.endDay(dead.deathDay(), CorpseRules.get().windowDays());
+    }
+
+    /**
+     * Writes "name (N days left)" as the custom name, unless it already says N, so the name goes out to the players only
+     * when the day changes.
+     */
+    private void showDaysLeft(ServerLevel level, FallenSettler dead) {
+        int daysLeft = CorpseWindow.daysLeft(endDay(dead), DayClock.day(level));
+        if (daysLeft != shownDaysLeft) {
+            shownDaysLeft = daysLeft;
+            setCustomName(daysLeft == 1
+                    ? Component.translatable(NAME_LAST_DAY_KEY, dead.name(level))
+                    : Component.translatable(NAME_KEY, dead.name(level), daysLeft));
+        }
     }
 
     /** Nobody fetched the corpse in time: it disappears for good and drops its gear. */
@@ -270,7 +298,12 @@ public final class Corpse extends Entity {
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
-        input.read(SAVE_KEY, FallenSettler.CODEC).ifPresentOrElse(this::remember, () -> {
+        input.read(SAVE_KEY, FallenSettler.CODEC).ifPresentOrElse(dead -> {
+            remember(dead);
+            if (level() instanceof ServerLevel server) {
+                showDaysLeft(server, dead);
+            }
+        }, () -> {
             LOGGER.error("Removing a corpse without readable settler data at {}", position());
             discard();
         });

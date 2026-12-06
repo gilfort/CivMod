@@ -8,6 +8,7 @@ import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.CorpseWindow;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonParser;
 
@@ -30,15 +31,18 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests of the end of the revival window (vault {@code Jobs/Undertaker.md}, spec #393, ticket #397): the end day and the
  * days left, the length from the data pack, and an unfetched corpse that disappears on the morning after the last whole day,
- * drops its gear and tells the players who heard of the death. The clock is moved by hand and each test puts it back; the
- * four tests that do so (and the one that shortens the window) have an environment of their own ({@code civmod:corpse_window_*},
- * the clock stands at 10:00 of day 1), because tests of one batch run side by side and share the clock.
+ * drops its gear and tells the players who heard of the death; and (ticket #398) the name with the days left that a player
+ * reads at the crosshair. The clock is moved by hand and each test puts it back; the tests that do so (and the one that
+ * shortens the window) have an environment of their own ({@code civmod:corpse_window_*} and {@code civmod:corpse_name_*}, the
+ * clock stands at 10:00 of day 1), because tests of one batch run side by side and share the clock.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class CorpseWindowGameTests {
 
     private static final String EXPIRED_LINE = "civmod.settler.corpse_expired";
     private static final String REVIVED_LINE = "civmod.settler.revived";
+    private static final String NAME_LINE = "civmod.corpse.name_days_left";
+    private static final String NAME_LAST_DAY_LINE = "civmod.corpse.name_last_day";
     private static final int WINDOW_DAYS = 7;
     /** Time of day (ticks after 06:00) for the checks on the last day: well before the next morning, whatever the test costs. */
     private static final long EVENING = 12000L;
@@ -60,6 +64,8 @@ public final class CorpseWindowGameTests {
             TestFunctions.register(helper, "corpse_window_follows_the_rules", CorpseWindowGameTests::followsTheRules);
             TestFunctions.register(helper, "corpse_window_runs_over_a_reload", CorpseWindowGameTests::runsOverAReload);
             TestFunctions.register(helper, "corpse_window_ends_when_next_loaded", CorpseWindowGameTests::endsWhenNextLoaded);
+            TestFunctions.register(helper, "corpse_name_follows_the_days", CorpseWindowGameTests::nameFollowsTheDays);
+            TestFunctions.register(helper, "corpse_name_is_right_after_a_reload", CorpseWindowGameTests::nameIsRightAfterAReload);
         });
     }
 
@@ -258,5 +264,73 @@ public final class CorpseWindowGameTests {
             helper.assertTrue(says(death.heardNear(), EXPIRED_LINE), "and says so: " + death.heardNear());
             death.cleanUp(helper);
         });
+    }
+
+    /**
+     * Asserts that the name the corpse shows says whose it is and the days left: "name (N days left)", and "name (1 day left)"
+     * on the last day.
+     */
+    private static void assertName(GameTestHelper helper, Corpse corpse, int daysLeft) {
+        Component shown = corpse.getCustomName();
+        helper.assertTrue(shown != null && shown.getContents() instanceof TranslatableContents, "The corpse has a name with the days left: " + shown);
+        TranslatableContents contents = (TranslatableContents) shown.getContents();
+        String expectedKey = daysLeft == 1 ? NAME_LAST_DAY_LINE : NAME_LINE;
+        helper.assertTrue(contents.getKey().equals(expectedKey), "The line for " + daysLeft + " days left: " + contents.getKey());
+        helper.assertTrue(contents.getArgs()[0] instanceof Component name && name.getString().equals("Berta"), "Whose it is: " + shown);
+        if (daysLeft != 1) {
+            helper.assertTrue(contents.getArgs()[1].equals(daysLeft), "The days left, " + daysLeft + ": " + shown);
+        }
+    }
+
+    /**
+     * What a player gets when the corpse comes into view: the name travels with the entity data of the corpse, so a copy that
+     * only has that data reads the same.
+     */
+    private static void assertNameIsSynced(GameTestHelper helper, Corpse corpse) {
+        Corpse seen = new Corpse(ModEntityTypes.CORPSE.get(), corpse.level());
+        seen.getEntityData().assignValues(corpse.getEntityData().getNonDefaultValues());
+        helper.assertTrue(corpse.getCustomName() != null && corpse.getCustomName().equals(seen.getCustomName()),
+                "The name reaches the client: " + seen.getCustomName());
+    }
+
+    /**
+     * The name reads 8 days left on the day of death, falls by one every morning and reads 1 on the last day. The corpse
+     * writes it at the next check of the day, not at once, and the entity data carries it to the players.
+     */
+    private static void nameFollowsTheDays(GameTestHelper helper) {
+        Death death = die(helper);
+        assertName(helper, death.corpse(), WINDOW_DAYS + 1);
+        assertNameIsSynced(helper, death.corpse());
+
+        death.setClock(death.at(death.deathDay() + 3, EVENING));
+        helper.startSequence().thenExecuteAfter(ONE_CHECK_TICKS, () -> {
+            assertName(helper, death.corpse(), WINDOW_DAYS + 1 - 3);
+            assertNameIsSynced(helper, death.corpse());
+            death.setClock(death.at(death.endDay() - 1, EVENING));
+        }).thenExecuteAfter(ONE_CHECK_TICKS, () -> {
+            assertName(helper, death.corpse(), 1);
+            assertNameIsSynced(helper, death.corpse());
+            death.cleanUp(helper);
+        });
+    }
+
+    /**
+     * A corpse that was saved on one day and loaded on another says the days left of the day it is loaded on, before it ticks
+     * once, so a player who comes along never reads the old number.
+     */
+    private static void nameIsRightAfterAReload(GameTestHelper helper) {
+        Death death = die(helper);
+        ServerLevel level = death.level();
+        assertName(helper, death.corpse(), WINDOW_DAYS + 1);
+
+        death.setClock(death.at(death.deathDay() + 4, EVENING));
+        Corpse loaded = CorpseGameTests.reload(level, death.corpse());
+        assertName(helper, loaded, WINDOW_DAYS + 1 - 4);
+        assertNameIsSynced(helper, loaded);
+
+        death.setClock(death.at(death.endDay() - 1, EVENING));
+        Corpse lastDay = CorpseGameTests.reload(level, loaded);
+        assertName(helper, lastDay, 1);
+        death.cleanUp(helper);
     }
 }
