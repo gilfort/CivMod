@@ -418,6 +418,8 @@ public final class UndertakerUnburiesGameTests {
         BlockPos beyond = far;
         int chunkX = beyond.getX() >> 4;
         int chunkZ = beyond.getZ() >> 4;
+        // The chunk out there can belong to the next test of the row (the tests lie 86 blocks apart, this grave 80 or more): it is
+        // never let go of here, or the settlers of that test stop dead in it. The runner lets go of every forced chunk after the batch.
         level.setChunkForced(chunkX, chunkZ, true);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(level.isLoaded(beyond), "The chunk out there is loaded"))
@@ -430,7 +432,6 @@ public final class UndertakerUnburiesGameTests {
                 .thenExecute(() -> {
                     helper.assertFalse(visiting(fixture.undertaker()), "It does not go to a grave that far out");
                     helper.assertTrue(claimOf(fixture, fixture.victim()).isEmpty(), "Not claimed: " + fixture.entry());
-                    level.setChunkForced(chunkX, chunkZ, false);
                     finish(helper, fixture);
                 })
                 .thenSucceed();

@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "civmod:undertaker_late",
+  "environment": "civmod:undertaker_late_unburies",
   "function": "civmod:undertaker_unburies_ceremony_goes_on_past_the_end_of_work",
   "max_ticks": 2400,
   "structure": "minecraft:empty",
