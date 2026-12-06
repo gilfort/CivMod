@@ -12,6 +12,7 @@ import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.job.UndertakerNumbers;
+import com.gilfort.civmod.menu.DeadTab;
 import com.gilfort.civmod.menu.JobBlockTabs;
 import com.gilfort.civmod.menu.StorageTab;
 import com.gilfort.civmod.menu.WorkersTab;
@@ -86,8 +87,8 @@ public final class UndertakerGameTests {
             helper.assertTrue(JobBlockSettlers.settlers(undertaker, level) == 1,
                     "Undertakers at level " + level + ": " + JobBlockSettlers.settlers(undertaker, level));
         }
-        helper.assertTrue(JobBlockTabs.of(undertaker).stream().map(Object::getClass).toList().equals(List.of(WorkersTab.class, StorageTab.class)),
-                "Workers and Storage tabs only: " + JobBlockTabs.of(undertaker));
+        helper.assertTrue(JobBlockTabs.of(undertaker).stream().map(Object::getClass).toList().equals(List.of(WorkersTab.class, StorageTab.class, DeadTab.class)),
+                "Workers, Storage and Dead tabs: " + JobBlockTabs.of(undertaker));
         assertRecipe(helper);
         assertDropKeepsLevel(helper);
         helper.succeed();
