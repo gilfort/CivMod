@@ -5,7 +5,6 @@ import java.util.Optional;
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
-import com.gilfort.civmod.settlement.SettlementData;
 import com.mojang.logging.LogUtils;
 
 import org.jspecify.annotations.Nullable;
@@ -104,7 +103,7 @@ public final class Corpse extends Entity {
         Corpse corpse = new Corpse(ModEntityTypes.CORPSE.get(), level);
         corpse.snapTo(at.x, at.y, at.z, Direction.fromYRot(facing).toYRot(), 0.0F);
         corpse.remember(fallen);
-        corpse.showDaysLeft(level, fallen);
+        corpse.showDaysLeftToday(level, fallen);
         level.addFreshEntity(corpse);
         return corpse;
     }
@@ -174,10 +173,12 @@ public final class Corpse extends Entity {
     public void tick() {
         if (level() instanceof ServerLevel server && (server.getGameTime() + getId()) % EXPIRY_CHECK_TICKS == 0) {
             fallen().ifPresent(dead -> {
-                if (CorpseWindow.isOver(endDay(dead), DayClock.day(server))) {
+                long endDay = endDay(dead);
+                long today = DayClock.day(server);
+                if (CorpseWindow.isOver(endDay, today)) {
                     expire(server, dead);
                 } else {
-                    showDaysLeft(server, dead);
+                    showDaysLeft(server, dead, endDay, today);
                 }
             });
         }
@@ -187,17 +188,20 @@ public final class Corpse extends Entity {
         return CorpseWindow.endDay(dead.deathDay(), CorpseRules.get().windowDays());
     }
 
+    private void showDaysLeftToday(ServerLevel level, FallenSettler dead) {
+        showDaysLeft(level, dead, endDay(dead), DayClock.day(level));
+    }
+
     /**
      * Writes "name (N days left)" as the custom name, unless it already says N, so the name goes out to the players only
      * when the day changes. A corpse whose window is over gets no name: it ends at its next look, and "0 days left" would only
      * flash by.
      */
-    private void showDaysLeft(ServerLevel level, FallenSettler dead) {
-        long today = DayClock.day(level);
-        if (CorpseWindow.isOver(endDay(dead), today)) {
+    private void showDaysLeft(ServerLevel level, FallenSettler dead, long endDay, long today) {
+        if (CorpseWindow.isOver(endDay, today)) {
             return;
         }
-        int daysLeft = CorpseWindow.daysLeft(endDay(dead), today);
+        int daysLeft = CorpseWindow.daysLeft(endDay, today);
         if (daysLeft != shownDaysLeft) {
             shownDaysLeft = daysLeft;
             setCustomName(daysLeft == 1
@@ -209,7 +213,7 @@ public final class Corpse extends Entity {
     /** Nobody fetched the corpse in time: it disappears for good and drops its gear. */
     private void expire(ServerLevel level, FallenSettler dead) {
         dropGear(level, dead);
-        SettlerDeath.tell(level, this, SettlementData.get(level).settlement(dead.settlementId()),
+        SettlerDeath.tell(level, this, dead.settlement(level),
                 Component.translatable("civmod.settler.corpse_expired", dead.name(level)));
         discard();
     }
@@ -316,7 +320,7 @@ public final class Corpse extends Entity {
         input.read(SAVE_KEY, FallenSettler.CODEC).ifPresentOrElse(dead -> {
             remember(dead);
             if (level() instanceof ServerLevel server) {
-                showDaysLeft(server, dead);
+                showDaysLeftToday(server, dead);
             }
         }, () -> {
             LOGGER.error("Removing a corpse without readable settler data at {}", position());

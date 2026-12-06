@@ -10,9 +10,6 @@ import com.gilfort.civmod.settlement.Patterns;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
-import com.mojang.logging.LogUtils;
-
-import org.slf4j.Logger;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -21,12 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -43,7 +38,6 @@ final class SettlerRevival {
     /** The items that revive a corpse; a data pack tunes it, by default only the Totem of Undying. */
     static final TagKey<Item> REVIVAL_ITEMS = TagKey.create(Registries.ITEM, CivMod.id("revival_items"));
 
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int TOTEM_PARTICLES = 30;
     private static final double TOTEM_PARTICLE_SPREAD_BLOCKS = 0.3;
     private static final double TOTEM_PARTICLE_SPEED = 0.2;
@@ -71,7 +65,7 @@ final class SettlerRevival {
     static void revive(ServerLevel level, Corpse corpse, FallenSettler fallen, Player player, ItemStack held) {
         held.consume(1, player);
         Settler settler = standUp(level, corpse, fallen);
-        Optional<Settlement> settlement = SettlementData.get(level).settlement(fallen.settlementId());
+        Optional<Settlement> settlement = fallen.settlement(level);
         // The saved settler still has the home of the old settlement; without it, it gets the homeless one.
         settlement.ifPresentOrElse(home -> takeBack(level, settler, home, fallen), settler::becomeHomeless);
         corpse.discard();
@@ -86,9 +80,10 @@ final class SettlerRevival {
         if (settler == null) {
             throw new IllegalStateException("The settler type made no settler for the corpse " + corpse.getUUID() + " at " + corpse.position());
         }
-        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(settler.problemPath(), LOGGER)) {
-            settler.load(TagValueInput.create(reporter, level.registryAccess(), fallen.savedSettler()));
-        }
+        fallen.read(level, settler.problemPath(), input -> {
+            settler.load(input);
+            return settler;
+        });
         settler.snapTo(corpse.position(), settler.getYRot(), 0.0F);
         level.addFreshEntity(settler);
         return settler;

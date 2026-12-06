@@ -995,7 +995,7 @@
   "diary.civmod.joined.reason": "I took the offer and joined the settlement. %s",
   "diary.civmod.homeless": "I lost my home and have to get by on my own.",
   "diary.civmod.near_death": "The Administrator had already declared me dead, but %s brought me back!",
-  "diary.civmod.talent":"I think working as %s really suits me.",
+  "diary.civmod.talent": "I think working as %s really suits me.",
   "civmod.need.favourite_meal": "Favourite meal",
   "civmod.need.favourite_meal.unknown": "?",
   "civmod.need.favourite_meal.none": "No favourite meal",
