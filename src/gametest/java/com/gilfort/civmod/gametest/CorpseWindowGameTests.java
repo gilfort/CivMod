@@ -19,10 +19,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -66,6 +69,8 @@ public final class CorpseWindowGameTests {
             TestFunctions.register(helper, "corpse_window_ends_when_next_loaded", CorpseWindowGameTests::endsWhenNextLoaded);
             TestFunctions.register(helper, "corpse_name_follows_the_days", CorpseWindowGameTests::nameFollowsTheDays);
             TestFunctions.register(helper, "corpse_name_is_right_after_a_reload", CorpseWindowGameTests::nameIsRightAfterAReload);
+            TestFunctions.register(helper, "corpse_window_no_revival_after_the_end", CorpseWindowGameTests::noRevivalAfterTheEnd);
+            TestFunctions.register(helper, "corpse_name_says_no_zero_when_loaded_overdue", CorpseWindowGameTests::nameSaysNoZeroWhenLoadedOverdue);
         });
     }
 
@@ -331,6 +336,44 @@ public final class CorpseWindowGameTests {
         death.setClock(death.at(death.endDay() - 1, EVENING));
         Corpse lastDay = CorpseGameTests.reload(level, loaded);
         assertName(helper, lastDay, 1);
+        death.cleanUp(helper);
+    }
+
+    /**
+     * The window ends on the morning, whether or not the corpse has looked at the day yet: a Totem used between that morning and
+     * the next check does not revive, the corpse ends right there, and the Totem stays with the player.
+     */
+    private static void noRevivalAfterTheEnd(GameTestHelper helper) {
+        Death death = die(helper);
+        ServerLevel level = death.level();
+        ServerPlayer player = death.near();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+
+        death.setClock(death.at(death.endDay(), 0L));
+        player.interactOn(death.corpse(), InteractionHand.MAIN_HAND, death.corpse().position());
+
+        helper.assertTrue(death.corpse().isRemoved(), "The corpse ends at the click");
+        helper.assertTrue(level.getEntitiesOfClass(Settler.class, new AABB(death.corpse().blockPosition()).inflate(SEARCH_RANGE),
+                settler -> settler.getUUID().equals(death.scene().performer().getUUID())).isEmpty(), "Nobody comes back");
+        assertGearDropped(helper, level, death.corpse());
+        helper.assertTrue(says(death.heardNear(), EXPIRED_LINE) && !says(death.heardNear(), REVIVED_LINE),
+                "The players hear of the end, not of a revival: " + death.heardNear());
+        helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1, "The Totem is not used up");
+        death.cleanUp(helper);
+    }
+
+    /** A corpse that is loaded after its window is over never reads "0 days left"; it ends at its first check. */
+    private static void nameSaysNoZeroWhenLoadedOverdue(GameTestHelper helper) {
+        Death death = die(helper);
+        ServerLevel level = death.level();
+
+        death.setClock(death.at(death.endDay() + 2, EVENING));
+        Corpse loaded = CorpseGameTests.reload(level, death.corpse());
+
+        Component shown = loaded.getCustomName();
+        helper.assertFalse(shown != null && shown.getContents() instanceof TranslatableContents contents
+                && contents.getKey().equals(NAME_LINE) && contents.getArgs()[1].equals(0), "No 0 days left in the name: " + shown);
         death.cleanUp(helper);
     }
 }

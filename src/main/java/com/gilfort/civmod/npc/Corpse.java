@@ -189,10 +189,15 @@ public final class Corpse extends Entity {
 
     /**
      * Writes "name (N days left)" as the custom name, unless it already says N, so the name goes out to the players only
-     * when the day changes.
+     * when the day changes. A corpse whose window is over gets no name: it ends at its next look, and "0 days left" would only
+     * flash by.
      */
     private void showDaysLeft(ServerLevel level, FallenSettler dead) {
-        int daysLeft = CorpseWindow.daysLeft(endDay(dead), DayClock.day(level));
+        long today = DayClock.day(level);
+        if (CorpseWindow.isOver(endDay(dead), today)) {
+            return;
+        }
+        int daysLeft = CorpseWindow.daysLeft(endDay(dead), today);
         if (daysLeft != shownDaysLeft) {
             shownDaysLeft = daysLeft;
             setCustomName(daysLeft == 1
@@ -268,7 +273,11 @@ public final class Corpse extends Entity {
         return true;
     }
 
-    /** A right click with an item of {@link SettlerRevival#REVIVAL_ITEMS} brings the settler back; anything else does nothing. */
+    /**
+     * A right click with an item of {@link SettlerRevival#REVIVAL_ITEMS} brings the settler back; anything else does nothing.
+     * The window is checked here too, because the corpse only looks at the day every {@value #EXPIRY_CHECK_TICKS} ticks: a
+     * click after its end ends the corpse instead of reviving it.
+     */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         ItemStack held = player.getItemInHand(hand);
@@ -276,7 +285,13 @@ public final class Corpse extends Entity {
             return InteractionResult.PASS;
         }
         if (level() instanceof ServerLevel server && !isRemoved()) {
-            fallen().ifPresent(dead -> SettlerRevival.revive(server, this, dead, player, held));
+            fallen().ifPresent(dead -> {
+                if (CorpseWindow.isOver(endDay(dead), DayClock.day(server))) {
+                    expire(server, dead);
+                } else {
+                    SettlerRevival.revive(server, this, dead, player, held);
+                }
+            });
         }
         return InteractionResult.SUCCESS;
     }
