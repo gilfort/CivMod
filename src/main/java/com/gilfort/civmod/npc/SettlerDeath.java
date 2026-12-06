@@ -141,8 +141,20 @@ public final class SettlerDeath {
      * @param message      the message
      */
     public static void tell(ServerLevel level, Entity deadOrCorpse, Optional<Settlement> settlement, Component message) {
+        tell(level, deadOrCorpse.position(), settlement, message);
+    }
+
+    /**
+     * Tells the news about a dead settler who lies where no entity is, such as in a grave.
+     *
+     * @param level      the level
+     * @param at         where the dead settler lies
+     * @param settlement the settlement whose border counts; empty when the settler had none
+     * @param message    the message
+     */
+    public static void tell(ServerLevel level, Vec3 at, Optional<Settlement> settlement, Component message) {
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(deadOrCorpse) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
+            if (player.distanceToSqr(at) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
                     || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
                 player.sendSystemMessage(message);
             }

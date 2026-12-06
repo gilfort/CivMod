@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_revive_needs_a_revival_item_and_a_settler",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

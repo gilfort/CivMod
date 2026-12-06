@@ -1,0 +1,115 @@
+package com.gilfort.civmod.npc;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.gilfort.civmod.block.GravestoneBlock;
+import com.gilfort.civmod.block.GravestoneBlockEntity;
+import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.DeadEntry;
+import com.gilfort.civmod.settlement.DeadRecord;
+import com.gilfort.civmod.settlement.DeadState;
+import com.gilfort.civmod.settlement.GraveSpots;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * What happens to a grave after the burial (vault {@code Jobs/Undertaker.md}): its window runs like the window of a corpse, a
+ * settler in it can be revived while the window runs, and when the window is over the grave is a memorial.
+ * <p>
+ * The Gravestone is the truth and the record of the dead only an index, so a grave works without its Mortuary and its settlement.
+ * A memorial is no state of its own: it is a grave whose window is over, found out whenever someone looks at it.
+ */
+public final class Graves {
+
+    private static final String EXPIRED_LINE = "civmod.settler.corpse_expired";
+
+    private Graves() {
+    }
+
+    /**
+     * @param level     the level
+     * @param deathDay  the day the settler died
+     * @return the days the window of its grave still runs, 0 for a memorial
+     */
+    public static int daysLeft(ServerLevel level, long deathDay) {
+        return CorpseWindow.daysLeft(CorpseWindow.endDay(deathDay, CorpseRules.get().windowDays()), DayClock.day(level));
+    }
+
+    /**
+     * @param level the level
+     * @param grave a Gravestone
+     * @return the settler it holds while its window runs, empty for a Gravestone that holds nobody and for a memorial
+     */
+    public static Optional<FallenSettler> revivable(ServerLevel level, GravestoneBlockEntity grave) {
+        return grave.grave().filter(dead -> daysLeft(level, dead.deathDay()) > 0);
+    }
+
+    /**
+     * Brings the settler of a grave back: the Gravestone goes without a drop and is not used again, the settler stands where it
+     * stood, without its former gear (the grave holds none), and the spot goes back to the open spots of the Mortuary that has
+     * room for it. The settler is homeless if its settlement is gone. Nothing is used up here: whoever revives takes the item.
+     *
+     * @param level   the level
+     * @param stone   the position of the Gravestone
+     * @param reviver who brings the settler back; named in its diary and in the chat line
+     * @return the revived settler, empty when there is no Gravestone with a settler and a window that runs
+     */
+    public static Optional<Settler> revive(ServerLevel level, BlockPos stone, Component reviver) {
+        if (!(level.getBlockEntity(stone) instanceof GravestoneBlockEntity grave)) {
+            return Optional.empty();
+        }
+        Optional<FallenSettler> dead = revivable(level, grave);
+        if (dead.isEmpty()) {
+            return Optional.empty();
+        }
+        giveSpotBack(level, grave, stone);
+        // Breaking the block takes the settler off the record; the revival does the same, so which one comes first does not matter.
+        level.removeBlock(stone, false);
+        return Optional.of(SettlerRevival.reviveCarried(level, dead.get(), Vec3.atBottomCenterOf(stone), reviver));
+    }
+
+    /** The floor block under the Gravestone is a free grave spot again, if its Mortuary is there and has room for it. */
+    private static void giveSpotBack(ServerLevel level, GravestoneBlockEntity grave, BlockPos stone) {
+        BlockPos floor = stone.below();
+        SettlementData data = SettlementData.get(level);
+        grave.mortuary()
+                .filter(mortuary -> GraveSpots.openSpots(data, mortuary).stream().noneMatch(spot -> spot.pos().equals(floor)))
+                .ifPresent(mortuary -> GraveSpots.toggle(data, mortuary, floor, true, grave.getBlockState().getValue(GravestoneBlock.FACING)));
+    }
+
+    /**
+     * Ends the graves whose window is over: the players who hear of deaths read the same line as for a corpse that nobody revived, and
+     * the grave leaves the record of the dead, so the line is sent once. The Gravestone stays as a memorial. Only the records are
+     * looked at, so a grave in a chunk that is not loaded ends too. Runs when a day begins, not per tick.
+     *
+     * @param level the level
+     */
+    public static void endMemorials(ServerLevel level) {
+        SettlementData data = SettlementData.get(level);
+        for (Settlement settlement : List.copyOf(data.settlements())) {
+            List<DeadEntry> ended = settlement.dead().entries().stream()
+                    .filter(entry -> entry.state() == DeadState.GRAVE && daysLeft(level, entry.deathDay()) == 0).toList();
+            if (ended.isEmpty()) {
+                continue;
+            }
+            data.updateDead(settlement, record -> without(record, ended));
+            for (DeadEntry entry : ended) {
+                SettlerDeath.tell(level, Vec3.atCenterOf(entry.pos()), Optional.of(settlement), Component.translatable(EXPIRED_LINE, entry.name()));
+            }
+        }
+    }
+
+    private static DeadRecord without(DeadRecord record, List<DeadEntry> entries) {
+        DeadRecord changed = record;
+        for (DeadEntry entry : entries) {
+            changed = changed.without(entry.settler());
+        }
+        return changed;
+    }
+}

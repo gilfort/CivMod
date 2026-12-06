@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_screen_reads_the_grave",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

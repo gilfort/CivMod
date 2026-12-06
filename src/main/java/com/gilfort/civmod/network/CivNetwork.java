@@ -21,6 +21,7 @@ import com.gilfort.civmod.menu.StationTypesTabData;
 import com.gilfort.civmod.menu.StockTab;
 import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.menu.WorkersTabData;
+import com.gilfort.civmod.npc.GraveReading;
 import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.settlement.JobPointsDisplay;
 import com.gilfort.civmod.settlement.SettlementOutline;
@@ -173,6 +174,7 @@ public final class CivNetwork {
         registrar.playToClient(ClerkTabData.Sync.TYPE, ClerkTabData.Sync.STREAM_CODEC);
         registrar.playToClient(FoundTabData.Sync.TYPE, FoundTabData.Sync.STREAM_CODEC);
         registrar.playToClient(DeadTabData.Sync.TYPE, DeadTabData.Sync.STREAM_CODEC);
+        registrar.playToClient(GraveReading.TYPE, GraveReading.STREAM_CODEC);
         registrar.playToClient(WorkersTabData.Sync.TYPE, WorkersTabData.Sync.STREAM_CODEC);
         registrar.playToClient(MissionsTabData.Sync.TYPE, MissionsTabData.Sync.STREAM_CODEC);
         registrar.playToClient(ThoughtBubble.Show.TYPE, ThoughtBubble.Show.STREAM_CODEC);

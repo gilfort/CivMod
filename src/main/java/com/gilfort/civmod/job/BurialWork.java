@@ -332,7 +332,7 @@ final class BurialWork {
             return false;
         }
         BlockPos stone = GraveSpots.gravestoneAt(spot);
-        if (!Burial.bury(level, current.dead, stone, spot.facing())) {
+        if (!Burial.bury(level, current.dead, current.mortuary, stone, spot.facing())) {
             throw new IllegalStateException("No room for the Gravestone at " + stone + " although the spot was free: " + level.getBlockState(stone));
         }
         level.playSound(null, stone, SoundType.STONE.getPlaceSound(), SoundSource.BLOCKS, PLACE_VOLUME, PLACE_PITCH);

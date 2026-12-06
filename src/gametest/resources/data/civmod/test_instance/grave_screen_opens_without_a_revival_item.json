@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_screen_opens_without_a_revival_item",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

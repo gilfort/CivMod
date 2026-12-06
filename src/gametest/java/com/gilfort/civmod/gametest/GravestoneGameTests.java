@@ -91,7 +91,7 @@ public final class GravestoneGameTests {
     /** A dead settler of a settlement, as its corpse keeps it, and a Gravestone that holds it at {@link #AT}. */
     private static FallenSettler buryAt(GameTestHelper helper, Fixture fixture, Direction facing) {
         FallenSettler dead = fixture.victim().corpse().fallen().orElseThrow();
-        helper.assertTrue(Burial.bury(fixture.level(), dead.withoutGear(), helper.absolutePos(AT), facing), "The Gravestone is put in place");
+        helper.assertTrue(Burial.bury(fixture.level(), dead.withoutGear(), fixture.mortuary(), helper.absolutePos(AT), facing), "The Gravestone is put in place");
         return dead;
     }
 
