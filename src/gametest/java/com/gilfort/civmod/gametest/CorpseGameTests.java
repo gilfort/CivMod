@@ -11,7 +11,9 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.DiaryEntry;
+import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.SettlerSkills;
+import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.npc.Races;
@@ -33,6 +35,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -41,10 +45,13 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.Item;
@@ -83,6 +90,9 @@ public final class CorpseGameTests {
     private static final int SKIN = 5;
     private static final int XP = 42;
     private static final int LIBRARY_LIMIT = 3;
+    /** Long enough that no effect or fire ends during a test. */
+    private static final int EFFECT_TICKS = 600;
+    private static final int FOOD_LEVEL = 7;
     /** How far around a death a test looks for the corpse and for dropped items. */
     private static final double SEARCH_RANGE = 10.0;
 
@@ -97,6 +107,7 @@ public final class CorpseGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             TestFunctions.register(helper, "corpse_of_a_member", CorpseGameTests::member);
             TestFunctions.register(helper, "corpse_remembers_its_settler", CorpseGameTests::remembers);
+            TestFunctions.register(helper, "corpse_saves_a_living_settler", CorpseGameTests::savesALivingSettler);
             TestFunctions.register(helper, "corpse_only_of_a_member", CorpseGameTests::onlyOfAMember);
             TestFunctions.register(helper, "corpse_lies_on_a_safe_spot", CorpseGameTests::safeSpot);
             TestFunctions.register(helper, "corpse_cannot_be_harmed_or_moved", CorpseGameTests::fixed);
@@ -168,8 +179,7 @@ public final class CorpseGameTests {
         helper.assertTrue(fallen.bed().equals(Optional.of(bed)), "Its bed: " + fallen.bed());
         helper.assertTrue(fallen.deathDay() == DayClock.day(level), "The day of death: " + fallen.deathDay());
 
-        Settler saved = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
-        saved.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), fallen.savedSettler()));
+        Settler saved = load(level, fallen.savedSettler());
         helper.assertTrue(saved.getUUID().equals(id), "The same settler: " + saved);
         assertPast(helper, saved, diary);
         helper.assertTrue(saved.getJobs().isEmpty() && saved.getSettlementId() < 0, "The saved settler holds no claim itself");
@@ -227,6 +237,72 @@ public final class CorpseGameTests {
                 && loaded.getDirection() == corpse.getDirection(), "and lies the same: " + loaded.getBoundingBox());
         helper.assertTrue(same(after.gear(level), before.gear(level)), "and keeps the gear");
         loaded.discard();
+    }
+
+    /**
+     * The saved settler is the one a revival loads: alive with 1 health and without the effects, fire, cold, lack of air or
+     * missed time it died with, but with its food, needs and gear.
+     */
+    private static void savesALivingSettler(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, CivMod.id("guard_post"), CivMod.id("guard"));
+        Settler settler = ServiceGameTests.settler(helper, scene.settlement(), Vec3.atBottomCenterOf(helper.absolutePos(LYING)),
+                "Faller", true);
+        double speed = settler.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        double maxHealth = settler.getAttributeValue(Attributes.MAX_HEALTH);
+        settler.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, EFFECT_TICKS));
+        settler.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, EFFECT_TICKS));
+        settler.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, EFFECT_TICKS));
+        settler.igniteForTicks(EFFECT_TICKS);
+        settler.setAirSupply(0);
+        settler.setTicksFrozen(EFFECT_TICKS);
+        // A fall and a knock that were not over: they must not hurt or throw the revived settler.
+        settler.fallDistance = 10.0;
+        settler.setDeltaMovement(1.0, 0.0, 0.0);
+        settler.getFood().setLevel(FOOD_LEVEL);
+        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.IRON_SWORD));
+        // Missed time that was still waiting when it died.
+        settler.getWork().setCatchUp(100L, 4000L);
+        NeedState needs = settler.getWork().needState();
+        List<ItemStack> gear = settler.getInventory().getItems().stream().map(ItemStack::copy).toList();
+
+        settler.hurtServer(level, level.damageSources().genericKill(), DEADLY_HIT);
+
+        CompoundTag savedSettler = onlyCorpse(helper, helper.absolutePos(LYING)).fallen().orElseThrow().savedSettler();
+        Settler saved = load(level, savedSettler);
+        helper.assertTrue(saved.isAlive() && saved.getHealth() == 1.0F, "Alive with 1 health: " + saved.getHealth());
+        helper.assertTrue(saved.deathTime == 0 && saved.hurtTime == 0 && saved.getInvulnerableTime() == 0,
+                "No trace of the blow: " + saved.deathTime + " / " + saved.hurtTime + " / " + saved.getInvulnerableTime());
+        helper.assertTrue(saved.getActiveEffects().isEmpty() && saved.getAbsorptionAmount() == 0.0F,
+                "No effects: " + saved.getActiveEffects() + " / " + saved.getAbsorptionAmount());
+        helper.assertTrue(saved.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed
+                        && saved.getAttributeValue(Attributes.MAX_HEALTH) == maxHealth,
+                "Nothing of the effects stays: " + saved.getAttributeValue(Attributes.MOVEMENT_SPEED) + " / "
+                        + saved.getAttributeValue(Attributes.MAX_HEALTH));
+        helper.assertTrue(saved.getRemainingFireTicks() <= 0 && saved.getTicksFrozen() == 0
+                        && saved.getAirSupply() == saved.getMaxAirSupply(),
+                "Not burning, frozen or out of breath: " + saved.getRemainingFireTicks() + " / " + saved.getTicksFrozen() + " / "
+                        + saved.getAirSupply());
+        helper.assertTrue(saved.fallDistance == 0.0 && saved.getDeltaMovement().equals(Vec3.ZERO),
+                "Neither falling nor thrown: " + saved.fallDistance + " / " + saved.getDeltaMovement());
+        helper.assertTrue(saved.getFood().level() == FOOD_LEVEL, "Its food: " + saved.getFood().level());
+        helper.assertTrue(saved.getWork().needState().equals(needs), "Its needs: " + saved.getWork().needState());
+        helper.assertTrue(same(saved.getInventory().getItems(), gear), "Its gear: " + saved.getInventory().getItems());
+        SettlerWork.BuffersSnapshot work = SettlerWork.BuffersSnapshot.CODEC
+                .parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), savedSettler.get("buffers"))
+                .getOrThrow();
+        helper.assertTrue(work.catchUp().equals(SettlerWork.CatchUpState.NONE), "No time to catch up: " + work.catchUp());
+
+        onlyCorpse(helper, helper.absolutePos(LYING)).discard();
+        ServiceGameTests.cleanUp(level, scene);
+        helper.succeed();
+    }
+
+    /** The saved settler of a corpse, loaded but not put into the level. */
+    private static Settler load(ServerLevel level, CompoundTag savedSettler) {
+        Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
+        settler.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), savedSettler));
+        return settler;
     }
 
     /**

@@ -26,8 +26,8 @@ import net.minecraft.world.level.storage.TagValueInput;
  * The death releases jobs, bed and membership like any other, so the saved settler holds none of them; what to give back is
  * kept beside it.
  *
- * @param savedSettler the settler as saved right after the release, with its UUID, name, looks, race, skills, XP, diary and
- *                     the whole gear (belt, offhand, pockets, armor)
+ * @param savedSettler the settler as saved right after the release, as a revival loads it: alive, with its UUID, name,
+ *                     looks, race, skills, XP, diary, food, needs and the whole gear (belt, offhand, pockets, armor)
  * @param settlementId the settlement it was a member of
  * @param jobs         the jobs it held, in priority order
  * @param bed          the head of the bed it owned

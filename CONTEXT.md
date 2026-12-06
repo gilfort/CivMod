@@ -110,7 +110,7 @@ What a settlement member leaves when it dies of damage or `/kill`: an entity of 
 _Avoid_: Body, grave
 
 **Fallen settler**:
-What a **Corpse** keeps of its dead settler: the settler as saved right after the release, its settlement, its old jobs in priority order with their library limits, its bed, the day of death and what the body shows. It is what a revival of a settler reads (spec #393; the settlement revival of **Center grace** is another thing). Code: `FallenSettler`, `FallenSettler.OldJob`.
+What a **Corpse** keeps of its dead settler: the settler as saved right after the release (`savedSettler`; saved alive with `ThreatRules.REVIVED_HEALTH`, without effects, fire or catch-up time), its settlement, its old jobs in priority order with their library limits, its bed, the day of death and what the body shows. It is what a revival of a settler reads (spec #393; the settlement revival of **Center grace** is another thing). Code: `FallenSettler`, `FallenSettler.OldJob`, built in `SettlerDeath`.
 _Avoid_: Snapshot, dead settler data
 
 **Sitting**:

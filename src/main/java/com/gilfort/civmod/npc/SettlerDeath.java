@@ -37,6 +37,9 @@ import net.minecraft.world.phys.Vec3;
 public final class SettlerDeath {
 
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** The saved values of an entity that a revived settler does not keep; one left out loads as untouched. */
+    private static final List<String> LOST_IN_DEATH = List.of("active_effects", "AbsorptionAmount", "Fire", "Air", "TicksFrozen",
+            "HurtTime", "DeathTime", "invulnerable_time", "fall_distance", "Motion");
 
     private SettlerDeath() {
     }
@@ -89,8 +92,25 @@ public final class SettlerDeath {
         for (int slot = 0; slot < gear.size(); slot++) {
             inventory.setItem(slot, gear.get(slot));
         }
-        return new FallenSettler(save(level, settler), settlement.id(), jobs, bed, DayClock.day(level),
+        return new FallenSettler(saveForRevival(level, settler), settlement.id(), jobs, bed, DayClock.day(level),
                 FallenSettler.Look.of(settler));
+    }
+
+    /**
+     * The settler as a revival loads it: alive with little health, without status effects, fire, cold or lack of air, and with
+     * no missed time to catch up. The saved values are changed rather than the settler, which still goes through its death.
+     */
+    private static CompoundTag saveForRevival(ServerLevel level, Settler settler) {
+        // What effects did to the attributes is saved apart from them, so it comes off before the save. The effects stay on
+        // the settler: its removal runs what some of them do at a death.
+        settler.getActiveEffects()
+                .forEach(effect -> effect.getEffect().value().removeAttributeModifiers(settler.getAttributes()));
+        CompoundTag saved = save(level, settler);
+        LOST_IN_DEATH.forEach(saved::remove);
+        saved.putFloat("Health", ThreatRules.REVIVED_HEALTH);
+        // With the clock of this save, the first tick after the revival would simulate the time the settler was dead.
+        saved.getCompound("buffers").ifPresent(work -> work.remove("catch_up"));
+        return saved;
     }
 
     private static CompoundTag save(ServerLevel level, Settler settler) {
