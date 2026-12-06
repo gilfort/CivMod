@@ -44,6 +44,10 @@ public final class ModDiaryEntryTypes {
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> JOINED = TYPES.register("joined",
             () -> new DiaryEntryType(Diary::joinedText, false, false));
 
+    /** A player brought the settler back from the dead with a Totem; the entry names the player. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> NEAR_DEATH = TYPES.register("near_death",
+            () -> DiaryEntryType.of("diary.civmod.near_death"));
+
     /** The first level-up in a Job the upbringing favours has confirmed the talent. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> TALENT = TYPES.register("talent",
             () -> new DiaryEntryType(Talent::confirmationText, false, false));

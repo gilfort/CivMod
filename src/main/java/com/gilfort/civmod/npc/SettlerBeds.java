@@ -168,10 +168,32 @@ public final class SettlerBeds {
         Set<BlockPos> spawnBeds = spawnBeds(level);
         return level.getPoiManager().findAllClosestFirstWithType(
                 type -> type.is(PoiTypes.HOME),
-                pos -> !settlement.bedTaken(pos) && !spawnBeds.contains(pos) && JobAssignments.insideBorder(settlement, pos),
+                pos -> isFree(settlement, spawnBeds, pos),
                 from, radius, PoiManager.Occupancy.ANY)
                 .map(Pair::getSecond)
                 .toList();
+    }
+
+    private static boolean isFree(Settlement settlement, Set<BlockPos> spawnBeds, BlockPos head) {
+        return !settlement.bedTaken(head) && !spawnBeds.contains(head) && JobAssignments.insideBorder(settlement, head);
+    }
+
+    /**
+     * Gives a settler its old bed back, if the bed still stands and is free by the rules of {@link #freeBeds}.
+     *
+     * @param level      the level
+     * @param data       the dimension's settlement data
+     * @param settlement the settler's settlement
+     * @param settler    the settler UUID
+     * @param bed        the head of the old bed
+     * @return whether the settler has the bed again
+     */
+    static boolean reclaim(ServerLevel level, SettlementData data, Settlement settlement, UUID settler, BlockPos bed) {
+        if (head(level, bed).filter(bed::equals).isEmpty() || !isFree(settlement, spawnBeds(level), bed)) {
+            return false;
+        }
+        claim(level, data, settlement, settler, bed);
+        return true;
     }
 
     /**

@@ -106,12 +106,20 @@ Homeless: no settlement (`Settler.isHomeless`); needs are not checked. Bedless: 
 _Avoid_: "Homeless" for a settler without a bed
 
 **Corpse**:
-What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
-_Avoid_: Body, grave
+What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival** or when its **Revival window** is over. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
+_Avoid_: Body, grave (a grave is the Undertaker spec, #400)
 
 **Fallen settler**:
-What a **Corpse** keeps of its dead settler: the settler as saved right after the release (`savedSettler`; saved alive with `ThreatRules.REVIVED_HEALTH`, without effects, fire or catch-up time), its settlement, its old jobs in priority order with their library limits, its bed, the day of death and what the body shows. It is what a revival of a settler reads (spec #393; the settlement revival of **Center grace** is another thing). Code: `FallenSettler`, `FallenSettler.OldJob`, built in `SettlerDeath`.
+What a **Corpse** keeps of its dead settler: the settler as saved right after the release (`savedSettler`; saved alive with `ThreatRules.REVIVED_HEALTH`, without effects, fire or catch-up time), its settlement, its old jobs in priority order with their library limits, its bed, the day of death and what the body shows. It is what a **Settler revival** reads (spec #393; the settlement revival of **Center grace** is another thing). Code: `FallenSettler`, `FallenSettler.OldJob`, built in `SettlerDeath`.
 _Avoid_: Snapshot, dead settler data
+
+**Revival window**:
+How long a **Corpse** lies before it ends: `window_days` (7, datapack `civmod_corpse/rules.json`, `CorpseRules`) whole days after the day of death, so it ends on the morning of death day + 8 (the count of the **Center grace**); the days left read 8 on the day of death and 1 on the last day. The corpse compares the day every `Corpse.EXPIRY_CHECK_TICKS` and, when over, drops its gear, tells the players who heard of the death and goes; a corpse in an unloaded chunk ends soon after the chunk loads. Code: `CorpseWindow` (`endDay`, `daysLeft`, `isOver`), `Corpse.tick`.
+_Avoid_: Timer, despawn
+
+**Settler revival**:
+A player brings the settler of a **Corpse** back with a right click with an item of the tag `civmod:revival_items` (the Totem of Undying; used up unless the player is in creative mode). The settler is loaded from its **Fallen settler** data, stands where the corpse lay with 1 health, becomes a member again even in a full settlement (homeless when its settlement is gone), takes back the old jobs and the bed that are still free and writes a near-death entry into its diary. Not the revival of a settlement: that is **Center grace** (`Outcome.REVIVED`), so in prose and code say "settler revival" and "settlement revival". Code: `SettlerRevival.revive`, `Corpse.interact`, `Diary.nearDeath`, `SettlerBeds.reclaim`.
+_Avoid_: Resurrection, respawn, "revived" alone; "revived settlement" for a settler
 
 **Sitting**:
 A settler state shown by pose: vanilla `Pose.SITTING` (synced like `Pose.SLEEPING`), drawn as the vanilla passenger pose lowered to the seat, hitbox about 1.3 blocks high (eye height, name tag and thought bubble follow), not pushable; the body keeps its facing, the head looks around, a held tool stays in the hand. A settler sits exactly while its job step is a work break (`JobStep.Pause` with `JobStatus.PAUSING`), on the ground at its own position, if it is on the ground and out of fluids when the break starts (decided once; neither the pose nor the decision is saved, the next decision after loading sets it again); any other step, a job step ended outside a decision (job removed, JobBlock broken) and damage stand it up. No seat entity. Code: `Settler.sitDown(seat, facing)` / `Settler.standUp()` (internal hook for later Tavern seats), decided in `SettlerWork.endDecision`, drawn by `SettlerRenderer`.
@@ -245,7 +253,7 @@ A settlement's JobBlock is connected while a chain of join radii leads to it fro
 _Avoid_: Reading `connected` as "belongs to a settlement"
 
 **Center grace**:
-The time a settlement without a Center Block has left: it stays for 3 days and dissolves on the morning of the fourth (06:00, removal day + 4), its last Center Block's place stays held, and a new Center Block there or in its zones revives it (`Outcome.REVIVED`). Saved; checked at every settler morning by day number, so missed mornings count. Code: `Settlement.CenterGrace`, `Settlement.centerGrace()`, `SettlementManager.morning`, `SettlementRules.CENTERLESS_DAYS`.
+The time a settlement without a Center Block has left: it stays for 3 days and dissolves on the morning of the fourth (06:00, removal day + 4), its last Center Block's place stays held, and a new Center Block there or in its zones revives it (`Outcome.REVIVED`; the revival of a dead settler is a **Settler revival**). Saved; checked at every settler morning by day number, so missed mornings count. Code: `Settlement.CenterGrace`, `Settlement.centerGrace()`, `SettlementManager.morning`, `SettlementRules.CENTERLESS_DAYS`.
 _Avoid_: Decay, abandonment
 
 **JobBlock Upgrade item**:

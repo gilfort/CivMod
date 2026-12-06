@@ -2,9 +2,13 @@ package com.gilfort.civmod.npc;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -14,11 +18,15 @@ import org.slf4j.Logger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueInput;
 
 /**
  * What a {@link Corpse} keeps of its dead settler: everything a revival needs.
@@ -92,13 +100,44 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
 
     /**
      * @param level the level
+     * @return the name the settler had, or the plain name of its kind if it had none
+     */
+    public Component name(ServerLevel level) {
+        return read(level, ProblemReporter.Collector.EMPTY_ROOT, input -> input.read(Entity.TAG_CUSTOM_NAME, ComponentSerialization.CODEC)
+                .orElseGet(() -> ModEntityTypes.SETTLER.get().getDescription()));
+    }
+
+    /**
+     * @param level the level
      * @return copies of the gear, one stack per slot of the settler's inventory (see the slot constants of {@link Settler})
      */
     public List<ItemStack> gear(ServerLevel level) {
         NonNullList<ItemStack> slots = NonNullList.withSize(Settler.INVENTORY_SIZE, ItemStack.EMPTY);
-        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(LOGGER)) {
-            ContainerHelper.loadAllItems(TagValueInput.create(reporter, level.registryAccess(), savedSettler), slots);
+        return read(level, ProblemReporter.Collector.EMPTY_ROOT, input -> {
+            ContainerHelper.loadAllItems(input, slots);
+            return slots;
+        });
+    }
+
+    /**
+     * @param level the level
+     * @return the settlement it was a member of, empty if that is gone by now
+     */
+    Optional<Settlement> settlement(ServerLevel level) {
+        return SettlementData.get(level).settlement(settlementId);
+    }
+
+    /**
+     * Reads the saved settler; what the read finds wrong is logged under {@code path}.
+     *
+     * @param level  the level
+     * @param path   where in the log the saved settler is named
+     * @param reader what to read from it
+     * @return what the reader returns
+     */
+    <T> T read(ServerLevel level, ProblemReporter.PathElement path, Function<ValueInput, T> reader) {
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(path, LOGGER)) {
+            return reader.apply(TagValueInput.create(reporter, level.registryAccess(), savedSettler));
         }
-        return slots;
     }
 }

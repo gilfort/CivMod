@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:revival_skips_what_is_taken_or_gone",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

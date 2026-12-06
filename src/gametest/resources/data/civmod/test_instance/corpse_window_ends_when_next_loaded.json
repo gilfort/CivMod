@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:corpse_window_loaded",
+  "function": "civmod:corpse_window_ends_when_next_loaded",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

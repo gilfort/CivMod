@@ -4,23 +4,28 @@ import java.util.Optional;
 
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.settlement.DayClock;
 import com.mojang.logging.LogUtils;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
@@ -35,9 +40,14 @@ import net.minecraft.world.phys.Vec3;
  * everything a revival needs ({@link FallenSettler}). It is an entity of its own and no {@link Settler}, so no look for
  * settlers or members finds it and no mob goes for it.
  * <p>
- * Nothing harms or moves it, and it does nothing of its own. {@code /kill} removes it and drops the gear.
+ * Nothing harms or moves it. A right click with a revival item brings the settler back ({@link SettlerRevival}); {@code /kill}
+ * removes it and drops the gear. Left alone, it ends the same way when its window is over ({@link CorpseWindow}), with a line in
+ * chat for the players who heard of the death.
  * <p>
  * The entity sits at the middle of the lying body; {@link #getDirection()} is where the head points.
+ * <p>
+ * A player who aims at it reads "name (N days left)": the custom name carries that line, vanilla syncs it, and the renderer
+ * shows a custom name for the entity under the crosshair. Only the server writes it, and only when N changes.
  */
 public final class Corpse extends Entity {
 
@@ -50,8 +60,16 @@ public final class Corpse extends Entity {
     /** The height of the hitbox: a little above the body, so the corpse is easy to aim at. */
     public static final float HEIGHT = 0.4F;
 
+    /**
+     * How often a corpse looks at the day: every 5 seconds, each at its own tick of the cycle. The end of the window and the
+     * fall of the days left are mornings, so a delay of this size is not noticed.
+     */
+    public static final int EXPIRY_CHECK_TICKS = 100;
+
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String SAVE_KEY = "fallen";
+    private static final String NAME_KEY = "civmod.corpse.name_days_left";
+    private static final String NAME_LAST_DAY_KEY = "civmod.corpse.name_last_day";
 
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> HEAD = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
@@ -61,6 +79,8 @@ public final class Corpse extends Entity {
 
     /** Server: whom the corpse is of; a client's copy has none. */
     private @Nullable FallenSettler fallen;
+    /** Server: the days left the custom name says now; -1 until the name is written, so a loaded corpse always writes it. */
+    private int shownDaysLeft = -1;
 
     /**
      * @param type  the entity type
@@ -83,6 +103,7 @@ public final class Corpse extends Entity {
         Corpse corpse = new Corpse(ModEntityTypes.CORPSE.get(), level);
         corpse.snapTo(at.x, at.y, at.z, Direction.fromYRot(facing).toYRot(), 0.0F);
         corpse.remember(fallen);
+        corpse.showDaysLeftToday(level, fallen);
         level.addFreshEntity(corpse);
         return corpse;
     }
@@ -143,9 +164,62 @@ public final class Corpse extends Entity {
         return AABB.ofSize(position.add(0.0, HEIGHT / 2.0, 0.0), alongX ? LENGTH : WIDTH, HEIGHT, alongX ? WIDTH : LENGTH);
     }
 
-    /** No physics: no gravity, no fluids, no fire, no portals. */
+    /**
+     * No physics: no gravity, no fluids, no fire, no portals. All it does is look at the day now and then: once the window
+     * is over, the corpse is gone, and until then the days left in its name follow the day. A corpse in an unloaded chunk does
+     * not tick, so it looks soon after the chunk loads.
+     */
     @Override
     public void tick() {
+        if (level() instanceof ServerLevel server && (server.getGameTime() + getId()) % EXPIRY_CHECK_TICKS == 0) {
+            fallen().ifPresent(dead -> {
+                long endDay = endDay(dead);
+                long today = DayClock.day(server);
+                if (CorpseWindow.isOver(endDay, today)) {
+                    expire(server, dead);
+                } else {
+                    showDaysLeft(server, dead, endDay, today);
+                }
+            });
+        }
+    }
+
+    private static long endDay(FallenSettler dead) {
+        return CorpseWindow.endDay(dead.deathDay(), CorpseRules.get().windowDays());
+    }
+
+    private void showDaysLeftToday(ServerLevel level, FallenSettler dead) {
+        showDaysLeft(level, dead, endDay(dead), DayClock.day(level));
+    }
+
+    /**
+     * Writes "name (N days left)" as the custom name, unless it already says N, so the name goes out to the players only
+     * when the day changes. A corpse whose window is over gets no name: it ends at its next look, and "0 days left" would only
+     * flash by.
+     */
+    private void showDaysLeft(ServerLevel level, FallenSettler dead, long endDay, long today) {
+        if (CorpseWindow.isOver(endDay, today)) {
+            return;
+        }
+        int daysLeft = CorpseWindow.daysLeft(endDay, today);
+        if (daysLeft != shownDaysLeft) {
+            shownDaysLeft = daysLeft;
+            setCustomName(daysLeft == 1
+                    ? Component.translatable(NAME_LAST_DAY_KEY, dead.name(level))
+                    : Component.translatable(NAME_KEY, dead.name(level), daysLeft));
+        }
+    }
+
+    /** Nobody fetched the corpse in time: it disappears for good and drops its gear. */
+    private void expire(ServerLevel level, FallenSettler dead) {
+        dropGear(level, dead);
+        SettlerDeath.tell(level, this, dead.settlement(level),
+                Component.translatable("civmod.settler.corpse_expired", dead.name(level)));
+        discard();
+    }
+
+    private void dropGear(ServerLevel level, FallenSettler dead) {
+        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
     }
 
     @Override
@@ -203,12 +277,35 @@ public final class Corpse extends Entity {
         return true;
     }
 
+    /**
+     * A right click with an item of {@link SettlerRevival#REVIVAL_ITEMS} brings the settler back; anything else does nothing.
+     * The window is checked here too, because the corpse only looks at the day every {@value #EXPIRY_CHECK_TICKS} ticks: a
+     * click after its end ends the corpse instead of reviving it.
+     */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!SettlerRevival.isRevivalItem(held)) {
+            return InteractionResult.PASS;
+        }
+        if (level() instanceof ServerLevel server && !isRemoved()) {
+            fallen().ifPresent(dead -> {
+                if (CorpseWindow.isOver(endDay(dead), DayClock.day(server))) {
+                    expire(server, dead);
+                } else {
+                    SettlerRevival.revive(server, this, dead, player, held);
+                }
+            });
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     /** {@code /kill}: the corpse goes for good and its gear drops, so an operator can clean up. */
     @Override
     public void kill(ServerLevel level) {
         FallenSettler dead = fallen().orElseThrow(
                 () -> new IllegalStateException("The corpse " + getUUID() + " at " + position() + " has no settler data"));
-        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
+        dropGear(level, dead);
         super.kill(level);
     }
 
@@ -220,7 +317,12 @@ public final class Corpse extends Entity {
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
-        input.read(SAVE_KEY, FallenSettler.CODEC).ifPresentOrElse(this::remember, () -> {
+        input.read(SAVE_KEY, FallenSettler.CODEC).ifPresentOrElse(dead -> {
+            remember(dead);
+            if (level() instanceof ServerLevel server) {
+                showDaysLeftToday(server, dead);
+            }
+        }, () -> {
             LOGGER.error("Removing a corpse without readable settler data at {}", position());
             discard();
         });

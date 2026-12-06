@@ -130,16 +130,17 @@ public final class SettlerDeath {
     }
 
     /**
-     * Tells every player near the settler or inside the border of its settlement that it died.
+     * Tells every player near a dead settler or inside the border of its settlement the news about it: its death, its
+     * revival or the end of its window.
      *
-     * @param level      the level
-     * @param settler    the settler that died
-     * @param settlement the settlement whose border counts; empty when the settler had none
-     * @param message    the message
+     * @param level        the level
+     * @param deadOrCorpse the dead settler, or its corpse
+     * @param settlement   the settlement whose border counts; empty when the settler had none
+     * @param message      the message
      */
-    public static void tell(ServerLevel level, Settler settler, Optional<Settlement> settlement, Component message) {
+    public static void tell(ServerLevel level, Entity deadOrCorpse, Optional<Settlement> settlement, Component message) {
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(settler) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
+            if (player.distanceToSqr(deadOrCorpse) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
                     || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
                 player.sendSystemMessage(message);
             }
