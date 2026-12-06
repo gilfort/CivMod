@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_carry_put_down_when_homeless",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

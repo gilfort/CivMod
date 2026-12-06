@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -126,6 +127,29 @@ final class UndertakerLoop implements CategoryLoop {
      */
     boolean busy() {
         return carry != null;
+    }
+
+    /**
+     * @return whether the Undertaker is on its way to a corpse
+     */
+    boolean fetching() {
+        return fetch != null;
+    }
+
+    /**
+     * @param dead the UUID of a dead settler
+     * @return whether the Undertaker gave up on it today
+     */
+    boolean gaveUpOn(UUID dead) {
+        return unreachable.contains(dead);
+    }
+
+    /**
+     * @return the game time the running ceremony started at, {@code -1} while none runs
+     */
+    long ceremonyStart() {
+        Carry current = carry;
+        return current == null ? NOT_STARTED : current.ceremonyStart;
     }
 
     /**
@@ -294,9 +318,13 @@ final class UndertakerLoop implements CategoryLoop {
         Settler settler = shell.settler();
         double distance = settler.position().distanceTo(Vec3.atCenterOf(going.at));
         if (!going.wayChecked && distance <= PATH_CHECK_BLOCKS) {
-            going.wayChecked = true;
-            if (shell.pathEndsShort(going.at, SettlerWork.REACH)) {
-                return true;
+            // No path is searched while the settler is in the air: the check waits for the next tick then.
+            Path path = settler.getNavigation().createPath(going.at, (int) SettlerWork.REACH);
+            if (path != null) {
+                going.wayChecked = true;
+                if (!path.canReach()) {
+                    return true;
+                }
             }
         }
         return going.progress.stalled(level.getGameTime(), distance, CivModConfig.antiStuckTicks());

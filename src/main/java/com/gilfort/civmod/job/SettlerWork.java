@@ -2020,8 +2020,13 @@ public final class SettlerWork {
         }
     }
 
+    /** @return the Undertaker loop of the settler, which also holds a carry whose job is gone (for GameTests) */
+    UndertakerLoop undertakerLoop() {
+        return undertakers;
+    }
+
     /** Whether the loop of the job the settler walks for lets the shell teleport it when stuck ({@link CategoryLoop#teleportsWhenStuck}). */
-    private boolean teleportsWhenStuck() {
+    boolean teleportsWhenStuck() {
         SettlerJob job = activeJob;
         CategoryLoop loop = job == null || activity != Activity.JOB ? null : loop(job);
         return loop == null || loop.teleportsWhenStuck(job);
