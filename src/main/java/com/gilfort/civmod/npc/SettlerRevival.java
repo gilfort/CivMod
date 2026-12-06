@@ -1,0 +1,118 @@
+package com.gilfort.civmod.npc;
+
+import java.util.Optional;
+
+import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.Patterns;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementWorld;
+import com.mojang.logging.LogUtils;
+
+import org.slf4j.Logger;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Brings a dead settler back from its {@link Corpse} (vault {@code Jobs/Undertaker.md}): the settler stands where the corpse
+ * lay, with the health and gear it was saved with, and is given back what it held, as far as that is still free.
+ * <p>
+ * The membership comes back even into a full settlement; without its settlement the settler is homeless. Its jobs come back
+ * one by one in their priority order, each with its "Auto" switch and library limit, where the JobBlock is still there, connected
+ * and has a free place. The bed comes back if it still stands in the settlement and nobody has it. A guard point pick and a mission
+ * offer assignment do not come back. Nothing simulates the time it was dead, and nothing protects it afterwards.
+ */
+final class SettlerRevival {
+
+    /** The items that revive a corpse; a data pack tunes it, by default only the Totem of Undying. */
+    static final TagKey<Item> REVIVAL_ITEMS = TagKey.create(Registries.ITEM, CivMod.id("revival_items"));
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final int TOTEM_PARTICLES = 30;
+    private static final double TOTEM_PARTICLE_SPREAD_BLOCKS = 0.3;
+    private static final double TOTEM_PARTICLE_SPEED = 0.2;
+
+    private SettlerRevival() {
+    }
+
+    /**
+     * @param stack an item stack
+     * @return whether it revives a corpse
+     */
+    static boolean isRevivalItem(ItemStack stack) {
+        return stack.is(REVIVAL_ITEMS);
+    }
+
+    /**
+     * Revives the settler of a corpse and uses up one revival item as for any player: a creative player keeps it.
+     *
+     * @param level  the level
+     * @param corpse the corpse; it is removed
+     * @param fallen whom the corpse is of
+     * @param player the player who revives it
+     * @param held   the stack with the revival item
+     */
+    static void revive(ServerLevel level, Corpse corpse, FallenSettler fallen, Player player, ItemStack held) {
+        held.consume(1, player);
+        Settler settler = standUp(level, corpse, fallen);
+        Optional<Settlement> settlement = SettlementData.get(level).settlement(fallen.settlementId());
+        settlement.ifPresent(home -> takeBack(level, settler, home, fallen));
+        corpse.discard();
+        Diary.nearDeath(settler, player.getName().getString());
+        celebrate(level, settler);
+        SettlerDeath.tell(level, settler, settlement, Component.translatable("civmod.settler.revived", settler.getName(), player.getName()));
+    }
+
+    /** The settler as it was saved, at the place of the corpse. */
+    private static Settler standUp(ServerLevel level, Corpse corpse, FallenSettler fallen) {
+        Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
+        if (settler == null) {
+            throw new IllegalStateException("The settler type made no settler for the corpse " + corpse.getUUID() + " at " + corpse.position());
+        }
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(settler.problemPath(), LOGGER)) {
+            settler.load(TagValueInput.create(reporter, level.registryAccess(), fallen.savedSettler()));
+        }
+        settler.snapTo(corpse.position(), settler.getYRot(), 0.0F);
+        level.addFreshEntity(settler);
+        return settler;
+    }
+
+    private static void takeBack(ServerLevel level, Settler settler, Settlement settlement, FallenSettler fallen) {
+        SettlementData data = SettlementData.get(level);
+        settler.joinSettlement(data, settlement);
+        fallen.jobs().forEach(old -> takeBackJob(level, settler, old));
+        fallen.bed().ifPresent(bed -> SettlerBeds.reclaim(level, data, settlement, settler.getUUID(), bed));
+    }
+
+    private static void takeBackJob(ServerLevel level, Settler settler, FallenSettler.OldJob old) {
+        SettlerJob job = old.job();
+        if (SettlementWorld.assign(level, job.jobBlock(), settler, job.jobType()) != JobAssignments.AssignResult.OK) {
+            return;
+        }
+        settler.setJobAuto(job.jobBlock(), job.auto());
+        old.libraryLimit().ifPresent(limit -> Patterns.enforceLimit(level, job.jobBlock(), job.jobType(), settler.getUUID(), limit));
+    }
+
+    private static void celebrate(ServerLevel level, Settler settler) {
+        Vec3 at = settler.position();
+        level.playSound(null, settler.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y + settler.getBbHeight() / 2.0, at.z, TOTEM_PARTICLES,
+                TOTEM_PARTICLE_SPREAD_BLOCKS, settler.getBbHeight() / 2.0, TOTEM_PARTICLE_SPREAD_BLOCKS, TOTEM_PARTICLE_SPEED);
+    }
+}

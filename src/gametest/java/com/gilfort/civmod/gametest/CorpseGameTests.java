@@ -77,9 +77,9 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CorpseGameTests {
 
     private static final BlockPos ZOMBIE_SPOT = new BlockPos(4, 1, 2);
-    private static final BlockPos CLERK = new BlockPos(8, 1, 1);
-    private static final BlockPos CRAFT = new BlockPos(11, 1, 1);
-    private static final BlockPos BED = new BlockPos(4, 1, 4);
+    static final BlockPos CLERK = new BlockPos(8, 1, 1);
+    static final BlockPos CRAFT = new BlockPos(11, 1, 1);
+    static final BlockPos BED = new BlockPos(4, 1, 4);
     private static final BlockPos SPOT = new BlockPos(2, 1, 4);
     private static final BlockPos LYING = new BlockPos(8, 1, 5);
     /** The middle of the pool, at the height of the floor. */
@@ -89,7 +89,7 @@ public final class CorpseGameTests {
     private static final BlockPos HIGH_UP = new BlockPos(6, 30, 4);
     private static final int SKIN = 5;
     private static final int XP = 42;
-    private static final int LIBRARY_LIMIT = 3;
+    static final int LIBRARY_LIMIT = 3;
     /** Long enough that no effect or fire ends during a test. */
     private static final int EFFECT_TICKS = 600;
     private static final int FOOD_LEVEL = 7;
@@ -203,7 +203,7 @@ public final class CorpseGameTests {
         helper.succeed();
     }
 
-    private static void giveAPastAndGear(Settler settler) {
+    static void giveAPastAndGear(Settler settler) {
         settler.setCustomName(Component.literal("Berta"));
         settler.setSkin(SKIN);
         settler.getXp().restore(XP);
@@ -216,7 +216,7 @@ public final class CorpseGameTests {
     }
 
     /** Name, looks, race, XP, skill and diary as {@link #giveAPastAndGear} set them. */
-    private static void assertPast(GameTestHelper helper, Settler settler, List<DiaryEntry> diary) {
+    static void assertPast(GameTestHelper helper, Settler settler, List<DiaryEntry> diary) {
         helper.assertTrue(settler.getName().getString().equals("Berta"), "Name: " + settler.getName());
         helper.assertTrue(settler.getSkin() == SKIN && settler.getRace().equals(Races.HUMAN), "Looks and race");
         helper.assertTrue(settler.getXp().points() == XP, "XP: " + settler.getXp().points());
@@ -299,7 +299,7 @@ public final class CorpseGameTests {
     }
 
     /** The saved settler of a corpse, loaded but not put into the level. */
-    private static Settler load(ServerLevel level, CompoundTag savedSettler) {
+    static Settler load(ServerLevel level, CompoundTag savedSettler) {
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
         settler.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), savedSettler));
         return settler;
@@ -480,7 +480,7 @@ public final class CorpseGameTests {
     }
 
     /** A JobBlock in the scene's settlement and the settler at work there. */
-    private static BlockPos workplace(GameTestHelper helper, BlockPos relative, Block block, Settler settler, Job job) {
+    static BlockPos workplace(GameTestHelper helper, BlockPos relative, Block block, Settler settler, Job job) {
         TestSettlements.setBlock(helper, relative, block);
         BlockPos pos = helper.absolutePos(relative);
         helper.assertTrue(SettlementWorld.assign(helper.getLevel(), pos, settler, job) == JobAssignments.AssignResult.OK,
@@ -488,14 +488,14 @@ public final class CorpseGameTests {
         return pos;
     }
 
-    private static Corpse onlyCorpse(GameTestHelper helper, BlockPos near) {
+    static Corpse onlyCorpse(GameTestHelper helper, BlockPos near) {
         List<Corpse> corpses = helper.getLevel().getEntitiesOfClass(Corpse.class, new AABB(near).inflate(SEARCH_RANGE));
         helper.assertTrue(corpses.size() == 1, "One corpse: " + corpses);
         return corpses.getFirst();
     }
 
     /** What the chunk save and load do to the corpse; the copy is not put into the level. */
-    private static Corpse reload(ServerLevel level, Corpse corpse) {
+    static Corpse reload(ServerLevel level, Corpse corpse) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         corpse.saveWithoutId(output);
         Corpse loaded = ModEntityTypes.CORPSE.get().create(level, EntitySpawnReason.LOAD);
@@ -503,7 +503,7 @@ public final class CorpseGameTests {
         return loaded;
     }
 
-    private static boolean same(List<ItemStack> stacks, List<ItemStack> expected) {
+    static boolean same(List<ItemStack> stacks, List<ItemStack> expected) {
         return stacks.size() == expected.size()
                 && IntStream.range(0, stacks.size()).allMatch(slot -> ItemStack.matches(stacks.get(slot), expected.get(slot)));
     }

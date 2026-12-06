@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:revival_ignores_a_full_settlement",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

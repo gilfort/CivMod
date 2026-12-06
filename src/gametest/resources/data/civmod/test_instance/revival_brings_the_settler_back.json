@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:revival_brings_the_settler_back",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

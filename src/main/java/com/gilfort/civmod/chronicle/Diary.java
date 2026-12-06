@@ -101,6 +101,16 @@ public final class Diary {
     }
 
     /**
+     * The entry of a settler that a player brought back from the dead.
+     *
+     * @param settler the settler, alive again
+     * @param player  the name of the player who revived it
+     */
+    public static void nearDeath(Settler settler, String player) {
+        add(settler, ModDiaryEntryTypes.NEAR_DEATH.get(), List.of(player));
+    }
+
+    /**
      * Builds the arrival text: "<reason> <player> took me in."; without a reason "I came to this place.", without a rescuer only the
      * reason.
      *

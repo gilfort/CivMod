@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:revived_settler_can_die_again",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

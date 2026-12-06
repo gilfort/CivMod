@@ -15,12 +15,15 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
@@ -35,7 +38,8 @@ import net.minecraft.world.phys.Vec3;
  * everything a revival needs ({@link FallenSettler}). It is an entity of its own and no {@link Settler}, so no look for
  * settlers or members finds it and no mob goes for it.
  * <p>
- * Nothing harms or moves it, and it does nothing of its own. {@code /kill} removes it and drops the gear.
+ * Nothing harms or moves it, and it does nothing of its own. A right click with a revival item brings the settler back
+ * ({@link SettlerRevival}); {@code /kill} removes it and drops the gear.
  * <p>
  * The entity sits at the middle of the lying body; {@link #getDirection()} is where the head points.
  */
@@ -201,6 +205,19 @@ public final class Corpse extends Entity {
     @Override
     public boolean isIgnoringBlockTriggers() {
         return true;
+    }
+
+    /** A right click with an item of {@link SettlerRevival#REVIVAL_ITEMS} brings the settler back; anything else does nothing. */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!SettlerRevival.isRevivalItem(held)) {
+            return InteractionResult.PASS;
+        }
+        if (level() instanceof ServerLevel server && !isRemoved()) {
+            fallen().ifPresent(dead -> SettlerRevival.revive(server, this, dead, player, held));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     /** {@code /kill}: the corpse goes for good and its gear drops, so an operator can clean up. */
