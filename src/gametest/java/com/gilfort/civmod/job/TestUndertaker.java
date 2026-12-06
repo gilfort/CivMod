@@ -146,4 +146,15 @@ public final class TestUndertaker {
         progress.stalled(10 * stallTicks, 50.0, stallTicks);
         return !progress.stalled(10 * stallTicks + SettlerWork.DECISION_INTERVAL, 50.0, stallTicks);
     }
+
+    /**
+     * Asks the loop of the Undertaker whether it holds the decision, as the Schedule does at every decision.
+     *
+     * @param level   the level
+     * @param settler a settler with the Undertaker job
+     */
+    public static void holdsDecision(ServerLevel level, Settler settler) {
+        SettlerJob job = settler.getJobs().stream().filter(held -> held.jobType() == ModJobs.UNDERTAKER.get()).findFirst().orElseThrow();
+        loop(settler).holdsDecision(level, job);
+    }
 }

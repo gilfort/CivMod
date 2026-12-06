@@ -41,6 +41,10 @@ import net.minecraft.world.phys.Vec3;
  * goes on afterwards; a ceremony starts over. The carry ends where it is when the Undertaker dies, loses the job or its Mortuary, and
  * when the window of the dead settler is over, which also drops its gear.
  * <p>
+ * From the moment it sets out for a corpse until the carry ends it walks faster and has extra hearts ({@link TripBoost}), by its skill
+ * level. They are given once, not refilled, and end with the trip however it ends. A walk to a grave is not a trip to a corpse and
+ * gets neither.
+ * <p>
  * Catch-up simulates nothing and passes all the work time on to the next job.
  */
 final class UndertakerLoop implements CategoryLoop {
@@ -64,6 +68,8 @@ final class UndertakerLoop implements CategoryLoop {
     /** The dead settlers it gave up on today: it found no way to them. Not saved, so a restart tries them again. */
     private final Set<UUID> unreachable = new HashSet<>();
     private long unreachableDay = -1L;
+    /** The speed and the extra hearts of the trip, from the start of the walk to a corpse to the end of the carry. */
+    private final TripBoost boost = new TripBoost();
 
     /** The walk to a corpse. */
     private static final class Fetch {
@@ -163,6 +169,10 @@ final class UndertakerLoop implements CategoryLoop {
     public void restore(SettlerWork.BuffersSnapshot snapshot) {
         carry = snapshot.carried().map(saved -> new Carry(saved.dead(), saved.mortuary())).orElse(null);
         fetch = null;
+        if (carry == null) {
+            // A walk to a corpse is not saved, so what the save kept of its bonus has no trip to belong to.
+            boost.end(shell.settler());
+        }
     }
 
     @Override
@@ -184,6 +194,7 @@ final class UndertakerLoop implements CategoryLoop {
                 // Another Mortuary of this settler's carries on; this job waits for it.
                 return JobStep.skip();
             }
+            resumeTrip(job);
             return carryEnded(level, current) ? JobStep.skip(JobStatus.IDLE) : carryStep(level, current);
         }
         if (!MortuaryTotems.present(level, site)) {
@@ -191,7 +202,7 @@ final class UndertakerLoop implements CategoryLoop {
             abandonFetch(level);
             return JobStep.skip(JobStatus.IDLE);
         }
-        return fetchStep(level, site);
+        return fetchStep(level, job, site);
     }
 
     /** A carry holds the decision, so meals, sleep and the end of the work day wait for it. */
@@ -201,6 +212,7 @@ final class UndertakerLoop implements CategoryLoop {
         if (current == null || !current.mortuary.equals(job.jobBlock()) || carryEnded(level, current)) {
             return JobStep.skip();
         }
+        resumeTrip(job);
         return new JobStep.Hold(current.ceremonyRuns() ? JobStatus.REVIVING : JobStatus.CARRYING_THE_DEAD, Optional.of(current.name(level)));
     }
 
@@ -280,7 +292,7 @@ final class UndertakerLoop implements CategoryLoop {
 
     // ---------------------------------------------------------------- the way to the corpse
 
-    private JobStep fetchStep(ServerLevel level, JobBlockSite site) {
+    private JobStep fetchStep(ServerLevel level, SettlerJob job, JobBlockSite site) {
         UUID me = shell.settler().getUUID();
         Settlement settlement = site.settlement();
         Fetch going = fetch;
@@ -296,6 +308,7 @@ final class UndertakerLoop implements CategoryLoop {
             going = new Fetch(next.get(), settlement.id(), site.pos());
             fetch = going;
             CorpseCarry.claim(level, settlement.id(), going.dead, me);
+            beginTrip(job);
         }
         if (noWayTo(level, going)) {
             giveUp(level, going);
@@ -340,6 +353,7 @@ final class UndertakerLoop implements CategoryLoop {
         if (going != null) {
             CorpseCarry.release(level, going.settlementId, going.dead, shell.settler().getUUID());
             fetch = null;
+            tripOverIfIdle();
         }
     }
 
@@ -360,6 +374,32 @@ final class UndertakerLoop implements CategoryLoop {
         return carryStep(level, current);
     }
 
+    // ---------------------------------------------------------------- speed and extra hearts of the trip
+
+    /** The Undertaker sets out for a corpse: it walks faster and gets its extra hearts, full, for this trip. */
+    private void beginTrip(SettlerJob job) {
+        UndertakerNumbers numbers = UndertakerNumbers.of(job.jobType());
+        int skill = shell.effectiveLevel(job);
+        boost.begin(shell.settler(), UndertakerRules.speedBonusPercent(skill, numbers), UndertakerRules.extraHearts(skill, numbers));
+    }
+
+    /** A carry that a restart found goes on with its bonus; the hearts that were left are not filled again. */
+    private void resumeTrip(SettlerJob job) {
+        if (boost.active()) {
+            return;
+        }
+        UndertakerNumbers numbers = UndertakerNumbers.of(job.jobType());
+        int skill = shell.effectiveLevel(job);
+        boost.resume(shell.settler(), UndertakerRules.speedBonusPercent(skill, numbers), UndertakerRules.extraHearts(skill, numbers));
+    }
+
+    /** The trip is over when the Undertaker is neither on its way to a corpse nor carrying one: the bonus and the hearts go. */
+    private void tripOverIfIdle() {
+        if (fetch == null && carry == null && boost.active()) {
+            boost.end(shell.settler());
+        }
+    }
+
     // ---------------------------------------------------------------- the carry
 
     private JobStep carryStep(ServerLevel level, Carry current) {
@@ -376,6 +416,7 @@ final class UndertakerLoop implements CategoryLoop {
         if (CorpseCarry.windowOver(level, current.dead)) {
             CorpseCarry.expire(level, current.dead, shell.settler());
             carry = null;
+            tripOverIfIdle();
             return true;
         }
         Settler settler = shell.settler();
@@ -396,6 +437,7 @@ final class UndertakerLoop implements CategoryLoop {
         Settler settler = shell.settler();
         CorpseCarry.putDown(level, current.dead, settler.position(), settler.getYRot());
         carry = null;
+        tripOverIfIdle();
     }
 
     // ---------------------------------------------------------------- the ceremony
@@ -442,6 +484,7 @@ final class UndertakerLoop implements CategoryLoop {
             MortuaryTotems.take(level, site);
         }
         carry = null;
+        tripOverIfIdle();
         earnExp(level, job);
         shell.setStatus(job.jobBlock(), JobStatus.IDLE);
         SettlerRevival.reviveCarried(level, current.dead, StandingSpots.standingSpot(level, current.mortuary, STAND_UP_REACH_BLOCKS),

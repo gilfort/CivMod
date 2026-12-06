@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_boost_stays_through_a_flight",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

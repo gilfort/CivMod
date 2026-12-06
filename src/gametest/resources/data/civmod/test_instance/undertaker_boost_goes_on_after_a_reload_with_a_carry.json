@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_boost_goes_on_after_a_reload_with_a_carry",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
