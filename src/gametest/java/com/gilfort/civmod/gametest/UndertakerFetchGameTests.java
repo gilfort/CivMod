@@ -461,8 +461,9 @@ public final class UndertakerFetchGameTests {
             far = far.offset(STEP_BLOCKS, 0, 0);
         }
         BlockPos beyond = far;
-        long[] chunk = {beyond.getX() >> 4, beyond.getZ() >> 4};
-        level.setChunkForced((int) chunk[0], (int) chunk[1], true);
+        // The chunk out there can belong to the next test of the row (the tests lie 86 blocks apart, this corpse 80 or more): it is
+        // never let go of here, or the settlers of that test stop dead in it. The runner lets go of every forced chunk after the batch.
+        level.setChunkForced(beyond.getX() >> 4, beyond.getZ() >> 4, true);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(level.isLoaded(beyond), "The chunk out there is loaded"))
                 .thenExecute(() -> {
@@ -473,7 +474,6 @@ public final class UndertakerFetchGameTests {
                 .thenExecute(() -> {
                     helper.assertFalse(busy(fixture.undertaker()), "It does not go for a corpse that far out");
                     helper.assertTrue(fixture.entry().flatMap(DeadEntry::claim).isEmpty(), "Not claimed: " + fixture.entry());
-                    level.setChunkForced((int) chunk[0], (int) chunk[1], false);
                     fixture.cleanUp(helper);
                 })
                 .thenSucceed();
