@@ -56,16 +56,16 @@ public final class SettlerDeath {
     static void afterDeath(ServerLevel level, Settler settler, DamageSource source) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isPresent() && !source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
-            leaveCorpse(level, settler, settlement.get());
+            leaveCorpse(level, settler, settlement.get(), source);
         } else {
             dieForGood(level, settler, settlement);
         }
     }
 
-    private static void leaveCorpse(ServerLevel level, Settler settler, Settlement settlement) {
+    private static void leaveCorpse(ServerLevel level, Settler settler, Settlement settlement, DamageSource source) {
         // Before the release, which takes the settler off its bed: the death point is where it died.
         Vec3 spot = CorpseSpot.near(level, settler.position());
-        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), release(level, settler, settlement));
+        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), release(level, settler, settlement, source));
         BlockPos at = corpse.blockPosition();
         tell(level, settler, Optional.of(settlement),
                 Component.translatable("civmod.settler.died.corpse", settler.getName(), at.getX(), at.getY(), at.getZ()));
@@ -77,7 +77,7 @@ public final class SettlerDeath {
      * Releases a dead member from its settlement as every death does and keeps what a revival needs. The gear stays with
      * the settler; the buffers of its jobs are handled as when a job is taken away.
      */
-    private static FallenSettler release(ServerLevel level, Settler settler, Settlement settlement) {
+    private static FallenSettler release(ServerLevel level, Settler settler, Settlement settlement, DamageSource source) {
         // Read before the release, which forgets them.
         List<FallenSettler.OldJob> jobs = settler.getJobs().stream()
                 .map(job -> new FallenSettler.OldJob(job, JobBlockSite.blockAt(level, job.jobBlock())
@@ -93,7 +93,7 @@ public final class SettlerDeath {
             inventory.setItem(slot, gear.get(slot));
         }
         return new FallenSettler(saveForRevival(level, settler), settlement.id(), jobs, bed, DayClock.day(level),
-                FallenSettler.Look.of(settler));
+                FallenSettler.Look.of(settler), Optional.of(source.getLocalizedDeathMessage(settler)));
     }
 
     /**
