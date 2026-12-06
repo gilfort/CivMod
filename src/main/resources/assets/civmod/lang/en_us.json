@@ -1100,5 +1100,7 @@
   "civmod.gui.grave.memorial": "Memorial",
   "civmod.gui.grave.no_diary": "No diary entries.",
   "civmod.gui.grave.help.revive": "Right click with a revival item to revive",
-  "civmod.gui.grave.help.memorial": "After the last day only a memorial is left"
+  "civmod.gui.grave.help.memorial": "After the last day only a memorial is left",
+  "civmod.job.status.going_to_a_grave": "Going to a grave",
+  "civmod.job.status.going_to_a_grave.of": "Going to the grave of %s"
 }

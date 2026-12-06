@@ -94,7 +94,9 @@ public enum JobStatus {
     /** An Undertaker holding the ceremony that revives a dead settler ("Reviving <name>"). */
     REVIVING("reviving"),
     /** An Undertaker holding the ceremony at a grave ("Burying <name>"). */
-    BURYING("burying");
+    BURYING("burying"),
+    /** An Undertaker on its way to a grave to revive the settler in it ("Going to the grave of <name>"). */
+    GOING_TO_A_GRAVE("going_to_a_grave");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);
@@ -139,7 +141,8 @@ public enum JobStatus {
      *         an Undertaker); every other job status stands without it there
      */
     public boolean namesSubject() {
-        return this == TREATING || this == FETCHING_THE_DEAD || this == CARRYING_THE_DEAD || this == REVIVING || this == BURYING;
+        return this == TREATING || this == FETCHING_THE_DEAD || this == CARRYING_THE_DEAD || this == REVIVING || this == BURYING
+                || this == GOING_TO_A_GRAVE;
     }
 
     /**

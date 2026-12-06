@@ -23,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -47,17 +46,19 @@ import net.minecraft.world.phys.Vec3;
  * level. They are given once, not refilled, and end with the trip however it ends. A walk to a grave is not a trip to a corpse and
  * gets neither.
  * <p>
+ * With a Totem and no corpse to fetch it walks to the oldest grave of its settlement whose window runs and revives the settler in it
+ * after the ceremony ({@link GraveVisit}); corpses come first. The Totem is used up or kept as for a carried corpse.
+ * <p>
  * Catch-up simulates nothing and passes all the work time on to the next job.
  */
 final class UndertakerLoop implements CategoryLoop {
 
-    /** Within this many blocks of a corpse a path search says whether there is a way. */
-    private static final double PATH_CHECK_BLOCKS = 16.0;
     /** Within this many blocks of its Mortuary the Undertaker has arrived. */
     private static final double ARRIVED_BLOCKS = SettlerWork.REACH + 1.0;
     /** How far from the Mortuary the settler stands up after the ceremony. */
     private static final double STAND_UP_REACH_BLOCKS = 2.0;
     private static final int PARTICLE_INTERVAL_TICKS = 20;
+    private static final long NO_CEREMONY = -1L;
 
     private final SettlerWork shell;
     /** The corpse the Undertaker is on its way to. */
@@ -71,6 +72,8 @@ final class UndertakerLoop implements CategoryLoop {
     private final TripBoost boost = new TripBoost();
     /** The burial that follows a carry when there is no Totem: a state of its own, so it gets nothing of the trip's bonus. */
     private final BurialWork burial;
+    /** The walk to a grave and the ceremony there: no corpse is left to fetch, so it revives a buried settler. Also a state of its own. */
+    private final GraveVisit graves;
 
     /** The walk to a corpse. */
     private static final class Fetch {
@@ -79,8 +82,7 @@ final class UndertakerLoop implements CategoryLoop {
         final int settlementId;
         final BlockPos at;
         final BlockPos mortuary;
-        final WalkProgress progress = new WalkProgress();
-        boolean wayChecked;
+        final WayTo way;
 
         Fetch(DeadEntry entry, int settlementId, BlockPos mortuary) {
             this.dead = entry.settler();
@@ -88,6 +90,7 @@ final class UndertakerLoop implements CategoryLoop {
             this.settlementId = settlementId;
             this.at = entry.pos();
             this.mortuary = mortuary;
+            this.way = new WayTo(at);
         }
     }
 
@@ -115,6 +118,7 @@ final class UndertakerLoop implements CategoryLoop {
     UndertakerLoop(SettlerWork shell) {
         this.shell = shell;
         this.burial = new BurialWork(shell, this::earnExp);
+        this.graves = new GraveVisit(shell, this::earnExp);
     }
 
     /**
@@ -129,7 +133,30 @@ final class UndertakerLoop implements CategoryLoop {
      * @return whether the Undertaker carries a dead settler to its Mortuary or to a grave: it talks to nobody meanwhile
      */
     boolean busy() {
-        return carry != null || burial.active();
+        return carry != null || burial.active() || graves.ceremonyRunning();
+    }
+
+    /**
+     * @return whether the Undertaker is on its way to a grave or holds the ceremony there
+     */
+    boolean visiting() {
+        return graves.active();
+    }
+
+    /**
+     * @param dead the UUID of a dead settler
+     * @return whether the Undertaker is on its way to the grave of that settler
+     */
+    boolean visitingGraveOf(UUID dead) {
+        return graves.goingTo(dead);
+    }
+
+    /**
+     * @param dead the UUID of a dead settler
+     * @return whether the Undertaker gave up on its grave today
+     */
+    boolean gaveUpOnGraveOf(UUID dead) {
+        return graves.gaveUpOn(dead);
     }
 
     /**
@@ -159,7 +186,11 @@ final class UndertakerLoop implements CategoryLoop {
      */
     long ceremonyStart() {
         Carry current = carry;
-        return current == null ? burial.ceremonyStart() : current.ceremony.start();
+        if (current != null) {
+            return current.ceremony.start();
+        }
+        long burying = burial.ceremonyStart();
+        return burying != NO_CEREMONY ? burying : graves.ceremonyStart();
     }
 
     /**
@@ -176,6 +207,7 @@ final class UndertakerLoop implements CategoryLoop {
         carry = saved.filter(held -> !held.burying()).map(held -> new Carry(held.dead(), held.mortuary())).orElse(null);
         saved.filter(CarriedDead::burying).ifPresentOrElse(burial::restore, burial::clear);
         fetch = null;
+        graves.clear();
         if (carry == null) {
             // A walk to a corpse is not saved, so what the save kept of its bonus has no trip to belong to.
             boost.end(shell.settler());
@@ -184,7 +216,7 @@ final class UndertakerLoop implements CategoryLoop {
 
     @Override
     public boolean teleportsWhenStuck(SettlerJob job) {
-        return fetch == null && carry == null && !burial.active();
+        return fetch == null && carry == null && !burial.active() && !graves.active();
     }
 
     // ---------------------------------------------------------------- decisions
@@ -196,6 +228,7 @@ final class UndertakerLoop implements CategoryLoop {
             unreachableDay = day;
         }
         burial.newDay(day);
+        graves.newDay(day);
         UndertakerSupply.fill(new ConsumableOrders.Worker(level, shell.settler(), job, site));
         Carry current = carry;
         if (current != null) {
@@ -210,11 +243,16 @@ final class UndertakerLoop implements CategoryLoop {
             return burial.plan(level, job, site);
         }
         if (!MortuaryTotems.present(level, site)) {
+            // Without a Totem the job does not walk to graves either.
+            graves.abandon(level);
             Optional<JobStep> stopped = withoutTotem(level, site);
             if (stopped.isPresent()) {
                 abandonFetch(level);
                 return stopped.get();
             }
+        }
+        if (graves.ceremonyRunning()) {
+            return graves.plan(level, job, site);
         }
         return fetchStep(level, job, site);
     }
@@ -235,7 +273,8 @@ final class UndertakerLoop implements CategoryLoop {
     public JobStep holdsDecision(ServerLevel level, SettlerJob job) {
         Carry current = carry;
         if (current == null) {
-            return burial.holds(level, job);
+            JobStep burying = burial.holds(level, job);
+            return burying instanceof JobStep.Hold ? burying : graves.holds(level, job);
         }
         if (!current.mortuary.equals(job.jobBlock()) || carryEnded(level, current)) {
             return JobStep.skip();
@@ -257,17 +296,22 @@ final class UndertakerLoop implements CategoryLoop {
         if (burial.isGraveSpot(target)) {
             return burial.tickAtGrave(level, job);
         }
+        if (graves.isGrave(target)) {
+            return graves.tickAtGrave(level, job);
+        }
         return JobStep.DONE;
     }
 
     @Override
     public void outranked(ServerLevel level, SettlerJob job, long day, long dayTime) {
         abandonFetch(level);
+        graves.abandon(level);
     }
 
     @Override
     public void dayEnded(ServerLevel level, SettlerJob job) {
         abandonFetch(level);
+        graves.abandon(level);
     }
 
     /** The Mortuary or the job is gone: a corpse on the way is free for the others, a carried one is put down where it stands. */
@@ -285,6 +329,7 @@ final class UndertakerLoop implements CategoryLoop {
             putDown(level, current);
         }
         burial.forget(level, jobBlock);
+        graves.forget(level, jobBlock);
     }
 
     /**
@@ -299,6 +344,7 @@ final class UndertakerLoop implements CategoryLoop {
             putDown(level, current);
         }
         burial.settlerGone(level);
+        graves.abandon(level);
     }
 
     /**
@@ -337,14 +383,16 @@ final class UndertakerLoop implements CategoryLoop {
         if (going == null) {
             Optional<DeadEntry> next = DeadTargets.nextCorpse(level, settlement, me, unreachable::contains);
             if (next.isEmpty()) {
-                return JobStep.skip(JobStatus.IDLE);
+                // No corpse comes before a grave: with none to fetch it goes to the oldest grave.
+                return graves.plan(level, job, site);
             }
+            graves.abandon(level);
             going = new Fetch(next.get(), settlement.id(), site.pos());
             fetch = going;
             CorpseCarry.claim(level, settlement.id(), going.dead, me);
             beginTrip(job);
         }
-        if (noWayTo(level, going)) {
+        if (going.way.none(level, shell.settler())) {
             giveUp(level, going);
             return JobStep.skip(JobStatus.IDLE);
         }
@@ -355,26 +403,6 @@ final class UndertakerLoop implements CategoryLoop {
         return settlement.dead().find(going.dead)
                 .filter(entry -> entry.state() == DeadState.CORPSE && !DeadTargets.claimedByAnother(level, entry, me) && level.isLoaded(entry.pos()))
                 .isPresent();
-    }
-
-    /**
-     * Whether the corpse is out of reach: a path search from within {@value #PATH_CHECK_BLOCKS} blocks ends short of it, or the
-     * Undertaker has got no closer for the anti-stuck time. The shell teleports nobody here, so the Undertaker has to give up itself.
-     */
-    private boolean noWayTo(ServerLevel level, Fetch going) {
-        Settler settler = shell.settler();
-        double distance = settler.position().distanceTo(Vec3.atCenterOf(going.at));
-        if (!going.wayChecked && distance <= PATH_CHECK_BLOCKS) {
-            // No path is searched while the settler is in the air: the check waits for the next tick then.
-            Path path = settler.getNavigation().createPath(going.at, (int) SettlerWork.REACH);
-            if (path != null) {
-                going.wayChecked = true;
-                if (!path.canReach()) {
-                    return true;
-                }
-            }
-        }
-        return going.progress.stalled(level.getGameTime(), distance, CivModConfig.antiStuckTicks());
     }
 
     private void giveUp(ServerLevel level, Fetch going) {
@@ -519,10 +547,7 @@ final class UndertakerLoop implements CategoryLoop {
     /** The settler stands up; the Totem is used up unless the Undertaker's skill keeps it. */
     private void revive(ServerLevel level, SettlerJob job, Carry current, JobBlockSite site) {
         Settler undertaker = shell.settler();
-        double chance = UndertakerRules.keepChancePercent(shell.effectiveLevel(job), UndertakerNumbers.of(job.jobType()));
-        if (!UndertakerRules.keepsTotem(chance, undertaker.getRandom().nextDouble() * 100.0)) {
-            MortuaryTotems.take(level, site);
-        }
+        MortuaryTotems.spend(level, site, undertaker, shell.effectiveLevel(job), UndertakerNumbers.of(job.jobType()));
         carry = null;
         tripOverIfIdle();
         earnExp(level, job);

@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 
 import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.CorpseWindow;
+import com.gilfort.civmod.npc.Graves;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
@@ -45,6 +46,29 @@ final class DeadTargets {
                 .filter(entry -> entry.state() == DeadState.CORPSE)
                 .filter(entry -> !skipped.test(entry.settler()))
                 .filter(entry -> !CorpseWindow.isOver(CorpseWindow.endDay(entry.deathDay(), windowDays), today))
+                .filter(entry -> level.isLoaded(entry.pos()))
+                .filter(entry -> !claimedByAnother(level, entry, undertaker))
+                .filter(entry -> UndertakerRules.inFetchRange(JobAssignments.distancePastBorder(settlement, entry.pos())))
+                .min(Comparator.comparingLong(DeadEntry::deathDay));
+    }
+
+    /**
+     * The oldest grave the Undertaker can go for: its Gravestone stands in a loaded chunk, inside the border or up to
+     * {@value UndertakerRules#FETCH_RANGE_PAST_BORDER_BLOCKS} blocks past it, its window still runs (a memorial is left alone), and no
+     * other Undertaker that is at work has claimed it. The record is only an index: whether the Gravestone holds a settler is found
+     * out when the Undertaker is there.
+     *
+     * @param level      the level
+     * @param settlement the settlement of the Undertaker
+     * @param undertaker the UUID of the Undertaker; its own claim does not keep it from the grave
+     * @param skipped    the dead settlers whose graves the Undertaker gave up on today
+     * @return the grave, empty when there is none to visit
+     */
+    static Optional<DeadEntry> nextGrave(ServerLevel level, Settlement settlement, UUID undertaker, Predicate<UUID> skipped) {
+        return settlement.dead().entries().stream()
+                .filter(entry -> entry.state() == DeadState.GRAVE)
+                .filter(entry -> !skipped.test(entry.settler()))
+                .filter(entry -> Graves.daysLeft(level, entry.deathDay()) > 0)
                 .filter(entry -> level.isLoaded(entry.pos()))
                 .filter(entry -> !claimedByAnother(level, entry, undertaker))
                 .filter(entry -> UndertakerRules.inFetchRange(JobAssignments.distancePastBorder(settlement, entry.pos())))
