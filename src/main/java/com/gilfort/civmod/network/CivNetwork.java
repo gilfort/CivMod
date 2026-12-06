@@ -5,6 +5,7 @@ import com.gilfort.civmod.command.CivModCommand;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.FoundTab;
 import com.gilfort.civmod.menu.FoundTabData;
 import com.gilfort.civmod.menu.FuelTab;
@@ -171,6 +172,7 @@ public final class CivNetwork {
         registrar.playToClient(JobPointsDisplay.Sync.TYPE, JobPointsDisplay.Sync.STREAM_CODEC);
         registrar.playToClient(ClerkTabData.Sync.TYPE, ClerkTabData.Sync.STREAM_CODEC);
         registrar.playToClient(FoundTabData.Sync.TYPE, FoundTabData.Sync.STREAM_CODEC);
+        registrar.playToClient(DeadTabData.Sync.TYPE, DeadTabData.Sync.STREAM_CODEC);
         registrar.playToClient(WorkersTabData.Sync.TYPE, WorkersTabData.Sync.STREAM_CODEC);
         registrar.playToClient(MissionsTabData.Sync.TYPE, MissionsTabData.Sync.STREAM_CODEC);
         registrar.playToClient(ThoughtBubble.Show.TYPE, ThoughtBubble.Show.STREAM_CODEC);

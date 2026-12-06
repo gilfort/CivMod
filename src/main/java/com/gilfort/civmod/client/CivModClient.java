@@ -138,6 +138,7 @@ public final class CivModClient {
         event.register(StationTypesTabData.Sync.TYPE, JobBlockScreen::handleStationTypeTab);
         event.register(com.gilfort.civmod.menu.FuelTabData.Sync.TYPE, JobBlockScreen::handleFuelTab);
         event.register(com.gilfort.civmod.menu.FoundTabData.Sync.TYPE, JobBlockScreen::handleFoundTab);
+        event.register(com.gilfort.civmod.menu.DeadTabData.Sync.TYPE, JobBlockScreen::handleDeadTab);
         event.register(com.gilfort.civmod.job.JobDrops.Sync.TYPE, ClientJobDrops::handle);
         event.register(com.gilfort.civmod.job.DropPools.Sync.TYPE, ClientDropPools::handle);
         event.register(com.gilfort.civmod.menu.WorkersTabData.Sync.TYPE, JobBlockScreen::handleWorkersTab);

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:dead_tab_window_keeps_what_the_server_read",
+  "max_ticks": 40,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
