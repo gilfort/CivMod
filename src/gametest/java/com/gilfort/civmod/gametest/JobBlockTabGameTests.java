@@ -48,6 +48,7 @@ public final class JobBlockTabGameTests {
     private static final String PATTERNS = "civmod.gui.patterns.tab_job";
     private static final String STATION_TYPES = "civmod.gui.station_types.tab";
     private static final String FUEL = "civmod.gui.fuel.tab";
+    private static final String DEAD = "civmod.gui.job_block.tab.dead";
 
     private JobBlockTabGameTests() {
     }
@@ -61,6 +62,7 @@ public final class JobBlockTabGameTests {
             register(helper, "job_block_tabs_clerk", JobBlockTabGameTests::clerk);
             register(helper, "job_block_tabs_mission_board", JobBlockTabGameTests::missionBoard);
             register(helper, "job_block_tabs_standard", JobBlockTabGameTests::standard);
+            register(helper, "job_block_tabs_undertaker", JobBlockTabGameTests::undertaker);
         });
     }
 
@@ -217,12 +219,19 @@ public final class JobBlockTabGameTests {
         helper.succeed();
     }
 
-    /** A Service JobBlock, the Mortuary and a Logistics JobBlock other than the Clerk: Workers and Storage only. */
+    /** A Service JobBlock and a Logistics JobBlock other than the Clerk: Workers and Storage only. */
     private static void standard(GameTestHelper helper) {
         Job service = ModJobs.REGISTRY.getValue(Identifier.fromNamespaceAndPath(CivMod.MOD_ID, "gametest_no_costs"));
-        for (Job job : List.of(service, ModJobs.DELIVERYMAN.get(), ModJobs.UNDERTAKER.get())) {
+        for (Job job : List.of(service, ModJobs.DELIVERYMAN.get())) {
             assertTabs(helper, job, List.of(WORKERS, STORAGE), List.of(Items.NAME_TAG, Items.CHEST), false, List.of(1));
         }
+        helper.succeed();
+    }
+
+    /** The Mortuary: Workers, Storage and the list of the dead, in the panel of the other Service JobBlocks. */
+    private static void undertaker(GameTestHelper helper) {
+        assertTabs(helper, ModJobs.UNDERTAKER.get(), List.of(WORKERS, STORAGE, DEAD), List.of(Items.NAME_TAG, Items.CHEST, Items.BONE), false,
+                List.of(1));
         helper.succeed();
     }
 }

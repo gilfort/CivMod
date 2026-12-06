@@ -58,7 +58,7 @@ public final class JobPointsDisplay {
      * @param standSpots Clerk stand spots (numbered in this order)
      * @param served     the Served Clerks of a Warehouse
      * @param soundCenter the Sound center a Stage has set, empty if the Stage block itself is the center
-     * @param guardPoints the guard points of a Guard Post (numbered in this order); its {@code work} list stays empty
+     * @param guardPoints the guard points of a Guard Post or the grave spots of a Mortuary (numbered in this order); its {@code work} list stays empty
      */
     public record JobPoints(BlockPos jobBlock, List<BlockPos> work, Optional<BlockPos> collect, Optional<BlockPos> dropOff,
             List<BlockPos> storage, List<WorkPoint> standSpots, List<BlockPos> served, Optional<BlockPos> soundCenter,
@@ -179,7 +179,8 @@ public final class JobPointsDisplay {
                 boolean include = bound.map(block.pos()::equals)
                         .orElseGet(() -> SettlementRules.horizontalDistance(block.pos(), center) <= RANGE);
                 if (include) {
-                    boolean guardPost = block.jobType().category() == JobCategory.GUARD;
+                    // A Mortuary shows its grave spots the same way: numbered markers with the facing of the click.
+                    boolean guardPost = block.jobType().category() == JobCategory.GUARD || GraveSpots.isMortuary(block);
                     List<BlockPos> work = guardPost ? List.of() : block.workPositions();
                     List<GuardPoint> guardPoints = guardPost ? block.workPoints().stream()
                             .map(point -> new GuardPoint(point, block.guard().unreachable(point.pos()))).toList() : List.of();
