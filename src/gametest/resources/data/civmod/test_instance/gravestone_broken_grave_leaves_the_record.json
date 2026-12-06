@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:gravestone_broken_grave_leaves_the_record",
+  "max_ticks": 300,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

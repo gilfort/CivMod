@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:undertaker_supply_asks_the_clerk_for_two",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

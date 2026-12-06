@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:gravestone_resists_explosions_and_pistons",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

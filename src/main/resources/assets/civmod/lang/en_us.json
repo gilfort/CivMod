@@ -1089,5 +1089,9 @@
   "civmod.job.status.carrying_the_dead": "Carrying the dead",
   "civmod.job.status.carrying_the_dead.of": "Carrying %s",
   "civmod.job.status.reviving": "Reviving",
-  "civmod.job.status.reviving.of": "Reviving %s"
+  "civmod.job.status.reviving.of": "Reviving %s",
+  "block.civmod.gravestone": "Gravestone",
+  "civmod.job.status.burying": "Burying",
+  "civmod.job.status.burying.of": "Burying %s",
+  "civmod.blocked.no_grave_spot": "No grave spot"
 }

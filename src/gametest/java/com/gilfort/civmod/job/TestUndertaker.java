@@ -41,6 +41,22 @@ public final class TestUndertaker {
 
     /**
      * @param settler a settler with the Undertaker job
+     * @return whether it has a dead settler to bury (the gear is delivered, the walk to the grave spot and the ceremony are ahead)
+     */
+    public static boolean burying(Settler settler) {
+        return loop(settler).burying();
+    }
+
+    /**
+     * @param settler a settler with the Undertaker job
+     * @return what its save keeps of the burial, empty when none is going on
+     */
+    public static Optional<CarriedDead> carriedDead(Settler settler) {
+        return loop(settler).carried();
+    }
+
+    /**
+     * @param settler a settler with the Undertaker job
      * @return whether it is on its way to a corpse
      */
     public static boolean fetching(Settler settler) {

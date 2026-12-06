@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_a_totem_still_revives",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

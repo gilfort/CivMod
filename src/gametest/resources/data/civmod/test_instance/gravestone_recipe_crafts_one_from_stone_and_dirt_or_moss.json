@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:gravestone_recipe_crafts_one_from_stone_and_dirt_or_moss",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -63,15 +63,15 @@ public final class UndertakerFetchGameTests {
     private static final String EXPIRED_LINE = "civmod.settler.corpse_expired";
     private static final String NEAR_DEATH_TYPE = "near_death";
     private static final String UNDERTAKER_NAME = "Performer";
-    private static final BlockPos NEAR = new BlockPos(6, 1, 5);
-    private static final BlockPos FAR = new BlockPos(13, 1, 7);
+    static final BlockPos NEAR = new BlockPos(6, 1, 5);
+    static final BlockPos FAR = new BlockPos(13, 1, 7);
     private static final BlockPos SECOND_MORTUARY = new BlockPos(12, 1, 1);
     private static final BlockPos PLAYER_AT = new BlockPos(3, 1, 3);
-    private static final long NO_CEREMONY = -1L;
-    private static final int CEREMONY_TICKS = 600;
-    private static final int EXP_PER_STEP = 100;
+    static final long NO_CEREMONY = -1L;
+    static final int CEREMONY_TICKS = 600;
+    static final int EXP_PER_STEP = 100;
     private static final float REVIVED_HEALTH = 1.0F;
-    private static final double SEARCH_RANGE = 18.0;
+    static final double SEARCH_RANGE = 18.0;
     /** The settler stands up within this many blocks of the Mortuary. */
     private static final double STANDS_NEAR_BLOCKS = 4.0;
     private static final int TOTEMS = 2;
@@ -119,11 +119,11 @@ public final class UndertakerFetchGameTests {
     // ---------------------------------------------------------------- fixtures
 
     /** A dead settler of the settlement: what a test compares the revived settler with. */
-    private record Victim(UUID id, Corpse corpse, List<ItemStack> gear, List<DiaryEntry> diary) {
+    record Victim(UUID id, Corpse corpse, List<ItemStack> gear, List<DiaryEntry> diary) {
     }
 
     /** A Mortuary with its Undertaker, a player who hears what happens, and the dead. */
-    private record Fixture(ServiceGameTests.Scene scene, Settler undertaker, BlockPos mortuary, ServerPlayer player, List<Component> heard,
+    record Fixture(ServiceGameTests.Scene scene, Settler undertaker, BlockPos mortuary, ServerPlayer player, List<Component> heard,
             Victim victim) {
 
         ServerLevel level() {
@@ -177,7 +177,7 @@ public final class UndertakerFetchGameTests {
     }
 
     /** A Mortuary with an Undertaker at (1, 1, 1), {@code totems} Totems in its storage, and a member that dies at {@code at}. */
-    private static Fixture fixture(GameTestHelper helper, BlockPos at, int totems) {
+    static Fixture fixture(GameTestHelper helper, BlockPos at, int totems) {
         ServerLevel level = helper.getLevel();
         ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, CivMod.id("mortuary"), CivMod.id("undertaker"));
         BlockPos mortuary = helper.absolutePos(ServiceGameTests.JOB_BLOCK);
@@ -190,14 +190,14 @@ public final class UndertakerFetchGameTests {
     }
 
     /** A Totem does not stack: each one lies in a slot of its own. */
-    private static void stock(Container storage, int totems) {
+    static void stock(Container storage, int totems) {
         for (int slot = 0; slot < totems; slot++) {
             storage.setItem(slot, new ItemStack(Items.TOTEM_OF_UNDYING));
         }
     }
 
     /** A member of the settlement with a past and gear dies where {@code at} says and leaves its corpse. */
-    private static Victim die(GameTestHelper helper, ServiceGameTests.Scene scene, BlockPos at) {
+    static Victim die(GameTestHelper helper, ServiceGameTests.Scene scene, BlockPos at) {
         ServerLevel level = helper.getLevel();
         Settler settler = ServiceGameTests.settler(helper, scene.settlement(), Vec3.atBottomCenterOf(helper.absolutePos(at)), "Victim", true);
         settler.setNoAi(true);
@@ -213,24 +213,24 @@ public final class UndertakerFetchGameTests {
         return new Victim(id, corpses.getFirst(), gear, diary);
     }
 
-    private static void decide(Settler undertaker) {
+    static void decide(Settler undertaker) {
         undertaker.getWork().decideNow((ServerLevel) undertaker.level());
     }
 
-    private static boolean busy(Settler undertaker) {
+    static boolean busy(Settler undertaker) {
         return TestUndertaker.fetching(undertaker) || TestUndertaker.carrying(undertaker);
     }
 
-    private static boolean says(List<Component> heard, String key) {
+    static boolean says(List<Component> heard, String key) {
         return heard.stream().anyMatch(message -> message.getContents() instanceof TranslatableContents contents && contents.getKey().equals(key));
     }
 
-    private static boolean corpseOf(ServerLevel level, Victim victim, BlockPos near) {
+    static boolean corpseOf(ServerLevel level, Victim victim, BlockPos near) {
         return !level.getEntitiesOfClass(Corpse.class, new AABB(near).inflate(SEARCH_RANGE),
                 found -> found.fallen().filter(fallen -> fallen.settlerId().equals(victim.id())).isPresent()).isEmpty();
     }
 
-    private static void changeEntry(ServerLevel level, Settlement settlement, UUID id, UnaryOperator<DeadEntry> change) {
+    static void changeEntry(ServerLevel level, Settlement settlement, UUID id, UnaryOperator<DeadEntry> change) {
         SettlementData.get(level).updateDead(settlement, record -> record.find(id).map(entry -> record.with(change.apply(entry))).orElse(record));
     }
 
@@ -242,7 +242,7 @@ public final class UndertakerFetchGameTests {
         return new DeadEntry(entry.settler(), entry.name(), pos, entry.state(), entry.deathDay(), entry.endDay(), entry.cause(), entry.claim());
     }
 
-    private static void setClock(ServerLevel level, long clock) {
+    static void setClock(ServerLevel level, long clock) {
         level.getServer().clockManager().setTotalTicks(level.registryAccess().getOrThrow(WorldClocks.OVERWORLD), clock);
     }
 

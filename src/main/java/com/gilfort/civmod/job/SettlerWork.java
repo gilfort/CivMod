@@ -1431,7 +1431,7 @@ public final class SettlerWork {
                 case DELIVERING, UNLOADING -> ThoughtBubble.DROP_OFF;
                 case ON_MISSION -> ThoughtBubble.MISSION;
                 case PLAYING -> ThoughtBubble.PLAYING;
-                case CARRYING_THE_DEAD -> ThoughtBubble.CARRYING;
+                case CARRYING_THE_DEAD, BURYING -> ThoughtBubble.CARRYING;
                 default -> null;
             };
             default -> null;

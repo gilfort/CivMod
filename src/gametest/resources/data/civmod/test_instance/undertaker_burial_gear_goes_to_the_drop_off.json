@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_gear_goes_to_the_drop_off",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

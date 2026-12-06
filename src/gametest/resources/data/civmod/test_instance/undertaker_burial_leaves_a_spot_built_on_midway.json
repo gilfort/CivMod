@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_leaves_a_spot_built_on_midway",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
