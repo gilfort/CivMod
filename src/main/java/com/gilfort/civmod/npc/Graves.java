@@ -24,7 +24,8 @@ import net.minecraft.world.phys.Vec3;
  * settler in it can be revived while the window runs, and when the window is over the grave is a memorial.
  * <p>
  * The Gravestone is the truth and the record of the dead only an index, so a grave works without its Mortuary and its settlement.
- * A memorial is no state of its own: it is a grave whose window is over, found out whenever someone looks at it.
+ * A memorial is not on the record: when the window is over the Gravestone keeps only the name, the day, the cause and the diary of the
+ * settler ({@link Memorial}), made at the morning the window ends when the stone is loaded, else the first time someone looks at it.
  */
 public final class Graves {
 
@@ -48,7 +49,29 @@ public final class Graves {
      * @return the settler it holds while its window runs, empty for a Gravestone that holds nobody and for a memorial
      */
     public static Optional<FallenSettler> revivable(ServerLevel level, GravestoneBlockEntity grave) {
-        return grave.grave().filter(dead -> daysLeft(level, dead.deathDay()) > 0);
+        settle(level, grave);
+        return grave.grave();
+    }
+
+    /**
+     * @param level the level
+     * @param grave a Gravestone
+     * @return what its screen shows: the grave while its window runs, the memorial after it, empty for a Gravestone that holds nobody
+     */
+    public static Optional<GraveReading> reading(ServerLevel level, GravestoneBlockEntity grave) {
+        settle(level, grave);
+        return grave.grave().map(dead -> GraveReading.of(level, dead)).or(() -> grave.memorial().map(GraveReading::of));
+    }
+
+    /**
+     * Turns a grave whose window is over into a memorial: the stone keeps the name, the day and the cause of the death and the diary
+     * and lets go of the rest of the settler. A grave whose window runs and a stone that holds nobody stay as they are.
+     *
+     * @param level the level
+     * @param grave a Gravestone
+     */
+    public static void settle(ServerLevel level, GravestoneBlockEntity grave) {
+        grave.grave().filter(dead -> daysLeft(level, dead.deathDay()) == 0).ifPresent(dead -> grave.keepAsMemorial(Memorial.of(level, dead)));
     }
 
     /**
@@ -128,6 +151,9 @@ public final class Graves {
             }
             data.updateDead(settlement, record -> without(record, ended));
             for (DeadEntry entry : ended) {
+                if (level.isLoaded(entry.pos()) && level.getBlockEntity(entry.pos()) instanceof GravestoneBlockEntity stone) {
+                    settle(level, stone);
+                }
                 SettlerDeath.tell(level, Vec3.atCenterOf(entry.pos()), Optional.of(settlement), Component.translatable(EXPIRED_LINE, entry.name()));
             }
         }

@@ -12,6 +12,7 @@ import com.gilfort.civmod.npc.Burial;
 import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.npc.GraveReading;
+import com.gilfort.civmod.npc.Graves;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModItems;
@@ -30,12 +31,14 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -78,6 +81,7 @@ public final class GraveGameTests {
             TestFunctions.register(helper, "grave_break_loses_the_settler", GraveGameTests::breakLosesTheSettler);
             TestFunctions.register(helper, "grave_window_over_makes_a_memorial", GraveGameTests::windowOver);
             TestFunctions.register(helper, "grave_window_over_also_when_unloaded", GraveGameTests::windowOverWhenUnloaded);
+            TestFunctions.register(helper, "grave_window_over_makes_the_memorial_when_read", GraveGameTests::memorialIsMadeWhenRead);
         });
     }
 
@@ -387,11 +391,42 @@ public final class GraveGameTests {
                     helper.assertTrue(fixture.heard().stream().filter(message -> message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
                             && contents.getKey().equals(EXPIRED_LINE)).count() == 1, "One line: " + fixture.heard());
                     helper.assertTrue(level.getBlockState(stone(helper)).is(ModBlocks.GRAVESTONE.get()), "The stone stays");
-                    helper.assertTrue(((GravestoneBlockEntity) level.getBlockEntity(stone(helper))).grave().map(FallenSettler::deathDay).equals(Optional.of(dead.deathDay())),
-                            "The memorial keeps the dead settler's data");
+                    GravestoneBlockEntity memorial = (GravestoneBlockEntity) level.getBlockEntity(stone(helper));
+                    helper.assertTrue(memorial.grave().isEmpty(), "The stone no longer holds the settler");
+                    helper.assertTrue(memorial.memorial().filter(kept -> kept.deathDay() == dead.deathDay() && kept.cause().equals(dead.cause())
+                            && kept.name().equals(dead.name(level)) && kept.diary().equals(dead.diary(level))).isPresent(),
+                            "The memorial keeps name, day, cause and diary: " + memorial.memorial());
                     fixture.cleanUp(helper);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A stone that nobody turned into a memorial at the morning (its chunk was not loaded) does it the first time it is read: the screen
+     * shows name, day, cause and diary and no days left, the settler is gone from the stone, a Totem does nothing, and the memorial
+     * survives a save and a load. The clock is moved by hand, so the test has an environment of its own.
+     */
+    private static void memorialIsMadeWhenRead(GameTestHelper helper) {
+        Fixture fixture = fixture(helper);
+        ServerLevel level = fixture.level();
+        FallenSettler dead = bury(helper, fixture);
+        GravestoneBlockEntity stone = (GravestoneBlockEntity) level.getBlockEntity(stone(helper));
+        long clockBefore = level.getOverworldClockTime();
+        moveClockPastTheWindow(level, clockBefore);
+        helper.assertTrue(stone.grave().isPresent(), "Nobody has looked at the stone yet, it still holds the settler");
+
+        GraveReading reading = Graves.reading(level, stone).orElseThrow(() -> helper.assertionException("A memorial can be read"));
+
+        helper.assertTrue(reading.memorial() && reading.name().equals(dead.name(level)) && reading.deathDay() == dead.deathDay()
+                && reading.cause().equals(dead.cause()) && reading.diary().equals(dead.diary(level)), "It reads name, day, cause and diary: " + reading);
+        helper.assertTrue(stone.grave().isEmpty() && stone.memorial().isPresent(), "The stone keeps the memorial and let go of the settler");
+        GravestoneBlockEntity loaded = new GravestoneBlockEntity(stone.getBlockPos(), stone.getBlockState());
+        loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), stone.saveWithoutMetadata(level.registryAccess())));
+        helper.assertTrue(loaded.grave().isEmpty() && Graves.reading(level, loaded).equals(Optional.of(reading)), "The memorial survives a save");
+        helper.assertTrue(Graves.revive(level, stone(helper), Component.literal("Player")).isEmpty(), "Nobody is revived from a memorial");
+        helper.assertTrue(fixture.living().isEmpty(), "Nobody stands up");
+        UndertakerFetchGameTests.setClock(level, clockBefore);
+        fixture.cleanUp(helper);
     }
 
     /** A grave in a chunk that is not loaded ends at the morning like any other, as the record says where it is. */

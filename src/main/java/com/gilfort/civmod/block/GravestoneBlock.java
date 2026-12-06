@@ -4,7 +4,6 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.npc.GraveReading;
 import com.gilfort.civmod.npc.Graves;
 import com.gilfort.civmod.npc.SettlerRevival;
@@ -94,9 +93,10 @@ public final class GravestoneBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel serverLevel)) {
             return InteractionResult.SUCCESS;
         }
-        Optional<FallenSettler> dead = level.getBlockEntity(pos) instanceof GravestoneBlockEntity grave ? grave.grave() : Optional.empty();
-        if (player instanceof ServerPlayer serverPlayer && dead.isPresent()) {
-            PacketDistributor.sendToPlayer(serverPlayer, GraveReading.of(serverLevel, dead.get()));
+        Optional<GraveReading> reading = level.getBlockEntity(pos) instanceof GravestoneBlockEntity grave ? Graves.reading(serverLevel, grave)
+                : Optional.empty();
+        if (player instanceof ServerPlayer serverPlayer && reading.isPresent()) {
+            PacketDistributor.sendToPlayer(serverPlayer, reading.get());
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;

@@ -61,6 +61,14 @@ public record GraveReading(Component name, long deathDay, Optional<Component> ca
     }
 
     /**
+     * @param kept what a Gravestone keeps of a settler whose window is over
+     * @return what the screen of its memorial shows: no days left
+     */
+    public static GraveReading of(Memorial kept) {
+        return new GraveReading(kept.name(), kept.deathDay(), kept.cause(), 0, kept.diary());
+    }
+
+    /**
      * @return whether the window is over, so nobody can revive the settler
      */
     public boolean memorial() {

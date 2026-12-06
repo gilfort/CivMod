@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.gilfort.civmod.npc.Burial;
 import com.gilfort.civmod.npc.FallenSettler;
+import com.gilfort.civmod.npc.Memorial;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
 
 import net.minecraft.core.BlockPos;
@@ -20,13 +21,19 @@ import net.minecraft.world.level.storage.ValueOutput;
  * <p>
  * The grave outlives its Mortuary and its settlement, so everything is kept here and not in the settlement; the record of the dead
  * only indexes it ({@link Burial}). The block does no work per tick and its item never carries the settler.
+ * <p>
+ * When the window of the grave is over the stone keeps only a {@link Memorial}, with the name, the day and the cause of the death and
+ * the diary, and lets go of the rest of the settler. A stone saved with the whole settler past its window turns into a memorial the
+ * first time it is read.
  */
 public final class GravestoneBlockEntity extends BlockEntity {
 
     private static final String GRAVE_TAG = "grave";
     private static final String MORTUARY_TAG = "mortuary";
+    private static final String MEMORIAL_TAG = "memorial";
 
     private Optional<FallenSettler> grave = Optional.empty();
+    private Optional<Memorial> memorial = Optional.empty();
     private Optional<BlockPos> mortuary = Optional.empty();
 
     /**
@@ -42,6 +49,14 @@ public final class GravestoneBlockEntity extends BlockEntity {
      */
     public Optional<FallenSettler> grave() {
         return grave;
+    }
+
+    /**
+     * @return what the stone keeps of a settler whose window is over; empty while it holds a settler and for a Gravestone that holds
+     *         nobody
+     */
+    public Optional<Memorial> memorial() {
+        return memorial;
     }
 
     /**
@@ -64,11 +79,24 @@ public final class GravestoneBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /**
+     * The window of the grave is over: the stone keeps the memorial and lets go of the settler and of its Mortuary.
+     *
+     * @param kept what the memorial keeps
+     */
+    public void keepAsMemorial(Memorial kept) {
+        memorial = Optional.of(kept);
+        grave = Optional.empty();
+        mortuary = Optional.empty();
+        setChanged();
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         grave.ifPresent(dead -> output.store(GRAVE_TAG, FallenSettler.CODEC, dead));
         mortuary.ifPresent(at -> output.store(MORTUARY_TAG, BlockPos.CODEC, at));
+        memorial.ifPresent(kept -> output.store(MEMORIAL_TAG, Memorial.CODEC, kept));
     }
 
     @Override
@@ -76,6 +104,7 @@ public final class GravestoneBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         grave = input.read(GRAVE_TAG, FallenSettler.CODEC);
         mortuary = input.read(MORTUARY_TAG, BlockPos.CODEC);
+        memorial = input.read(MEMORIAL_TAG, Memorial.CODEC);
     }
 
     /** Breaking the stone, by a player or a command, loses the settler: it leaves the record of the dead. */

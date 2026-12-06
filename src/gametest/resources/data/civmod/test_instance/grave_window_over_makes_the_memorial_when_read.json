@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_window_grave_read",
+  "function": "civmod:grave_window_over_makes_the_memorial_when_read",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
