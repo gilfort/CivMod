@@ -392,8 +392,8 @@ final class UndertakerLoop implements CategoryLoop {
         if (going == null) {
             Optional<DeadEntry> next = DeadTargets.nextCorpse(level, settlement, me, unreachable::contains);
             if (next.isEmpty()) {
-                // No corpse comes before a grave: with none to fetch it goes to the oldest grave.
-                return graves.plan(level, job, site);
+                // No corpse comes before a grave: with none to fetch it goes to the oldest grave, but only to revive, so with a Totem.
+                return MortuaryTotems.present(level, site) ? graves.plan(level, job, site) : JobStep.skip(JobStatus.IDLE);
             }
             graves.abandon(level);
             going = new Fetch(next.get(), settlement.id(), site.pos());

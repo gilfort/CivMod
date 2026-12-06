@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Graves {
 
-    private static final String EXPIRED_LINE = "civmod.settler.corpse_expired";
+    private static final String EXPIRED_LINE = "civmod.settler.grave_expired";
 
     private Graves() {
     }

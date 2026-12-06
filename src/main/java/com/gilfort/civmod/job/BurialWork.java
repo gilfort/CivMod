@@ -33,7 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * An Undertaker's burial (vault {@code Jobs/Undertaker.md}): what it does with a dead settler once it carried it to its Mortuary and
  * there is no Totem. The gear goes to the buffer of the job and from there to the drop-off, then the Undertaker walks to a grave spot
  * of its Mortuary, holds the ceremony, which takes the same time at every level, and puts a Gravestone from its storage in the
- * free block above the spot. The dead settler is saved with the Undertaker meanwhile ({@link CarriedDead}), without its gear.
+ * free block above the spot. The dead settler is saved with the Undertaker meanwhile ({@link CarriedDead}), without its gear. When
+ * the stone or the last spot is gone on the way, it lies down again as a corpse and the job is blocked until both are there.
  * <p>
  * The burial is no trip to a corpse: it has no speed bonus and no extra hearts, and it uses a state of its own and never the carry
  * of {@link UndertakerLoop}. A spot that something was built on is left for the day and the next one is tried; with none left the job
@@ -219,6 +220,8 @@ final class BurialWork {
         List<WorkPoint> spots = freeSpots(level, site);
         Optional<JobStep> lacking = lacking(UndertakerSupply.count(level, site), spots);
         if (lacking.isPresent()) {
+            // The stone or the spot is gone: the dead settler lies down again instead of waiting in the arms until its window is over.
+            putDown(level, current);
             return lacking.get();
         }
         WorkPoint spot = current.spot;

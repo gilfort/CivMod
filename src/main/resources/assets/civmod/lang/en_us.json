@@ -1102,5 +1102,6 @@
   "civmod.gui.grave.help.revive": "Right click with a revival item to revive",
   "civmod.gui.grave.help.memorial": "After the last day only a memorial is left",
   "civmod.job.status.going_to_a_grave": "Going to a grave",
-  "civmod.job.status.going_to_a_grave.of": "Going to the grave of %s"
+  "civmod.job.status.going_to_a_grave.of": "Going to the grave of %s",
+  "civmod.settler.grave_expired": "Nobody revived %s in time. Its grave is a memorial now"
 }
