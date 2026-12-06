@@ -49,8 +49,6 @@ import net.minecraft.world.phys.Vec3;
  */
 final class UndertakerLoop implements CategoryLoop {
 
-    /** A gap this long between two ticks at the Mortuary says the settler was held away, so the ceremony starts over. */
-    private static final long CEREMONY_GAP_TICKS = 5L;
     /** Within this many blocks of a corpse a path search says whether there is a way. */
     private static final double PATH_CHECK_BLOCKS = 16.0;
     /** Within this many blocks of its Mortuary the Undertaker has arrived. */
@@ -58,7 +56,6 @@ final class UndertakerLoop implements CategoryLoop {
     /** How far from the Mortuary the settler stands up after the ceremony. */
     private static final double STAND_UP_REACH_BLOCKS = 2.0;
     private static final int PARTICLE_INTERVAL_TICKS = 20;
-    private static final long NOT_STARTED = -1L;
 
     private final SettlerWork shell;
     /** The corpse the Undertaker is on its way to. */
@@ -95,9 +92,8 @@ final class UndertakerLoop implements CategoryLoop {
         final FallenSettler dead;
         final BlockPos mortuary;
         final WalkProgress progress = new WalkProgress();
+        final CeremonyClock ceremony = new CeremonyClock();
         private @Nullable Component name;
-        long ceremonyStart = NOT_STARTED;
-        long lastCeremonyTick;
 
         Carry(FallenSettler dead, BlockPos mortuary) {
             this.dead = dead;
@@ -109,10 +105,6 @@ final class UndertakerLoop implements CategoryLoop {
                 name = dead.name(level);
             }
             return name;
-        }
-
-        boolean ceremonyRuns() {
-            return ceremonyStart != NOT_STARTED;
         }
     }
 
@@ -155,7 +147,7 @@ final class UndertakerLoop implements CategoryLoop {
      */
     long ceremonyStart() {
         Carry current = carry;
-        return current == null ? NOT_STARTED : current.ceremonyStart;
+        return current == null ? -1L : current.ceremony.start();
     }
 
     /**
@@ -213,7 +205,7 @@ final class UndertakerLoop implements CategoryLoop {
             return JobStep.skip();
         }
         resumeTrip(job);
-        return new JobStep.Hold(current.ceremonyRuns() ? JobStatus.REVIVING : JobStatus.CARRYING_THE_DEAD, Optional.of(current.name(level)));
+        return new JobStep.Hold(current.ceremony.running() ? JobStatus.REVIVING : JobStatus.CARRYING_THE_DEAD, Optional.of(current.name(level)));
     }
 
     @Override
@@ -449,10 +441,7 @@ final class UndertakerLoop implements CategoryLoop {
     private JobStep ceremony(ServerLevel level, SettlerJob job, Carry current) {
         Settler settler = shell.settler();
         long now = level.getGameTime();
-        if (settler.getFlight().holdsSettler(now) || now - current.lastCeremonyTick > CEREMONY_GAP_TICKS) {
-            current.ceremonyStart = NOT_STARTED;
-        }
-        current.lastCeremonyTick = now;
+        boolean started = current.ceremony.tick(now, settler.getFlight().holdsSettler(now));
         settler.getLookControl().setLookAt(Vec3.atCenterOf(current.mortuary));
         Optional<JobBlockSite> site = JobBlockSite.at(level, current.mortuary);
         if (site.isEmpty() || !MortuaryTotems.present(level, site.get())) {
@@ -460,12 +449,11 @@ final class UndertakerLoop implements CategoryLoop {
             putDown(level, current);
             return JobStep.DONE;
         }
-        if (!current.ceremonyRuns()) {
-            current.ceremonyStart = now;
+        if (started) {
             shell.setStatus(job.jobBlock(), JobStatus.REVIVING, current.name(level));
             shell.observe();
         }
-        if (now - current.ceremonyStart < UndertakerRules.ceremonyTicks(UndertakerNumbers.of(job.jobType()))) {
+        if (!current.ceremony.over(now, UndertakerRules.ceremonyTicks(UndertakerNumbers.of(job.jobType())))) {
             if (now % PARTICLE_INTERVAL_TICKS == 0) {
                 level.sendParticles(ParticleTypes.ENCHANT, current.mortuary.getX() + 0.5, current.mortuary.getY() + 1.2,
                         current.mortuary.getZ() + 0.5, 6, 0.4, 0.3, 0.4, 0.5);
