@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_carry_resumes_after_a_restart",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_put_down_with_the_mortuary",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

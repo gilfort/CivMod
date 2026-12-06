@@ -54,18 +54,20 @@ public final class SettlerDeath {
      * @param source  what killed it
      */
     static void afterDeath(ServerLevel level, Settler settler, DamageSource source) {
+        // An Undertaker's own corpse must not hold the dead settler it carried: that one lies down where the Undertaker fell.
+        settler.getWork().settlerGone(level);
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isPresent() && !source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
-            leaveCorpse(level, settler, settlement.get());
+            leaveCorpse(level, settler, settlement.get(), source);
         } else {
             dieForGood(level, settler, settlement);
         }
     }
 
-    private static void leaveCorpse(ServerLevel level, Settler settler, Settlement settlement) {
+    private static void leaveCorpse(ServerLevel level, Settler settler, Settlement settlement, DamageSource source) {
         // Before the release, which takes the settler off its bed: the death point is where it died.
         Vec3 spot = CorpseSpot.near(level, settler.position());
-        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), release(level, settler, settlement));
+        Corpse corpse = Corpse.lay(level, spot, settler.getYRot(), release(level, settler, settlement, source));
         BlockPos at = corpse.blockPosition();
         tell(level, settler, Optional.of(settlement),
                 Component.translatable("civmod.settler.died.corpse", settler.getName(), at.getX(), at.getY(), at.getZ()));
@@ -77,7 +79,7 @@ public final class SettlerDeath {
      * Releases a dead member from its settlement as every death does and keeps what a revival needs. The gear stays with
      * the settler; the buffers of its jobs are handled as when a job is taken away.
      */
-    private static FallenSettler release(ServerLevel level, Settler settler, Settlement settlement) {
+    private static FallenSettler release(ServerLevel level, Settler settler, Settlement settlement, DamageSource source) {
         // Read before the release, which forgets them.
         List<FallenSettler.OldJob> jobs = settler.getJobs().stream()
                 .map(job -> new FallenSettler.OldJob(job, JobBlockSite.blockAt(level, job.jobBlock())
@@ -93,7 +95,7 @@ public final class SettlerDeath {
             inventory.setItem(slot, gear.get(slot));
         }
         return new FallenSettler(saveForRevival(level, settler), settlement.id(), jobs, bed, DayClock.day(level),
-                FallenSettler.Look.of(settler));
+                FallenSettler.Look.of(settler), Optional.of(source.getLocalizedDeathMessage(settler)));
     }
 
     /**
@@ -139,8 +141,20 @@ public final class SettlerDeath {
      * @param message      the message
      */
     public static void tell(ServerLevel level, Entity deadOrCorpse, Optional<Settlement> settlement, Component message) {
+        tell(level, deadOrCorpse.position(), settlement, message);
+    }
+
+    /**
+     * Tells the news about a dead settler who lies where no entity is, such as in a grave.
+     *
+     * @param level      the level
+     * @param at         where the dead settler lies
+     * @param settlement the settlement whose border counts; empty when the settler had none
+     * @param message    the message
+     */
+    public static void tell(ServerLevel level, Vec3 at, Optional<Settlement> settlement, Component message) {
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(deadOrCorpse) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
+            if (player.distanceToSqr(at) <= ThreatRules.DEATH_NEWS_RANGE_BLOCKS * ThreatRules.DEATH_NEWS_RANGE_BLOCKS
                     || settlement.filter(s -> JobAssignments.insideBorder(s, player.blockPosition())).isPresent()) {
                 player.sendSystemMessage(message);
             }

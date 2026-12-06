@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_fetch_totem_is_used_up",
+  "max_ticks": 900,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

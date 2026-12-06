@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "minecraft:clock_time",
+      "clock": "minecraft:overworld",
+      "time": 34900
+    },
+    {
+      "type": "civmod:fresh_settlements"
+    },
+    {
+      "type": "civmod:undertaker_numbers",
+      "undertaker": {
+        "ceremony_seconds": 20,
+        "keep_chance": {
+          "percent_per_level": 0,
+          "max_percent": 0
+        }
+      }
+    }
+  ]
+}

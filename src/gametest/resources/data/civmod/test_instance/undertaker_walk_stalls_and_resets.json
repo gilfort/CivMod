@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:undertaker_walk_stalls_and_resets",
+  "max_ticks": 40,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

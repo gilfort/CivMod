@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:grave_revive_gives_the_spot_back",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

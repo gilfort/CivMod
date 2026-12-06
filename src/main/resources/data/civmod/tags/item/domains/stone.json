@@ -67,6 +67,7 @@
     "minecraft:purpur_block",
     "minecraft:purpur_pillar",
     "minecraft:end_stone",
-    "minecraft:end_stone_bricks"
+    "minecraft:end_stone_bricks",
+    "civmod:gravestone"
   ]
 }

@@ -15,6 +15,9 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 public final class SettlerPast {
 
+    /** The key of the chronicle in the save of a settler. */
+    public static final String CHRONICLE_KEY = "chronicle";
+
     /** The origin of the settler; empty for settlers from before the origins and for hand-built test settlers. */
     private Optional<SettlerOrigin> origin = Optional.empty();
     /** The diary and the marks of what the settler has told; empty for a settler without a story yet. */
@@ -64,7 +67,7 @@ public final class SettlerPast {
      */
     public void save(ValueOutput output) {
         origin.ifPresent(value -> output.store("origin", SettlerOrigin.CODEC, value));
-        output.store("chronicle", Chronicle.CODEC, chronicle);
+        output.store(CHRONICLE_KEY, Chronicle.CODEC, chronicle);
     }
 
     /**
@@ -74,6 +77,6 @@ public final class SettlerPast {
      */
     public void load(ValueInput input) {
         origin = input.read("origin", SettlerOrigin.CODEC);
-        chronicle = input.read("chronicle", Chronicle.CODEC).orElse(Chronicle.EMPTY);
+        chronicle = input.read(CHRONICLE_KEY, Chronicle.CODEC).orElse(Chronicle.EMPTY);
     }
 }

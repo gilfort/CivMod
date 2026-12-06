@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_boost_lasts_from_the_fetch_to_the_end_of_the_carry",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

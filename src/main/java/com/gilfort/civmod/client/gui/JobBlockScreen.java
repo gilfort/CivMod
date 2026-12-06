@@ -10,6 +10,8 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.DeadTab;
+import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.FoundTab;
 import com.gilfort.civmod.menu.FoundTabData;
 import com.gilfort.civmod.menu.FuelTab;
@@ -97,6 +99,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> {
                 case StorageTab storage -> JobBlockTabView.NONE;
                 case WorkersTab workers -> new WorkersTabView(this, workers);
                 case FoundTab found -> new FoundTabView(this, found);
+                case DeadTab dead -> new DeadTabView(this, dead);
                 case MissionsTab missions -> new MissionsTabView(this, missions);
                 case StockTab stock -> new StockTabView(this, stock);
                 case TasksTab tasks -> new TasksTabView(this, tasks);
@@ -353,6 +356,16 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> {
      */
     public static void handleFoundTab(FoundTabData.Sync payload, IPayloadContext context) {
         receive(payload.containerId(), open -> open.tab(FoundTab.class).map(FoundTab::data), payload.tab());
+    }
+
+    /**
+     * Client handler of {@link DeadTabData.Sync}: updates the open Mortuary menu.
+     *
+     * @param payload the payload
+     * @param context the payload context
+     */
+    public static void handleDeadTab(DeadTabData.Sync payload, IPayloadContext context) {
+        receive(payload.containerId(), open -> open.tab(DeadTab.class).map(DeadTab::data), payload.tab());
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:undertaker_fetch_revives_with_a_totem",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

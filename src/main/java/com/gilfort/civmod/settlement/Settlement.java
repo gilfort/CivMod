@@ -63,9 +63,10 @@ public final class Settlement {
             // One pair field keeps the group under the 16 fields RecordCodecBuilder allows; both still save as top-level keys.
             Codec.mapPair(Shrine.State.CODEC.optionalFieldOf("shrine", Shrine.State.NONE), Bonuses.CODEC.optionalFieldOf("bonuses", Bonuses.NONE))
                     .forGetter(settlement -> Pair.of(settlement.shrine, settlement.bonuses)),
-            // Again one pair field, to stay under the 16 fields; the inn saves its fields flat next to "origins".
-            Codec.mapPair(SettlementOrigins.CODEC.optionalFieldOf("origins", SettlementOrigins.NONE), InnState.MAP_CODEC)
-                    .forGetter(settlement -> Pair.of(settlement.origins, settlement.inn))
+            // Again pair fields, to stay under the 16 fields; the inn and the dead save their fields flat next to "origins".
+            Codec.mapPair(Codec.mapPair(SettlementOrigins.CODEC.optionalFieldOf("origins", SettlementOrigins.NONE), InnState.MAP_CODEC),
+                    DeadRecord.MAP_CODEC)
+                    .forGetter(settlement -> Pair.of(Pair.of(settlement.origins, settlement.inn), settlement.dead))
     ).apply(instance, Settlement::new));
 
     /**
@@ -123,6 +124,8 @@ public final class Settlement {
     private SettlementOrigins origins;
     /** The guest beds and the visitors of the settlement's inn. */
     private InnState inn;
+    /** The settlers who died as members and whose corpse or grave is still there. */
+    private DeadRecord dead;
 
     /**
      * @param id          the settlement id (unique per dimension)
@@ -136,18 +139,19 @@ public final class Settlement {
     public Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             List<SettlementBlock> blocks) {
         this(id, name, foundedAt, color, settlersDue, members, blocks, Map.of(), List.of(), List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
-                Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(SettlementOrigins.NONE, InnState.NONE));
+                Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE), DeadRecord.NONE));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             List<SettlementBlock> blocks, Map<String, UUID> beds, List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
-            Pair<Shrine.State, Bonuses> shrineAndBonuses, Pair<SettlementOrigins, InnState> originsAndInn) {
+            Pair<Shrine.State, Bonuses> shrineAndBonuses, Pair<Pair<SettlementOrigins, InnState>, DeadRecord> originsInnAndDead) {
         this.bonuses = shrineAndBonuses.getSecond();
         this.centerGrace = centerGrace;
         this.shrine = shrineAndBonuses.getFirst();
-        this.origins = originsAndInn.getFirst();
-        this.inn = originsAndInn.getSecond();
+        this.origins = originsInnAndDead.getFirst().getFirst();
+        this.inn = originsInnAndDead.getFirst().getSecond();
+        this.dead = originsInnAndDead.getSecond();
         this.bedReservations.putAll(bedReservations);
         this.hearths.addAll(hearths);
         this.hearthBorderHash = hearthBorderHash;
@@ -315,6 +319,17 @@ public final class Settlement {
 
     void setInn(InnState inn) {
         this.inn = inn;
+    }
+
+    /**
+     * @return the settlers who died as members and whose corpse or grave is still there (see {@link DeadRecord})
+     */
+    public DeadRecord dead() {
+        return dead;
+    }
+
+    void setDead(DeadRecord dead) {
+        this.dead = dead;
     }
 
     /**

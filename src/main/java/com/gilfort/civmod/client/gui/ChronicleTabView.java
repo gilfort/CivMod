@@ -99,7 +99,11 @@ final class ChronicleTabView {
         return ModDiaryEntryTypes.REGISTRY.getOptional(entry.type());
     }
 
-    private static Component text(DiaryEntry entry) {
+    /**
+     * @param entry a diary entry
+     * @return its words, empty for an entry whose type is not registered any more
+     */
+    static Component text(DiaryEntry entry) {
         return type(entry).map(type -> type.text().apply(entry.params())).orElse(Component.empty());
     }
 

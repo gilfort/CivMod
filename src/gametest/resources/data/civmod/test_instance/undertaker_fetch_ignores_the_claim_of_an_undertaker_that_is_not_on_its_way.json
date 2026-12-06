@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_fetch_ignores_the_claim_of_an_undertaker_that_is_not_on_its_way",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

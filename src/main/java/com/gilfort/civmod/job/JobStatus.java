@@ -86,7 +86,17 @@ public enum JobStatus {
     /** A Guard fighting an enemy: it walks to the mob and hits it. */
     FIGHTING("fighting"),
     /** A Doctor treating a patient ("Treating <name>"). */
-    TREATING("treating");
+    TREATING("treating"),
+    /** An Undertaker on its way to a corpse ("Fetching <name>"). */
+    FETCHING_THE_DEAD("fetching_the_dead"),
+    /** An Undertaker carrying a dead settler to its Mortuary ("Carrying <name>"). */
+    CARRYING_THE_DEAD("carrying_the_dead"),
+    /** An Undertaker holding the ceremony that revives a dead settler ("Reviving <name>"). */
+    REVIVING("reviving"),
+    /** An Undertaker holding the ceremony at a grave ("Burying <name>"). */
+    BURYING("burying"),
+    /** An Undertaker on its way to a grave to revive the settler in it ("Going to the grave of <name>"). */
+    GOING_TO_A_GRAVE("going_to_a_grave");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);
@@ -124,6 +134,15 @@ public enum JobStatus {
      */
     public boolean waitsForRoom() {
         return this == DROP_OFF_FULL || this == STORAGE_FULL;
+    }
+
+    /**
+     * @return whether the settler's own status line names what the status is about (the patient of a Doctor, the dead settler of
+     *         an Undertaker); every other job status stands without it there
+     */
+    public boolean namesSubject() {
+        return this == TREATING || this == FETCHING_THE_DEAD || this == CARRYING_THE_DEAD || this == REVIVING || this == BURYING
+                || this == GOING_TO_A_GRAVE;
     }
 
     /**

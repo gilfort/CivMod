@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
  * them. The view of a tab is client code ({@code client.gui.JobBlockTabView}), never loaded on a dedicated server.
  */
 public abstract sealed class JobBlockTab permits StorageTab, WorkersTab, FoundTab, MissionsTab, StockTab, TasksTab, DeliveryOrdersTab,
-        PatternsTab, StationTypesTab, FuelTab {
+        PatternsTab, StationTypesTab, FuelTab, DeadTab {
 
     /**
      * Where a tab sits in the tab bar (vault {@code Systems/GUI.md}, tab order): {@link JobBlockTabs} sorts a window's

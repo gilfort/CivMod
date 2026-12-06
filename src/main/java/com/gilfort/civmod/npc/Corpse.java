@@ -16,10 +16,8 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -164,6 +162,27 @@ public final class Corpse extends Entity {
         return AABB.ofSize(position.add(0.0, HEIGHT / 2.0, 0.0), alongX ? LENGTH : WIDTH, HEIGHT, alongX ? WIDTH : LENGTH);
     }
 
+    /** The settlement's record of the dead gets the corpse, if it has not got it already (see {@link DeadRecords}). */
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (level() instanceof ServerLevel server) {
+            fallen().ifPresent(dead -> DeadRecords.ensure(server, dead, blockPosition()));
+        }
+    }
+
+    /**
+     * A corpse that is revived, expires or is removed leaves the record; one that only unloads with its chunk does not
+     * ({@link RemovalReason#shouldDestroy()}).
+     */
+    @Override
+    public void onRemoval(RemovalReason reason) {
+        super.onRemoval(reason);
+        if (reason.shouldDestroy() && level() instanceof ServerLevel server) {
+            fallen().ifPresent(dead -> DeadRecords.corpseEnded(server, dead));
+        }
+    }
+
     /**
      * No physics: no gravity, no fluids, no fire, no portals. All it does is look at the day now and then: once the window
      * is over, the corpse is gone, and until then the days left in its name follow the day. A corpse in an unloaded chunk does
@@ -212,14 +231,10 @@ public final class Corpse extends Entity {
 
     /** Nobody fetched the corpse in time: it disappears for good and drops its gear. */
     private void expire(ServerLevel level, FallenSettler dead) {
-        dropGear(level, dead);
+        dead.dropGear(level, this);
         SettlerDeath.tell(level, this, dead.settlement(level),
                 Component.translatable("civmod.settler.corpse_expired", dead.name(level)));
         discard();
-    }
-
-    private void dropGear(ServerLevel level, FallenSettler dead) {
-        Containers.dropContents(level, this, new SimpleContainer(dead.gear(level).toArray(ItemStack[]::new)));
     }
 
     @Override
@@ -305,7 +320,7 @@ public final class Corpse extends Entity {
     public void kill(ServerLevel level) {
         FallenSettler dead = fallen().orElseThrow(
                 () -> new IllegalStateException("The corpse " + getUUID() + " at " + position() + " has no settler data"));
-        dropGear(level, dead);
+        dead.dropGear(level, this);
         super.kill(level);
     }
 

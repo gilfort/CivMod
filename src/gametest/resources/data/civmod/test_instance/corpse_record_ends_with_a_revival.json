@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:corpse_record_ends_with_a_revival",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

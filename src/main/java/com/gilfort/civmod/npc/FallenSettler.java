@@ -2,9 +2,13 @@ package com.gilfort.civmod.npc;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 
+import com.gilfort.civmod.chronicle.Chronicle;
+import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
@@ -17,12 +21,15 @@ import org.slf4j.Logger;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -41,9 +48,11 @@ import net.minecraft.world.level.storage.ValueInput;
  * @param bed          the head of the bed it owned
  * @param deathDay     the day it died ({@link DayClock})
  * @param look         what the lying body shows
+ * @param cause        how it died, as the death message of the settler (it names the attacker, if there was one); empty for
+ *                     a corpse made before the cause was kept
  */
 public record FallenSettler(CompoundTag savedSettler, int settlementId, List<OldJob> jobs, Optional<BlockPos> bed, long deathDay,
-        Look look) {
+        Look look, Optional<Component> cause) {
 
     /**
      * A job the dead settler held.
@@ -88,15 +97,26 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    static final Codec<FallenSettler> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    /** Save codec; an Undertaker saves the settler it carries with it. */
+    public static final Codec<FallenSettler> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             CompoundTag.CODEC.fieldOf("settler").forGetter(FallenSettler::savedSettler),
             Codec.INT.fieldOf("settlement").forGetter(FallenSettler::settlementId),
             // A removed addon's Job costs the old jobs, not the settler.
             OldJob.CODEC.listOf().lenientOptionalFieldOf("jobs", List.of()).forGetter(FallenSettler::jobs),
             BlockPos.CODEC.optionalFieldOf("bed").forGetter(FallenSettler::bed),
             Codec.LONG.fieldOf("death_day").forGetter(FallenSettler::deathDay),
-            Look.CODEC.fieldOf("look").forGetter(FallenSettler::look)
+            Look.CODEC.fieldOf("look").forGetter(FallenSettler::look),
+            ComponentSerialization.CODEC.optionalFieldOf("cause").forGetter(FallenSettler::cause)
     ).apply(instance, FallenSettler::new));
+
+    /**
+     * @return the UUID of the settler, which a revival gives back
+     * @throws IllegalStateException if the saved settler has none
+     */
+    public UUID settlerId() {
+        return savedSettler.read(Entity.TAG_UUID, UUIDUtil.CODEC)
+                .orElseThrow(() -> new IllegalStateException("The saved settler has no UUID: " + savedSettler));
+    }
 
     /**
      * @param level the level
@@ -117,6 +137,36 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
             ContainerHelper.loadAllItems(input, slots);
             return slots;
         });
+    }
+
+    /**
+     * @param level the level
+     * @return the diary the settler kept, oldest entry first; empty for a settler without one
+     */
+    public List<DiaryEntry> diary(ServerLevel level) {
+        return read(level, ProblemReporter.Collector.EMPTY_ROOT,
+                input -> input.read(SettlerPast.CHRONICLE_KEY, Chronicle.CODEC).map(Chronicle::entries).orElse(List.of()));
+    }
+
+    /**
+     * @return the same dead settler with an empty inventory: what a grave holds once the gear went to the drop-off of the Mortuary,
+     *         so a settler revived from it comes back without its former gear
+     */
+    public FallenSettler withoutGear() {
+        CompoundTag stripped = savedSettler.copy();
+        stripped.remove(ContainerHelper.TAG_ITEMS);
+        return new FallenSettler(stripped, settlementId, jobs, bed, deathDay, look, cause);
+    }
+
+    /**
+     * Drops the gear on the ground where an entity stands: a corpse whose window is over, or an Undertaker that carries the
+     * dead settler.
+     *
+     * @param level the level
+     * @param at    the entity the gear drops at
+     */
+    void dropGear(ServerLevel level, Entity at) {
+        Containers.dropContents(level, at, new SimpleContainer(gear(level).toArray(ItemStack[]::new)));
     }
 
     /**

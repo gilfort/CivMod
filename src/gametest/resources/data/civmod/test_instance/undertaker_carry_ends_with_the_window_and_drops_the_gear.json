@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_window",
+  "function": "civmod:undertaker_carry_ends_with_the_window_and_drops_the_gear",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

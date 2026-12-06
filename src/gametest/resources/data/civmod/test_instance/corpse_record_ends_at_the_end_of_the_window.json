@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:corpse_window_morning",
+  "function": "civmod:corpse_record_ends_at_the_end_of_the_window",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

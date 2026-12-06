@@ -11,6 +11,7 @@
     "civmod:stage_block",
     "civmod:guard_post",
     "civmod:infirmary",
+    "civmod:mortuary",
     "civmod:gatherer_block",
     "civmod:scarecrow"
   ]

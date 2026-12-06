@@ -16,6 +16,7 @@ import com.gilfort.civmod.job.InfirmaryQueue;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.Missions;
+import com.gilfort.civmod.npc.Graves;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -377,12 +378,15 @@ public final class SettlementWorld {
     }
 
     /**
-     * Dissolves the settlements of a dimension whose time without a Center Block ran out; called at every 06:00.
+     * Dissolves the settlements of a dimension whose time without a Center Block ran out and ends the graves whose window is over;
+     * called at every 06:00, and on the first tick after a start.
      *
      * @param level the dimension
      * @param day   the settler day that began
      */
     public static void morning(ServerLevel level, long day) {
+        // Before the dissolving: the dead of a settlement that goes today are read out as well.
+        Graves.endMemorials(level);
         SettlementManager.morning(SettlementData.get(level), day, listener(level));
     }
 

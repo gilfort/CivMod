@@ -271,6 +271,17 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * Changes the record of the settlement's dead. Only the save is marked: nothing shows it to a client by itself.
+     *
+     * @param settlement the settlement
+     * @param change     the new record from the old one
+     */
+    public void updateDead(Settlement settlement, UnaryOperator<DeadRecord> change) {
+        settlement.setDead(change.apply(settlement.dead()));
+        setDirty();
+    }
+
+    /**
      * Changes what an Infirmary keeps. Like the inn, only the save is marked: no client shows it.
      *
      * @param infirmary the JobBlock

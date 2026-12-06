@@ -3,6 +3,7 @@ package com.gilfort.civmod.registry;
 import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.GravestoneBlockEntity;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
 
@@ -30,6 +31,10 @@ public final class ModBlockEntityTypes {
     public static final Supplier<BlockEntityType<JobBlockEntity>> JOB_BLOCK = BLOCK_ENTITY_TYPES.register("job_block",
             () -> new BlockEntityType<>(JobBlockEntity::new, BuiltInRegistries.BLOCK.stream().filter(JobBlock.class::isInstance).map(JobBlock.class::cast)
                     .toArray(JobBlock[]::new)));
+
+    /** Block entity of the Gravestone: the dead settler it holds. */
+    public static final Supplier<BlockEntityType<GravestoneBlockEntity>> GRAVESTONE = BLOCK_ENTITY_TYPES.register("gravestone",
+            () -> new BlockEntityType<>(GravestoneBlockEntity::new, ModBlocks.GRAVESTONE.get()));
 
     private ModBlockEntityTypes() {
     }

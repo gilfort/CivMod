@@ -56,20 +56,21 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  *                     merge per act and field
  * @param guard        the numbers of a Guard Job ({@code guard}, see {@link GuardNumbers}); files merge per field
  * @param doctor       the numbers of the Doctor ({@code doctor}, see {@link DoctorNumbers}); files merge per field
+ * @param undertaker   the numbers of the Undertaker ({@code undertaker}, see {@link UndertakerNumbers}); files merge per field
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public record JobBalancing(Optional<Double> hungerFactor, Optional<Integer> baseExp, Optional<Double> jobFactor, Optional<Item> unlockItem,
         Optional<List<Integer>> parallelStations, Optional<List<StationExtra>> stationExtras, Optional<FarmCurve> farmCurve, Optional<List<XpEntry>> xp,
         Optional<Double> domainInputShare, Optional<List<ExtraCodecs.TagOrElementLocation>> recipeAllow,
         Optional<List<ExtraCodecs.TagOrElementLocation>> recipeDeny, Optional<Map<String, ServiceActNumbers>> serviceActs,
-        Optional<GuardNumbers> guard, Optional<DoctorNumbers> doctor) {
+        Optional<GuardNumbers> guard, Optional<DoctorNumbers> doctor, Optional<UndertakerNumbers> undertaker) {
 
     /** Reload listener id. */
     public static final Identifier ID = CivMod.id("job_balancing");
     /** No override. */
     public static final JobBalancing NONE = new JobBalancing(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty());
+            Optional.empty(), Optional.empty());
 
     private static final Codec<JobBalancing> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.doubleRange(0.0, 10.0).optionalFieldOf("hunger_factor").forGetter(JobBalancing::hungerFactor),
@@ -85,7 +86,8 @@ public record JobBalancing(Optional<Double> hungerFactor, Optional<Integer> base
             BiomeBonuses.IDS_OR_TAGS.optionalFieldOf("recipe_deny").forGetter(JobBalancing::recipeDeny),
             Codec.unboundedMap(Codec.STRING, ServiceActNumbers.CODEC).optionalFieldOf("service_acts").forGetter(JobBalancing::serviceActs),
             GuardNumbers.CODEC.optionalFieldOf("guard").forGetter(JobBalancing::guard),
-            DoctorNumbers.CODEC.optionalFieldOf("doctor").forGetter(JobBalancing::doctor)
+            DoctorNumbers.CODEC.optionalFieldOf("doctor").forGetter(JobBalancing::doctor),
+            UndertakerNumbers.CODEC.optionalFieldOf("undertaker").forGetter(JobBalancing::undertaker)
     ).apply(instance, JobBalancing::new));
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_jobs");
@@ -135,7 +137,8 @@ public record JobBalancing(Optional<Double> hungerFactor, Optional<Integer> base
                     part.farmCurve().or(merged::farmCurve), part.xp().or(merged::xp),
                     part.domainInputShare().or(merged::domainInputShare), part.recipeAllow().or(merged::recipeAllow),
                     part.recipeDeny().or(merged::recipeDeny), mergeActs(merged.serviceActs(), part.serviceActs()),
-                    mergeGuard(merged.guard(), part.guard()), mergeDoctor(merged.doctor(), part.doctor()));
+                    mergeGuard(merged.guard(), part.guard()), mergeDoctor(merged.doctor(), part.doctor()),
+                    mergeUndertaker(merged.undertaker(), part.undertaker()));
         }
         return merged;
     }
@@ -146,6 +149,10 @@ public record JobBalancing(Optional<Double> hungerFactor, Optional<Integer> base
 
     private static Optional<DoctorNumbers> mergeDoctor(Optional<DoctorNumbers> earlier, Optional<DoctorNumbers> later) {
         return later.map(now -> now.over(earlier.orElse(DoctorNumbers.NONE))).or(() -> earlier);
+    }
+
+    private static Optional<UndertakerNumbers> mergeUndertaker(Optional<UndertakerNumbers> earlier, Optional<UndertakerNumbers> later) {
+        return later.map(now -> now.over(earlier.orElse(UndertakerNumbers.NONE))).or(() -> earlier);
     }
 
     private static Optional<Map<String, ServiceActNumbers>> mergeActs(Optional<Map<String, ServiceActNumbers>> earlier,

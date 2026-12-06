@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_window_grave_unloaded",
+  "function": "civmod:grave_window_over_also_when_unloaded",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

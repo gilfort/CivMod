@@ -68,7 +68,9 @@ public enum ThoughtBubble {
     /** Problem: the Job's profile reports a blocking reason (its icon, else the generic "blocked" marker, a barrier). */
     BLOCKED(Kind.PROBLEM),
     /** Problem: a need of its tier is unmet, on a grace day (the need's icon). */
-    NEED_UNMET(Kind.PROBLEM);
+    NEED_UNMET(Kind.PROBLEM),
+    /** An Undertaker picks up a dead settler and carries it to its Mortuary: a bone. */
+    CARRYING(Kind.ACTIVITY);
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, ThoughtBubble> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], ThoughtBubble::ordinal);

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:undertaker_quick",
+  "function": "civmod:undertaker_burial_skips_a_spot_that_is_built_on",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

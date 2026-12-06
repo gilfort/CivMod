@@ -44,8 +44,14 @@ public final class JobBlockTabs {
                 }
                 case PRODUCING -> tabs.addAll(producing(jobType));
                 case MISSION -> tabs.addAll(List.of(new MissionsTab(), new StationTypesTab(StationTypes.hasStationTypes(jobType))));
-                case GUARD, LOGISTICS, SERVICE -> {
+                case GUARD, LOGISTICS -> {
                     // Workers and Storage only.
+                }
+                case SERVICE -> {
+                    // The Mortuary lists the dead; every other Service JobBlock has Workers and Storage only.
+                    if (jobType == ModJobs.UNDERTAKER.get()) {
+                        tabs.add(new DeadTab());
+                    }
                 }
             }
         }
