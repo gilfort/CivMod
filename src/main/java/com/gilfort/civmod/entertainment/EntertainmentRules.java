@@ -30,8 +30,8 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * override, missing values keep the {@link #FALLBACK}. Nothing here touches the world.
  *
  * @param decay          points taken from the value per in-game day
- * @param tier2Threshold tier 2 needs more than this much Entertainment
- * @param tier3Threshold tier 3 needs more than this much Entertainment
+ * @param tier2Threshold tier 2 needs at least this much Entertainment
+ * @param tier3Threshold tier 3 needs at least this much Entertainment
  * @param speedPerPoint  work speed gained per point (0.02: 2 %)
  * @param tavernPoints   the base points a Tavern evening gives each guest
  * @param tavernFactor   the factor on the base points when the crowd and the jukebox both hold (1.5)
@@ -178,8 +178,8 @@ public record EntertainmentRules(double decay, double tier2Threshold, double tie
      */
     public boolean met(double value, int tier) {
         return switch (tier) {
-            case 2 -> value > tier2Threshold;
-            case 3 -> value > tier3Threshold;
+            case 2 -> value >= tier2Threshold;
+            case 3 -> value >= tier3Threshold;
             default -> true;
         };
     }
