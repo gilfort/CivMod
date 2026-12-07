@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -15,10 +16,10 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
-import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -282,7 +283,7 @@ final class GuardFight extends Goal {
 
     // ---------------------------------------------------------------- a hit
 
-    /** One attack of the Job ({@link GuardAttack#strike}), the wear of the belt weapon and the EXP of a kill. */
+    /** One attack of the Job ({@link GuardAttack#strike}) and the wear of the belt weapon; a kill is paid by {@link GuardKills}. */
     private void hit(ServerLevel level, Mob mob, long now) {
         SettlerJob guardJob = job;
         Optional<ItemStack> belt = guardJob == null ? Optional.empty() : weapon(guardJob);
@@ -291,6 +292,7 @@ final class GuardFight extends Goal {
             return;
         }
         ItemStack weapon = belt.get();
+        show(weapon);
         nextHit = now + attack(guardJob).strike(level, settler, mob, weapon, shell.effectiveLevel(guardJob));
         SettlerTools.wear(level, settler, weapon);
         if (weapon.isEmpty()) {
@@ -298,18 +300,16 @@ final class GuardFight extends Goal {
             shell.hold(ItemStack.EMPTY);
             over = true;
         }
-        if (mob.isDeadOrDying()) {
-            payKill(level, guardJob, mob);
-        }
     }
 
-    /** The EXP of a kill: half the max health per level of the Guard Post, as the job file says. */
-    private void payKill(ServerLevel level, SettlerJob guardJob, Mob mob) {
-        int jobLevel = shell.jobBlockLevel(guardJob);
-        double perHealth = JobBalancing.killExpPerHealth(guardJob.jobType());
-        int exp = GuardCombat.killExp(mob.getMaxHealth(), jobLevel, perHealth);
-        if (exp > 0) {
-            shell.gainExp(level, guardJob, exp, SettlementRules.skillCap(jobLevel));
+    /**
+     * Vanilla reads the enchantments of a kill off the hand (Looting), so the hand holds a copy of the weapon that strikes: the
+     * belt pick can change during a fight, and so can the hand. Wear alone sends no new copy.
+     */
+    private void show(ItemStack weapon) {
+        ItemStack held = settler.getMainHandItem();
+        if (!held.is(weapon.getItem()) || !Objects.equals(held.get(DataComponents.ENCHANTMENTS), weapon.get(DataComponents.ENCHANTMENTS))) {
+            shell.hold(weapon.copy());
         }
     }
 }

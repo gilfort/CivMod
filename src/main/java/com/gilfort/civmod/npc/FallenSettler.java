@@ -83,7 +83,8 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
         ).apply(instance, Look::new));
 
         static Look of(Settler settler) {
-            return new Look(settler.getSkin(), ClothingRules.SLOTS.stream().map(slot -> settler.getItemBySlot(slot).copy()).toList());
+            return new Look(settler.getSkin(), ClothingRules.SLOTS.stream()
+                    .map(slot -> settler.showsClothes() ? settler.getItemBySlot(slot).copy() : ItemStack.EMPTY).toList());
         }
 
         /**

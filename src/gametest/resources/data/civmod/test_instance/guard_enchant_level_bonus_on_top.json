@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_enchant_level_bonus_on_top",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

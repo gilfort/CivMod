@@ -9,8 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 
 /**
- * The wear a hit does to what a settler wears (vault {@code Systems/Health.md}). The body only shows a copy of each piece, so the
- * wear goes onto the item in the settler's inventory and the copy follows through the inventory's change.
+ * The wear a hit does to what a settler wears (vault {@code Systems/Health.md}). The pieces are the stacks of the settler's
+ * inventory, which its body holds too ({@link SettlerClothing#showWorn}); vanilla's own rule for mobs would wear none of them.
  */
 public final class ArmorWear {
 
@@ -43,7 +43,7 @@ public final class ArmorWear {
             }
         }
         if (worn) {
-            // The pieces changed in place: tell the inventory so the shown copies follow now.
+            // The pieces changed in place: tell the inventory, as for any change of a container.
             settler.getInventory().setChanged();
         }
     }

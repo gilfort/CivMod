@@ -118,6 +118,7 @@ public class Settler extends PathfinderMob {
             EntityDataSerializers.BOOLEAN);
     /** Whether the settler takes a sip of its drink now. Synched so the clients raise the arm to the mouth. */
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Entity event: a fish bites, the client dips the bobber and reels in the line. */
     private static final byte FISH_CAUGHT_EVENT = 100;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
@@ -127,7 +128,7 @@ public class Settler extends PathfinderMob {
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
     private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.3F).withEyeHeight(1.04F);
 
-    /** Every change of the inventory lets the body show what the settler wears and holds off hand ({@link SettlerClothing#showWorn}). */
+    /** Every change of the inventory puts what the settler wears and holds off hand on its body ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
         public void setChanged() {
@@ -171,7 +172,7 @@ public class Settler extends PathfinderMob {
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
         sittingLook.addGoal(1, new RandomLookAroundGoal(this));
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-        // The worn clothes and the offhand item shown on the body are copies of inventory slots; the inventory drops them.
+        // The worn pieces and the offhand item on the body belong to inventory slots; the inventory drops them.
         setDropChance(EquipmentSlot.OFFHAND, 0.0F);
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             setDropChance(slot, 0.0F);
@@ -196,6 +197,7 @@ public class Settler extends PathfinderMob {
         builder.define(CAST_TARGET, Optional.empty());
         builder.define(VISITOR_MARKER, false);
         builder.define(SIPPING, false);
+        builder.define(SHOWS_CLOTHES, true);
     }
 
     /**
@@ -335,6 +337,22 @@ public class Settler extends PathfinderMob {
     public void setRace(Identifier race) {
         this.race = race;
         clothing.showWorn();
+    }
+
+    /**
+     * @return whether the renderer draws the pieces on the body (synched); a settler whose race has no clothing look wears them unseen
+     */
+    public boolean showsClothes() {
+        return entityData.get(SHOWS_CLOTHES);
+    }
+
+    /**
+     * Server: set by {@link SettlerClothing#showWorn} from the race.
+     *
+     * @param shows whether the pieces on the body are drawn
+     */
+    public void setShowsClothes(boolean shows) {
+        entityData.set(SHOWS_CLOTHES, shows);
     }
 
     /**
@@ -735,7 +753,7 @@ public class Settler extends PathfinderMob {
         yHeadRot = Mth.rotateIfNecessary(yHeadRot, yBodyRot, getMaxHeadYRot());
     }
 
-    /** A hit wears the armor in the inventory, not the copies on the body. */
+    /** A hit wears the armor the settler owns by the rule of {@link ArmorWear}, not by the vanilla rule for mobs. */
     @Override
     protected void hurtArmor(DamageSource source, float damage) {
         ArmorWear.wear(this, source, damage);

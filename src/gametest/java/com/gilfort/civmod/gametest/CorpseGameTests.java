@@ -107,6 +107,7 @@ public final class CorpseGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             TestFunctions.register(helper, "corpse_of_a_member", CorpseGameTests::member);
             TestFunctions.register(helper, "corpse_remembers_its_settler", CorpseGameTests::remembers);
+            TestFunctions.register(helper, "corpse_of_another_race_shows_no_clothes", CorpseGameTests::otherRaceShowsNoClothes);
             TestFunctions.register(helper, "corpse_saves_a_living_settler", CorpseGameTests::savesALivingSettler);
             TestFunctions.register(helper, "corpse_only_of_a_member", CorpseGameTests::onlyOfAMember);
             TestFunctions.register(helper, "corpse_lies_on_a_safe_spot", CorpseGameTests::safeSpot);
@@ -198,6 +199,25 @@ public final class CorpseGameTests {
 
         assertSameAfterReload(helper, corpse);
 
+        corpse.discard();
+        ServiceGameTests.cleanUp(level, scene);
+        helper.succeed();
+    }
+
+    /** A race that wears its clothes unseen shows none on its corpse either; the corpse keeps them as gear. */
+    private static void otherRaceShowsNoClothes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, CivMod.id("guard_post"), CivMod.id("guard"));
+        Settler settler = scene.performer();
+        settler.setRace(CivMod.id("other_race_for_tests"));
+        settler.getInventory().setItem(Settler.ARMOR_START + 1, new ItemStack(Items.IRON_CHESTPLATE));
+
+        settler.kill(level);
+
+        Corpse corpse = onlyCorpse(helper, settler.blockPosition());
+        helper.assertTrue(corpse.worn(EquipmentSlot.CHEST).isEmpty(), "The body shows no armor");
+        helper.assertTrue(corpse.fallen().orElseThrow().gear(level).stream().anyMatch(stack -> stack.is(Items.IRON_CHESTPLATE)),
+                "The corpse keeps the chestplate");
         corpse.discard();
         ServiceGameTests.cleanUp(level, scene);
         helper.succeed();

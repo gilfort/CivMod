@@ -2,10 +2,13 @@ package com.gilfort.civmod.job;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
  * The numbers of a Guard's fight (vault {@code Jobs/Guard.md}, "Damage", "EXP"): what a hit does, how often the Guard hits and
@@ -48,11 +51,26 @@ public final class GuardCombat {
 
     /**
      * @param weapon a weapon
-     * @return how good the weapon is against a mob that stands still: its vanilla attack damage times its attack speed (an iron
-     *         sword 6 x 1.6 = 9.6 beats a stone axe 9 x 0.8 = 7.2). The Guard picks its weapon by it.
+     * @return how good the weapon is against a mob that stands still: its damage against any target times its attack speed (an
+     *         iron sword 6 x 1.6 = 9.6 beats a stone axe 9 x 0.8 = 7.2). The Guard picks its weapon by it.
      */
     public static double weaponRating(ItemStack weapon) {
-        return weaponDamage(weapon) * weaponSpeed(weapon);
+        return damageAgainstAnyTarget(weapon) * weaponSpeed(weapon);
+    }
+
+    /**
+     * The weapon's damage with the damage effects of its enchantments that have no condition (Sharpness). One with a condition
+     * on the target (Smite, Bane of Arthropods) acts in the hit only: the pick does not know the next target.
+     */
+    private static double damageAgainstAnyTarget(ItemStack weapon) {
+        float[] damage = {(float) weaponDamage(weapon)};
+        // Vanilla's damage effects take a random source; a fixed seed keeps the rating the same from one look to the next.
+        RandomSource random = RandomSource.create(0L);
+        EnchantmentHelper.runIterationOnItem(weapon, (enchantment, level) -> enchantment.value()
+                .getEffects(EnchantmentEffectComponents.DAMAGE).stream()
+                .filter(effect -> effect.requirements().isEmpty())
+                .forEach(effect -> damage[0] = effect.effect().process(level, random, damage[0])));
+        return damage[0];
     }
 
     private static ItemAttributeModifiers modifiers(ItemStack weapon) {

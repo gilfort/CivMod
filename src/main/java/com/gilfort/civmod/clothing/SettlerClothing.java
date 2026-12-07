@@ -154,32 +154,32 @@ public final class SettlerClothing {
     }
 
     /**
-     * Server: lets the settler's body show what it wears and what its offhand slot holds. The items are copied into the entity's
-     * own equipment slots, which vanilla sends to every player that tracks the settler and the layers of the renderer read, so no
-     * packet of our own is needed. Only Human settlers show clothes; another race keeps wearing them unseen until it gets a look
-     * of its own. The offhand shows for every race, as the main hand does. Called when the inventory changes, when the race changes
-     * and after loading; it changes nothing for a slot that already shows the right item.
+     * Server: puts what the settler wears on its body and lets its offhand show what its offhand slot holds. The entity's own
+     * equipment slots are what vanilla sends to every player that tracks the settler and what the layers of the renderer read, so
+     * no packet of our own is needed. They are also where vanilla looks for armor points and enchantments, so the body of every
+     * race takes the very stacks of the inventory: whatever vanilla does to a worn piece (the wear of Thorns) happens to the one
+     * the settler owns. Only Human settlers show their clothes ({@link Settler#showsClothes}); another race wears them unseen
+     * until it gets a look of its own. The offhand holds a copy and shows for every race, as the main hand does. Called when the
+     * inventory changes, when the race changes and after loading; it changes nothing for a slot that is up to date.
      */
     public void showWorn() {
         if (settler.level().isClientSide()) {
             return;
         }
-        boolean visible = Races.HUMAN.equals(settler.getRace());
+        settler.setShowsClothes(Races.HUMAN.equals(settler.getRace()));
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
-            show(slot, visible ? worn(slot) : ItemStack.EMPTY);
+            ItemStack worn = worn(slot);
+            if (settler.getItemBySlot(slot) != worn) {
+                settler.setItemSlot(slot, worn);
+            }
         }
         ItemStack offhand = settler.getInventory().getItem(Settler.OFFHAND).copy();
         // Vanilla uses up a totem held in a hand. This is a copy for the look, so the totem in the inventory would stay.
         if (offhand.has(DataComponents.DEATH_PROTECTION)) {
             offhand.remove(DataComponents.DEATH_PROTECTION);
         }
-        show(EquipmentSlot.OFFHAND, offhand);
-    }
-
-    /** Copies an item into an equipment slot of the body, unless the slot shows it already. */
-    private void show(EquipmentSlot slot, ItemStack wanted) {
-        if (!ItemStack.matches(settler.getItemBySlot(slot), wanted)) {
-            settler.setItemSlot(slot, wanted.copy());
+        if (!ItemStack.matches(settler.getOffhandItem(), offhand)) {
+            settler.setItemSlot(EquipmentSlot.OFFHAND, offhand);
         }
     }
 
@@ -380,7 +380,7 @@ public final class SettlerClothing {
             }
         }
         if (damaged) {
-            // The piece changed in place: the inventory has to tell, so the shown copies follow now and not at some later change.
+            // The pieces changed in place: tell the inventory, as for any change of a container.
             settler.getInventory().setChanged();
         }
     }

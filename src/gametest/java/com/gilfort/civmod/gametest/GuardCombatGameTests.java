@@ -116,7 +116,7 @@ public final class GuardCombatGameTests {
     // ---------------------------------------------------------------- setup
 
     /** A Guard Post at {@link #POST} and a Guard with the weapon on its belt, decided once so it is on its job step. */
-    private static ServiceGameTests.Scene scene(GameTestHelper helper, ItemStack weapon) {
+    static ServiceGameTests.Scene scene(GameTestHelper helper, ItemStack weapon) {
         ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, CivMod.id("guard_post"), CivMod.id("guard"));
         scene.performer().getInventory().setItem(Settler.BELT_START, weapon);
         scene.performer().getWork().decideNow(helper.getLevel());
@@ -128,7 +128,7 @@ public final class GuardCombatGameTests {
     }
 
     /** A mob that stands where it is: no AI, no random armor (it would soak up damage), and a pumpkin on a zombie's head against the sun. */
-    private static <T extends Mob> T spawn(GameTestHelper helper, EntityType<T> type, BlockPos relative) {
+    static <T extends Mob> T spawn(GameTestHelper helper, EntityType<T> type, BlockPos relative) {
         T mob = spawnLive(helper, type, relative);
         mob.setNoAi(true);
         return mob;
@@ -148,18 +148,18 @@ public final class GuardCombatGameTests {
     }
 
     /** The Guard Post at its top level and the Guard at the given skill level. */
-    private static void skill(GameTestHelper helper, Settler guard, int level) {
+    static void skill(GameTestHelper helper, Settler guard, int level) {
         BlockPos post = helper.absolutePos(POST);
         helper.getBlockEntity(POST, JobBlockEntity.class).setJobLevel(TOP_LEVEL);
         SettlementManager.setLevel(SettlementData.get(helper.getLevel()), post, TOP_LEVEL, SettlementManager.Listener.NONE);
         guard.getSkills().set(ModJobs.GUARD.get(), new SettlerSkills.Skill(level, 0));
     }
 
-    private static JobStatus status(GameTestHelper helper, Settler guard) {
+    static JobStatus status(GameTestHelper helper, Settler guard) {
         return guard.getWork().status(helper.absolutePos(POST));
     }
 
-    private static int totalExp(Settler settler) {
+    static int totalExp(Settler settler) {
         var skill = settler.getSkills().get(ModJobs.GUARD.get());
         int total = skill.exp();
         for (int level = 1; level < skill.level(); level++) {

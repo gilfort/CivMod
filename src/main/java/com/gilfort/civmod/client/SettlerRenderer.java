@@ -83,6 +83,11 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         super.extractRenderState(settler, state, partialTicks);
         // The worn clothes are the settler's equipment (SettlerClothing#showWorn), which super has just put into the state.
         SettlerLook.apply(state, settler.getSkin());
+        if (!settler.showsClothes()) {
+            SettlerLook.undress(state);
+            // A helmet without an armour model would be drawn as an item on the head.
+            state.headItem.clear();
+        }
         SettlerRenderState settlerState = (SettlerRenderState) state;
         settlerState.roll = null;
         settlerState.line = FishingLineRenderer.extract(settler, partialTicks);

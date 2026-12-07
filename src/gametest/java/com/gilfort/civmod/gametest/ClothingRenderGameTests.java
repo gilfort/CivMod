@@ -33,7 +33,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests for the clothes settlers show (vault {@code Systems/Needs.md}, decisions of 2026-11-21 and 2026-11-23). The look itself is
  * not testable here; the seam is what reaches the client: the equipment slots of the settler entity, which vanilla syncs to every
- * player that tracks it and the armour layer reads. They hold what the settler wears, for Human settlers only.
+ * player that tracks it and the armour layer reads, and the flag that tells the renderer to draw them. The slots hold what the
+ * settler wears, whatever its race; the flag is on for Human settlers only.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class ClothingRenderGameTests {
@@ -150,17 +151,17 @@ public final class ClothingRenderGameTests {
         Settler settler = settler(helper);
         settler.setRace(OTHER_RACE);
         settler.getClothing().equip(piece(ClothSet.SIMPLE, ArmorType.HELMET));
-        helper.assertTrue(!settler.getClothing().worn(EquipmentSlot.HEAD).isEmpty(), "It still wears the piece");
-        helper.assertTrue(shown(settler, EquipmentSlot.HEAD).isEmpty(), "Another race shows nothing");
+        helper.assertTrue(!shown(settler, EquipmentSlot.HEAD).isEmpty(), "It wears the piece on its body");
+        helper.assertFalse(settler.showsClothes(), "Another race shows nothing");
         settler.setRace(Races.HUMAN);
-        helper.assertTrue(!shown(settler, EquipmentSlot.HEAD).isEmpty(), "Human shows it");
+        helper.assertTrue(settler.showsClothes(), "Human shows it");
         settler.setRace(OTHER_RACE);
-        helper.assertTrue(shown(settler, EquipmentSlot.HEAD).isEmpty(), "A change of race hides it again");
+        helper.assertFalse(settler.showsClothes(), "A change of race hides it again");
         settler.discard();
         helper.succeed();
     }
 
-    /** The daily wear changes the worn piece in place: the shown copy follows, so no later change of the inventory re-copies it. */
+    /** The daily wear changes the worn piece in place: what the body holds follows. */
     private static void followsWear(GameTestHelper helper) {
         Settler settler = settler(helper);
         ItemStack boots = piece(ClothSet.SIMPLE, ArmorType.BOOTS);
@@ -207,7 +208,7 @@ public final class ClothingRenderGameTests {
         helper.succeed();
     }
 
-    /** The shown pieces are copies for the look: they never drop, so a death does not duplicate clothes. */
+    /** The pieces on the body belong to the inventory: they never drop from there, so a death does not duplicate clothes. */
     private static void dropsNothing(GameTestHelper helper) {
         Settler settler = settler(helper);
         settler.getClothing().equip(piece(ClothSet.SIMPLE, ArmorType.HELMET));
