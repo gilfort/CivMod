@@ -98,6 +98,10 @@ public final class ConversationGameTests {
             register(helper, "conversation_guard_fighting", ConversationGameTests::guardFighting);
             register(helper, "conversation_guard_events", ConversationGameTests::guardEvents);
             register(helper, "conversation_guard_sight", ConversationGameTests::guardSight);
+            register(helper, "conversation_guard_at_stop", ConversationGameTests::guardAtStop);
+            register(helper, "conversation_guard_near_one", ConversationGameTests::guardNearOne);
+            register(helper, "conversation_guard_seven_blocks", ConversationGameTests::guardSevenBlocks);
+            register(helper, "conversation_guard_walking", ConversationGameTests::guardWalking);
         });
     }
 
@@ -738,7 +742,10 @@ public final class ConversationGameTests {
         helper.succeed();
     }
 
-    /** A Guard of the Pantry's settlement on its job step at its Guard Post. */
+    /**
+     * A Guard of the Pantry's settlement on its job step for its Guard Post. It stands at a stop only within 3 blocks of the
+     * post.
+     */
     private static Settler guard(GameTestHelper helper, BlockPos pantry, int x, int z, Rolls rolls) {
         TestSettlements.setBlock(helper, GUARD_POST, ModBlocks.GUARD_POST.get());
         Settler guard = SocialGameTests.settler(helper, pantry, x, z, rolls);
@@ -892,6 +899,91 @@ public final class ConversationGameTests {
         helper.assertTrue(untouched(guard) && untouched(friend), "No points, no cooldown, no count: " + guard.getWork().entertainment());
         zombie.discard();
         SocialGameTests.end(guard, friend);
+        helper.succeed();
+    }
+
+    /** A Guard that stands at a stop, next to its Guard Post. */
+    private static Settler standingGuard(GameTestHelper helper, BlockPos pantry, Rolls rolls) {
+        Settler guard = guard(helper, pantry, GUARD_POST.getX(), GUARD_POST.getZ() - 1, rolls);
+        helper.assertTrue(guard.getWork().standsAtGuardStop(), "Setup: the Guard stands at a stop");
+        return guard;
+    }
+
+    /**
+     * A Guard at a stop within 6 blocks of the pair: no conversation starts and the Guard takes part in none, nobody's
+     * Entertainment changes, and a greeting still happens.
+     */
+    private static void guardAtStop(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = standingGuard(helper, pantry, rolls);
+        Settler a = SocialGameTests.settler(helper, pantry, 3, 6, rolls);
+        Settler b = SocialGameTests.settler(helper, pantry, 4, 6, rolls);
+
+        rolls.value = CONVERSATION;
+        a.getWork().decideNow(level);
+        helper.assertTrue(free(a, b, guard), "A Guard at a stop close by: no conversation starts");
+        guard.getWork().decideNow(level);
+        helper.assertTrue(free(a, b, guard), "...and the Guard starts none");
+        run(WHOLE, a, b, guard);
+        helper.assertTrue(untouched(a) && untouched(b) && untouched(guard), "No points: " + a.getWork().entertainment());
+
+        rolls.value = GREETING;
+        a.getWork().decideNow(level);
+        helper.assertTrue(a.getWork().social().looking().isPresent(), "A greeting still happens");
+
+        SocialGameTests.end(guard, a, b);
+        helper.succeed();
+    }
+
+    /**
+     * A Guard at a stop 5 blocks from one of the two and 10 from the other: neither starts the conversation. The Guard 10
+     * blocks off is not rolled for.
+     */
+    private static void guardNearOne(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = standingGuard(helper, pantry, rolls);
+        Settler near = SocialGameTests.settler(helper, pantry, 6, 6, rolls);
+        Settler far = SocialGameTests.settler(helper, pantry, 11, 6, rolls);
+
+        rolls.value = CONVERSATION;
+        near.getWork().decideNow(level);
+        helper.assertTrue(free(near, far, guard), "The Guard is near the one that rolls: no conversation");
+        int before = rolls.calls;
+        far.getWork().decideNow(level);
+        helper.assertTrue(free(near, far, guard), "The Guard is near the one addressed: not accepted");
+        helper.assertTrue(rolls.calls == before + 1, "The Guard 10 blocks off is not rolled for: " + (rolls.calls - before));
+
+        SocialGameTests.end(guard, near, far);
+        helper.succeed();
+    }
+
+    /** A Guard at a stop 7 blocks from the nearer of the two is too far off to stop their conversation. */
+    private static void guardSevenBlocks(GameTestHelper helper) {
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = standingGuard(helper, pantry, rolls);
+        Settler a = SocialGameTests.settler(helper, pantry, 8, 6, rolls);
+        Settler b = SocialGameTests.settler(helper, pantry, 10, 6, rolls);
+        startTalk(helper, rolls, a, b);
+        SocialGameTests.end(guard, a, b);
+        helper.succeed();
+    }
+
+    /** A Guard on its way to its post, 3 blocks from the two, does not stop their conversation. */
+    private static void guardWalking(GameTestHelper helper) {
+        BlockPos pantry = TavernGameTests.pantry(helper);
+        Rolls rolls = new Rolls(NOTHING);
+        Settler guard = guard(helper, pantry, 7, 6, rolls);
+        helper.assertFalse(guard.getWork().standsAtGuardStop(), "Setup: the Guard is still on its way to its post");
+        // Nearer to each other than to the Guard, so the roll pairs these two.
+        Settler a = SocialGameTests.settler(helper, pantry, 10, 6, rolls);
+        Settler b = SocialGameTests.settler(helper, pantry, 11, 6, rolls);
+        startTalk(helper, rolls, a, b);
+        SocialGameTests.end(guard, a, b);
         helper.succeed();
     }
 
