@@ -127,7 +127,7 @@ public class Settler extends PathfinderMob {
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
     private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.3F).withEyeHeight(1.04F);
 
-    /** Every change of the inventory lets the body show what the settler wears now ({@link SettlerClothing#showWorn}). */
+    /** Every change of the inventory lets the body show what the settler wears and holds off hand ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
         public void setChanged() {
@@ -171,7 +171,8 @@ public class Settler extends PathfinderMob {
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
         sittingLook.addGoal(1, new RandomLookAroundGoal(this));
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-        // The worn clothes shown on the body are copies of the inventory's armour slots; the inventory drops them.
+        // The worn clothes and the offhand item shown on the body are copies of inventory slots; the inventory drops them.
+        setDropChance(EquipmentSlot.OFFHAND, 0.0F);
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             setDropChance(slot, 0.0F);
         }

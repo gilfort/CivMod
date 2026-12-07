@@ -58,6 +58,7 @@ public final class ClothingRenderGameTests {
             register(helper, "clothing_render_only_human", ClothingRenderGameTests::onlyHuman);
             register(helper, "clothing_render_drops_nothing", ClothingRenderGameTests::dropsNothing);
             register(helper, "clothing_render_follows_wear", ClothingRenderGameTests::followsWear);
+            register(helper, "clothing_render_shows_offhand", ClothingRenderGameTests::showsOffhand);
         });
     }
 
@@ -172,6 +173,37 @@ public final class ClothingRenderGameTests {
         helper.assertTrue(shown(settler, EquipmentSlot.FEET).getDamageValue() == worn,
                 "The shown boots wear with them: shown " + shown(settler, EquipmentSlot.FEET).getDamageValue() + ", worn " + worn);
         settler.discard();
+        helper.succeed();
+    }
+
+    /**
+     * What the offhand slot holds shows in the offhand, whatever the race, also after loading. It is a copy that never drops,
+     * and a totem there saves nobody: vanilla would use up the copy and leave the one in the inventory.
+     */
+    private static void showsOffhand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Settler settler = settler(helper);
+        settler.setRace(OTHER_RACE);
+        settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.SHIELD));
+        helper.assertTrue(settler.getOffhandItem().is(Items.SHIELD), "Shown in the offhand: " + settler.getOffhandItem());
+        helper.assertTrue(settler.getOffhandItem() != settler.getInventory().getItem(Settler.OFFHAND), "A copy");
+        helper.assertTrue(settler.getDropChances().byEquipment(EquipmentSlot.OFFHAND) == 0.0F, "No drop chance");
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        settler.saveWithoutId(output);
+        CompoundTag tag = output.buildResult();
+        tag.remove("equipment");
+        Settler loaded = settler(helper);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        helper.assertTrue(loaded.getOffhandItem().is(Items.SHIELD), "Shown after loading");
+
+        settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        helper.assertTrue(settler.getOffhandItem().is(Items.TOTEM_OF_UNDYING), "A totem shows too");
+        helper.assertFalse(settler.getOffhandItem().has(DataComponents.DEATH_PROTECTION), "The shown totem protects nobody");
+        helper.assertTrue(settler.getInventory().getItem(Settler.OFFHAND).has(DataComponents.DEATH_PROTECTION), "The real one is untouched");
+        settler.getInventory().setItem(Settler.OFFHAND, ItemStack.EMPTY);
+        helper.assertTrue(settler.getOffhandItem().isEmpty(), "Taken away");
+        settler.discard();
+        loaded.discard();
         helper.succeed();
     }
 
