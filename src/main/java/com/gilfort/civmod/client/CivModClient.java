@@ -103,6 +103,7 @@ public final class CivModClient {
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntityTypes.JOB_BLOCK.get(), JobBlockRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntityTypes.SETTLEMENT_LANTERN.get(), SettlementLanternRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.SETTLER.get(), SettlerRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.CORPSE.get(), CorpseRenderer::new);
     }

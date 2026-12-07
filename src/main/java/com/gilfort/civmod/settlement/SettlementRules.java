@@ -3,6 +3,7 @@ package com.gilfort.civmod.settlement;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.block.JobBlockSettlers;
+import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.core.BlockPos;
@@ -45,7 +46,41 @@ public final class SettlementRules {
     /** Slots a Pantry gains per JobBlock level above 1 (vault {@code Jobs/Tavern Host.md}). */
     private static final int PANTRY_SLOTS_PER_LEVEL = 9;
 
+    /** The exclusion radius of an Extension Block in join radii, the same ratio as a JobBlock's. */
+    private static final int EXTENSION_EXCLUSION_FACTOR = 3;
+
     private SettlementRules() {
+    }
+
+    /**
+     * @param block a block of a settlement's chain
+     * @return the join radius around it
+     */
+    public static int joinRadius(BorderBlock block) {
+        return switch (block) {
+            case SettlementBlock jobBlock -> joinRadius(jobBlock);
+            case ExtensionBlock _ -> CivModConfig.LANTERN_JOIN_RADIUS.get();
+        };
+    }
+
+    /**
+     * @param block a block of a settlement's chain
+     * @param pos   a position
+     * @return whether the position lies inside the block's join circle, height ignored
+     */
+    static boolean covers(BorderBlock block, BlockPos pos) {
+        return distancePastRadius(pos, block.pos(), joinRadius(block)) <= 0.0;
+    }
+
+    /**
+     * @param block a block of a settlement's chain
+     * @return the exclusion radius around it
+     */
+    static int exclusionRadius(BorderBlock block) {
+        return switch (block) {
+            case SettlementBlock jobBlock -> exclusionRadius(jobBlock);
+            case ExtensionBlock extension -> EXTENSION_EXCLUSION_FACTOR * joinRadius(extension);
+        };
     }
 
     /**
@@ -160,7 +195,7 @@ public final class SettlementRules {
      *
      * @param pos      a position
      * @param jobBlock a connected JobBlock
-     * @param radius   its join radius ({@link #joinRadius(SettlementBlock)})
+     * @param radius   its join radius ({@link #joinRadius(BorderBlock)})
      * @return how many blocks the position lies beyond the circle: 0 or less inside it
      */
     public static double distancePastRadius(BlockPos pos, BlockPos jobBlock, int radius) {

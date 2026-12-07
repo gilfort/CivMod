@@ -3,10 +3,12 @@ package com.gilfort.civmod.settlement;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.CivModConfig;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -32,8 +34,9 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 /**
  * The hearths of a settlement (vault {@code Systems/Needs.md}): blocks of the tag {@code civmod:hearth} inside the
  * border, a lit block only while it burns. They are saved with the {@link Settlement} and follow block changes through
- * {@link BlockEvent.NeighborNotifyEvent}, which also covers lighting and extinguishing. The only scan runs once after
- * the border changed, on the next look, through the loaded chunks of the border; nothing scans periodically.
+ * {@link BlockEvent.NeighborNotifyEvent}, which also covers lighting and extinguishing. A scan runs once after
+ * the border changed, on the next look, through the loaded chunks of the border, or only those of new Extension Blocks if
+ * the JobBlocks stayed as they were; nothing scans periodically.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class Hearths {
@@ -64,10 +67,18 @@ public final class Hearths {
      */
     public static Set<BlockPos> of(ServerLevel level, Settlement settlement) {
         int border = settlement.borderHash();
+        int lanternRadius = CivModConfig.LANTERN_JOIN_RADIUS.get();
+        Optional<List<BlockPos>> newLanterns = settlement.searchedExtensions().update(settlement.extensions(), lanternRadius);
         if (settlement.hearthBorderHash() != border) {
-            scan(level, settlement);
+            LongSet chunks = new LongOpenHashSet();
+            settlement.border().forEach(block -> addChunks(chunks, block.pos(), SettlementRules.joinRadius(block)));
+            scan(level, settlement, chunks);
             settlement.setHearthBorderHash(border);
             SettlementData.get(level).setDirty();
+        } else if (newLanterns.isPresent()) {
+            LongSet chunks = new LongOpenHashSet();
+            newLanterns.get().forEach(pos -> addChunks(chunks, pos, lanternRadius));
+            scan(level, settlement, chunks);
         }
         return settlement.hearths();
     }
@@ -139,15 +150,15 @@ public final class Hearths {
                 && !ground.is(BlockTags.LOGS) && !ground.is(BlockTags.PLANKS) && !ground.is(BlockTags.LEAVES);
     }
 
-    /** Hearths outside the border leave, burnt out ones too; the loaded chunks of the border add theirs. */
-    private static void scan(ServerLevel level, Settlement settlement) {
+    /** Hearths outside the border leave, burnt out ones too; the loaded ones of the given chunks add theirs. */
+    private static void scan(ServerLevel level, Settlement settlement, LongSet chunks) {
         Set<BlockPos> found = new HashSet<>();
         for (BlockPos known : settlement.hearths()) {
             if (JobAssignments.insideBorder(settlement, known) && (!level.isLoaded(known) || isHearth(level.getBlockState(known)))) {
                 found.add(known);
             }
         }
-        for (long chunk : borderChunks(settlement)) {
+        for (long chunk : chunks) {
             LevelChunk loaded = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
             if (loaded != null) {
                 scan(loaded, settlement, found);
@@ -178,24 +189,16 @@ public final class Hearths {
         }
     }
 
-    private static LongSet borderChunks(Settlement settlement) {
-        LongSet chunks = new LongOpenHashSet();
-        for (SettlementBlock block : settlement.blocks()) {
-            if (!block.connected()) {
-                continue;
-            }
-            int radius = SettlementRules.joinRadius(block);
-            int minX = SectionPos.blockToSectionCoord(block.pos().getX() - radius);
-            int maxX = SectionPos.blockToSectionCoord(block.pos().getX() + radius);
-            int minZ = SectionPos.blockToSectionCoord(block.pos().getZ() - radius);
-            int maxZ = SectionPos.blockToSectionCoord(block.pos().getZ() + radius);
-            for (int x = minX; x <= maxX; x++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    chunks.add(ChunkPos.pack(x, z));
-                }
+    private static void addChunks(LongSet chunks, BlockPos center, int radius) {
+        int minX = SectionPos.blockToSectionCoord(center.getX() - radius);
+        int maxX = SectionPos.blockToSectionCoord(center.getX() + radius);
+        int minZ = SectionPos.blockToSectionCoord(center.getZ() - radius);
+        int maxZ = SectionPos.blockToSectionCoord(center.getZ() + radius);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                chunks.add(ChunkPos.pack(x, z));
             }
         }
-        return chunks;
     }
 
     /**
