@@ -25,6 +25,7 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
+import com.gilfort.civmod.settlement.TestSettlements;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -168,11 +169,12 @@ public final class ClothingNeedGameTests {
         return NeedTierGameTests.place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
     }
 
-    /** Every need but clothing is met: a hearth, an own bed, three foods, full Entertainment and no hunger. */
+    /** Every need but clothing is met: a hearth, an own bed, three foods, Guard Posts at work and no hunger. */
     static Settler comfortable(GameTestHelper helper, BlockPos jobBlock, int skill) {
         ServerLevel level = helper.getLevel();
         helper.setBlock(new BlockPos(3, 1, 3), Blocks.CAMPFIRE);
         Settler settler = plain(helper, jobBlock, skill);
+        TestSettlements.cover(helper, settler);
         BlockPos head = helper.absolutePos(new BlockPos(5, 1, 5));
         BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
         level.setBlock(head.south(), bed.setValue(BedBlock.PART, BedPart.FOOT), Block.UPDATE_ALL);

@@ -1,0 +1,10 @@
+{
+  "guarded": {
+    "radii": [20, 30, 40, 50, 60],
+    "contribution": 2,
+    "near_contribution": 5,
+    "near_distance": 10,
+    "cap": 10,
+    "thresholds": [0, 2, 5, 5, 10]
+  }
+}

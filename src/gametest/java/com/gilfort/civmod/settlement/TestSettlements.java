@@ -1,9 +1,12 @@
 package com.gilfort.civmod.settlement;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Races;
+import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModJobs;
 
@@ -24,6 +27,8 @@ public final class TestSettlements {
 
     /** How far above the first JobBlock of a settlement its Center Block stands. */
     private static final int CENTER_HEIGHT = 12;
+    /** How far above a work place the Guard Posts of {@link #cover} stand: near enough for the full contribution. */
+    private static final int[] COVER_HEIGHTS = {5, 6};
 
     private TestSettlements() {
     }
@@ -112,6 +117,52 @@ public final class TestSettlements {
     public static SettlementManager.Placement place(GameTestHelper helper, BlockPos pos, Job job, int level) {
         center(helper.getLevel(), pos);
         return SettlementManager.place(SettlementData.get(helper.getLevel()), pos, job, level, SettlementManager.Listener.NONE);
+    }
+
+    /**
+     * Registers a Guard Post with a Guard on the job, both in the settlement data only: no block in the world and no
+     * settler entity, which is all the Guarded need reads. The position must be in reach of a settlement.
+     *
+     * @param level     the dimension
+     * @param pos       the Guard Post position
+     * @param postLevel the JobBlock level
+     */
+    public static void guardPost(ServerLevel level, BlockPos pos, int postLevel) {
+        SettlementData data = SettlementData.get(level);
+        SettlementManager.place(data, pos, ModJobs.GUARD.get(), postLevel, SettlementManager.Listener.NONE);
+        Settlement settlement = data.settlementAt(pos).orElseThrow();
+        JobAssignments.AssignResult result = JobAssignments.assign(data, pos, UUID.randomUUID(), "Guard", settlement.id(), List.of());
+        if (result != JobAssignments.AssignResult.OK) {
+            throw new IllegalStateException("No Guard at the Guard Post " + pos + ": " + result);
+        }
+    }
+
+    /**
+     * Meets the Guarded need of a test settler in every tier: two manned Guard Posts near its first work place, shared by
+     * the settlers that work there. {@link #uncover} takes them away again.
+     *
+     * @param helper  the test
+     * @param settler a settler with a Job
+     */
+    public static void cover(GameTestHelper helper, Settler settler) {
+        BlockPos workPlace = settler.getJobs().getFirst().jobBlock();
+        for (int height : COVER_HEIGHTS) {
+            if (SettlementData.get(helper.getLevel()).settlementAt(workPlace.above(height)).isEmpty()) {
+                guardPost(helper.getLevel(), workPlace.above(height), SettlementRules.MIN_LEVEL);
+            }
+        }
+    }
+
+    /**
+     * Removes the Guard Posts {@link #cover} placed near a work place; does nothing where none stand.
+     *
+     * @param level     the dimension
+     * @param workPlace the work place
+     */
+    public static void uncover(ServerLevel level, BlockPos workPlace) {
+        for (int height : COVER_HEIGHTS) {
+            SettlementManager.remove(SettlementData.get(level), workPlace.above(height), 0L, SettlementManager.Listener.NONE);
+        }
     }
 
     /**

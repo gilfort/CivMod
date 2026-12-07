@@ -23,6 +23,7 @@ import com.gilfort.civmod.settlement.Bonuses;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.TestSettlements;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -91,6 +92,7 @@ public final class EntertainmentGameTests {
         ServerLevel level = helper.getLevel();
         helper.setBlock(new BlockPos(3, 1, 3), Blocks.CAMPFIRE);
         Settler settler = NeedTierGameTests.hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), skill);
+        TestSettlements.cover(helper, settler);
         long today = DayClock.day(level.getOverworldClockTime());
         BlockPos head = helper.absolutePos(new BlockPos(5, 1, 5));
         BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);

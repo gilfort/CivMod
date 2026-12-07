@@ -4,11 +4,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.food.FoodVariety.Diet;
+import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
 
 import net.minecraft.network.chat.Component;
@@ -124,10 +126,15 @@ final class Needs {
         }
 
         @Override
+        public boolean waivedOnDuty() {
+            return true;
+        }
+
+        @Override
         public Check check(Context context) {
             if (GuardDuty.holdsGuardJob(context.settler())) {
                 // A Guard is on duty in the evening and never reaches the Tavern (vault Jobs/Guard.md).
-                return new Check(true, Component.translatable("civmod.need.entertainment.guard"));
+                return Check.onDuty();
             }
             Entertainment entertainment = context.settler().getWork().entertainment();
             EntertainmentRules rules = EntertainmentRules.get();
@@ -148,12 +155,48 @@ final class Needs {
     /** The Entertainment need of tier 3. */
     private static final Need ENTERTAINMENT_3 = new EntertainmentNeed(3);
 
+    /** The one row of the Needs tab in place of the needs a settler of the Guard class does without; not a need of its own. */
+    private static final Need ON_DUTY = new Need() {
+        @Override
+        public int tier() {
+            return 2;
+        }
+
+        @Override
+        public Component name() {
+            return Component.translatable("civmod.need.on_duty");
+        }
+
+        @Override
+        public Item icon() {
+            return Items.IRON_SWORD;
+        }
+
+        @Override
+        public Check check(Context context) {
+            return Check.onDuty();
+        }
+    };
+
     /** Every need, in the order of its rows in the Needs tab. */
     static final List<Need> ALL = List.of(FOOD, FIRE, BED, new FoodVarietyNeed(Diet.THREE_FOODS_TIER), new FoodVarietyNeed(Diet.FIVE_FOODS_TIER),
             new FoodVarietyNeed(Diet.TEN_FOODS_TIER), new FavouriteMealNeed(),
-            ENTERTAINMENT_2, ENTERTAINMENT_3, new ClothingNeed(2), new ClothingNeed(3), new ClothingNeed(4), new ClothingNeed(5));
+            ENTERTAINMENT_2, ENTERTAINMENT_3, new GuardedNeed(2), new GuardedNeed(3), new GuardedNeed(4), new GuardedNeed(5),
+            new ClothingNeed(2), new ClothingNeed(3), new ClothingNeed(4), new ClothingNeed(5));
 
     private Needs() {
+    }
+
+    /**
+     * @param settler a settler
+     * @return the needs with a row in its Needs tab: a settler of the Guard class shows one "On duty" row in place of those
+     *         it does without
+     */
+    static List<Need> rowsFor(Settler settler) {
+        if (!GuardDuty.holdsGuardJob(settler)) {
+            return ALL;
+        }
+        return Stream.concat(ALL.stream().filter(need -> !need.waivedOnDuty()), Stream.of(ON_DUTY)).toList();
     }
 
     /**
