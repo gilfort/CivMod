@@ -206,7 +206,8 @@ final class GuardLoop implements CategoryLoop {
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
         GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job);
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, specialization.weapon(), site, collect);
-        if (missing.isPresent() && missing.get().inCollect() || GuardOffhand.waits(shell, specialization, collect)) {
+        if (missing.isPresent() && missing.get().inCollect()
+                || shell.toolNeeds().gearSearchDue(job, level.getGameTime()) && GuardOffhand.waits(shell, specialization, collect)) {
             return fetchGear(level, site, duty, dayTime);
         }
         duty.fetching = false;
@@ -407,8 +408,8 @@ final class GuardLoop implements CategoryLoop {
             }
             boolean geared = GuardOffhand.take(shell, specialization, stock);
             if (!armed && !geared) {
-                // Nothing better after all: the next search waits an hour.
-                shell.toolNeeds().searched(job, level.getGameTime());
+                // Nothing to take after all: the next search waits an hour.
+                shell.toolNeeds().visitedInVain(job, level.getGameTime());
             } else if (stock.counter()) {
                 ClerkCounter.handOut(level, collect, true);
             }

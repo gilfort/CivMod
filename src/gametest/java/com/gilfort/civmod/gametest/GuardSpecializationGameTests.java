@@ -18,6 +18,7 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
@@ -38,11 +39,18 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /**
  * GameTests for what a Guard Specialization can set (spec #425, ticket #426): a test Job of the Guard category with a JobBlock of
@@ -61,6 +69,26 @@ public final class GuardSpecializationGameTests {
     /** Past the end of the scene's floor, with nothing to walk on. */
     private static final BlockPos OVER_THE_GAP = new BlockPos(20, 1, 2);
 
+    private static final Identifier SHOWCASE = CivMod.id("gametest_showcase");
+    private static final BlockPos SHOWCASE_SPOT = new BlockPos(6, 1, 2);
+    /** What the showcase block holds; one test uses it. */
+    private static final Showcase SHOWCASE_INVENTORY = new Showcase();
+
+    /** An inventory that shows what it holds and hands none of it out, as a locked slot of another mod's container does. */
+    private static final class Showcase extends ItemStacksResourceHandler {
+        private int refused;
+
+        private Showcase() {
+            super(1);
+        }
+
+        @Override
+        public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            refused++;
+            return 0;
+        }
+    }
+
     private GuardSpecializationGameTests() {
     }
 
@@ -69,6 +97,8 @@ public final class GuardSpecializationGameTests {
         event.register(CivModApi.JOB_REGISTRY, helper -> helper.register(SPECIALIST,
                 Job.builder(JobCategory.GUARD).icon(() -> Items.TRIDENT).profile(TestGuardSpecialization::new).build()));
         event.register(Registries.BLOCK, helper -> ServiceGameTests.block(helper, SPECIALIST));
+        event.register(Registries.BLOCK, helper -> helper.register(SHOWCASE,
+                new Block(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, SHOWCASE)))));
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "guard_specialization_retreat_threshold", GuardSpecializationGameTests::retreatThreshold);
             register(helper, "guard_specialization_walking_factor", GuardSpecializationGameTests::walkingFactor);
@@ -77,7 +107,14 @@ public final class GuardSpecializationGameTests {
             register(helper, "guard_specialization_weapon_need", GuardSpecializationGameTests::weaponNeed);
             register(helper, "guard_specialization_attack", GuardSpecializationGameTests::attack);
             register(helper, "guard_specialization_offhand_gear", GuardSpecializationGameTests::offhandGear);
+            register(helper, "guard_specialization_offhand_gear_refused", GuardSpecializationGameTests::refusedOffhandGear);
         });
+    }
+
+    @SubscribeEvent
+    static void onCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlock(Capabilities.Item.BLOCK, (level, pos, state, blockEntity, side) -> SHOWCASE_INVENTORY,
+                BuiltInRegistries.BLOCK.getValue(SHOWCASE));
     }
 
     private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
@@ -246,6 +283,36 @@ public final class GuardSpecializationGameTests {
             helper.assertTrue(storage.getItem(0).isEmpty(), "Taken from the storage");
             ServiceGameTests.cleanUp(level, scene);
         });
+    }
+
+    /**
+     * A collect inventory that shows a shield and does not hand it out: it walks there once, not again at the next decision.
+     * With an empty belt the search for a weapon has just found nothing, which does not keep it from going for the shield.
+     */
+    private static void refusedOffhandGear(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, SPECIALIST);
+        ServerLevel level = helper.getLevel();
+        Settler guard = scene.performer();
+        BlockPos post = helper.absolutePos(ServiceGameTests.JOB_BLOCK);
+        helper.setBlock(SHOWCASE_SPOT, BuiltInRegistries.BLOCK.getValue(SHOWCASE));
+        helper.assertTrue(JobAssignments.cyclePoint(SettlementData.get(level), post, helper.absolutePos(SHOWCASE_SPOT), false, true)
+                == JobAssignments.PointResult.COLLECT, "The showcase is the collect inventory");
+        SHOWCASE_INVENTORY.set(0, ItemResource.of(Items.SHIELD), 1);
+        SHOWCASE_INVENTORY.refused = 0;
+        guard.getWork().decideNow(level);
+        guard.getWork().decideNow(level);
+        helper.assertTrue(guard.getWork().status(post) == JobStatus.FETCHING_TOOL, "It goes for the shield: "
+                + guard.getWork().status(post));
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(SHOWCASE_INVENTORY.refused > 0, "It tries to take the shield"))
+                .thenExecute(() -> {
+                    guard.getWork().decideNow(level);
+                    helper.assertTrue(guard.getWork().status(post) == JobStatus.NO_TOOL, "It does not walk there again: "
+                            + guard.getWork().status(post));
+                    ServiceGameTests.cleanUp(level, scene);
+                })
+                .thenSucceed();
     }
 
     /** It retreats below 35 % health: at 7 of 20 it stays on duty, at 6 it breaks off. */

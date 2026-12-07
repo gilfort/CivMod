@@ -36,6 +36,11 @@ public final class ToolNeeds {
         private NeedState state = NeedState.START;
         /** The game time the collect inventory may be searched again for a better tool (not saved). */
         private long searchAfter = Long.MIN_VALUE;
+        /**
+         * The same for the offhand gear of a Guard Job (not saved). Kept apart: a weapon search that finds nothing says
+         * nothing about the gear.
+         */
+        private long gearSearchAfter = Long.MIN_VALUE;
     }
 
     /**
@@ -163,6 +168,28 @@ public final class ToolNeeds {
     }
 
     /**
+     * A Guard walked to its collect inventory and took neither a weapon nor its offhand gear: the next search for either
+     * waits an hour.
+     *
+     * @param job  the Guard Job
+     * @param time the game time
+     */
+    void visitedInVain(SettlerJob job, long time) {
+        searched(job, time);
+        entries.get(job.jobBlock()).gearSearchAfter = time + SEARCH_INTERVAL;
+    }
+
+    /**
+     * @param job  a Guard Job
+     * @param time the game time
+     * @return whether the Guard may walk to its collect inventory for its offhand gear now ({@link #visitedInVain})
+     */
+    boolean gearSearchDue(SettlerJob job, long time) {
+        Entry entry = entries.get(job.jobBlock());
+        return entry == null || time >= entry.gearSearchAfter;
+    }
+
+    /**
      * Ends the wait after a fruitless search of the collect inventory: the next check searches again ("Try again").
      *
      * @param jobBlock the JobBlock of the Job
@@ -171,6 +198,7 @@ public final class ToolNeeds {
         Entry entry = entries.get(jobBlock);
         if (entry != null) {
             entry.searchAfter = Long.MIN_VALUE;
+            entry.gearSearchAfter = Long.MIN_VALUE;
         }
     }
 
