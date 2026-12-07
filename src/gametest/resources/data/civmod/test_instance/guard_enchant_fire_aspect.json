@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:guard_enchant_fire_aspect",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

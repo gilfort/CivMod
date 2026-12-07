@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * How a Guard Job attacks ({@link GuardSpecializationProfile#attack}). The fight ({@link GuardFight}) picks the enemy, walks
- * towards it while it is out of reach, asks for line of sight before an attack, wears the weapon and pays the kill. The
+ * towards it while it is out of reach, asks for line of sight before an attack and wears the weapon. The
  * attack only answers how far, whether, and what one attack does. An implementation keeps no state: one serves every settler.
  */
 interface GuardAttack {

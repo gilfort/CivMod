@@ -69,10 +69,17 @@ public final class SettlerLook {
         state.skin = skin(skin);
         state.showCape = false;
         if (!CivModClientConfig.RENDER_SETTLER_CLOTHING.get()) {
-            state.headEquipment = ItemStack.EMPTY;
-            state.chestEquipment = ItemStack.EMPTY;
-            state.legsEquipment = ItemStack.EMPTY;
-            state.feetEquipment = ItemStack.EMPTY;
+            undress(state);
         }
+    }
+
+    /**
+     * @param state the state whose worn pieces are not to be drawn
+     */
+    static void undress(AvatarRenderState state) {
+        state.headEquipment = ItemStack.EMPTY;
+        state.chestEquipment = ItemStack.EMPTY;
+        state.legsEquipment = ItemStack.EMPTY;
+        state.feetEquipment = ItemStack.EMPTY;
     }
 }
