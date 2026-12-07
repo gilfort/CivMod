@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlock;
+import com.gilfort.civmod.block.SettlementLanternBlock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -29,8 +30,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Server side of the settlement outline display: sends the connected JobBlocks of nearby settlements to players
- * holding a JobBlock item (or with the debug outline enabled). The client draws the combined join-radius outline.
+ * Server side of the settlement outline display: sends the connected blocks of nearby settlements to players
+ * holding a JobBlock or Settlement Lantern item (or with the debug outline enabled). The client draws the combined join-radius outline.
  * <p>
  * Checked every {@value #CHECK_INTERVAL} ticks per player; data is only resent when settlements changed, the
  * player moved to another chunk or the display mode changed.
@@ -53,7 +54,7 @@ public final class SettlementOutline {
     }
 
     /**
-     * A connected JobBlock for the outline.
+     * A connected JobBlock or Extension Block for the outline.
      *
      * @param pos    the position
      * @param radius the join radius around it
@@ -68,10 +69,10 @@ public final class SettlementOutline {
     }
 
     /**
-     * The connected JobBlocks of one settlement.
+     * The border of one settlement.
      *
      * @param color  the settlement colour (RGB)
-     * @param blocks the connected JobBlocks
+     * @param blocks the connected blocks
      */
     public record OutlineSettlement(int color, List<OutlineBlock> blocks) {
 
@@ -83,10 +84,10 @@ public final class SettlementOutline {
     }
 
     /**
-     * Server → client: the connected JobBlocks of nearby settlements.
+     * Server → client: the borders of nearby settlements.
      *
      * @param settlements the settlements
-     * @param alwaysShow  whether to show the outline without holding a JobBlock (debug)
+     * @param alwaysShow  whether to show the outline without holding an item (debug)
      */
     public record Sync(List<OutlineSettlement> settlements, boolean alwaysShow) implements CustomPacketPayload {
 
@@ -130,14 +131,22 @@ public final class SettlementOutline {
         return stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof JobBlock;
     }
 
+    /**
+     * @param stack an item stack
+     * @return whether holding it shows the outline: a JobBlock or a Settlement Lantern, the items that widen the border
+     */
+    public static boolean showsOutline(ItemStack stack) {
+        return isJobBlockItem(stack) || stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof SettlementLanternBlock;
+    }
+
     @SubscribeEvent
     static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % CHECK_INTERVAL != 0) {
             return;
         }
         boolean alwaysShow = ALWAYS_SHOW.contains(player.getUUID());
-        boolean holding = isJobBlockItem(player.getItemInHand(InteractionHand.MAIN_HAND))
-                || isJobBlockItem(player.getItemInHand(InteractionHand.OFF_HAND));
+        boolean holding = showsOutline(player.getItemInHand(InteractionHand.MAIN_HAND))
+                || showsOutline(player.getItemInHand(InteractionHand.OFF_HAND));
         if (!holding && !alwaysShow) {
             return;
         }
@@ -162,11 +171,10 @@ public final class SettlementOutline {
         LAST_SENT.remove(event.getEntity().getUUID());
     }
 
-    private static List<OutlineSettlement> collect(SettlementData data, BlockPos center) {
+    static List<OutlineSettlement> collect(SettlementData data, BlockPos center) {
         List<OutlineSettlement> result = new ArrayList<>();
         for (Settlement settlement : data.settlements()) {
-            List<OutlineBlock> blocks = settlement.blocks().stream()
-                    .filter(SettlementBlock::connected)
+            List<OutlineBlock> blocks = settlement.border()
                     .map(block -> new OutlineBlock(block.pos(), SettlementRules.joinRadius(block)))
                     .toList();
             boolean near = blocks.stream().anyMatch(block -> SettlementRules.horizontalDistance(block.pos(), center) <= RANGE);

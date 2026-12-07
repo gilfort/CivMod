@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
-import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.DayClock;
@@ -149,7 +148,7 @@ public final class SettlerBeds {
 
     /**
      * {@link #freeBeds} over the whole settlement: the search reaches as far as the border does, which can be further than
-     * {@value #POI_RADIUS} blocks from {@code from} once connected JobBlocks carry it outwards. One search per call, for a player's
+     * {@value #POI_RADIUS} blocks from {@code from} once connected JobBlocks and lanterns carry it outwards. One search per call, for a player's
      * click; the settlers' own bed search keeps the shorter reach.
      *
      * @param level      the level
@@ -158,7 +157,7 @@ public final class SettlerBeds {
      * @return the head positions of the free beds, closest first
      */
     public static List<BlockPos> freeBedsInSettlement(ServerLevel level, Settlement settlement, BlockPos from) {
-        int reach = settlement.blocks().stream().filter(SettlementBlock::connected)
+        int reach = settlement.border()
                 .mapToInt(block -> (int) Math.ceil(SettlementRules.horizontalDistance(from, block.pos())) + SettlementRules.joinRadius(block)).max()
                 .orElse(0);
         return freeBeds(level, settlement, from, Math.max(POI_RADIUS, reach));

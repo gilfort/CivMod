@@ -76,6 +76,9 @@ public final class ModItems {
     /** Item of the {@link ModBlocks#GRAVESTONE}: it never carries a dead settler. */
     public static final DeferredItem<BlockItem> GRAVESTONE = ITEMS.registerSimpleBlockItem(ModBlocks.GRAVESTONE);
 
+    /** Item of the {@link ModBlocks#SETTLEMENT_LANTERN}. */
+    public static final DeferredItem<BlockItem> SETTLEMENT_LANTERN = ITEMS.registerSimpleBlockItem(ModBlocks.SETTLEMENT_LANTERN);
+
     /** The Scroll of Assignment. */
     public static final DeferredItem<ScrollOfAssignmentItem> SCROLL_OF_ASSIGNMENT = ITEMS.registerItem("scroll_of_assignment",
             ScrollOfAssignmentItem::new, properties -> properties.stacksTo(1));

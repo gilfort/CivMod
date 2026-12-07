@@ -34,6 +34,16 @@ public final class TestSettlements {
     }
 
     /**
+     * @param level  the dimension
+     * @param around where the player holding the item stands
+     * @return the circles of the outline sent to it
+     */
+    public static List<SettlementOutline.OutlineBlock> outline(ServerLevel level, BlockPos around) {
+        return SettlementOutline.collect(SettlementData.get(level), around).stream()
+                .flatMap(settlement -> settlement.blocks().stream()).toList();
+    }
+
+    /**
      * Founds a settlement for a JobBlock position, unless a connected JobBlock already reaches it (the same settlement
      * of the test).
      *
