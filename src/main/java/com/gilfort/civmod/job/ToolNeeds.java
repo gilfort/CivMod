@@ -127,7 +127,7 @@ public final class ToolNeeds {
      */
     private static Optional<ToolKind> judgedKind(SettlerJob job) {
         return job.jobType().profile(ResourceCollectionProfile.class).filter(ToolStaircase::appliesTo).map(ToolKind::of)
-                .or(() -> job.jobType().profile(GuardProfile.class).map(guard -> GuardSpecializationProfile.of(job.jobType()).weapon()));
+                .or(() -> job.jobType().profile(GuardProfile.class).map(guard -> GuardSpecializationProfile.of(job).weapon()));
     }
 
     /**

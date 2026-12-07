@@ -31,11 +31,13 @@ public final class GuardStride {
             throw new IllegalStateException("A settler without movement speed: " + settler);
         }
         double factor = settler.getJobs().stream().map(SettlerJob::jobType).filter(job -> job.category() == JobCategory.GUARD)
-                .findFirst().map(job -> GuardSpecializationProfile.of(job).walkingFactor()).orElse(1.0);
-        if (factor == 1.0) {
+                .findFirst().map(job -> GuardSpecializationProfile.of(job).walkingFactor())
+                .orElse(GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR);
+        if (factor == GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR) {
             speed.removeModifier(ID);
         } else {
-            speed.addOrUpdateTransientModifier(new AttributeModifier(ID, factor - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            speed.addOrUpdateTransientModifier(new AttributeModifier(ID, factor - GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
     }
 }

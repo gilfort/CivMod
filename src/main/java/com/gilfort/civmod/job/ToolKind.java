@@ -65,6 +65,6 @@ record ToolKind(Predicate<ItemStack> isTool, Supplier<Item> icon, IntFunction<To
         if (collecting.isPresent()) {
             return collecting.map(ToolKind::of);
         }
-        return job.jobType().profile(GuardProfile.class).map(profile -> GuardSpecializationProfile.of(job.jobType()).weapon());
+        return job.jobType().profile(GuardProfile.class).map(profile -> GuardSpecializationProfile.of(job).weapon());
     }
 }
