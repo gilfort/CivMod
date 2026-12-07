@@ -1,5 +1,8 @@
 package com.gilfort.civmod.job;
 
+import java.util.Optional;
+import java.util.function.Predicate;
+
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.SharedConstants;
@@ -51,6 +54,11 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
                 return SharedConstants.TICKS_PER_SECOND;
             }
         };
+    }
+
+    @Override
+    public Optional<Predicate<ItemStack>> offhandGear() {
+        return Optional.of(stack -> stack.is(Items.SHIELD));
     }
 
     @Override

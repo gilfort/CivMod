@@ -1,8 +1,13 @@
 package com.gilfort.civmod.job;
 
+import java.util.Optional;
+import java.util.function.Predicate;
+
 import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.ThreatRules;
+
+import net.minecraft.world.item.ItemStack;
 
 /**
  * What a Specialization of the Guard can set (vault {@code Jobs/Guard.md}, spec #425). Every Job of the Guard category runs the
@@ -36,6 +41,13 @@ public interface GuardSpecializationProfile extends GuardProfile {
      */
     default GuardAttack attack() {
         return GuardAttack.MELEE;
+    }
+
+    /**
+     * @return what it holds in the offhand slot besides its weapon, empty for nothing ({@link GuardOffhand})
+     */
+    default Optional<Predicate<ItemStack>> offhandGear() {
+        return Optional.empty();
     }
 
     /**

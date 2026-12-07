@@ -76,6 +76,7 @@ public final class GuardSpecializationGameTests {
             register(helper, "guard_specialization_fetches_its_weapon", GuardSpecializationGameTests::fetchesItsWeapon);
             register(helper, "guard_specialization_weapon_need", GuardSpecializationGameTests::weaponNeed);
             register(helper, "guard_specialization_attack", GuardSpecializationGameTests::attack);
+            register(helper, "guard_specialization_offhand_gear", GuardSpecializationGameTests::offhandGear);
         });
     }
 
@@ -213,6 +214,37 @@ public final class GuardSpecializationGameTests {
                     "It did not walk up to the zombie: " + helper.relativePos(guard.blockPosition()));
             beyond.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
             ServiceGameTests.cleanUp(helper.getLevel(), scene);
+        });
+    }
+
+    /**
+     * Its offhand gear is a shield: it fetches one from the collect inventory into the offhand slot and what the slot held
+     * moves to the pockets. With no room there it leaves both where they are.
+     */
+    private static void offhandGear(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = ServiceGameTests.scene(helper, SPECIALIST);
+        ServerLevel level = helper.getLevel();
+        Settler guard = scene.performer();
+        guard.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.TRIDENT));
+        guard.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.ARROW, 5));
+        for (int pocket = 1; pocket < Settler.POCKETS_SIZE; pocket++) {
+            guard.getInventory().setItem(Settler.POCKETS_START + pocket, new ItemStack(Items.STICK, 64));
+        }
+        JobBlockEntity storage = helper.getBlockEntity(ServiceGameTests.JOB_BLOCK, JobBlockEntity.class);
+        storage.setItem(0, new ItemStack(Items.SHIELD));
+        guard.getWork().decideNow(level);
+        BlockPos post = helper.absolutePos(ServiceGameTests.JOB_BLOCK);
+        helper.assertTrue(guard.getWork().status(post) == JobStatus.GUARDING, "No room for the arrows: it fetches nothing: "
+                + guard.getWork().status(post));
+        guard.getInventory().setItem(Settler.POCKETS_START + 1, ItemStack.EMPTY);
+        guard.getWork().decideNow(level);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(guard.getInventory().getItem(Settler.OFFHAND).is(Items.SHIELD), "The shield is in the offhand slot");
+            ItemStack arrows = guard.getInventory().getItem(Settler.POCKETS_START + 1);
+            helper.assertTrue(arrows.is(Items.ARROW) && arrows.getCount() == 5, "The arrows are in the pockets: " + arrows);
+            helper.assertTrue(storage.getItem(0).isEmpty(), "Taken from the storage");
+            ServiceGameTests.cleanUp(level, scene);
         });
     }
 

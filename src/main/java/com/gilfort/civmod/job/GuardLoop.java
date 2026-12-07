@@ -35,8 +35,8 @@ import net.minecraft.world.phys.Vec3;
  * to its Guard Post without points. In Patrol mode it walks the guard points up by number, in Roam mode it goes from JobBlock
  * to JobBlock; at each stop it waits 10 to 20 seconds ({@link GuardRoute}). It never sleeps ({@link GuardDuty#dayTimes}); fatigue breaks sit it down on the spot. It
  * claims a bed of its own, which counts for the bed need, and never goes to it. Enemies are fought by its {@link GuardFight} goal,
- * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one) and
- * takes the loot of the kills to the drop-off point.
+ * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one),
+ * fetches the offhand gear of a Specialization ({@link GuardOffhand}) and takes the loot of the kills to the drop-off point.
  * <p>
  * Duty EXP is the Job's base EXP times the level of the Guard Post for every in-game hour: live from the clock at each
  * decision, in catch-up for the whole missed time, nights included. Live, the time at a Doctor or in a bed of its
@@ -88,10 +88,10 @@ final class GuardLoop implements CategoryLoop {
         private long period = NO_PERIOD;
         /** Whether the half day changed since the buffer was last taken to the drop-off point. */
         private boolean deliveryAtChange;
-        /** Whether the Guard walks to its collect inventory for a weapon. */
+        /** Whether the Guard walks to its collect inventory for a weapon or its offhand gear. */
         private boolean fetching;
-        /** The visit to the collect inventory of the weapon walk, null when none is going on. */
-        private ClerkStorage.@Nullable Visit weaponVisit;
+        /** The visit to the collect inventory of that walk, null when none is going on. */
+        private ClerkStorage.@Nullable Visit gearVisit;
     }
 
     private final SettlerWork shell;
@@ -204,10 +204,10 @@ final class GuardLoop implements CategoryLoop {
             return JobStep.DELIVER;
         }
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
-        ToolKind weapon = GuardSpecializationProfile.of(job.jobType()).weapon();
-        Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, weapon, site, collect);
-        if (missing.isPresent() && missing.get().inCollect()) {
-            return fetchWeapon(level, site, duty, dayTime);
+        GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job.jobType());
+        Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, specialization.weapon(), site, collect);
+        if (missing.isPresent() && missing.get().inCollect() || GuardOffhand.waits(settler, specialization, collect)) {
+            return fetchGear(level, site, duty, dayTime);
         }
         duty.fetching = false;
         if (point.isPresent()) {
@@ -256,7 +256,7 @@ final class GuardLoop implements CategoryLoop {
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         Duty duty = duties.get(job.jobBlock());
         if (duty != null && duty.fetching) {
-            return fetchWeaponAt(level, job, duty);
+            return fetchGearAt(level, job, duty);
         }
         if (duty != null && duty.point != null) {
             Vec3 eye = settler.getEyePosition();
@@ -355,7 +355,7 @@ final class GuardLoop implements CategoryLoop {
         retreat.forget(jobBlock);
     }
 
-    // ---------------------------------------------------------------- weapon and delivery
+    // ---------------------------------------------------------------- gear and delivery
 
     /**
      * Whether the Guard takes its buffer to the drop-off point now: at about 80 % full, or once after the half day changed
@@ -375,43 +375,46 @@ final class GuardLoop implements CategoryLoop {
         return due;
     }
 
-    private JobStep fetchWeapon(ServerLevel level, JobBlockSite site, Duty duty, long dayTime) {
+    private JobStep fetchGear(ServerLevel level, JobBlockSite site, Duty duty, long dayTime) {
         ClerkStorage.Visit visit = shell.reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
         // Walking on to the same place keeps how it is reached.
-        if (!duty.fetching || duty.weaponVisit == null || !duty.weaponVisit.target().equals(visit.target())) {
+        if (!duty.fetching || duty.gearVisit == null || !duty.gearVisit.target().equals(visit.target())) {
             duty.fetching = true;
-            duty.weaponVisit = visit;
+            duty.gearVisit = visit;
         }
-        return JobStep.walk(duty.weaponVisit.target(), duty.weaponVisit.reach(), JobStatus.FETCHING_TOOL);
+        return JobStep.walk(duty.gearVisit.target(), duty.gearVisit.reach(), JobStatus.FETCHING_TOOL);
     }
 
     /**
-     * At the collect inventory: takes the best weapon (at a working Clerk's counter after waiting for its turn). It stays apart
-     * from the Resource Collection loop's fetch: that one also refills the inputs of the innate recipes and keeps its visit in
-     * the loop, this one takes a weapon only and keeps its visit per Guard job.
+     * At the collect inventory: takes the best weapon and the offhand gear (at a working Clerk's counter after waiting for its
+     * turn). It stays apart from the Resource Collection loop's fetch: that one also refills the inputs of the innate recipes and
+     * keeps its visit in the loop, this one takes the Guard's gear only and keeps its visit per Guard job.
      */
-    private JobStep fetchWeaponAt(ServerLevel level, SettlerJob job, Duty duty) {
+    private JobStep fetchGearAt(ServerLevel level, SettlerJob job, Duty duty) {
         Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
         if (site.isPresent()) {
             BlockPos collect = site.get().collect();
-            boolean counter = duty.weaponVisit != null && duty.weaponVisit.counter();
+            boolean counter = duty.gearVisit != null && duty.gearVisit.counter();
             if (counter && !shell.waitAtCounter(level, collect)) {
                 return JobStep.STAY;
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
-            ToolKind weapon = GuardSpecializationProfile.of(job.jobType()).weapon();
-            if (SettlerTools.swap(settler, stock, weapon.isTool(), shell.toolRule(job, weapon))) {
+            GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job.jobType());
+            ToolKind weapon = specialization.weapon();
+            boolean armed = SettlerTools.swap(settler, stock, weapon.isTool(), shell.toolRule(job, weapon));
+            if (armed) {
                 ToolOrders.settled(level, settler, job, weapon);
-                if (stock.counter()) {
-                    ClerkCounter.handOut(level, collect, true);
-                }
-            } else {
+            }
+            boolean geared = GuardOffhand.take(shell, specialization, stock);
+            if (!armed && !geared) {
                 // Nothing better after all: the next search waits an hour.
                 shell.toolNeeds().searched(job, level.getGameTime());
+            } else if (stock.counter()) {
+                ClerkCounter.handOut(level, collect, true);
             }
         }
         duty.fetching = false;
-        duty.weaponVisit = null;
+        duty.gearVisit = null;
         return JobStep.DONE;
     }
 
