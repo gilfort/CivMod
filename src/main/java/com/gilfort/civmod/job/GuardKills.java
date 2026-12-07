@@ -19,9 +19,9 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
  * ground where the mob died. The Guard takes the buffer to its drop-off point like every job ({@link GuardLoop}).
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
-public final class GuardLoot {
+public final class GuardKills {
 
-    private GuardLoot() {
+    private GuardKills() {
     }
 
     @SubscribeEvent

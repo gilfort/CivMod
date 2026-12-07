@@ -10,7 +10,7 @@ import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.GuardCombat;
 import com.gilfort.civmod.job.GuardEnemies;
-import com.gilfort.civmod.job.GuardLoot;
+import com.gilfort.civmod.job.GuardKills;
 import com.gilfort.civmod.job.GuardNumbers;
 import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.JobBuffer;
@@ -605,7 +605,7 @@ public final class GuardCombatGameTests {
         ItemEntity part = new ItemEntity(level, 0, 0, 0, new ItemStack(Items.EMERALD, 4));
         ItemEntity none = new ItemEntity(level, 0, 0, 0, new ItemStack(Items.GOLD_INGOT, 1));
         List<ItemEntity> drops = new ArrayList<>(List.of(whole, part, none));
-        GuardLoot.take(buffer, drops);
+        GuardKills.take(buffer, drops);
         helper.assertTrue(buffer.count() == JobBuffer.CAPACITY, "The buffer is full: " + buffer.count());
         helper.assertTrue(drops.equals(List.of(part, none)), "The first drop went in whole, the others stay: " + drops.size());
         helper.assertTrue(part.getItem().getCount() == 2 && none.getItem().getCount() == 1, "Two emeralds fit, two fall to the ground: " + part.getItem());
