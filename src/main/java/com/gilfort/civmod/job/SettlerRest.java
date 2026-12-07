@@ -88,11 +88,19 @@ final class SettlerRest {
 
     /**
      * @param level the level
-     * @return whether the settler sleeps in its own real bed; false at the camp, which also takes a settler whose bed
-     *         is too far from any hearth
+     * @return the own real bed the settler sleeps in; empty at the camp, which also takes a settler whose bed is too far
+     *         from any hearth
+     */
+    Optional<BlockPos> ownBed(ServerLevel level) {
+        return settlement(level).flatMap(settlement -> sleeping(level, settlement).bed());
+    }
+
+    /**
+     * @param level the level
+     * @return whether the settler sleeps in its own real bed
      */
     boolean sleepsInOwnBed(ServerLevel level) {
-        return settlement(level).flatMap(settlement -> sleeping(level, settlement).bed()).isPresent();
+        return ownBed(level).isPresent();
     }
 
     /**

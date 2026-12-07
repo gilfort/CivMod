@@ -1044,6 +1044,8 @@ public class Settler extends PathfinderMob {
         output.store("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST, work.toolNeedStates());
         output.store("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC, work.entertainment());
         output.store("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC, work.speedBoost());
+        output.store("control", com.gilfort.civmod.guard.Control.CODEC, work.control());
+        output.store("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC, work.controlTrades().saved());
         past.save(output);
     }
 
@@ -1069,6 +1071,8 @@ public class Settler extends PathfinderMob {
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
         input.read("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC).ifPresent(work::setSpeedBoost);
+        input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
+        input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
         past.load(input);
         // A settler from before the favourite meal rolls one now, like the appetite on its first use.
         food.rollFavourite(race, getRandom());

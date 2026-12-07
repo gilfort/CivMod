@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import com.gilfort.civmod.npc.Settler;
 
@@ -14,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  * One need of a need tier (vault {@code Systems/Needs.md}): a check per settler. A new need implements this and is
  * listed in {@link Needs#ALL}; tiers, grace day, downgrade, climbing back, complaints and the Needs tab follow from
  * there. Needs whose system does not exist yet are simply not listed: they count as met and are not shown. A need that
- * asks for a different amount in every tier (Entertainment) lists one {@link Need} per tier.
+ * asks for a different amount in every tier (Entertainment, Guarded) lists one {@link Need} per tier.
  * <p>
  * {@link #check} runs at wake-up, in the 5 s decision step of a settler that can climb and when a settler window opens:
  * it must stay cheap, without area scans.
@@ -30,8 +31,10 @@ interface Need {
      * @param meals     the settler's meals
      * @param rest      the settler's rest: where it sleeps
      * @param foodPoint whether a food point has food for the settler now; a container lookup, ask it last
+     * @param guarded   how guarded the settler is; worked out when first asked and then kept, so the tiers share it
      */
-    record Context(ServerLevel level, long day, Settler settler, SettlerMeals meals, SettlerRest rest, BooleanSupplier foodPoint) {
+    record Context(ServerLevel level, long day, Settler settler, SettlerMeals meals, SettlerRest rest, BooleanSupplier foodPoint,
+            Supplier<Guarded> guarded) {
     }
 
     /**
@@ -60,6 +63,13 @@ interface Need {
         Check(boolean met, Component detail) {
             this(met, detail, List.of());
         }
+
+        /**
+         * @return the check of a need a settler of the Guard class does not have: met
+         */
+        static Check onDuty() {
+            return new Check(true, Component.translatable("civmod.need.on_duty.detail"));
+        }
     }
 
     /**
@@ -87,8 +97,16 @@ interface Need {
     }
 
     /**
+     * @return whether a settler of the Guard class does without this need: {@link Needs#check} answers {@link Check#onDuty()}
+     *         for such a settler without asking {@link #check}, and the Needs tab shows one "On duty" row in place of all of them
+     */
+    default boolean waivedOnDuty() {
+        return false;
+    }
+
+    /**
      * @param context what the check can read
-     * @return whether the need is met now
+     * @return whether the need is met now; callers ask {@link Needs#check}
      */
     Check check(Context context);
 }

@@ -23,6 +23,7 @@ import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.menu.WorkersTabData;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModItems;
@@ -70,7 +71,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests for the Guard Post and the Guard on duty (vault {@code Jobs/Guard.md}, spec #349, ticket #352): the block and the
  * job, the mode in the window, the guard points, the pick at 06:00 and 18:30, standing at the point, no sleep, the bed and the
- * Entertainment need, the duty EXP and the broken Guard Post. The Guard has no combat in this step.
+ * "On duty" needs, the duty EXP and the broken Guard Post. The Guard has no combat in this step.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class GuardGameTests {
@@ -183,8 +184,16 @@ public final class GuardGameTests {
         return settler.getWork().needsReport(level).rows().stream().filter(row -> key(row.name()).equals(key)).findFirst().orElseThrow();
     }
 
-    private static List<NeedsReport.Row> entertainmentRows(Settler settler, ServerLevel level) {
-        return settler.getWork().needsReport(level).rows().stream().filter(row -> key(row.name()).equals("civmod.need.entertainment")).toList();
+    private static List<NeedsReport.Row> needRows(Settler settler, ServerLevel level, String key) {
+        return settler.getWork().needsReport(level).rows().stream().filter(row -> key(row.name()).equals(key)).toList();
+    }
+
+    /** One "On duty" row, met, and neither an Entertainment nor a Guarded row. */
+    private static void assertOnDuty(GameTestHelper helper, Settler guard) {
+        List<NeedsReport.Row> duty = needRows(guard, helper.getLevel(), "civmod.need.on_duty");
+        helper.assertTrue(duty.size() == 1 && duty.getFirst().met() && duty.getFirst().tier() == 2, "One \"On duty\" row: " + duty);
+        helper.assertTrue(needRows(guard, helper.getLevel(), "civmod.need.entertainment").isEmpty()
+                && needRows(guard, helper.getLevel(), "civmod.need.guarded").isEmpty(), "It stands in place of Entertainment and Guarded");
     }
 
     // ---------------------------------------------------------------- the block and the job
@@ -539,7 +548,10 @@ public final class GuardGameTests {
         helper.getLevel().setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), flags);
     }
 
-    /** A Guard claims a bed of its own, which meets the bed need, though it never lies in it; its Entertainment need counts as met. */
+    /**
+     * A Guard claims a bed of its own, which meets the bed need, though it never lies in it; it has neither the Entertainment nor
+     * the Guarded need, also with a second job.
+     */
     private static void bedAndEntertainmentNeed(GameTestHelper helper) {
         ServiceGameTests.Scene scene = scene(helper);
         ServerLevel level = helper.getLevel();
@@ -552,10 +564,15 @@ public final class GuardGameTests {
         helper.assertTrue(scene.settlement().bedOf(guard.getUUID()).isPresent(), "The Guard claimed a bed");
         helper.assertTrue(needRow(guard, level, "civmod.need.bed").met(), "The bed need is met by it");
         helper.assertFalse(guard.isSleeping() || guard.getWork().restPlace().isPresent(), "It never lies in it");
-        helper.assertTrue(entertainmentRows(guard, level).stream().allMatch(NeedsReport.Row::met), "Entertainment counts as fulfilled for a Guard");
+        assertOnDuty(helper, guard);
+        guard.addJob(new SettlerJob(ModJobs.LUMBERJACK.get(), helper.absolutePos(new BlockPos(7, 1, 7))));
+        assertOnDuty(helper, guard);
         Settler plain = ServiceGameTests.settler(helper, scene.settlement(), Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 1, 3))), "Plain", true);
         plain.setNoAi(true);
-        helper.assertTrue(entertainmentRows(plain, level).stream().anyMatch(row -> !row.met()), "Another settler without Entertainment has a need unmet");
+        helper.assertTrue(needRows(plain, level, "civmod.need.entertainment").stream().anyMatch(row -> !row.met()),
+                "Another settler without Entertainment has a need unmet");
+        helper.assertFalse(needRows(plain, level, "civmod.need.guarded").isEmpty(), "And it has the Guarded need");
+        helper.assertTrue(needRows(plain, level, "civmod.need.on_duty").isEmpty(), "It is not on duty");
         ServiceGameTests.cleanUp(level, scene, plain);
         helper.succeed();
     }

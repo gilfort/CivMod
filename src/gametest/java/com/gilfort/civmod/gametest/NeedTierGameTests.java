@@ -113,6 +113,7 @@ public final class NeedTierGameTests {
     static void end(GameTestHelper helper, Settler settler, BlockPos... jobBlocks) {
         settler.discard();
         for (BlockPos pos : jobBlocks) {
+            TestSettlements.uncover(helper.getLevel(), pos);
             SettlementManager.remove(SettlementData.get(helper.getLevel()), pos, 0L, SettlementManager.Listener.NONE);
         }
         helper.succeed();
@@ -165,14 +166,15 @@ public final class NeedTierGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
         Settler settler = hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), 45);
+        TestSettlements.cover(helper, settler);
         NeedsReport report = SettlerInfo.of(settler).needs();
         helper.assertTrue(report.tier() == 3, "Tier from its job: " + report);
         helper.assertTrue(report.rows(1).size() == 2 && !report.rows(1).get(0).met(), "Tier 1 holds food (unmet) and fire: " + report);
-        helper.assertTrue(report.rows(2).size() == 4, "Tier 2 holds bed, food variety, Entertainment and clothing: " + report);
-        // Tier 3 holds the tool need of the Lumberjack (skill 45 is band 3), Entertainment and clothing.
-        helper.assertTrue(report.rows(3).size() == 3, "Tier 3 holds the tool, Entertainment and clothing rows: " + report);
-        helper.assertTrue(report.rows(4).size() == 2, "Tier 4 holds the food variety and clothing rows: " + report.rows(4));
-        helper.assertTrue(report.rows(5).size() == 3, "Tier 5 holds the food variety, favourite meal and clothing rows: " + report.rows(5));
+        helper.assertTrue(report.rows(2).size() == 5, "Tier 2 holds bed, food variety, Entertainment, Guarded and clothing: " + report);
+        // Tier 3 holds the tool need of the Lumberjack (skill 45 is band 3), Entertainment, Guarded and clothing.
+        helper.assertTrue(report.rows(3).size() == 4, "Tier 3 holds the tool, Entertainment, Guarded and clothing rows: " + report);
+        helper.assertTrue(report.rows(4).size() == 3, "Tier 4 holds the food variety, Guarded and clothing rows: " + report.rows(4));
+        helper.assertTrue(report.rows(5).size() == 4, "Tier 5 holds the food variety, favourite meal, Guarded and clothing rows: " + report.rows(5));
         settler.getWork().checkNeedsNow(level, 100L);
         settler.getWork().checkNeedsNow(level, 101L);
         settler.getWork().checkNeedsNow(level, 102L);
@@ -213,6 +215,7 @@ public final class NeedTierGameTests {
         BlockPos jobBlock = place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
         helper.setBlock(new BlockPos(3, 1, 3), Blocks.CAMPFIRE);
         Settler settler = hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), 45);
+        TestSettlements.cover(helper, settler);
         SettlerJob job = settler.getJobs().get(0);
         long today = DayClock.day(level.getOverworldClockTime());
         BlockPos head = helper.absolutePos(new BlockPos(5, 1, 5));

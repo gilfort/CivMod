@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.DoubleSupplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -178,7 +179,8 @@ final class SettlerSocial {
      * The meeting check: one roll per settler or player within the radius, the nearest first. A greeting needs line of
      * sight; a settler greets or starts a conversation once per step. A conversation needs two settlers that can be
      * interrupted and are below their daily limit and past their cooldown; a player never takes part, and a seated Tavern
-     * guest never starts one. The caller has checked the {@code socialLife} switch.
+     * guest never starts one. There is no conversation near a Guard at a stop; greetings stay. The caller has checked the
+     * {@code socialLife} switch.
      *
      * @param level         the level
      * @param interruptible whether the settler may be interrupted (awake, not away, not serving, ...)
@@ -192,9 +194,14 @@ final class SettlerSocial {
             return;
         }
         boolean mayTalk = mayStart && mayConverse(level, rules);
-        AABB box = settler.getBoundingBox().inflate(rules.radius());
-        List<Entity> found = level.getEntities(settler, box, other -> noticeable(other) && rules.inRange(settler.distanceToSqr(other)));
-        found.sort(Comparator.comparingDouble(settler::distanceToSqr));
+        // Twice the radius: a Guard next to a partner at the edge of the radius is that far away.
+        // Only settlers and players matter here, so nothing else in the box is collected.
+        List<Entity> around = level.getEntities(settler, settler.getBoundingBox().inflate(2.0 * rules.radius()),
+                other -> other instanceof Settler || other instanceof Player);
+        List<Entity> found = around.stream()
+                .filter(other -> noticeable(other) && rules.inRange(settler.distanceToSqr(other)))
+                .sorted(Comparator.comparingDouble(settler::distanceToSqr))
+                .toList();
         for (Entity other : found) {
             if (onCooldown(other.getUUID(), now, rules)) {
                 continue;
@@ -202,7 +209,7 @@ final class SettlerSocial {
             SocialRules.Outcome outcome = rules.outcome(roll(level));
             if (outcome == SocialRules.Outcome.CONVERSATION) {
                 // A player never talks, so the roll counts as nothing there.
-                if (mayTalk && other instanceof Settler partner && canTalkWith(level, partner, rules)) {
+                if (mayTalk && other instanceof Settler partner && canTalkWith(level, partner, rules) && !guardNear(partner, around, rules)) {
                     begin(level, partner);
                     return;
                 }
@@ -220,6 +227,16 @@ final class SettlerSocial {
                     && neighbour.socialSettlementId() == settler.socialSettlementId();
         }
         return other instanceof Player player && player.isAlive() && !player.isSpectator();
+    }
+
+    /**
+     * Whether a Guard that stands at a stop is within the radius of this settler or of the partner, either of them included:
+     * no conversation then. Only distance and stop count, with no line of sight.
+     */
+    private boolean guardNear(Settler partner, List<Entity> around, SocialRules rules) {
+        return Stream.concat(Stream.of(settler), around.stream()).anyMatch(entity -> entity instanceof Settler guard
+                && (rules.inRange(settler.distanceToSqr(guard)) || rules.inRange(partner.distanceToSqr(guard)))
+                && guard.getWork().standsAtGuardStop());
     }
 
     private static boolean threatened(Entity other) {

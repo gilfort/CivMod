@@ -29,6 +29,7 @@ import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.Stage;
 import com.gilfort.civmod.entertainment.Tavern;
 import com.gilfort.civmod.food.SettlerFood;
+import com.gilfort.civmod.guard.Control;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
 import com.gilfort.civmod.job.Schedule.Intent;
@@ -142,7 +143,11 @@ public final class SettlerWork {
     private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
+    /** The Control of the day (saved with the settler). */
+    private Control control = Control.NONE;
     private final Laborer laborer;
+    /** The trades the settler makes as a Guard. */
+    private final ControlTrades controlTrades;
 
     private Activity activity = Activity.IDLE;
     /** Whether the last applied job step is a work break (the settler sits at the end of the decision). */
@@ -223,6 +228,7 @@ public final class SettlerWork {
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
         healing = new SettlerHealing(settler, meals, resting, bedRest);
+        controlTrades = new ControlTrades(settler);
     }
 
     /**
@@ -503,6 +509,20 @@ public final class SettlerWork {
      */
     public Optional<BlockPos> guardStop(BlockPos jobBlock) {
         return guards.stopOf(jobBlock);
+    }
+
+    /**
+     * @return whether the settler is a Guard that stands at a stop right now ({@link GuardDuty#standsAtStop})
+     */
+    public boolean standsAtGuardStop() {
+        return guards.standsAtStop();
+    }
+
+    /**
+     * @return the Control trades the settler makes as a Guard
+     */
+    public ControlTrades controlTrades() {
+        return controlTrades;
     }
 
     /**
@@ -874,6 +894,7 @@ public final class SettlerWork {
             decide(level);
             com.gilfort.civmod.debug.CivProfiler.stop(com.gilfort.civmod.debug.CivProfiler.Section.DECISIONS, profile);
         }
+        controlTrades.step(level);
     }
 
     /**
@@ -1106,9 +1127,24 @@ public final class SettlerWork {
         // A conversation would break off a treatment, and a waiting patient would lose its place.
         boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
                 || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && isAtTarget();
-        return SocialRules.interruptible(new SocialRules.Situation(settler.isSleeping() || activity == Activity.SLEEP,
-                settler.isAway() || settler.isInvisible(), missions.departed(), missions.leading(), serving, activity == Activity.EATING,
-                playing(), social.inConversation(), threatened()));
+        return SocialRules.interruptible(new SocialRules.Situation(asleep(), unseen(), missions.departed(), missions.leading(), serving,
+                activity == Activity.EATING, playing(), social.inConversation(), threatened()));
+    }
+
+    /**
+     * @return whether the settler is awake and not on a mission, as the meeting check reads it: what a Guard's Control trade asks
+     */
+    boolean awakeAndNotOnMission() {
+        return !(asleep() || unseen() || missions.departed() || missions.leading());
+    }
+
+    private boolean asleep() {
+        return settler.isSleeping() || activity == Activity.SLEEP;
+    }
+
+    /** Invisible: away on a Mission, or foraging. */
+    private boolean unseen() {
+        return settler.isAway() || settler.isInvisible();
     }
 
     /**
@@ -2379,6 +2415,20 @@ public final class SettlerWork {
      */
     public void setSpeedBoost(SpeedBoost boost) {
         speedBoost = boost;
+    }
+
+    /**
+     * @return the settler's Control (saved with it)
+     */
+    public Control control() {
+        return control;
+    }
+
+    /**
+     * @param control the Control to keep
+     */
+    public void setControl(Control control) {
+        this.control = control;
     }
 
     /**

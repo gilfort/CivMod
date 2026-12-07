@@ -11,6 +11,7 @@ import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.google.common.base.Suppliers;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -124,8 +125,8 @@ final class SettlerNeeds {
      */
     NeedsReport report(ServerLevel level, long day, BooleanSupplier foodPoint) {
         Need.Context context = context(level, day, foodPoint);
-        List<NeedsReport.Row> rows = new ArrayList<>(Needs.ALL.stream().map(need -> {
-            Need.Check check = need.check(context);
+        List<NeedsReport.Row> rows = new ArrayList<>(Needs.rowsFor(settler).stream().map(need -> {
+            Need.Check check = Needs.check(need, context);
             return new NeedsReport.Row(need.tier(), need.name(), check.met(), check.detail(), check.icons(), check.tooltip());
         }).toList());
         rows.addAll(tools.rows());
@@ -149,7 +150,7 @@ final class SettlerNeeds {
         for (Need need : Needs.ALL) {
             if (need != Needs.FOOD && need.tier() <= tier) {
                 total++;
-                met += need.check(context).met() ? 1 : 0;
+                met += Needs.check(need, context).met() ? 1 : 0;
             }
         }
         for (SettlerJob job : settler.getJobs()) {
@@ -162,7 +163,8 @@ final class SettlerNeeds {
     }
 
     private Need.Context context(ServerLevel level, long day, BooleanSupplier foodPoint) {
-        return new Need.Context(level, day, settler, shell.meals(), shell.rest(), foodPoint);
+        return new Need.Context(level, day, settler, shell.meals(), shell.rest(), foodPoint,
+                Suppliers.memoize(() -> Guarded.of(level, settler, shell.rest())));
     }
 
     /**

@@ -281,6 +281,16 @@ final class GuardLoop implements CategoryLoop {
         return Optional.ofNullable(duties.get(jobBlock)).filter(duty -> duty.mode != GuardMode.GUARD).flatMap(duty -> duty.route.stop());
     }
 
+    /**
+     * @return whether the Guard stands at a stop right now ({@link GuardDuty#standsAtStop})
+     */
+    boolean standsAtStop() {
+        long now = settler.level().getGameTime();
+        return shell.activeJob().flatMap(job -> Optional.ofNullable(duties.get(job.jobBlock()))
+                .map(duty -> GuardDuty.standsAtStop(shell.isWorking(job) && !duty.fetching, threatened(now), atPost(duty))))
+                .orElse(false);
+    }
+
     @Override
     public boolean catchUpReady(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
         return true;

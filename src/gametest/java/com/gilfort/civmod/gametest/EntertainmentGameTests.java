@@ -23,6 +23,7 @@ import com.gilfort.civmod.settlement.Bonuses;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.TestSettlements;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -91,6 +92,7 @@ public final class EntertainmentGameTests {
         ServerLevel level = helper.getLevel();
         helper.setBlock(new BlockPos(3, 1, 3), Blocks.CAMPFIRE);
         Settler settler = NeedTierGameTests.hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), skill);
+        TestSettlements.cover(helper, settler);
         long today = DayClock.day(level.getOverworldClockTime());
         BlockPos head = helper.absolutePos(new BlockPos(5, 1, 5));
         BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
@@ -113,7 +115,7 @@ public final class EntertainmentGameTests {
         settler.getWork().setEntertainment(Entertainment.of(value));
     }
 
-    /** More than 5 for tier 2, more than 8 for tier 3: a grace day, one tier lower, a complaint, and back at once. */
+    /** At least 5 for tier 2, at least 8 for tier 3: a grace day, one tier lower, a complaint, and back at once. */
     private static void needTier(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = NeedTierGameTests.place(helper, JOB_BLOCK, ModJobs.LUMBERJACK.get(), 3);
@@ -122,24 +124,24 @@ public final class EntertainmentGameTests {
         long today = DayClock.day(level.getOverworldClockTime());
 
         helper.assertTrue(settler.getWork().entertainment().value() == 0.0, "A new settler starts at 0");
-        set(settler, 9);
-        settler.getWork().checkNeedsNow(level, today);
-        helper.assertTrue(settler.getWork().effectiveLevel(job) == 45 && !settler.getWork().needState().inGrace(), "More than 8: tier 3 is met: " + settler.getWork().needState());
-
         set(settler, 8);
+        settler.getWork().checkNeedsNow(level, today);
+        helper.assertTrue(settler.getWork().effectiveLevel(job) == 45 && !settler.getWork().needState().inGrace(), "At least 8: tier 3 is met: " + settler.getWork().needState());
+
+        set(settler, 7.9);
         settler.getWork().checkNeedsNow(level, today + 1);
-        helper.assertTrue(settler.getWork().effectiveLevel(job) == 45 && settler.getWork().needState().inGrace(), "8 is not more than 8: grace day at the full level: " + settler.getWork().needState());
+        helper.assertTrue(settler.getWork().effectiveLevel(job) == 45 && settler.getWork().needState().inGrace(), "7.9 is less than 8: grace day at the full level: " + settler.getWork().needState());
         settler.getWork().decideNow(level);
         helper.assertTrue(settler.getWork().recentThoughts().contains(new ThoughtBubble.Show(settler.getId(), ThoughtBubble.NEED_UNMET, Items.JUKEBOX, true)),
                 "Complains with the icon of Entertainment: " + settler.getWork().recentThoughts());
 
-        set(settler, 6);
-        settler.getWork().checkNeedsNow(level, today + 2);
-        helper.assertTrue(settler.getWork().effectiveLevel(job) == 40 && !settler.getWork().needState().inGrace(), "Next morning one tier lower, tier 2 met with 6: " + settler.getWork().needState());
-
         set(settler, 5);
+        settler.getWork().checkNeedsNow(level, today + 2);
+        helper.assertTrue(settler.getWork().effectiveLevel(job) == 40 && !settler.getWork().needState().inGrace(), "Next morning one tier lower, tier 2 met with 5: " + settler.getWork().needState());
+
+        set(settler, 4.9);
         settler.getWork().checkNeedsNow(level, today + 3);
-        helper.assertTrue(settler.getWork().effectiveLevel(job) == 40 && settler.getWork().needState().inGrace(), "5 is not more than 5: grace day at tier 2: " + settler.getWork().needState());
+        helper.assertTrue(settler.getWork().effectiveLevel(job) == 40 && settler.getWork().needState().inGrace(), "4.9 is less than 5: grace day at tier 2: " + settler.getWork().needState());
         settler.getWork().checkNeedsNow(level, today + 4);
         helper.assertTrue(settler.getWork().effectiveLevel(job) == 20, "Then tier 1: " + settler.getWork().effectiveLevel(job));
 
@@ -232,7 +234,7 @@ public final class EntertainmentGameTests {
             List<NeedsReport.Row> rows = report.rows(tier).stream().filter(row -> isEntertainment(row)).toList();
             helper.assertTrue(rows.size() == 1, "One Entertainment row in tier " + tier + ": " + report);
             NeedsReport.Row row = rows.get(0);
-            helper.assertTrue(row.met() == (tier == 2), "6 is more than 5 but not more than 8, tier " + tier + ": " + row.met());
+            helper.assertTrue(row.met() == (tier == 2), "6 is at least 5 but less than 8, tier " + tier + ": " + row.met());
             helper.assertTrue(key(row.detail()).equals("civmod.need.entertainment.detail") && args(row.detail()).equals(List.of("6", "10")),
                     "The row reads 6/10: " + row.detail());
             helper.assertTrue(key(row.tooltip()).equals("civmod.need.entertainment.tooltip") && args(row.tooltip()).equals(List.of("3", "0", "0", "12")),
@@ -308,7 +310,8 @@ public final class EntertainmentGameTests {
 
         set(settler, 8);
         settler.getWork().checkNeedsNow(level, today - 3);
-        helper.assertTrue(settler.getWork().entertainment().value() == 8.0 && settler.getWork().effectiveLevel(job) == 45, "Last seen three days ago with 8");
+        helper.assertTrue(settler.getWork().entertainment().value() == 8.0 && settler.getWork().effectiveLevel(job) == 45 && !settler.getWork().needState().inGrace(),
+                "Last seen three days ago with 8, which meets tier 3: " + settler.getWork().needState());
         settler.getWork().setCatchUp(dayStart - 2 * 24000L, dayStart);
         CatchUp.runNow(level, List.of(settler));
         helper.assertTrue(settler.getWork().entertainment().value() == 6.0, "Two missed days take 2 points: " + settler.getWork().entertainment());
@@ -367,8 +370,8 @@ public final class EntertainmentGameTests {
             helper.assertTrue(near(EntertainmentRules.clamp(row[0]), row[1]), "Clamped " + row[0] + " is " + row[1] + ": " + EntertainmentRules.clamp(row[0]));
         }
 
-        // value, tier 2 met, tier 3 met: more than 5 for tier 2, more than 8 for tier 3
-        double[][] thresholds = {{0, 0, 0}, {5, 0, 0}, {5.5, 1, 0}, {6, 1, 0}, {8, 1, 0}, {8.5, 1, 1}, {9, 1, 1}, {10, 1, 1}};
+        // value, tier 2 met, tier 3 met: at least 5 for tier 2, at least 8 for tier 3
+        double[][] thresholds = {{0, 0, 0}, {4.9, 0, 0}, {5, 1, 0}, {6, 1, 0}, {7.9, 1, 0}, {8, 1, 1}, {9, 1, 1}, {10, 1, 1}};
         for (double[] row : thresholds) {
             helper.assertTrue(rules.met(row[0], 2) == (row[1] == 1), "Value " + row[0] + ", tier 2 met " + (row[1] == 1));
             helper.assertTrue(rules.met(row[0], 3) == (row[2] == 1), "Value " + row[0] + ", tier 3 met " + (row[2] == 1));

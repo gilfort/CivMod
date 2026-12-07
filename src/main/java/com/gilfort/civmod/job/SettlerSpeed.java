@@ -2,13 +2,15 @@ package com.gilfort.civmod.job;
 
 import com.gilfort.civmod.api.BiomeBonus;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.guard.GuardEffectRules;
 import com.gilfort.civmod.settlement.Bonuses;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.SettlementData;
 import net.minecraft.server.level.ServerLevel;
 
 /**
  * The work speed bonuses of a settler in one place: the blessing of the settlement, the boost of a {@code WorkSpeed}
- * effect and the Entertainment bonus, and the tail every work speed shares (biome bonus times this factor). The base speed
+ * effect, Control and the Entertainment bonus, and the tail every work speed shares (biome bonus times this factor). The base speed
  * stays with the profile of each caller. Live play passes {@link SimulatedSpan#LIVE}; catch-up passes the span it
  * simulates, over which the bonuses are averaged.
  */
@@ -18,13 +20,14 @@ public final class SettlerSpeed {
 
     /**
      * The factor every work speed is multiplied with: the one place where the speed bonuses add up. The blessing's share
-     * ({@link #blessingFactor}), the boost of a {@code WorkSpeed} effect ({@link #speedBoostShare}) and the 2 % per point of
-     * Entertainment ({@link EntertainmentRules#speedFactor}) are added, not multiplied. Live play and catch-up both read it;
-     * the value is the one of the day being worked, because the decay is taken at wake-up before the work starts.
+     * ({@link #blessingFactor}), the boost of a {@code WorkSpeed} effect ({@link #speedBoostShare}), the 2 % per point of
+     * Control ({@link #controlShare}) and the 2 % per point of Entertainment ({@link EntertainmentRules#speedFactor}) are added,
+     * not multiplied. Live play and catch-up both read it; the Entertainment value is the one of the day being worked, because
+     * the decay is taken at wake-up before the work starts.
      *
      * @param work  the settler's work
      * @param level the level
-     * @return 1 without any bonus, 1.5 with full Entertainment, a blessing and a 10 % boost
+     * @return 1 without any bonus, 1.5 with full Entertainment, a blessing and a 10 % boost without Control
      */
     public static double speedFactor(SettlerWork work, ServerLevel level) {
         return speedFactor(work, level, SimulatedSpan.LIVE);
@@ -37,7 +40,8 @@ public final class SettlerSpeed {
      * @return the speed factor, with the bonuses averaged over the span in catch-up
      */
     static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span) {
-        return EntertainmentRules.get().speedFactor(work.entertainmentValue(), blessingFactor(work, level, span) + speedBoostShare(work, level, span));
+        return EntertainmentRules.get().speedFactor(work.entertainmentValue(),
+                blessingFactor(work, level, span) + speedBoostShare(work, level, span) + controlShare(work, level, span));
     }
 
     /**
@@ -80,6 +84,20 @@ public final class SettlerSpeed {
     static double speedBoostShare(SettlerWork work, ServerLevel level, SimulatedSpan span) {
         SpeedBoost boost = work.speedBoost();
         return span.simulated() ? boost.averageShare(span.workFrom(), span.workTo()) : boost.share(level.getOverworldClockTime());
+    }
+
+    /**
+     * The share the settler's Control adds to the speed factor: that of the calendar day being worked, so a catch-up counts
+     * none on a later day than the one it was given.
+     *
+     * @param work  the settler's work
+     * @param level the level
+     * @param span  the simulated work span, {@link SimulatedSpan#LIVE} in live play
+     * @return 0 without Control
+     */
+    private static double controlShare(SettlerWork work, ServerLevel level, SimulatedSpan span) {
+        long day = DayClock.day(span.simulated() ? span.workFrom() : level.getOverworldClockTime());
+        return GuardEffectRules.get().control().speedShare(work.control().pointsOn(day));
     }
 
     /**

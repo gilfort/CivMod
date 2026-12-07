@@ -55,6 +55,21 @@ public final class GuardDuty {
     }
 
     /**
+     * Whether a Guard stands at a stop: on its guard point, at a point of its patrol, next to a JobBlock it roams to, or next to
+     * its Guard Post while it has none of these. Never on the way there, and never while a threat has it, also not while it
+     * recovers next to its post.
+     *
+     * @param onDutyStep   whether it is on a step of its Guard Job that leads to a stop: no meal, delivery, conversation, visit
+     *                     to a Doctor or walk for a weapon
+     * @param threatened   whether it fights, retreats, recovers or answers a help call
+     * @param atStepTarget whether it is where that step leads
+     * @return whether it stands at a stop
+     */
+    static boolean standsAtStop(boolean onDutyStep, boolean threatened, boolean atStepTarget) {
+        return onDutyStep && !threatened && atStepTarget;
+    }
+
+    /**
      * @param ticks    the time on duty
      * @param baseExp  the Job's base EXP
      * @param jobLevel the level of the Guard Post

@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.JobStatus;
@@ -40,7 +42,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  * GameTests for the Patrol and Roam modes of the Guard Post (vault {@code Jobs/Guard.md}, spec #349, ticket #355): the rules of
  * the route (order, wrap-around, skipped points, random start), a patrol that walks its points in order and waits 10 to 20
  * seconds at each, a point that cannot be reached, a roaming Guard that goes from JobBlock to JobBlock, and the return to the
- * route after a fight.
+ * route after a fight. Also whether a Guard says that it stands at a stop (spec #415, ticket #417).
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class GuardRouteGameTests {
@@ -58,6 +60,12 @@ public final class GuardRouteGameTests {
     private static final double ARRIVED_BLOCKS = 0.6;
     /** How close to a JobBlock a roaming Guard counts as arrived (the reach of its walk). */
     private static final double ROAM_ARRIVED_BLOCKS = 2.5;
+    /** This far beyond the distance at which it counts as arrived a Guard is surely still on its way, in blocks. */
+    private static final double ON_THE_WAY_BLOCKS = 1.0;
+    /** The share of its health with which a Guard is severely injured. */
+    private static final float SEVERELY_HURT = 0.25F;
+    /** Long enough for a retreating Guard to cross the test floor and settle at its post. */
+    private static final int RETREAT_WATCH_TICKS = 400;
 
     private GuardRouteGameTests() {
     }
@@ -70,6 +78,12 @@ public final class GuardRouteGameTests {
             register(helper, "guard_patrol_skips_invalid_poi", GuardRouteGameTests::patrolSkipsInvalid);
             register(helper, "guard_roam_picks_different_jobblocks", GuardRouteGameTests::roamPicksDifferent);
             register(helper, "guard_returns_to_route_after_chase", GuardRouteGameTests::returnsToRouteAfterChase);
+            register(helper, "guard_at_stop_on_guard_point", GuardRouteGameTests::atStopOnGuardPoint);
+            register(helper, "guard_at_stop_next_to_post", GuardRouteGameTests::atStopNextToPost);
+            register(helper, "guard_at_stop_on_patrol", GuardRouteGameTests::atStopOnPatrol);
+            register(helper, "guard_at_stop_on_roam", GuardRouteGameTests::atStopOnRoam);
+            register(helper, "guard_at_stop_not_while_fighting", GuardRouteGameTests::notAtStopWhileFighting);
+            register(helper, "guard_at_stop_not_while_retreating", GuardRouteGameTests::notAtStopWhileRetreating);
         });
     }
 
@@ -90,6 +104,29 @@ public final class GuardRouteGameTests {
         scene.performer().getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_SWORD));
         GuardPosts.setMode(SettlementData.get(helper.getLevel()), helper.absolutePos(POST), mode);
         return scene;
+    }
+
+    /** A roaming Guard in a settlement with two more JobBlocks to go to. */
+    private static ServiceGameTests.Scene roamScene(GameTestHelper helper) {
+        // The Center Block is a destination too. On the floor the Guard can walk to it; where a test settlement puts it by
+        // itself, high above the post, the Guard gives it up on the way and may come back to the JobBlock it just left.
+        TestSettlements.centerAt(helper.getLevel(), helper.absolutePos(new BlockPos(6, 1, 4)));
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.ROAM);
+        TestSettlements.setBlock(helper, new BlockPos(12, 1, 1), ModBlocks.MINER_BLOCK.get());
+        TestSettlements.setBlock(helper, new BlockPos(12, 1, 7), ModBlocks.LUMBERJACK_BLOCK.get());
+        return scene;
+    }
+
+    /** A zombie that stands still, bare-handed and safe from the sun: something for a Guard to fight. */
+    static Zombie standingZombie(GameTestHelper helper, BlockPos at) {
+        Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, at);
+        zombie.setNoAi(true);
+        zombie.setPersistenceRequired();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            zombie.setItemSlot(slot, ItemStack.EMPTY);
+        }
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        return zombie;
     }
 
     private static void setPoints(GameTestHelper helper, List<BlockPos> floor) {
@@ -164,11 +201,19 @@ public final class GuardRouteGameTests {
 
         private boolean arrived(BlockPos stop) {
             if (onPoint) {
-                Vec3 spot = Vec3.atBottomCenterOf(stop.above());
-                return Math.hypot(guard.getX() - spot.x, guard.getZ() - spot.z) <= ARRIVED_BLOCKS && Math.abs(guard.getY() - spot.y) < 1.5;
+                return distanceOnFloor(stop) <= ARRIVED_BLOCKS && Math.abs(guard.getY() - stop.above().getY()) < 1.5;
             }
+            return distanceOnFloor(stop) <= ROAM_ARRIVED_BLOCKS && Math.abs(guard.getY() - stop.getY()) <= 1.5;
+        }
+
+        /** The Guard's distance to the stop it goes to, ignoring the height; empty while it has none. */
+        OptionalDouble gap() {
+            return stop().map(stop -> OptionalDouble.of(distanceOnFloor(stop))).orElse(OptionalDouble.empty());
+        }
+
+        private double distanceOnFloor(BlockPos stop) {
             Vec3 centre = Vec3.atCenterOf(stop);
-            return Math.hypot(guard.getX() - centre.x, guard.getZ() - centre.z) <= ROAM_ARRIVED_BLOCKS && Math.abs(guard.getY() - stop.getY()) <= 1.5;
+            return Math.hypot(guard.getX() - centre.x, guard.getZ() - centre.z);
         }
     }
 
@@ -302,13 +347,8 @@ public final class GuardRouteGameTests {
 
     /** A roaming Guard walks from JobBlock to JobBlock, never twice to the same in a row, each destination a JobBlock of its settlement. */
     private static void roamPicksDifferent(GameTestHelper helper) {
-        // The Center Block is a destination too. On the floor the Guard can walk to it; where a test settlement puts it by
-        // itself, high above the post, the Guard gives it up on the way and may come back to the JobBlock it just left.
-        TestSettlements.centerAt(helper.getLevel(), helper.absolutePos(new BlockPos(6, 1, 4)));
-        ServiceGameTests.Scene scene = scene(helper, GuardMode.ROAM);
+        ServiceGameTests.Scene scene = roamScene(helper);
         ServerLevel level = helper.getLevel();
-        TestSettlements.setBlock(helper, new BlockPos(12, 1, 1), ModBlocks.MINER_BLOCK.get());
-        TestSettlements.setBlock(helper, new BlockPos(12, 1, 7), ModBlocks.LUMBERJACK_BLOCK.get());
         Settler guard = scene.performer();
         BlockPos post = helper.absolutePos(POST);
         Set<BlockPos> jobBlocks = new HashSet<>();
@@ -331,6 +371,113 @@ public final class GuardRouteGameTests {
         });
     }
 
+    // ---------------------------------------------------------------- standing at a stop
+
+    /** In Guard mode: no while it walks to its guard point, yes once it stands on it. */
+    private static void atStopOnGuardPoint(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.GUARD);
+        BlockPos point = new BlockPos(11, 0, 7);
+        setPoints(helper, List.of(point));
+        Settler guard = scene.performer();
+        expectYesAtStopsOnly(helper, scene, () -> OptionalDouble.of(ServiceGameTests.horizontalDistance(helper, guard, point.above())), ARRIVED_BLOCKS, 1);
+    }
+
+    /** In Guard mode without a guard point: no while it walks to its Guard Post, yes once it stands next to it. */
+    private static void atStopNextToPost(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.GUARD);
+        Settler guard = scene.performer();
+        Vec3 far = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(12, 1, 7)));
+        guard.snapTo(far.x, far.y, far.z, 0.0F, 0.0F);
+        expectYesAtStopsOnly(helper, scene, () -> OptionalDouble.of(ServiceGameTests.horizontalDistance(helper, guard, POST)), ROAM_ARRIVED_BLOCKS, 1);
+    }
+
+    /** In Patrol mode: yes while it waits at a point, no while it walks between the points. */
+    private static void atStopOnPatrol(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.PATROL);
+        setPoints(helper, TRIANGLE);
+        Route route = new Route(scene.performer(), helper.absolutePos(POST), true);
+        expectYesAtStopsOnly(helper, scene, route::gap, ARRIVED_BLOCKS, 2);
+    }
+
+    /** In Roam mode: yes while it waits next to a JobBlock, no while it walks to the next one. */
+    private static void atStopOnRoam(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = roamScene(helper);
+        Route route = new Route(scene.performer(), helper.absolutePos(POST), false);
+        expectYesAtStopsOnly(helper, scene, route::gap, ROAM_ARRIVED_BLOCKS, 2);
+    }
+
+    /** No while it fights, even right next to its Guard Post; yes again afterwards. */
+    private static void notAtStopWhileFighting(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.GUARD);
+        Settler guard = scene.performer();
+        BlockPos post = helper.absolutePos(POST);
+        Zombie[] zombie = new Zombie[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(guard.getWork().standsAtGuardStop(), "Stands next to its Guard Post"))
+                .thenExecute(() -> zombie[0] = standingZombie(helper, new BlockPos(3, 1, 2)))
+                .thenWaitUntil(() -> helper.assertTrue(guard.getWork().status(post) == JobStatus.FIGHTING, "Fights: " + guard.getWork().status(post)))
+                .thenExecute(() -> {
+                    helper.assertTrue(ServiceGameTests.horizontalDistance(helper, guard, POST) <= ROAM_ARRIVED_BLOCKS, "Still next to its Guard Post");
+                    helper.assertFalse(guard.getWork().standsAtGuardStop(), "Not at a stop while it fights");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!zombie[0].isAlive() && guard.getWork().standsAtGuardStop(), "Stands there again after the fight"))
+                .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene))
+                .thenSucceed();
+    }
+
+    /** No while it walks back to its post and while it recovers next to it; yes again once it is healthy. */
+    private static void notAtStopWhileRetreating(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = scene(helper, GuardMode.GUARD);
+        Settler guard = scene.performer();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(guard.getWork().standsAtGuardStop(), "Stands next to its Guard Post"))
+                .thenExecute(() -> {
+                    Vec3 far = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(12, 1, 7)));
+                    guard.snapTo(far.x, far.y, far.z, 0.0F, 0.0F);
+                    // Severely injured: nothing heals it by time, so it stays withdrawn.
+                    guard.setHealth(guard.getMaxHealth() * SEVERELY_HURT);
+                })
+                .thenExecuteFor(RETREAT_WATCH_TICKS, () -> helper.assertFalse(guard.getWork().standsAtGuardStop(), "Not at a stop while withdrawn"))
+                .thenExecute(() -> {
+                    helper.assertTrue(ServiceGameTests.horizontalDistance(helper, guard, POST) <= ROAM_ARRIVED_BLOCKS, "Back next to its Guard Post");
+                    helper.assertTrue(guard.getWork().guardRetreat().statusText().isPresent(), "Recovering there");
+                    guard.setHealth(guard.getMaxHealth());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(guard.getWork().standsAtGuardStop(), "Stands there again once healthy"))
+                .thenExecute(() -> ServiceGameTests.cleanUp(helper.getLevel(), scene))
+                .thenSucceed();
+    }
+
+    /**
+     * Follows a Guard until it has walked to a stop and said yes there, as often as asked; on every tick of the way it must say no.
+     *
+     * @param gap     the Guard's distance to the stop it goes to, empty while it has none
+     * @param arrived the distance at which it has come to the stop
+     * @param visits  how many stops it has to walk to
+     */
+    private static void expectYesAtStopsOnly(GameTestHelper helper, ServiceGameTests.Scene scene, Supplier<OptionalDouble> gap, double arrived, int visits) {
+        Settler guard = scene.performer();
+        boolean[] walked = new boolean[1];
+        int[] visited = new int[1];
+        helper.onEachTick(() -> {
+            OptionalDouble distance = gap.get();
+            if (distance.isEmpty()) {
+                return;
+            }
+            if (distance.getAsDouble() > arrived + ON_THE_WAY_BLOCKS) {
+                helper.assertFalse(guard.getWork().standsAtGuardStop(), "On the way, " + distance.getAsDouble() + " blocks from its stop");
+                walked[0] = true;
+            } else if (walked[0] && distance.getAsDouble() <= arrived && guard.getWork().standsAtGuardStop()) {
+                walked[0] = false;
+                visited[0]++;
+            }
+            if (visited[0] == visits) {
+                ServiceGameTests.cleanUp(helper.getLevel(), scene);
+                helper.succeed();
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- the fight in the way
 
     /** A patrolling Guard that fights a zombie goes back to its route afterwards and keeps walking its points in order. */
@@ -341,13 +488,7 @@ public final class GuardRouteGameTests {
         Settler guard = scene.performer();
         BlockPos post = helper.absolutePos(POST);
         List<BlockPos> floor = TRIANGLE.stream().map(helper::absolutePos).toList();
-        Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(6, 1, 5));
-        zombie.setNoAi(true);
-        zombie.setPersistenceRequired();
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            zombie.setItemSlot(slot, ItemStack.EMPTY);
-        }
-        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        Zombie zombie = standingZombie(helper, new BlockPos(6, 1, 5));
         boolean[] fought = new boolean[1];
         Route route = new Route(guard, post, true);
         // The index of the first stop after the fight, -1 while the fight is not over.
