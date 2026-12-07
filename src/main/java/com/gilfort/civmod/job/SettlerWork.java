@@ -29,6 +29,7 @@ import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.Stage;
 import com.gilfort.civmod.entertainment.Tavern;
 import com.gilfort.civmod.food.SettlerFood;
+import com.gilfort.civmod.guard.Control;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
 import com.gilfort.civmod.job.Schedule.Intent;
@@ -142,6 +143,8 @@ public final class SettlerWork {
     private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
+    /** The Control of the day (saved with the settler). */
+    private Control control = Control.NONE;
     private final Laborer laborer;
 
     private Activity activity = Activity.IDLE;
@@ -2386,6 +2389,20 @@ public final class SettlerWork {
      */
     public void setSpeedBoost(SpeedBoost boost) {
         speedBoost = boost;
+    }
+
+    /**
+     * @return the settler's Control (saved with it)
+     */
+    public Control control() {
+        return control;
+    }
+
+    /**
+     * @param control the Control to keep
+     */
+    public void setControl(Control control) {
+        this.control = control;
     }
 
     /**

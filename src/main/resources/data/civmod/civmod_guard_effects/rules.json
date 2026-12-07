@@ -6,5 +6,8 @@
     "near_distance": 10,
     "cap": 10,
     "thresholds": [0, 2, 5, 5, 10]
+  },
+  "control": {
+    "speed_per_point": 0.02
   }
 }

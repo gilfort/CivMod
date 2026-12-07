@@ -31,14 +31,15 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * files of all packs are merged, later values override, missing values keep the {@link #FALLBACK}. Nothing here touches the world.
  *
  * @param guarded the numbers of the Guarded need ({@code "guarded"} in the file)
+ * @param control the numbers of Control ({@code "control"} in the file)
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
-public record GuardEffectRules(GuardedRules guarded) {
+public record GuardEffectRules(GuardedRules guarded, ControlRules control) {
 
     /** Reload listener id. */
     public static final Identifier ID = CivMod.id("guard_effect_rules");
     /** Values used when no file is loaded. */
-    public static final GuardEffectRules FALLBACK = new GuardEffectRules(GuardedRules.FALLBACK);
+    public static final GuardEffectRules FALLBACK = new GuardEffectRules(GuardedRules.FALLBACK, ControlRules.FALLBACK);
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_guard_effects");
     private static GuardEffectRules current = FALLBACK;
@@ -121,10 +122,41 @@ public record GuardEffectRules(GuardedRules guarded) {
         }
     }
 
-    private record Part(Optional<GuardedPart> guarded) {
+    /**
+     * What the Control of a settler ({@link Control}) does.
+     *
+     * @param speedPerPoint work speed gained per point (0.02: 2 %)
+     */
+    public record ControlRules(double speedPerPoint) {
+
+        /** Values used when no file gives them. */
+        public static final ControlRules FALLBACK = new ControlRules(0.02);
+
+        /**
+         * @param points Control points
+         * @return the share they add to the work speed factor
+         */
+        public double speedShare(int points) {
+            return points * speedPerPoint;
+        }
+    }
+
+    private record ControlPart(Optional<Double> speedPerPoint) {
+
+        static final Codec<ControlPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.doubleRange(0.0, 1.0).optionalFieldOf("speed_per_point").forGetter(ControlPart::speedPerPoint)
+        ).apply(instance, ControlPart::new));
+
+        ControlRules over(ControlRules base) {
+            return new ControlRules(speedPerPoint.orElse(base.speedPerPoint()));
+        }
+    }
+
+    private record Part(Optional<GuardedPart> guarded, Optional<ControlPart> control) {
 
         static final Codec<Part> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                GuardedPart.CODEC.optionalFieldOf("guarded").forGetter(Part::guarded)
+                GuardedPart.CODEC.optionalFieldOf("guarded").forGetter(Part::guarded),
+                ControlPart.CODEC.optionalFieldOf("control").forGetter(Part::control)
         ).apply(instance, Part::new));
     }
 
@@ -144,14 +176,18 @@ public record GuardEffectRules(GuardedRules guarded) {
      */
     public static GuardEffectRules merge(List<JsonElement> files) {
         GuardedRules guarded = FALLBACK.guarded();
+        ControlRules control = FALLBACK.control();
         for (JsonElement file : files) {
             Part part = Part.CODEC.parse(JsonOps.INSTANCE, file).getOrThrow();
             if (part.guarded().isPresent()) {
                 guarded = part.guarded().get().over(guarded);
             }
+            if (part.control().isPresent()) {
+                control = part.control().get().over(control);
+            }
         }
         checkThresholds(guarded);
-        return new GuardEffectRules(guarded);
+        return new GuardEffectRules(guarded, control);
     }
 
     /** Checked on the merged values: a pack may lower the cap and the thresholds in two files. */

@@ -10,6 +10,7 @@ import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.food.FoodVariety.Diet;
+import com.gilfort.civmod.guard.GuardEffectRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
 
@@ -142,9 +143,12 @@ final class Needs {
             // The marks are written with the calendar day (it changes at 06:00), not with the settler's own day, which a Clerk or
             // Tavern Host starts at its early waking time.
             long today = DayClock.day(context.level());
+            int control = context.settler().getWork().control().pointsOn(today);
             Component tooltip = Component.translatable("civmod.need.entertainment.tooltip", Entertainment.format(entertainment.pointsOn(today)),
                     Entertainment.format(entertainment.talk().pointsOn(today)), Entertainment.format(entertainment.drinks().pointsOn(today)),
-                    Entertainment.format(rules.speedBonus(entertainment.value()) * 100.0));
+                    Entertainment.format(rules.speedBonus(entertainment.value()) * 100.0))
+                    .append("\n").append(Component.translatable("civmod.need.entertainment.tooltip.control", control,
+                            Entertainment.format(GuardEffectRules.get().control().speedShare(control) * 100.0)));
             return new Check(rules.met(entertainment.value(), tier), detail, List.of(), tooltip);
         }
     }

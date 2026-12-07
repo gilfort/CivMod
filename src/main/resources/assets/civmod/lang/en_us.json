@@ -480,6 +480,7 @@
   "civmod.need.entertainment": "Entertainment",
   "civmod.need.entertainment.detail": "%s/%s",
   "civmod.need.entertainment.tooltip": "Today: +%s\nConversations: +%s\nBeer: +%s\nWork speed: +%s%%",
+  "civmod.need.entertainment.tooltip.control": "Control: %s (work speed +%s%%)",
   "civmod.need.guarded": "Guarded",
   "civmod.need.guarded.detail": "%s / %s",
   "civmod.need.guarded.tooltip.bed": "Guard Posts at its bed:",
