@@ -326,7 +326,7 @@ The JobBlock of the Bard: places `[1, 1, 1, 1, 1]`, recipe note block on top, ba
 The Bard's stationary act from 18:30 to 20:00, its evening appointment: the Bard stands on its Stage block, one scan finds the awake settlers within 8 blocks of the **Sound center**, each gets +1 Entertainment times 1 + 1 % per Bard level, once per evening however many Bards reach it (`Entertain.Cap.STAGE_ACT`, saved as the day mark `Entertainment.stageDay`), and the Bard gets its EXP. Code: `BardProfile`, `ServiceLoop`, `Entertainment.addCapped`.
 
 **Guard**:
-The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a settler that holds a post around the clock. It never sleeps and ends no work day (`GuardDuty.dayTimes`: no end of work, no bedtime, so the Schedule never sends it to the Tavern, to the rest place or to bed, and a skipped night does not put it to bed), takes fatigue breaks that sit it down where it stands, eats like every settler, claims a bed of its own for the bed need without ever lying in it, and has its Entertainment need counted as met. Work loop `GuardLoop` (status `GUARDING`), fight goal `GuardFight` (status `FIGHTING`: every second it takes the nearest enemy it sees and reaches, with one path search per scan, and hits it with the best weapon of its belt, rated by damage times attack speed; the loot goes into its job buffer), public profile `GuardProfile` (no hook yet). Duty EXP: the Job's base EXP (1) times the Guard Post level for every in-game hour on duty, paid from the clock at each decision live and, in catch-up, for the whole missed time from the first missed tick to the end of the window, nights included (`GuardLoop.simulateWork` pays up to the end of each simulated hour, `catchUpFinished` the rest). Code: `ModJobs.GUARD`, `GuardLoop`, `GuardDuty`.
+The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a settler that holds a post around the clock. It never sleeps and ends no work day (`GuardDuty.dayTimes`: no end of work, no bedtime, so the Schedule never sends it to the Tavern, to the rest place or to bed, and a skipped night does not put it to bed), takes fatigue breaks that sit it down where it stands, eats like every settler, claims a bed of its own for the bed need without ever lying in it, and is of the **Guard class**. Work loop `GuardLoop` (status `GUARDING`), fight goal `GuardFight` (status `FIGHTING`: every second it takes the nearest enemy it sees and reaches, with one path search per scan, and hits it with the best weapon of its belt, rated by damage times attack speed; the loot goes into its job buffer), public profile `GuardProfile` (no hook yet). Duty EXP: the Job's base EXP (1) times the Guard Post level for every in-game hour on duty, paid from the clock at each decision live and, in catch-up, for the whole missed time from the first missed tick to the end of the window, nights included (`GuardLoop.simulateWork` pays up to the end of each simulated hour, `catchUpFinished` the rest). Code: `ModJobs.GUARD`, `GuardLoop`, `GuardDuty`.
 _Avoid_: Soldier (a later Specialization), Guard Post for the job
 
 **Guard Post**:
@@ -340,6 +340,26 @@ _Avoid_: POI in code, stand spot (the Clerk's)
 **Guard mode**:
 How the Guards of a Guard Post hold their ground: Guard, Patrol or Roam, one setting for the whole block, chosen with the mode button of its Workers tab and saved with the block (`GuardMode`, `GuardPost.mode`). Guard mode: each Guard picks a Guard point at 06:00 and again at 18:30, one no other Guard of the block holds if there is one, else any, saved per Guard on the block (`GuardPosts.pointOf`, `GuardPosts.period`). Patrol: each Guard starts at a random Guard point, walks them up by number and wraps (`GuardPosts.patrolPoint`). Roam: each Guard goes to a random other JobBlock of the settlement (`GuardPosts.roamStop`). Both wait 10 to 20 seconds at every stop; the stop and the wait of a Guard are kept in `GuardRoute`. Without usable points the Guard stands next to the Guard Post.
 _Avoid_: Station type, shift
+
+**Guard class**:
+Every settler that holds a Job of the category Guard, also next to other Jobs. It does without the Entertainment and Guarded needs (`Need.waivedOnDuty`: both are met, the Needs tab shows one "On duty" row in their place), is on duty around the clock, wears armor as its Outfit and is never the partner of a Control trade. Code: `GuardDuty.holdsGuardJob`, `Needs.rowsFor`.
+_Avoid_: Soldier-Class; asking for the Job `civmod:guard` where the category is meant
+
+**Stop** (of a Guard):
+Where a Guard stands still on duty: its Guard point, the point of its patrol, the JobBlock it roams to, or next to its Guard Post when it has none of these. It "stands at a stop" while it is on a step of its Guard Job that leads there (no meal, delivery, conversation, visit to the Doctor or walk for a weapon), is not Threatened and is within the step's reach plus 0.5 blocks. A fatigue break counts. Control trades and the rule against conversations read it. Code: `SettlerWork.standsAtGuardStop`, `GuardLoop.standsAtStop`, `GuardDuty.standsAtStop`.
+_Avoid_: Round stop (the Bard's); taking the status `GUARDING` for it, which a walking Guard has too
+
+**Guarded**:
+A value from 0 to 10 and a need from tier 2 on (at least 2 / 5 / 5 / 10 for tiers 2 to 5), derived at each check and never stored. A connected Guard Post with at least one Guard on the job gives a place 2 inside its radius (20 to 60 blocks by level), or 5 within 10 blocks; the places are the settler's own bed and the JobBlock of each of its Jobs, and the best one counts. Numbers come from `civmod_guard_effects/rules.json`. Code: `Guarded`, `GuardedNeed`, `GuardEffectRules.GuardedRules`.
+_Avoid_: Saving or caching it beyond one need check; reading "work place" as the Work place of the day; mixing it up with Control
+
+**Control**:
+A number of points on a settler, given by Guards. Each point adds 2 % to the work speed factor, added to the blessing, a speed boost and Entertainment. No cap. It counts for the calendar day it was given on and is 0 from 06:00; the day is saved with the points, so nothing runs at the day change. Not a need. Numbers come from `civmod_guard_effects/rules.json`. Code: `guard.Control` (saved with the settler), `GuardEffectRules.ControlRules`, `SettlerSpeed.speedFactor`.
+_Avoid_: "Guarded" for it; reading `Control.points` without the day (use `pointsOn`)
+
+**Trade** (Control trade):
+What a Guard that stands at a Stop does once an in-game hour: it takes 0.5 Entertainment from the nearest eligible settler it sees and gives it 1 point of Control. It has 3 + 0.1 × effective level trades a day, reaches 5 + 0.1 × effective level blocks and trades at most twice a day with the same settler. Instant, with no sign, and never in catch-up. The day's trades are saved on the Guard. Code: `ControlTrades` (`searchNow`), `guard.GuardTrades`, `Entertainment.tradedAway`.
+_Avoid_: `Entertainment.add` with a negative number (it would change the points of the day); a search per tick
 
 **Round stop**:
 One stop of the Bard's day round (11:00 to 17:30). The Bard picks a random settler at work (not a Bard, awake, not away), walks to within 3 blocks of it and, if at least one settler is within 8 blocks of the Bard when it arrives, plays for 600 game ticks (30 seconds): one scan at the start, +1 Entertainment times 1 + 1 % per Bard level, once per day however many Bards reach a settler (`Entertain.Cap.ROUND_STOP`, `Entertainment.roundDay`), and the Bard's EXP. An arrival that finds nobody plays nothing and does not use up the stop; three such tries in a row, or no settler at work, send the Bard back to the Stage for 1200 ticks. The Stage level is the number of stops a day; a round in progress ends at 17:30. The state of a day is not saved. Code: `ServiceRound`, `ServiceLoop.planRound`, `BardShow`.
@@ -493,7 +513,7 @@ What a visitor asks to join the settlement: an item and an amount that follow it
 One of the three checks a day of an inn, numbered on the day clock (`InnSlots`); the length of a visit and every departure are counted in slots. `Inns.run` plays every slot that is due, live and as catch-up.
 
 **Reputation**:
-The share of met needs (bed, fire, food variety, Entertainment, tools) over all settlers of a settlement (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
+The share of met needs (bed, fire, food variety, favourite meal, Entertainment, Guarded, clothing, tools) over all settlers of a settlement (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
 
 **Food point**:
 Every Pantry; settlers take food from the nearest one that has food (a Tavern Host from its own Pantry first). Code: `ClerkStorage.nearestFood` → `ClerkStorage.FoodPoint`.
