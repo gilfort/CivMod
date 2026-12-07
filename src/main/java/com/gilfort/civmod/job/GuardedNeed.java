@@ -46,9 +46,6 @@ final class GuardedNeed implements Need {
 
     @Override
     public Check check(Context context) {
-        if (GuardDuty.holdsGuardJob(context.settler())) {
-            return Check.onDuty();
-        }
         GuardedRules rules = GuardEffectRules.get().guarded();
         Guarded guarded = context.guarded().get();
         Component detail = Component.translatable("civmod.need.guarded.detail", guarded.value(), rules.cap());

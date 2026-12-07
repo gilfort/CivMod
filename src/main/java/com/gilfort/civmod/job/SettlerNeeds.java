@@ -126,7 +126,7 @@ final class SettlerNeeds {
     NeedsReport report(ServerLevel level, long day, BooleanSupplier foodPoint) {
         Need.Context context = context(level, day, foodPoint);
         List<NeedsReport.Row> rows = new ArrayList<>(Needs.rowsFor(settler).stream().map(need -> {
-            Need.Check check = need.check(context);
+            Need.Check check = Needs.check(need, context);
             return new NeedsReport.Row(need.tier(), need.name(), check.met(), check.detail(), check.icons(), check.tooltip());
         }).toList());
         rows.addAll(tools.rows());
@@ -150,7 +150,7 @@ final class SettlerNeeds {
         for (Need need : Needs.ALL) {
             if (need != Needs.FOOD && need.tier() <= tier) {
                 total++;
-                met += need.check(context).met() ? 1 : 0;
+                met += Needs.check(need, context).met() ? 1 : 0;
             }
         }
         for (SettlerJob job : settler.getJobs()) {

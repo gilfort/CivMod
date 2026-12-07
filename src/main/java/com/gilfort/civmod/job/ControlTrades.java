@@ -62,7 +62,8 @@ public final class ControlTrades {
         ControlRules rules = GuardEffectRules.get().control();
         long day = DayClock.day(level);
         // A Guard at a stop works its Guard Job.
-        int skill = work.activeJob().map(work::effectiveLevel).orElseThrow();
+        int skill = work.activeJob().map(work::effectiveLevel).orElseThrow(() -> new IllegalStateException("Settler " + guard.getUUID()
+                + " stands at a Guard stop without an active Job: activity " + work.activity() + ", jobs " + guard.getJobs()));
         if (trades.usedOn(day) < rules.tradesPerDay(skill)) {
             partner(level, rules, rules.reach(skill), day).ifPresent(partner -> trade(partner, rules, day));
         }

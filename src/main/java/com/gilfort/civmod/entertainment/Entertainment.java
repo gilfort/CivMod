@@ -194,7 +194,7 @@ public record Entertainment(double value, long decayedDay, double today, long to
      * sources gave, and a trade does not change that.
      *
      * @param points the points taken
-     * @return the Entertainment with the value lowered by them (never below 0)
+     * @return the Entertainment with the value lowered by them; the compact constructor of the record keeps it from going below 0
      */
     public Entertainment tradedAway(double points) {
         return new Entertainment(value - points, decayedDay, today, todayDay, tavernDay, recordDay, roundDay, stageDay, talk, playerTalkDay, drinks);

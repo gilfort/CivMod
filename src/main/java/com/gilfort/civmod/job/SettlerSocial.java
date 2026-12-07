@@ -195,7 +195,9 @@ final class SettlerSocial {
         }
         boolean mayTalk = mayStart && mayConverse(level, rules);
         // Twice the radius: a Guard next to a partner at the edge of the radius is that far away.
-        List<Entity> around = level.getEntities(settler, settler.getBoundingBox().inflate(2.0 * rules.radius()));
+        // Only settlers and players matter here, so nothing else in the box is collected.
+        List<Entity> around = level.getEntities(settler, settler.getBoundingBox().inflate(2.0 * rules.radius()),
+                other -> other instanceof Settler || other instanceof Player);
         List<Entity> found = around.stream()
                 .filter(other -> noticeable(other) && rules.inRange(settler.distanceToSqr(other)))
                 .sorted(Comparator.comparingDouble(settler::distanceToSqr))

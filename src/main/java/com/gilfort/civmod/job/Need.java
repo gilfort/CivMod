@@ -97,8 +97,8 @@ interface Need {
     }
 
     /**
-     * @return whether a settler of the Guard class does without this need: its check is {@link Check#onDuty()} for such a
-     *         settler, and the Needs tab shows one "On duty" row in place of all of them
+     * @return whether a settler of the Guard class does without this need: {@link Needs#check} answers {@link Check#onDuty()}
+     *         for such a settler without asking {@link #check}, and the Needs tab shows one "On duty" row in place of all of them
      */
     default boolean waivedOnDuty() {
         return false;
@@ -106,7 +106,7 @@ interface Need {
 
     /**
      * @param context what the check can read
-     * @return whether the need is met now
+     * @return whether the need is met now; callers ask {@link Needs#check}
      */
     Check check(Context context);
 }

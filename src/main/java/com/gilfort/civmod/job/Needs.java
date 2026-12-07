@@ -128,15 +128,12 @@ final class Needs {
 
         @Override
         public boolean waivedOnDuty() {
+            // A Guard is on duty in the evening and never reaches the Tavern (vault Jobs/Guard.md).
             return true;
         }
 
         @Override
         public Check check(Context context) {
-            if (GuardDuty.holdsGuardJob(context.settler())) {
-                // A Guard is on duty in the evening and never reaches the Tavern (vault Jobs/Guard.md).
-                return Check.onDuty();
-            }
             Entertainment entertainment = context.settler().getWork().entertainment();
             EntertainmentRules rules = EntertainmentRules.get();
             Component detail = Component.translatable("civmod.need.entertainment.detail", Entertainment.format(entertainment.value()), Entertainment.format(EntertainmentRules.MAX));
@@ -159,11 +156,14 @@ final class Needs {
     /** The Entertainment need of tier 3. */
     private static final Need ENTERTAINMENT_3 = new EntertainmentNeed(3);
 
+    /** The tier the "On duty" row is listed under: the lowest tier of a need it stands for. */
+    private static final int ON_DUTY_TIER = 2;
+
     /** The one row of the Needs tab in place of the needs a settler of the Guard class does without; not a need of its own. */
     private static final Need ON_DUTY = new Need() {
         @Override
         public int tier() {
-            return 2;
+            return ON_DUTY_TIER;
         }
 
         @Override
@@ -204,11 +204,22 @@ final class Needs {
     }
 
     /**
+     * The way to check a need: a settler of the Guard class is not asked about a need it does without.
+     *
+     * @param need    a need
+     * @param context what the check can read
+     * @return the result for the settler of the context
+     */
+    static Need.Check check(Need need, Need.Context context) {
+        return need.waivedOnDuty() && GuardDuty.holdsGuardJob(context.settler()) ? Need.Check.onDuty() : need.check(context);
+    }
+
+    /**
      * @param context what the checks can read
      * @return the unmet need of the lowest tier, if any
      */
     static Optional<Need> firstUnmet(Need.Context context) {
-        return ALL.stream().sorted(Comparator.comparingInt(Need::tier)).filter(need -> !need.check(context).met()).findFirst();
+        return ALL.stream().sorted(Comparator.comparingInt(Need::tier)).filter(need -> !check(need, context).met()).findFirst();
     }
 
     /**

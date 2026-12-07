@@ -184,16 +184,25 @@ public record GuardEffectRules(GuardedRules guarded, ControlRules control) {
             Optional<Double> budgetPerLevel, Optional<Double> reachBase, Optional<Double> reachPerLevel,
             Optional<Integer> searchIntervalTicks, Optional<Integer> limitPerSettler) {
 
+        /** Upper bounds of the datapack values. */
+        private static final double MAX_SPEED_PER_POINT = 1.0;
+        private static final double MAX_BUDGET_BASE = 1000.0;
+        private static final double MAX_BUDGET_PER_LEVEL = 10.0;
+        private static final double MAX_REACH_BASE = 64.0;
+        private static final double MAX_REACH_PER_LEVEL = 1.0;
+        private static final int MAX_SEARCH_INTERVAL_TICKS = 1_000_000;
+        private static final int MAX_LIMIT_PER_SETTLER = 1000;
+
         static final Codec<ControlPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.doubleRange(0.0, 1.0).optionalFieldOf("speed_per_point").forGetter(ControlPart::speedPerPoint),
+                Codec.doubleRange(0.0, MAX_SPEED_PER_POINT).optionalFieldOf("speed_per_point").forGetter(ControlPart::speedPerPoint),
                 Codec.doubleRange(0.0, EntertainmentRules.MAX).optionalFieldOf("trade_size").forGetter(ControlPart::tradeSize),
-                Codec.doubleRange(0.0, 1000.0).optionalFieldOf("budget_base").forGetter(ControlPart::budgetBase),
-                Codec.doubleRange(0.0, 10.0).optionalFieldOf("budget_per_level").forGetter(ControlPart::budgetPerLevel),
-                Codec.doubleRange(0.0, 64.0).optionalFieldOf("reach_base").forGetter(ControlPart::reachBase),
-                Codec.doubleRange(0.0, 1.0).optionalFieldOf("reach_per_level").forGetter(ControlPart::reachPerLevel),
-                Codec.intRange(SharedConstants.TICKS_PER_SECOND, 1_000_000).optionalFieldOf("search_interval_ticks")
+                Codec.doubleRange(0.0, MAX_BUDGET_BASE).optionalFieldOf("budget_base").forGetter(ControlPart::budgetBase),
+                Codec.doubleRange(0.0, MAX_BUDGET_PER_LEVEL).optionalFieldOf("budget_per_level").forGetter(ControlPart::budgetPerLevel),
+                Codec.doubleRange(0.0, MAX_REACH_BASE).optionalFieldOf("reach_base").forGetter(ControlPart::reachBase),
+                Codec.doubleRange(0.0, MAX_REACH_PER_LEVEL).optionalFieldOf("reach_per_level").forGetter(ControlPart::reachPerLevel),
+                Codec.intRange(SharedConstants.TICKS_PER_SECOND, MAX_SEARCH_INTERVAL_TICKS).optionalFieldOf("search_interval_ticks")
                         .forGetter(ControlPart::searchIntervalTicks),
-                Codec.intRange(0, 1000).optionalFieldOf("limit_per_settler").forGetter(ControlPart::limitPerSettler)
+                Codec.intRange(0, MAX_LIMIT_PER_SETTLER).optionalFieldOf("limit_per_settler").forGetter(ControlPart::limitPerSettler)
         ).apply(instance, ControlPart::new));
 
         ControlRules over(ControlRules base) {
