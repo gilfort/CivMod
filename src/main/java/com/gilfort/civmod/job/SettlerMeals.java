@@ -782,6 +782,13 @@ final class SettlerMeals {
         return rest;
     }
 
+    /**
+     * @return whether one of the pockets is empty
+     */
+    boolean hasFreePocket() {
+        return pocketStacks().stream().anyMatch(ItemStack::isEmpty);
+    }
+
     /** The pocket the settler eats from now, as an index into the pockets. */
     private Optional<Integer> choosePocketMeal() {
         return SettlerFood.choose(pocketStacks(), settler.getFood().level());

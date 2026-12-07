@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
 
 import net.minecraft.world.item.ItemStack;
@@ -14,7 +15,10 @@ import net.minecraft.world.item.ItemStack;
  * same loop; a Job whose profile is one of these changes the points below, every other one behaves as the Guard
  * ({@link #GUARD}). Internal like {@link SecondaryToolProfile}: the public {@link GuardProfile} has no hook yet.
  */
-public interface GuardSpecializationProfile extends GuardProfile {
+interface GuardSpecializationProfile extends GuardProfile {
+
+    /** The walking factor that changes nothing. */
+    double NEUTRAL_WALKING_FACTOR = 1.0;
 
     /** The values of the Guard itself, and of every Guard Job whose profile sets nothing. */
     GuardSpecializationProfile GUARD = new GuardSpecializationProfile() {
@@ -26,6 +30,14 @@ public interface GuardSpecializationProfile extends GuardProfile {
      */
     static GuardSpecializationProfile of(Job job) {
         return job.profile(GuardSpecializationProfile.class).orElse(GUARD);
+    }
+
+    /**
+     * @param job a settler's Job of the Guard category
+     * @return what it sets, {@link #GUARD} if it sets nothing
+     */
+    static GuardSpecializationProfile of(SettlerJob job) {
+        return of(job.jobType());
     }
 
     /**
@@ -55,7 +67,7 @@ public interface GuardSpecializationProfile extends GuardProfile {
      *         ({@link GuardStride})
      */
     default double walkingFactor() {
-        return 1.0;
+        return NEUTRAL_WALKING_FACTOR;
     }
 
     /**

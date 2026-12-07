@@ -274,11 +274,11 @@ final class GuardFight extends Goal {
     }
 
     private Optional<ItemStack> weapon(SettlerJob guardJob) {
-        return shell.tool(guardJob, GuardSpecializationProfile.of(guardJob.jobType()).weapon());
+        return shell.tool(guardJob, GuardSpecializationProfile.of(guardJob).weapon());
     }
 
     private static GuardAttack attack(SettlerJob guardJob) {
-        return GuardSpecializationProfile.of(guardJob.jobType()).attack();
+        return GuardSpecializationProfile.of(guardJob).attack();
     }
 
     // ---------------------------------------------------------------- a hit

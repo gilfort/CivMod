@@ -19,13 +19,13 @@ final class GuardOffhand {
     }
 
     /**
-     * @param settler        the Guard
+     * @param shell          the Settler Shell of the Guard
      * @param specialization what its Job sets
      * @param collect        what it reaches at its collect inventory
      * @return whether its offhand gear waits there and it has room to take it
      */
-    static boolean waits(Settler settler, GuardSpecializationProfile specialization, Stock collect) {
-        return specialization.offhandGear().filter(gear -> wants(settler, gear)).flatMap(gear -> SettlerTools.find(collect, gear)).isPresent();
+    static boolean waits(SettlerWork shell, GuardSpecializationProfile specialization, Stock collect) {
+        return specialization.offhandGear().filter(gear -> wants(shell, gear)).flatMap(gear -> SettlerTools.find(collect, gear)).isPresent();
     }
 
     /**
@@ -38,7 +38,7 @@ final class GuardOffhand {
      */
     static boolean take(SettlerWork shell, GuardSpecializationProfile specialization, Stock stock) {
         Settler settler = shell.settler();
-        Optional<Predicate<ItemStack>> gear = specialization.offhandGear().filter(wanted -> wants(settler, wanted));
+        Optional<Predicate<ItemStack>> gear = specialization.offhandGear().filter(wanted -> wants(shell, wanted));
         Optional<Integer> index = gear.flatMap(wanted -> SettlerTools.find(stock, wanted));
         ItemStack taken = index.map(stock::takeOne).orElse(ItemStack.EMPTY);
         if (taken.isEmpty()) {
@@ -46,24 +46,18 @@ final class GuardOffhand {
         }
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
         if (!held.isEmpty()) {
-            shell.meals().addToPockets(held);
+            ItemStack rest = shell.meals().addToPockets(held);
+            if (!rest.isEmpty()) {
+                throw new IllegalStateException("A pocket was free, yet " + rest + " from the offhand of " + settler + " did not fit");
+            }
         }
         settler.getInventory().setItem(Settler.OFFHAND, taken);
         return true;
     }
 
     /** Whether the slot lacks the gear and what it holds instead has a free pocket to go to. */
-    private static boolean wants(Settler settler, Predicate<ItemStack> gear) {
-        ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return !gear.test(held) && (held.isEmpty() || hasFreePocket(settler));
-    }
-
-    private static boolean hasFreePocket(Settler settler) {
-        for (int slot = Settler.POCKETS_START; slot < Settler.POCKETS_START + Settler.POCKETS_SIZE; slot++) {
-            if (settler.getInventory().getItem(slot).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean wants(SettlerWork shell, Predicate<ItemStack> gear) {
+        ItemStack held = shell.settler().getInventory().getItem(Settler.OFFHAND);
+        return !gear.test(held) && (held.isEmpty() || shell.meals().hasFreePocket());
     }
 }
