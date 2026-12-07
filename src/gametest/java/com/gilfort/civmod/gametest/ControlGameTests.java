@@ -191,18 +191,22 @@ public final class ControlGameTests {
         helper.succeed();
     }
 
-    /** The speed per point comes from the {@code control} part of the rules file, merged and checked like the Guarded part. */
+    /** The numbers of Control come from the {@code control} part of the rules file, merged and checked like the Guarded part. */
     private static void rulesDatapack(GameTestHelper helper) {
-        ControlRules agreed = new ControlRules(0.02);
+        ControlRules agreed = new ControlRules(0.02, 0.5, 3.0, 0.1, 5.0, 0.1, 1000, 2);
         helper.assertTrue(GuardEffectRules.get().control().equals(agreed), "The loaded file: " + GuardEffectRules.get());
         helper.assertTrue(merged().control().equals(agreed), "Without a file: " + merged());
-        GuardEffectRules rules = merged("{\"control\": {\"speed_per_point\": 0.05}}", "{\"guarded\": {\"cap\": 20}}", "{\"control\": {}}");
-        helper.assertTrue(rules.control().equals(new ControlRules(0.05)) && rules.guarded().cap() == 20,
+        GuardEffectRules rules = merged("{\"control\": {\"speed_per_point\": 0.05, \"trade_size\": 1.0, \"budget_base\": 1, \"budget_per_level\": 0.5}}",
+                "{\"guarded\": {\"cap\": 20}}",
+                "{\"control\": {\"reach_base\": 8, \"reach_per_level\": 0.2, \"search_interval_ticks\": 200, \"limit_per_settler\": 4}}");
+        helper.assertTrue(rules.control().equals(new ControlRules(0.05, 1.0, 1.0, 0.5, 8.0, 0.2, 200, 4)) && rules.guarded().cap() == 20,
                 "Packs merge, later values override, missing ones stay: " + rules);
-        for (String file : List.of("{\"control\": {\"speed_per_point\": -0.01}}", "{\"control\": {\"speed_per_point\": 1.5}}")) {
+        for (String value : List.of("\"speed_per_point\": -0.01", "\"speed_per_point\": 1.5", "\"trade_size\": -0.5", "\"trade_size\": 11",
+                "\"budget_base\": -1", "\"budget_per_level\": -0.1", "\"reach_base\": 65", "\"reach_per_level\": 2",
+                "\"search_interval_ticks\": 19", "\"limit_per_settler\": -1")) {
             try {
-                merged(file);
-                helper.fail("Out of range: " + file);
+                merged("{\"control\": {" + value + "}}");
+                helper.fail("Out of range: " + value);
             } catch (IllegalStateException expected) {
                 // Refused: the loader keeps the fallback.
             }

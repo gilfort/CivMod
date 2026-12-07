@@ -190,6 +190,17 @@ public record Entertainment(double value, long decayedDay, double today, long to
     }
 
     /**
+     * What a Guard takes in a Control trade. Not an {@link #add} of a negative number: the points of the day list what the
+     * sources gave, and a trade does not change that.
+     *
+     * @param points the points taken
+     * @return the Entertainment with the value lowered by them (never below 0)
+     */
+    public Entertainment tradedAway(double points) {
+        return new Entertainment(value - points, decayedDay, today, todayDay, tavernDay, recordDay, roundDay, stageDay, talk, playerTalkDay, drinks);
+    }
+
+    /**
      * @param day the day of an evening
      * @return whether the Tavern paid this settler on that evening already
      */

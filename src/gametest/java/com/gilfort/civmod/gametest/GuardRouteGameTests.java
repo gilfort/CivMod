@@ -118,7 +118,7 @@ public final class GuardRouteGameTests {
     }
 
     /** A zombie that stands still, bare-handed and safe from the sun: something for a Guard to fight. */
-    private static Zombie standingZombie(GameTestHelper helper, BlockPos at) {
+    static Zombie standingZombie(GameTestHelper helper, BlockPos at) {
         Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, at);
         zombie.setNoAi(true);
         zombie.setPersistenceRequired();

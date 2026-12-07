@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.google.gson.JsonElement;
@@ -15,6 +16,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -123,14 +125,26 @@ public record GuardEffectRules(GuardedRules guarded, ControlRules control) {
     }
 
     /**
-     * What the Control of a settler ({@link Control}) does.
+     * What the Control of a settler ({@link Control}) does and how a Guard trades it for Entertainment. One component per key of
+     * the file.
      *
-     * @param speedPerPoint work speed gained per point (0.02: 2 %)
+     * @param speedPerPoint       work speed gained per point (0.02: 2 %)
+     * @param tradeSize           Entertainment a trade takes for one point of Control
+     * @param budgetBase          trades a Guard has a day before its skill level counts
+     * @param budgetPerLevel      trades a day more per skill level
+     * @param reachBase           blocks a Guard reaches in a trade before its skill level counts
+     * @param reachPerLevel       blocks more per skill level
+     * @param searchIntervalTicks ticks between two searches of a Guard for a settler to trade with
+     * @param limitPerSettler     trades a day a Guard makes with the same settler
      */
-    public record ControlRules(double speedPerPoint) {
+    public record ControlRules(double speedPerPoint, double tradeSize, double budgetBase, double budgetPerLevel, double reachBase,
+            double reachPerLevel, int searchIntervalTicks, int limitPerSettler) {
 
         /** Values used when no file gives them. */
-        public static final ControlRules FALLBACK = new ControlRules(0.02);
+        public static final ControlRules FALLBACK = new ControlRules(0.02, 0.5, 3.0, 0.1, 5.0, 0.1, 1000, 2);
+
+        /** So a budget that comes to a whole number is not rounded down past it by the arithmetic of doubles. */
+        private static final double ROUNDING_ROOM = 1.0e-9;
 
         /**
          * @param points Control points
@@ -139,16 +153,54 @@ public record GuardEffectRules(GuardedRules guarded, ControlRules control) {
         public double speedShare(int points) {
             return points * speedPerPoint;
         }
+
+        /**
+         * @param skill the skill level of a Guard
+         * @return the trades it has a day, rounded down
+         */
+        public int tradesPerDay(int skill) {
+            return (int) Math.floor(budgetBase + budgetPerLevel * skill + ROUNDING_ROOM);
+        }
+
+        /**
+         * @param skill the skill level of a Guard
+         * @return the blocks it reaches in a trade, in a straight line
+         */
+        public double reach(int skill) {
+            return reachBase + reachPerLevel * skill;
+        }
+
+        /**
+         * @param gameTime the game time
+         * @param entityId the entity id of a Guard, which spreads the searches of the Guards over the interval
+         * @return whether it searches in this tick
+         */
+        public boolean searchDue(long gameTime, int entityId) {
+            return Math.floorMod(gameTime + entityId, searchIntervalTicks) == 0;
+        }
     }
 
-    private record ControlPart(Optional<Double> speedPerPoint) {
+    private record ControlPart(Optional<Double> speedPerPoint, Optional<Double> tradeSize, Optional<Double> budgetBase,
+            Optional<Double> budgetPerLevel, Optional<Double> reachBase, Optional<Double> reachPerLevel,
+            Optional<Integer> searchIntervalTicks, Optional<Integer> limitPerSettler) {
 
         static final Codec<ControlPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.doubleRange(0.0, 1.0).optionalFieldOf("speed_per_point").forGetter(ControlPart::speedPerPoint)
+                Codec.doubleRange(0.0, 1.0).optionalFieldOf("speed_per_point").forGetter(ControlPart::speedPerPoint),
+                Codec.doubleRange(0.0, EntertainmentRules.MAX).optionalFieldOf("trade_size").forGetter(ControlPart::tradeSize),
+                Codec.doubleRange(0.0, 1000.0).optionalFieldOf("budget_base").forGetter(ControlPart::budgetBase),
+                Codec.doubleRange(0.0, 10.0).optionalFieldOf("budget_per_level").forGetter(ControlPart::budgetPerLevel),
+                Codec.doubleRange(0.0, 64.0).optionalFieldOf("reach_base").forGetter(ControlPart::reachBase),
+                Codec.doubleRange(0.0, 1.0).optionalFieldOf("reach_per_level").forGetter(ControlPart::reachPerLevel),
+                Codec.intRange(SharedConstants.TICKS_PER_SECOND, 1_000_000).optionalFieldOf("search_interval_ticks")
+                        .forGetter(ControlPart::searchIntervalTicks),
+                Codec.intRange(0, 1000).optionalFieldOf("limit_per_settler").forGetter(ControlPart::limitPerSettler)
         ).apply(instance, ControlPart::new));
 
         ControlRules over(ControlRules base) {
-            return new ControlRules(speedPerPoint.orElse(base.speedPerPoint()));
+            return new ControlRules(speedPerPoint.orElse(base.speedPerPoint()), tradeSize.orElse(base.tradeSize()),
+                    budgetBase.orElse(base.budgetBase()), budgetPerLevel.orElse(base.budgetPerLevel()), reachBase.orElse(base.reachBase()),
+                    reachPerLevel.orElse(base.reachPerLevel()), searchIntervalTicks.orElse(base.searchIntervalTicks()),
+                    limitPerSettler.orElse(base.limitPerSettler()));
         }
     }
 
