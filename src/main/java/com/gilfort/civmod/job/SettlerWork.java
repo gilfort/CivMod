@@ -506,6 +506,13 @@ public final class SettlerWork {
     }
 
     /**
+     * @return whether the settler is a Guard that stands at a stop right now ({@link GuardDuty#standsAtStop})
+     */
+    public boolean standsAtGuardStop() {
+        return guards.standsAtStop();
+    }
+
+    /**
      * @param job a job
      * @return whether the settler is on a job step of that job, walking to its work or working
      */

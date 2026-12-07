@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:guard_at_stop_on_roam",
+  "max_ticks": 5000,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
