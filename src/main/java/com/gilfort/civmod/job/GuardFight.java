@@ -20,21 +20,17 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 
 /**
  * The fight of one Guard (vault {@code Jobs/Guard.md}, "Scan and chase"): a goal of the settler that outranks its work goal
  * while an enemy is being fought. It scans for enemies every {@value #SCAN_INTERVAL_TICKS} ticks (staggered by the settler's id)
- * in a radius of {@value #SCAN_RADIUS_BLOCKS} blocks and takes the nearest one it can see and reach, walks to it and hits it
- * with the best weapon of its belt. Path finding runs only during a fight. Outside the border of its settlement the Guard goes at
+ * and takes the nearest one it can see and get at, walks towards it until it is in reach and attacks it with the best weapon
+ * of its belt. How far it looks, what it can get at, what is in reach and what an attack does come from the {@link GuardAttack}
+ * of the Job. Path finding runs only during a fight. Outside the border of its settlement the Guard goes at
  * most {@value #CHASE_PAST_BORDER_BLOCKS} blocks, then lets the mob go and the work goal brings it back to its post.
  * <p>
  * A fight starts only while the Guard works at its Guard Job ({@link #onDuty}) and has a weapon; the loop holds the decisions
@@ -44,8 +40,6 @@ final class GuardFight extends Goal {
 
     /** Ticks between two scans for enemies (1 second). */
     static final int SCAN_INTERVAL_TICKS = SharedConstants.TICKS_PER_SECOND;
-    /** How far around itself a Guard looks for enemies, in blocks. */
-    static final double SCAN_RADIUS_BLOCKS = 16.0;
     /** How far past the border of its settlement a Guard follows an enemy, in blocks. */
     static final double CHASE_PAST_BORDER_BLOCKS = 24.0;
     /** Ticks between two checks of a running fight: the limits, the weapon and the way to the mob (half a second). */
@@ -147,7 +141,7 @@ final class GuardFight extends Goal {
             return false;
         }
         long profile = CivProfiler.start();
-        target = onDuty || answering ? nearestEnemy(level, now).orElse(null) : retreat.attacker().orElse(null);
+        target = onDuty || answering ? nearestEnemy(level, attack(guardJob), now).orElse(null) : retreat.attacker().orElse(null);
         CivProfiler.stop(CivProfiler.Section.GUARD, profile);
         return target != null;
     }
@@ -207,7 +201,8 @@ final class GuardFight extends Goal {
             nextCheck = now + CHECK_INTERVAL_TICKS;
             check(level, mob, now);
         }
-        if (!over && settler.isWithinMeleeAttackRange(mob)) {
+        SettlerJob guardJob = job;
+        if (!over && guardJob != null && attack(guardJob).inReach(settler, mob)) {
             settler.getNavigation().stop();
             if (now >= nextHit && settler.hasLineOfSight(mob)) {
                 hit(level, mob, now);
@@ -222,14 +217,14 @@ final class GuardFight extends Goal {
      * The nearest mob that is an enemy, that the Guard sees (vanilla line of sight), can reach and need not go too far out for.
      * A scan runs at most one path search ({@link GuardEnemies#pickTarget}).
      */
-    private Optional<Mob> nearestEnemy(ServerLevel level, long now) {
+    private Optional<Mob> nearestEnemy(ServerLevel level, GuardAttack attack, long now) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isEmpty()) {
             return Optional.empty();
         }
         ignoredUntil.values().removeIf(until -> until <= now);
-        AABB box = settler.getBoundingBox().inflate(SCAN_RADIUS_BLOCKS);
-        double radiusSquared = SCAN_RADIUS_BLOCKS * SCAN_RADIUS_BLOCKS;
+        AABB box = settler.getBoundingBox().inflate(attack.sightBlocks());
+        double radiusSquared = attack.sightBlocks() * attack.sightBlocks();
         List<Mob> enemies = level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId())
                 && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob));
         enemies.sort(Comparator.comparingDouble(settler::distanceToSqr));
@@ -246,8 +241,7 @@ final class GuardFight extends Goal {
 
             @Override
             public boolean reachable(Mob mob) {
-                Path path = settler.getNavigation().createPath(mob, 0);
-                return path != null && path.canReach();
+                return attack.canGetAt(settler, mob);
             }
 
             @Override
@@ -272,19 +266,23 @@ final class GuardFight extends Goal {
             over = true;
             return;
         }
-        if (!settler.isWithinMeleeAttackRange(mob) && !settler.getNavigation().moveTo(mob, CHASE_SPEED) && ++pathFails >= MAX_PATH_FAILS) {
+        if (!attack(guardJob).inReach(settler, mob) && !settler.getNavigation().moveTo(mob, CHASE_SPEED) && ++pathFails >= MAX_PATH_FAILS) {
             ignoredUntil.put(mob.getId(), now + IGNORE_TICKS);
             over = true;
         }
     }
 
     private Optional<ItemStack> weapon(SettlerJob guardJob) {
-        return shell.tool(guardJob, GuardWeapons.KIND);
+        return shell.tool(guardJob, GuardSpecializationProfile.of(guardJob.jobType()).weapon());
+    }
+
+    private static GuardAttack attack(SettlerJob guardJob) {
+        return GuardSpecializationProfile.of(guardJob.jobType()).attack();
     }
 
     // ---------------------------------------------------------------- a hit
 
-    /** One hit: the swing and the sound of vanilla, the damage of the weapon plus the bonus of the level, the wear of the belt weapon. */
+    /** One attack of the Job ({@link GuardAttack#strike}), the wear of the belt weapon and the EXP of a kill. */
     private void hit(ServerLevel level, Mob mob, long now) {
         SettlerJob guardJob = job;
         Optional<ItemStack> belt = guardJob == null ? Optional.empty() : weapon(guardJob);
@@ -293,11 +291,7 @@ final class GuardFight extends Goal {
             return;
         }
         ItemStack weapon = belt.get();
-        double damage = GuardCombat.damage(GuardCombat.weaponDamage(weapon), shell.effectiveLevel(guardJob));
-        nextHit = now + GuardCombat.hitInterval(GuardCombat.weaponSpeed(weapon));
-        settler.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-        level.playSound(null, mob.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 1.0F, 1.0F);
-        mob.hurtServer(level, level.damageSources().mobAttack(settler), (float) damage);
+        nextHit = now + attack(guardJob).strike(level, settler, mob, weapon, shell.effectiveLevel(guardJob));
         SettlerTools.wear(level, settler, weapon);
         if (weapon.isEmpty()) {
             // The belt weapon broke: the hand shows nothing, the next decision orders a new one.

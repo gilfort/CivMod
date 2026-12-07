@@ -163,7 +163,7 @@ final class GuardLoop implements CategoryLoop {
         fatigue.endBreak();
         shell.firstOpenJob(level).filter(this::loopOf).ifPresent(job -> {
             if (shell.bedRest().hasBed(level)) {
-                retreat.foundInBed();
+                retreat.foundInBed(job);
             }
             fight.onDuty(job, level.getGameTime());
             Optional.ofNullable(duties.get(job.jobBlock())).ifPresent(duty -> leaveDuty(level, job, duty));
@@ -204,7 +204,8 @@ final class GuardLoop implements CategoryLoop {
             return JobStep.DELIVER;
         }
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
-        Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, GuardWeapons.KIND, site, collect);
+        ToolKind weapon = GuardSpecializationProfile.of(job.jobType()).weapon();
+        Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, weapon, site, collect);
         if (missing.isPresent() && missing.get().inCollect()) {
             return fetchWeapon(level, site, duty, dayTime);
         }
@@ -398,8 +399,9 @@ final class GuardLoop implements CategoryLoop {
                 return JobStep.STAY;
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
-            if (SettlerTools.swap(settler, stock, GuardWeapons::isWeapon, shell.toolRule(job, GuardWeapons.KIND))) {
-                ToolOrders.settled(level, settler, job, GuardWeapons.KIND);
+            ToolKind weapon = GuardSpecializationProfile.of(job.jobType()).weapon();
+            if (SettlerTools.swap(settler, stock, weapon.isTool(), shell.toolRule(job, weapon))) {
+                ToolOrders.settled(level, settler, job, weapon);
                 if (stock.counter()) {
                     ClerkCounter.handOut(level, collect, true);
                 }

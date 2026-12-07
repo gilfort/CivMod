@@ -15,6 +15,7 @@ import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
+import com.gilfort.civmod.job.GuardStride;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
@@ -430,6 +431,7 @@ public class Settler extends PathfinderMob {
         List<BlockPos> kept = jobs.stream().map(SettlerJob::jobBlock).toList();
         List<SettlerJob> removed = this.jobs.stream().filter(job -> !kept.contains(job.jobBlock())).toList();
         this.jobs = List.copyOf(jobs);
+        GuardStride.apply(this);
         removed.forEach(job -> work.forget(job.jobBlock()));
     }
 
@@ -442,6 +444,7 @@ public class Settler extends PathfinderMob {
         List<SettlerJob> updated = new java.util.ArrayList<>(jobs);
         updated.add(job);
         jobs = List.copyOf(updated);
+        GuardStride.apply(this);
     }
 
     /**
@@ -452,6 +455,7 @@ public class Settler extends PathfinderMob {
     public void removeJob(BlockPos jobBlock) {
         supplyJobGone(jobBlock);
         jobs = jobs.stream().filter(job -> !job.jobBlock().equals(jobBlock)).toList();
+        GuardStride.apply(this);
         work.forget(jobBlock);
     }
 
@@ -469,6 +473,7 @@ public class Settler extends PathfinderMob {
         }
         supplyJobGone(jobBlock);
         jobs = jobs.stream().map(held -> held.jobBlock().equals(jobBlock) ? new SettlerJob(job, jobBlock) : held).toList();
+        GuardStride.apply(this);
         work.forget(jobBlock);
     }
 
@@ -1059,6 +1064,7 @@ public class Settler extends PathfinderMob {
         settlementId = input.getIntOr("settlement", -1);
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());
+        GuardStride.apply(this);
         input.read("buffers", SettlerWork.BuffersSnapshot.CODEC).ifPresent(work::restore);
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, inventory.getItems());

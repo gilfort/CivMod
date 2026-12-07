@@ -115,19 +115,19 @@ public final class ToolNeeds {
      *         (it has the status "No tool" and falls back to its next Job), so every band counts as met
      */
     private int highestMet(ToolKind kind, int skill) {
-        ToolStaircase.Rule rule = ToolStaircase.forSkill(skill);
+        ToolStaircase.Rule rule = kind.ruleOf().apply(skill);
         List<ItemStack> tools = SettlerTools.belt(settler).stream().filter(stack -> !stack.isEmpty() && kind.isTool().test(stack) && rule.allows(stack)).toList();
-        return tools.isEmpty() ? NeedState.MAX_TIER : ToolStaircase.highestMet(skill, tools);
+        return tools.isEmpty() ? NeedState.MAX_TIER : ToolStaircase.highestMet(kind.ruleOf(), skill, tools);
     }
 
     /**
      * @param job a Job
      * @return the kind of its tool if the staircase judges it: the axe, hoe, shovel or pickaxe of a Resource Collection Job
-     *         and the weapon of the Guard
+     *         and the weapon of a Guard Job
      */
     private static Optional<ToolKind> judgedKind(SettlerJob job) {
         return job.jobType().profile(ResourceCollectionProfile.class).filter(ToolStaircase::appliesTo).map(ToolKind::of)
-                .or(() -> job.jobType().profile(GuardProfile.class).map(guard -> GuardWeapons.KIND));
+                .or(() -> job.jobType().profile(GuardProfile.class).map(guard -> GuardSpecializationProfile.of(job.jobType()).weapon()));
     }
 
     /**

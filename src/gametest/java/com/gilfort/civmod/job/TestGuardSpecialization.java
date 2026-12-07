@@ -1,0 +1,65 @@
+package com.gilfort.civmod.job;
+
+import com.gilfort.civmod.npc.Settler;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/**
+ * The test double of a Guard Specialization: it differs from the Guard in everything a Specialization can set. It lives in the
+ * package of the Job loops, as the interface it implements is internal.
+ */
+public final class TestGuardSpecialization implements GuardSpecializationProfile {
+
+    private static final int PLAIN_WEAPON_TOP_SKILL = 40;
+    private static final double RANGE_BLOCKS = 24.0;
+    /** It retreats below this share of its health: 6 of 20 retreats, 7 does not. */
+    private static final int RETREAT_BELOW_PERCENT = 35;
+
+    /** Its weapon is the trident, which is none of the Guard's; any one is fine up to skill 40, then it has to be enchanted. */
+    @Override
+    public ToolKind weapon() {
+        return new ToolKind(stack -> stack.is(Items.TRIDENT), () -> Items.TRIDENT,
+                skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL), ToolStaircase::best);
+    }
+
+    /** It looks 24 blocks far, needs no way to the mob and hits from where it stands: 7 damage every second. */
+    @Override
+    public GuardAttack attack() {
+        return new GuardAttack() {
+            @Override
+            public double sightBlocks() {
+                return RANGE_BLOCKS;
+            }
+
+            @Override
+            public boolean canGetAt(Settler guard, Mob mob) {
+                return true;
+            }
+
+            @Override
+            public boolean inReach(Settler guard, Mob mob) {
+                return guard.distanceTo(mob) <= RANGE_BLOCKS;
+            }
+
+            @Override
+            public int strike(ServerLevel level, Settler guard, Mob mob, ItemStack weapon, int skill) {
+                mob.hurtServer(level, level.damageSources().mobAttack(guard), 7.0F);
+                return SharedConstants.TICKS_PER_SECOND;
+            }
+        };
+    }
+
+    @Override
+    public double walkingFactor() {
+        return 0.5;
+    }
+
+    @Override
+    public int retreatBelowPercent() {
+        return RETREAT_BELOW_PERCENT;
+    }
+}

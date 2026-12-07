@@ -87,7 +87,17 @@ public final class ThreatRules {
      *         maximum; the edge is strict, 10 of 20 still fights and 9 retreats
      */
     public static boolean guardRetreats(float health, float maxHealth) {
-        return compareToShare(health, maxHealth, GUARD_RETREAT_BELOW_PERCENT) < 0;
+        return guardRetreats(health, maxHealth, GUARD_RETREAT_BELOW_PERCENT);
+    }
+
+    /**
+     * @param health       the health of a Guard
+     * @param maxHealth    its maximum health
+     * @param belowPercent the share of its Job, in percent
+     * @return whether it breaks off and retreats: its health is below that share of the maximum, strictly
+     */
+    public static boolean guardRetreats(float health, float maxHealth, int belowPercent) {
+        return compareToShare(health, maxHealth, belowPercent) < 0;
     }
 
     /**

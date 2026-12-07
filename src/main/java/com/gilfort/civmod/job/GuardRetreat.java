@@ -17,12 +17,13 @@ import net.minecraft.world.entity.ai.goal.Goal;
 
 /**
  * What a Guard does about its own health and about the calls for help (vault {@code Jobs/Guard.md}, "Enemies and the fight", and
- * {@code Systems/Health.md}, spec #357). A Guard fights until its health is below 50 % of the maximum
- * ({@link ThreatRules#guardRetreats}), breaks off and walks to its own Guard Post ({@link Phase#RETREATING}), rests there
+ * {@code Systems/Health.md}, spec #357). A Guard fights until its health is below the retreat share of its Job
+ * ({@link GuardSpecializationProfile#retreatBelowPercent}, 50 % of the maximum for the Guard; "below half" here and in the
+ * other classes of the Guard means that share), breaks off and walks to its own Guard Post ({@link Phase#RETREATING}), rests there
  * ({@link Phase#RECOVERING}) and fights again from more than 80 % ({@link ThreatRules#guardFightsAgain}). While it is
  * withdrawn it looks for no monsters by itself, but it defends itself against a mob that hit it, and it answers a help call
  * ({@link HelpCall}): it leaves what it does, walks to the threatened settler and fights there, as long as it is not below
- * 50 %. A Guard below 30 % health answers no call ({@link #staysForDoctor}).
+ * half. A Guard below 30 % health answers no call ({@link #staysForDoctor}).
  * <p>
  * With a Doctor on shift a hurt Guard leaves its post once it is on duty or recovering, and walks to the Infirmary
  * ({@link SettlerPatient}); that takes the place of the recovery at the post. On that visit, and in a bed the Doctor gives
@@ -63,7 +64,7 @@ public final class GuardRetreat {
     /** Where the Guard goes to answer a help call; null while it answers none. */
     private @Nullable BlockPos callSpot;
     private long callUntil;
-    /** Whether the Guard was fit to fight (not below 50 %) when it took the call: it fights for the call and withdraws below 50 %. */
+    /** Whether the Guard was fit to fight (not below half) when it took the call: it fights for the call and withdraws below half. */
     private boolean callFights;
 
     GuardRetreat(SettlerWork shell, Runnable endBreak) {
@@ -92,9 +93,11 @@ public final class GuardRetreat {
     /**
      * Called before {@link #onDuty} for a Guard that is given an Infirmary bed. One that does not know its post yet, as
      * after loading, and is below half rests already: the bed takes the place of the post, so it does not retreat there.
+     *
+     * @param guardJob the Guard Job
      */
-    void foundInBed() {
-        if (job == null && belowHalf()) {
+    void foundInBed(SettlerJob guardJob) {
+        if (job == null && belowRetreatHealth(guardJob)) {
             phase = Phase.RECOVERING;
         }
     }
@@ -212,15 +215,17 @@ public final class GuardRetreat {
      * A Guard that recovers, or that is on duty but on its visit to a Doctor or in a bed there, looks for no enemies and only
      * hits back.
      *
-     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the scan radius
+     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its attack
      */
     Optional<Mob> attacker() {
         boolean patient = shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
         boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && patient;
-        if (!hitsBackOnly || !(settler.getLastHurtByMob() instanceof Mob mob)) {
+        SettlerJob guardJob = job;
+        if (!hitsBackOnly || guardJob == null || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }
-        boolean near = settler.distanceToSqr(mob) <= GuardFight.SCAN_RADIUS_BLOCKS * GuardFight.SCAN_RADIUS_BLOCKS;
+        double sight = GuardSpecializationProfile.of(guardJob.jobType()).attack().sightBlocks();
+        boolean near = settler.distanceToSqr(mob) <= sight * sight;
         return mob.isAlive() && near && GuardEnemies.isEnemy(mob) ? Optional.of(mob) : Optional.empty();
     }
 
@@ -242,7 +247,7 @@ public final class GuardRetreat {
         }
         callSpot = spot.immutable();
         callUntil = now + ThreatRules.HELP_CALL_TICKS;
-        callFights = !belowHalf();
+        callFights = !belowRetreatHealth(job);
         endBreak.run();
         shell.breakOffTalk();
         shell.leaveActivity();
@@ -300,14 +305,15 @@ public final class GuardRetreat {
 
     /** Follows the health: retreats below half, fights again above 80 %, drops a call that ran out or that the Guard cannot keep. */
     private void refresh(long now) {
-        if (job == null) {
+        SettlerJob guardJob = job;
+        if (guardJob == null) {
             return;
         }
-        if (callSpot != null && (now >= callUntil || staysForDoctor() || callFights && belowHalf())) {
+        if (callSpot != null && (now >= callUntil || staysForDoctor() || callFights && belowRetreatHealth(guardJob))) {
             endCall();
         }
         if (phase == Phase.DUTY) {
-            if (belowHalf()) {
+            if (belowRetreatHealth(guardJob)) {
                 callSpot = null;
                 beginRetreat(now);
             }
@@ -331,7 +337,8 @@ public final class GuardRetreat {
         }
     }
 
-    private boolean belowHalf() {
-        return ThreatRules.guardRetreats(settler.getHealth(), settler.getMaxHealth());
+    private boolean belowRetreatHealth(SettlerJob guardJob) {
+        int share = GuardSpecializationProfile.of(guardJob.jobType()).retreatBelowPercent();
+        return ThreatRules.guardRetreats(settler.getHealth(), settler.getMaxHealth(), share);
     }
 }
