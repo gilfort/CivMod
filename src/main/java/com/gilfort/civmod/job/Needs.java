@@ -99,7 +99,7 @@ final class Needs {
         }
     };
 
-    /** The Entertainment need of a tier: more than the tier's threshold of {@link EntertainmentRules}. */
+    /** The Entertainment need of a tier: at least the tier's threshold of {@link EntertainmentRules}. */
     private static final class EntertainmentNeed implements Need {
 
         private final int tier;
