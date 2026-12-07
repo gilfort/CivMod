@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -99,16 +100,7 @@ public final class ToolStaircase {
      *         ({@link GuardArmor}).
      */
     public static Rule forTier(int tier) {
-        return forBand(tier, tier);
-    }
-
-    /**
-     * @param band      the band whose requirement counts (1-{@value NeedState#MAX_TIER})
-     * @param allowBand the band whose allowed tier counts (the band of the skill)
-     * @return the rule
-     */
-    private static Rule forBand(int band, int allowBand) {
-        return new Rule(ALLOWED[allowBand - 1], REQUIRED[band - 1], band >= FIRST_ENCHANTED_BAND);
+        return new Rule(ALLOWED[tier - 1], REQUIRED[tier - 1], tier >= FIRST_ENCHANTED_BAND);
     }
 
     /**
@@ -174,15 +166,17 @@ public final class ToolStaircase {
      * The highest need tier whose tool requirement a set of tools meets, judged for a Job skill: the input of the tool
      * need ({@link NeedState}, 1 when nothing is required).
      *
-     * @param skill the Job skill level; it sets which tools are allowed
-     * @param tools the settler's tools of the Job
+     * @param ruleOf what a skill allows and requires of the Job's tool ({@link ToolKind#ruleOf})
+     * @param skill  the Job skill level; it sets which tools are allowed
+     * @param tools  the settler's tools of the Job
      * @return the highest band 1-{@value NeedState#MAX_TIER} whose requirement is met
      */
-    public static int highestMet(int skill, Iterable<ItemStack> tools) {
-        int allowBand = NeedState.tierOf(skill);
+    static int highestMet(IntFunction<Rule> ruleOf, int skill, Iterable<ItemStack> tools) {
+        int allowed = ruleOf.apply(skill).allowed();
         int highest = 1;
         for (int band = 2; band <= NeedState.MAX_TIER; band++) {
-            Rule rule = forBand(band, allowBand);
+            Rule ofBand = ruleOf.apply(NeedState.topLevel(band));
+            Rule rule = new Rule(allowed, ofBand.required(), ofBand.enchanted());
             boolean met = false;
             for (ItemStack tool : tools) {
                 if (rule.meets(tool)) {

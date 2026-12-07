@@ -15,6 +15,7 @@ import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
+import com.gilfort.civmod.job.GuardStride;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
@@ -126,7 +127,7 @@ public class Settler extends PathfinderMob {
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
     private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.3F).withEyeHeight(1.04F);
 
-    /** Every change of the inventory lets the body show what the settler wears now ({@link SettlerClothing#showWorn}). */
+    /** Every change of the inventory lets the body show what the settler wears and holds off hand ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
         public void setChanged() {
@@ -170,7 +171,8 @@ public class Settler extends PathfinderMob {
         sittingLook.addGoal(0, new LookAtPlayerGoal(this, Player.class, 8.0F));
         sittingLook.addGoal(1, new RandomLookAroundGoal(this));
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-        // The worn clothes shown on the body are copies of the inventory's armour slots; the inventory drops them.
+        // The worn clothes and the offhand item shown on the body are copies of inventory slots; the inventory drops them.
+        setDropChance(EquipmentSlot.OFFHAND, 0.0F);
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             setDropChance(slot, 0.0F);
         }
@@ -430,6 +432,7 @@ public class Settler extends PathfinderMob {
         List<BlockPos> kept = jobs.stream().map(SettlerJob::jobBlock).toList();
         List<SettlerJob> removed = this.jobs.stream().filter(job -> !kept.contains(job.jobBlock())).toList();
         this.jobs = List.copyOf(jobs);
+        GuardStride.apply(this);
         removed.forEach(job -> work.forget(job.jobBlock()));
     }
 
@@ -442,6 +445,7 @@ public class Settler extends PathfinderMob {
         List<SettlerJob> updated = new java.util.ArrayList<>(jobs);
         updated.add(job);
         jobs = List.copyOf(updated);
+        GuardStride.apply(this);
     }
 
     /**
@@ -452,6 +456,7 @@ public class Settler extends PathfinderMob {
     public void removeJob(BlockPos jobBlock) {
         supplyJobGone(jobBlock);
         jobs = jobs.stream().filter(job -> !job.jobBlock().equals(jobBlock)).toList();
+        GuardStride.apply(this);
         work.forget(jobBlock);
     }
 
@@ -469,6 +474,7 @@ public class Settler extends PathfinderMob {
         }
         supplyJobGone(jobBlock);
         jobs = jobs.stream().map(held -> held.jobBlock().equals(jobBlock) ? new SettlerJob(job, jobBlock) : held).toList();
+        GuardStride.apply(this);
         work.forget(jobBlock);
     }
 
@@ -1059,6 +1065,7 @@ public class Settler extends PathfinderMob {
         settlementId = input.getIntOr("settlement", -1);
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());
+        GuardStride.apply(this);
         input.read("buffers", SettlerWork.BuffersSnapshot.CODEC).ifPresent(work::restore);
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, inventory.getItems());
