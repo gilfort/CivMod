@@ -6,6 +6,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.GravestoneBlockEntity;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.block.SettlementLanternBlockEntity;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -35,6 +36,10 @@ public final class ModBlockEntityTypes {
     /** Block entity of the Gravestone: the dead settler it holds. */
     public static final Supplier<BlockEntityType<GravestoneBlockEntity>> GRAVESTONE = BLOCK_ENTITY_TYPES.register("gravestone",
             () -> new BlockEntityType<>(GravestoneBlockEntity::new, ModBlocks.GRAVESTONE.get()));
+
+    /** Block entity of the Settlement Lantern: whether it is connected. */
+    public static final Supplier<BlockEntityType<SettlementLanternBlockEntity>> SETTLEMENT_LANTERN = BLOCK_ENTITY_TYPES.register("settlement_lantern",
+            () -> new BlockEntityType<>(SettlementLanternBlockEntity::new, ModBlocks.SETTLEMENT_LANTERN.get()));
 
     private ModBlockEntityTypes() {
     }

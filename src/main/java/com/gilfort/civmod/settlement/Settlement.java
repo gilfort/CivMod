@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -50,7 +51,9 @@ public final class Settlement {
             Codec.INT.optionalFieldOf("color", SettlementColors.DEFAULT).forGetter(Settlement::color),
             Codec.LONG.optionalFieldOf("settlers_due", SETTLERS_ARRIVED).forGetter(Settlement::settlersDue),
             UUIDUtil.CODEC.listOf().optionalFieldOf("members", List.of()).forGetter(settlement -> List.copyOf(settlement.members)),
-            SettlementBlock.CODEC.listOf().fieldOf("blocks").forGetter(settlement -> List.copyOf(settlement.blocks.values())),
+            // A pair field, to stay under the 16 fields; both save as top-level keys.
+            Codec.mapPair(SettlementBlock.CODEC.listOf().fieldOf("blocks"), ExtensionBlock.CODEC.listOf().optionalFieldOf("extensions", List.of()))
+                    .forGetter(settlement -> Pair.of(List.copyOf(settlement.blocks.values()), List.copyOf(settlement.extensions.values()))),
             // Saves from before the Clerk may hold "pantries"; they are ignored (vault Systems/Settlement.md, 2026-10-16).
             Codec.unboundedMap(Codec.STRING, UUIDUtil.CODEC).optionalFieldOf("beds", Map.of()).forGetter(Settlement::bedsForCodec),
             Request.CODEC.listOf().optionalFieldOf("requests", List.of()).forGetter(Settlement::requests),
@@ -91,6 +94,7 @@ public final class Settlement {
     private long settlersDue;
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Map<BlockPos, SettlementBlock> blocks = new LinkedHashMap<>();
+    private final Map<BlockPos, ExtensionBlock> extensions = new LinkedHashMap<>();
     private final Map<BlockPos, UUID> beds = new LinkedHashMap<>();
     private final List<Request> requests = new ArrayList<>();
     private final List<DeliveryTask> deliveries = new ArrayList<>();
@@ -108,6 +112,8 @@ public final class Settlement {
     private final Set<BlockPos> hearths = new HashSet<>();
     /** The {@link #borderHash()} the hearths were looked for at. */
     private int hearthBorderHash;
+    /** The Extension Block circles the hearths were looked for in. */
+    private final SearchedExtensions searchedExtensions = new SearchedExtensions();
     /** The settlers given an Infirmary bed, collected from the blocks when asked after a change (not saved). */
     private @Nullable Set<UUID> infirmaryPatients;
     /** The heads of the Infirmary beds, collected once after a change like the patients; null until asked. */
@@ -138,12 +144,12 @@ public final class Settlement {
      */
     public Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             List<SettlementBlock> blocks) {
-        this(id, name, foundedAt, color, settlersDue, members, blocks, Map.of(), List.of(), List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
+        this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()), Map.of(), List.of(), List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
                 Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE), DeadRecord.NONE));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
-            List<SettlementBlock> blocks, Map<String, UUID> beds, List<Request> requests, List<DeliveryTask> deliveries,
+            Pair<List<SettlementBlock>, List<ExtensionBlock>> blocks, Map<String, UUID> beds, List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
             Pair<Shrine.State, Bonuses> shrineAndBonuses, Pair<Pair<SettlementOrigins, InnState>, DeadRecord> originsInnAndDead) {
         this.bonuses = shrineAndBonuses.getSecond();
@@ -164,7 +170,8 @@ public final class Settlement {
         this.color = color;
         this.settlersDue = settlersDue;
         this.members.addAll(members);
-        blocks.forEach(block -> this.blocks.put(block.pos(), block));
+        blocks.getFirst().forEach(block -> this.blocks.put(block.pos(), block));
+        blocks.getSecond().forEach(this::put);
     }
 
     /**
@@ -232,6 +239,27 @@ public final class Settlement {
      */
     public Optional<SettlementBlock> block(BlockPos pos) {
         return Optional.ofNullable(blocks.get(pos));
+    }
+
+    /**
+     * @return the Extension Blocks (read-only)
+     */
+    Collection<ExtensionBlock> extensions() {
+        return Collections.unmodifiableCollection(extensions.values());
+    }
+
+    /**
+     * @return every block of the chain, connected or not: the JobBlocks and the Extension Blocks
+     */
+    Stream<BorderBlock> chainBlocks() {
+        return Stream.concat(blocks.values().stream(), extensions.values().stream());
+    }
+
+    /**
+     * @return the connected blocks of the chain: the union of their join circles is the border
+     */
+    public Stream<BorderBlock> border() {
+        return chainBlocks().filter(BorderBlock::connected);
     }
 
     /**
@@ -449,8 +477,13 @@ public final class Settlement {
         hearthBorderHash = hash;
     }
 
+    SearchedExtensions searchedExtensions() {
+        return searchedExtensions;
+    }
+
     /**
-     * @return a value that changes with the border (connected JobBlocks and their levels), never {@link #NO_BORDER}
+     * @return a value that changes with the JobBlock part of the border (connected JobBlocks and their levels), never
+     *         {@link #NO_BORDER}; {@link #searchedExtensions()} follows the rest
      */
     int borderHash() {
         int hash = 1;
@@ -539,6 +572,14 @@ public final class Settlement {
     void put(SettlementBlock block) {
         forgetInfirmaryCaches();
         blocks.put(block.pos(), block);
+    }
+
+    void put(ExtensionBlock extension) {
+        extensions.put(extension.pos(), extension);
+    }
+
+    void removeExtension(BlockPos pos) {
+        extensions.remove(pos);
     }
 
     SettlementBlock remove(BlockPos pos) {

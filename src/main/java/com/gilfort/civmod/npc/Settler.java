@@ -814,7 +814,7 @@ public class Settler extends PathfinderMob {
             setHomeTo(rest.get(), SettlerWork.restRadius());
             return;
         }
-        SettlementManager.nearestBlock(settlement, blockPosition())
+        SettlementManager.homeBlock(settlement, blockPosition())
                 .ifPresent(block -> setHomeTo(block.pos(), SettlementRules.joinRadius(block)));
     }
 

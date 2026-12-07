@@ -5,11 +5,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.block.SettlementLanternBlock;
+import com.gilfort.civmod.block.SettlementLanternBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.inn.Inns;
 import com.gilfort.civmod.job.InfirmaryQueue;
@@ -29,6 +33,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -74,15 +80,40 @@ public final class SettlementWorld {
             BlockPos refused = pos.immutable();
             level.getServer().execute(() -> level.destroyBlock(refused, true));
         }
+        report(level, pos, placement);
+        return placement;
+    }
+
+    /**
+     * Registers a placed Settlement Lantern in its dimension.
+     *
+     * @param level the dimension
+     * @param pos   the position of the lantern
+     */
+    public static void placeLantern(ServerLevel level, BlockPos pos) {
+        report(level, pos, SettlementManager.placeExtension(SettlementData.get(level), pos, listener(level)));
+    }
+
+    /**
+     * Unregisters a removed Settlement Lantern.
+     *
+     * @param level the dimension
+     * @param pos   the position of the lantern
+     */
+    public static void removeLantern(ServerLevel level, BlockPos pos) {
+        SettlementManager.removeExtension(SettlementData.get(level), pos, listener(level));
+    }
+
+    /** Tells the placing player the placement result, or keeps it until {@link #tellPlacer} names the player. */
+    private static void report(ServerLevel level, BlockPos pos, SettlementManager.Placement placement) {
         GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
         UUID placer = PENDING_PLACERS.remove(key);
         ServerPlayer player = placer == null ? null : level.getServer().getPlayerList().getPlayer(placer);
         if (player != null) {
-            feedback(level, player, placement);
+            feedback(level, player, pos, placement);
         } else {
             PENDING_PLACEMENTS.put(key, placement);
         }
-        return placement;
     }
 
     /**
@@ -96,17 +127,28 @@ public final class SettlementWorld {
      */
     public static void placedByPlayer(ServerLevel level, BlockPos pos, ServerPlayer player, int jobLevel) {
         setLevel(level, pos, jobLevel);
+        tellPlacer(level, pos, player);
+    }
+
+    /**
+     * Tells a player how the block it placed was integrated. Works in both orders of {@code onPlace} and {@code setPlacedBy}.
+     *
+     * @param level  the dimension
+     * @param pos    the position of the placed block
+     * @param player the placing player
+     */
+    public static void tellPlacer(ServerLevel level, BlockPos pos, ServerPlayer player) {
         GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
         SettlementManager.Placement placement = PENDING_PLACEMENTS.remove(key);
         if (placement != null) {
-            feedback(level, player, placement);
+            feedback(level, player, pos, placement);
         } else {
             PENDING_PLACERS.put(key, player.getUUID());
         }
     }
 
-    private static void feedback(ServerLevel level, ServerPlayer player, SettlementManager.Placement placement) {
-        notifyPlacement(player, placement);
+    private static void feedback(ServerLevel level, ServerPlayer player, BlockPos pos, SettlementManager.Placement placement) {
+        notifyPlacement(player, blockName(level, pos), placement);
         if (placement.outcome() == SettlementManager.Outcome.FOUNDED) {
             recordFounding(level, player);
             placement.settlement().ifPresent(settlement -> SettlementData.get(level).updateOrigins(settlement,
@@ -411,20 +453,27 @@ public final class SettlementWorld {
      * Sends the result of a player placement as action bar message.
      *
      * @param player    the placing player
+     * @param block     what the messages call the placed block
      * @param placement the placement result
      */
-    public static void notifyPlacement(ServerPlayer player, SettlementManager.Placement placement) {
+    private static void notifyPlacement(ServerPlayer player, Component block, SettlementManager.Placement placement) {
         Component message = switch (placement.outcome()) {
             case FOUNDED -> Component.translatable("civmod.settlement.founded");
             case REVIVED -> Component.translatable("civmod.settlement.revived", placement.settlement().orElseThrow().displayName());
             case REFUSED -> Component.translatable("civmod.settlement.center_refused").withStyle(net.minecraft.ChatFormatting.RED);
-            case JOINED -> Component.translatable("civmod.settlement.joined", placement.settlement().orElseThrow().displayName());
-            case UNSETTLED -> Component.translatable("civmod.settlement.unsettled").withStyle(net.minecraft.ChatFormatting.RED);
-            case UNCONNECTED -> (placement.nothingToReach() ? Component.translatable("civmod.settlement.unconnected_no_center")
-                    : Component.translatable("civmod.settlement.unconnected", placement.distance(), placement.required()))
+            case JOINED -> Component.translatable("civmod.settlement.joined", block, placement.settlement().orElseThrow().displayName());
+            case UNSETTLED -> Component.translatable("civmod.settlement.unsettled", block).withStyle(net.minecraft.ChatFormatting.RED);
+            case UNCONNECTED -> (placement.nothingToReach() ? Component.translatable("civmod.settlement.unconnected_no_center", block)
+                    : Component.translatable("civmod.settlement.unconnected", placement.distance(), placement.required(), block))
                     .withStyle(net.minecraft.ChatFormatting.RED);
         };
         player.sendOverlayMessage(message);
+    }
+
+    /** What the placement and connection messages call a block: every JobBlock is a "JobBlock", the lantern has its name. */
+    private static Component blockName(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof SettlementLanternBlock lantern ? lantern.getName()
+                : Component.translatable("civmod.settlement.job_block");
     }
 
     /**
@@ -435,8 +484,14 @@ public final class SettlementWorld {
         return new SettlementManager.Listener() {
             @Override
             public void blockChanged(BlockPos pos, int settlementId, boolean connected) {
-                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock) {
+                if (!level.isLoaded(pos)) {
+                    return;
+                }
+                BlockEntity entity = level.getBlockEntity(pos);
+                if (entity instanceof JobBlockEntity jobBlock) {
                     jobBlock.setSettlement(settlementId, connected);
+                } else if (entity instanceof SettlementLanternBlockEntity lantern) {
+                    lantern.setConnected(connected);
                 }
             }
 
@@ -468,7 +523,7 @@ public final class SettlementWorld {
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 15, 0.4, 0.4, 0.4, 0.0);
                 for (ServerPlayer player : level.players()) {
                     if (player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)) <= NOTIFY_DISTANCE * NOTIFY_DISTANCE) {
-                        player.sendOverlayMessage(Component.translatable("civmod.settlement.connected"));
+                        player.sendOverlayMessage(Component.translatable("civmod.settlement.connected", blockName(level, pos)));
                     }
                 }
             }
@@ -527,17 +582,19 @@ public final class SettlementWorld {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) {
             return;
         }
-        List<BlockPos> missing = new ArrayList<>();
-        for (BlockPos pos : SettlementData.get(level).blocksInChunk(chunk.getPos())) {
-            if (!(chunk.getBlockState(pos).getBlock() instanceof JobBlock)) {
-                missing.add(pos);
-            }
-        }
+        SettlementData data = SettlementData.get(level);
+        removeMissing(level, chunk, data.blocksInChunk(chunk.getPos()), JobBlock.class, pos -> remove(level, pos));
+        removeMissing(level, chunk, data.extensionsInChunk(chunk.getPos()), SettlementLanternBlock.class, pos -> removeLantern(level, pos));
+    }
+
+    private static void removeMissing(ServerLevel level, LevelChunk chunk, Set<BlockPos> recorded, Class<? extends Block> expected,
+            Consumer<BlockPos> remove) {
+        List<BlockPos> missing = recorded.stream().filter(pos -> !expected.isInstance(chunk.getBlockState(pos).getBlock())).toList();
         if (!missing.isEmpty()) {
             // Level interactions must not happen during chunk loading; defer to the next tick.
             level.getServer().execute(() -> missing.forEach(pos -> {
-                CivMod.LOGGER.info("Removing missing JobBlock at {} from its settlement", pos);
-                remove(level, pos);
+                CivMod.LOGGER.info("Removing missing {} at {} from the settlement data", expected.getSimpleName(), pos);
+                remove.accept(pos);
             }));
         }
     }

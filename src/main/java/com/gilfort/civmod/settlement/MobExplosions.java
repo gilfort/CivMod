@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
  * a creeper, a ghast's fireball, the wither and its skulls, TNT a creeper's blast set off. TNT lit by a player, dispenser TNT,
  * beds, end crystals and wind charges stay as they are.
  * <p>
- * Cost: one explosion visits the connected JobBlocks of its dimension once (the box test below), and only an explosion that
+ * Cost: one explosion visits the border circles of its dimension once (the box test below), and only an explosion that
  * reaches a border checks its block positions, each against the few borders in reach. There is no per-tick work.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
@@ -35,7 +35,7 @@ public final class MobExplosions {
     /** Extra blocks around the reach, for the rounding of positions to the block grid. */
     private static final double REACH_MARGIN_BLOCKS = 1.0;
 
-    /** A connected JobBlock and the join radius around it, the circle that makes up (a part of) a settlement border. */
+    /** A connected block of a chain and the join radius around it, the circle that makes up (a part of) a settlement border. */
     private record Border(BlockPos jobBlock, int radius) {
 
         /** @return whether the circle can touch the square of the given half-width around the centre */
@@ -81,7 +81,7 @@ public final class MobExplosions {
      */
     static void removeInsideBorders(List<BlockPos> blocks, Vec3 center, float radius, Collection<Settlement> settlements) {
         double reach = radius * REACH_IN_RADII + REACH_MARGIN_BLOCKS;
-        List<Border> inReach = settlements.stream().flatMap(settlement -> settlement.blocks().stream()).filter(SettlementBlock::connected)
+        List<Border> inReach = settlements.stream().flatMap(Settlement::border)
                 .map(block -> new Border(block.pos(), SettlementRules.joinRadius(block))).filter(border -> border.touches(center, reach)).toList();
         if (!inReach.isEmpty()) {
             blocks.removeIf(pos -> inReach.stream().anyMatch(border -> border.contains(pos)));

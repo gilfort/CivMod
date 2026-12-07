@@ -1,7 +1,6 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
@@ -61,7 +60,8 @@ public final class SettlementManager {
      * @return the settlement with the nearest connected JobBlock within that distance
      */
     public static Optional<Settlement> settlementNear(SettlementData data, BlockPos pos, double distance) {
-        Nearest nearest = nearestConnected(data, pos, (block, d) -> d <= distance);
+        // Only JobBlocks pull a homeless settler in, no Extension Block.
+        Nearest nearest = nearestConnected(data, pos, (block, d) -> block instanceof SettlementBlock && d <= distance);
         return nearest == null ? Optional.empty() : Optional.of(nearest.settlement());
     }
 
@@ -73,6 +73,26 @@ public final class SettlementManager {
     public static Optional<SettlementBlock> nearestBlock(Settlement settlement, BlockPos pos) {
         return settlement.blocks().stream().filter(SettlementBlock::connected)
                 .min(Comparator.comparingDouble(block -> SettlementRules.horizontalDistance(pos, block.pos())));
+    }
+
+    /**
+     * The block a settler of the settlement keeps near: the nearest connected JobBlock. Where that does not reach, out on a
+     * street, the nearest Extension Block whose circle holds the position.
+     *
+     * @param settlement a settlement
+     * @param pos        where the settler stands
+     * @return the home block, empty if no JobBlock is connected
+     */
+    public static Optional<BorderBlock> homeBlock(Settlement settlement, BlockPos pos) {
+        Optional<SettlementBlock> jobBlock = nearestBlock(settlement, pos);
+        if (jobBlock.isEmpty() || SettlementRules.covers(jobBlock.get(), pos)) {
+            return jobBlock.map(BorderBlock.class::cast);
+        }
+        return settlement.extensions().stream().filter(ExtensionBlock::connected)
+                .filter(extension -> SettlementRules.covers(extension, pos))
+                .min(Comparator.comparingDouble(extension -> SettlementRules.horizontalDistance(pos, extension.pos())))
+                .map(BorderBlock.class::cast)
+                .or(() -> jobBlock.map(BorderBlock.class::cast));
     }
 
     /**
@@ -180,7 +200,7 @@ public final class SettlementManager {
     public record Status(Optional<Settlement> settlement, boolean connected, int distance, int required) {
     }
 
-    private record Nearest(Settlement settlement, SettlementBlock block, double distance) {
+    private record Nearest(Settlement settlement, BorderBlock block, double distance) {
     }
 
     /**
@@ -200,7 +220,7 @@ public final class SettlementManager {
         unregister(data, pos, listener);
         int clamped = SettlementRules.clampLevel(level);
 
-        Nearest join = nearestConnected(data, pos, (block, distance) -> distance <= SettlementRules.joinRadius(block));
+        Nearest join = nearestInReach(data, pos);
         if (join != null) {
             data.addBlock(join.settlement(), new SettlementBlock(pos, jobType, clamped, true));
             listener.blockChanged(pos, join.settlement().id(), true);
@@ -219,6 +239,55 @@ public final class SettlementManager {
         data.addUnsettled(new SettlementBlock(pos, jobType, clamped, false));
         listener.blockChanged(pos, Settlement.NO_SETTLEMENT, false);
         return new Placement(Optional.empty(), Outcome.UNSETTLED, 0, 0);
+    }
+
+    /**
+     * Registers a placed Extension Block by the join rule of {@link #place}: it joins, waits unconnected or stays without a
+     * settlement.
+     *
+     * @param data     the dimension's settlement data
+     * @param pos      the position of the Extension Block
+     * @param listener receives side effects
+     * @return how the block was integrated
+     */
+    public static Placement placeExtension(SettlementData data, BlockPos pos, Listener listener) {
+        data.removeExtension(pos);
+
+        Nearest join = nearestInReach(data, pos);
+        if (join != null) {
+            data.addExtension(join.settlement(), new ExtensionBlock(pos, true));
+            listener.blockChanged(pos, join.settlement().id(), true);
+            connectChain(data, join.settlement(), listener);
+            return new Placement(Optional.of(join.settlement()), Outcome.JOINED, 0, 0);
+        }
+
+        Nearest exclusion = nearestInExclusion(data, pos);
+        if (exclusion != null) {
+            data.addExtension(exclusion.settlement(), new ExtensionBlock(pos, false));
+            listener.blockChanged(pos, exclusion.settlement().id(), false);
+            Status status = unconnectedStatus(exclusion.settlement(), pos);
+            return new Placement(Optional.of(exclusion.settlement()), Outcome.UNCONNECTED, status.distance(), status.required());
+        }
+
+        data.addUnsettled(new ExtensionBlock(pos, false));
+        listener.blockChanged(pos, Settlement.NO_SETTLEMENT, false);
+        return new Placement(Optional.empty(), Outcome.UNSETTLED, 0, 0);
+    }
+
+    /**
+     * Unregisters a removed Extension Block and rechecks the connection from the center.
+     *
+     * @param data     the dimension's settlement data
+     * @param pos      the position of the removed block
+     * @param listener receives side effects
+     */
+    public static void removeExtension(SettlementData data, BlockPos pos, Listener listener) {
+        data.removeExtension(pos).ifPresent(settlement -> recheck(data, settlement, listener));
+    }
+
+    /** The nearest connected block whose join radius covers a position. */
+    private static @Nullable Nearest nearestInReach(SettlementData data, BlockPos pos) {
+        return nearestConnected(data, pos, (block, distance) -> distance <= SettlementRules.joinRadius(block));
     }
 
     /**
@@ -268,7 +337,7 @@ public final class SettlementManager {
      * exclusion zone, else the zone a settlement keeps around its last Center Block while it has none.
      */
     private static @Nullable Settlement zoneOwner(SettlementData data, BlockPos pos) {
-        Nearest nearest = nearestConnected(data, pos, (block, distance) -> distance <= SettlementRules.joinRadius(block));
+        Nearest nearest = nearestInReach(data, pos);
         if (nearest == null) {
             nearest = nearestInExclusion(data, pos);
         }
@@ -377,6 +446,11 @@ public final class SettlementManager {
             data.addUnsettled(new SettlementBlock(block.pos(), block.jobType(), block.level(), false));
             listener.blockChanged(block.pos(), Settlement.NO_SETTLEMENT, false);
         }
+        for (ExtensionBlock extension : List.copyOf(settlement.extensions())) {
+            data.removeExtension(extension.pos());
+            data.addUnsettled(new ExtensionBlock(extension.pos(), false));
+            listener.blockChanged(extension.pos(), Settlement.NO_SETTLEMENT, false);
+        }
         data.dissolve(settlement);
         listener.dissolved(settlement);
     }
@@ -391,17 +465,21 @@ public final class SettlementManager {
         if (site.isEmpty()) {
             return new Status(Optional.empty(), false, 0, 0);
         }
-        Optional<Settlement> settlement = site.map(JobBlockSite::settlement);
+        Settlement settlement = site.get().settlement();
         if (site.get().block().connected()) {
-            return new Status(settlement, true, 0, 0);
+            return new Status(Optional.of(settlement), true, 0, 0);
         }
-        return settlement.get().blocks().stream()
-                .filter(SettlementBlock::connected)
+        return unconnectedStatus(settlement, pos);
+    }
+
+    /** How far the nearest connected block of a settlement is from an unconnected one, and how far it reaches. */
+    private static Status unconnectedStatus(Settlement settlement, BlockPos pos) {
+        return settlement.border()
                 .min(Comparator.comparingDouble(other -> SettlementRules.horizontalDistance(pos, other.pos())))
-                .map(nearest -> new Status(settlement, false,
+                .map(nearest -> new Status(Optional.of(settlement), false,
                         (int) Math.ceil(SettlementRules.horizontalDistance(pos, nearest.pos())),
                         SettlementRules.joinRadius(nearest)))
-                .orElse(new Status(settlement, false, 0, 0));
+                .orElse(new Status(Optional.of(settlement), false, 0, 0));
     }
 
     /**
@@ -410,28 +488,26 @@ public final class SettlementManager {
      */
     private static void recheck(SettlementData data, Settlement settlement, Listener listener) {
         Set<BlockPos> chained = chainedToCenter(settlement);
-        for (SettlementBlock block : settlement.blocks()) {
-            if (block.connected() && !chained.contains(block.pos())) {
-                block.setConnected(false);
-                data.changed();
-                listener.blockChanged(block.pos(), settlement.id(), false);
-            }
+        for (BorderBlock block : settlement.border().filter(block -> !chained.contains(block.pos())).toList()) {
+            data.setConnected(block, false);
+            listener.blockChanged(block.pos(), settlement.id(), false);
         }
         connectChain(data, settlement, listener);
     }
 
     private static Set<BlockPos> chainedToCenter(Settlement settlement) {
         Set<BlockPos> chained = new HashSet<>();
-        Deque<SettlementBlock> open = new ArrayDeque<>();
+        Deque<BorderBlock> open = new ArrayDeque<>();
         for (SettlementBlock block : settlement.blocks()) {
             if (block.isCenter()) {
                 chained.add(block.pos());
                 open.add(block);
             }
         }
+        List<BorderBlock> all = settlement.chainBlocks().toList();
         while (!open.isEmpty()) {
-            SettlementBlock reacher = open.poll();
-            for (SettlementBlock candidate : settlement.blocks()) {
+            BorderBlock reacher = open.poll();
+            for (BorderBlock candidate : all) {
                 if (!chained.contains(candidate.pos())
                         && SettlementRules.horizontalDistance(candidate.pos(), reacher.pos()) <= SettlementRules.joinRadius(reacher)) {
                     chained.add(candidate.pos());
@@ -447,11 +523,9 @@ public final class SettlementManager {
         boolean changed = true;
         while (changed) {
             changed = false;
-            List<SettlementBlock> waiting = new ArrayList<>(settlement.blocks().stream().filter(block -> !block.connected()).toList());
-            for (SettlementBlock candidate : waiting) {
+            for (BorderBlock candidate : settlement.chainBlocks().filter(block -> !block.connected()).toList()) {
                 if (JobAssignments.insideBorder(settlement, candidate.pos())) {
-                    candidate.setConnected(true);
-                    data.changed();
+                    data.setConnected(candidate, true);
                     listener.blockChanged(candidate.pos(), settlement.id(), true);
                     listener.autoConnected(candidate.pos());
                     changed = true;
@@ -465,12 +539,20 @@ public final class SettlementManager {
                     changed = true;
                 }
             }
+            for (ExtensionBlock candidate : data.unsettledExtensions()) {
+                if (JobAssignments.insideBorder(settlement, candidate.pos())) {
+                    data.settle(settlement, candidate);
+                    listener.blockChanged(candidate.pos(), settlement.id(), true);
+                    listener.autoConnected(candidate.pos());
+                    changed = true;
+                }
+            }
         }
     }
 
     @FunctionalInterface
     private interface Reach {
-        boolean test(SettlementBlock block, double distance);
+        boolean test(BorderBlock block, double distance);
     }
 
     private static @Nullable Nearest nearestConnected(SettlementData data, BlockPos pos, Reach reach) {
@@ -486,7 +568,7 @@ public final class SettlementManager {
         Nearest best = null;
         for (Settlement settlement : data.settlements()) {
             boolean everyBlock = allWithoutCenter && !settlement.hasCenter();
-            for (SettlementBlock block : settlement.blocks()) {
+            for (BorderBlock block : settlement.chainBlocks().toList()) {
                 if (!everyBlock && !block.connected()) {
                     continue;
                 }

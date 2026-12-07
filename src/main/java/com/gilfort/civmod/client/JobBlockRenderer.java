@@ -3,9 +3,7 @@ package com.gilfort.civmod.client;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.block.JobBlockEntity;
-import com.gilfort.civmod.registry.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -17,11 +15,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -29,8 +23,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class JobBlockRenderer implements BlockEntityRenderer<JobBlockEntity, JobBlockRenderer.State> {
 
-    private static final int VIEW_DISTANCE = 32;
-    private static final float DEGREES_PER_TICK = 3.0F;
+    private static final float MARKER_HEIGHT = 1.5F;
 
     private final ItemModelResolver itemModelResolver;
 
@@ -56,9 +49,7 @@ public class JobBlockRenderer implements BlockEntityRenderer<JobBlockEntity, Job
         }
         state.unconnected = blockEntity.isUnconnected();
         if (state.unconnected && blockEntity.getLevel() != null) {
-            state.rotation = (blockEntity.getLevel().getGameTime() + partialTicks) * DEGREES_PER_TICK;
-            itemModelResolver.updateForTopItem(state.marker, ModItems.UNCONNECTED_MARKER.get().getDefaultInstance(),
-                    ItemDisplayContext.FIXED, blockEntity.getLevel(), null, 0);
+            state.marker.extract(itemModelResolver, blockEntity.getLevel(), partialTicks);
         }
     }
 
@@ -69,15 +60,9 @@ public class JobBlockRenderer implements BlockEntityRenderer<JobBlockEntity, Job
             BeaconRenderer.submitBeaconBeam(poseStack, collector, BeaconRenderer.BEAM_LOCATION, state.beamTime, 1.0F, 0,
                     BeaconRenderer.MAX_RENDER_Y, 0xFFFFFFFF, BeaconRenderer.SOLID_BEAM_RADIUS, BeaconRenderer.BEAM_GLOW_RADIUS);
         }
-        if (!state.unconnected || state.marker.isEmpty()) {
-            return;
+        if (state.unconnected) {
+            state.marker.submit(poseStack, collector, MARKER_HEIGHT);
         }
-        poseStack.pushPose();
-        poseStack.translate(0.5F, 1.5F, 0.5F);
-        poseStack.rotateDegrees(Axis.YP, state.rotation);
-        poseStack.scale(0.25F, 0.25F, 0.25F);
-        state.marker.submit(poseStack, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-        poseStack.popPose();
     }
 
     /**
@@ -103,7 +88,7 @@ public class JobBlockRenderer implements BlockEntityRenderer<JobBlockEntity, Job
     /** Only a glowing block is drawn from the beam distance; every other JobBlock keeps the short range. */
     @Override
     public boolean shouldRender(JobBlockEntity blockEntity, Vec3 cameraPosition) {
-        int range = blockEntity.getGlow() == JobBlockEntity.GLOW_BEAM ? getViewDistance() : VIEW_DISTANCE;
+        int range = blockEntity.getGlow() == JobBlockEntity.GLOW_BEAM ? getViewDistance() : UnconnectedMarker.VIEW_DISTANCE;
         return Vec3.atCenterOf(blockEntity.getBlockPos()).closerThan(cameraPosition, range);
     }
 
@@ -119,7 +104,6 @@ public class JobBlockRenderer implements BlockEntityRenderer<JobBlockEntity, Job
         boolean unconnected;
         boolean beam;
         float beamTime;
-        float rotation;
-        final ItemStackRenderState marker = new ItemStackRenderState();
+        final UnconnectedMarker marker = new UnconnectedMarker();
     }
 }

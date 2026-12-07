@@ -328,28 +328,23 @@ public final class JobAssignments {
     /**
      * @param settlement a settlement
      * @param pos        a position
-     * @return whether the position lies within the join radius of a connected JobBlock
+     * @return whether the position lies inside the border ({@link Settlement#border()})
      */
     public static boolean insideBorder(Settlement settlement, BlockPos pos) {
-        return settlement.blocks().stream().anyMatch(block -> block.connected()
-                && SettlementRules.distancePastRadius(pos, block.pos(), SettlementRules.joinRadius(block)) <= 0.0);
+        return settlement.border().anyMatch(block -> SettlementRules.covers(block, pos));
     }
 
     /**
      * @param settlement a settlement
      * @param pos        a position
      * @return how many blocks the position lies beyond the border: 0 or less inside it (the distance to the nearest border
-     *         is the smallest of the distances past the join radius of the connected JobBlocks), {@link Double#MAX_VALUE}
-     *         when no JobBlock is connected
+     *         is the smallest of the distances past the join radius of the connected JobBlocks and Extension Blocks),
+     *         {@link Double#MAX_VALUE} when none is connected
      */
     public static double distancePastBorder(Settlement settlement, BlockPos pos) {
-        double past = Double.MAX_VALUE;
-        for (SettlementBlock block : settlement.blocks()) {
-            if (block.connected()) {
-                past = Math.min(past, SettlementRules.distancePastRadius(pos, block.pos(), SettlementRules.joinRadius(block)));
-            }
-        }
-        return past;
+        return settlement.border()
+                .mapToDouble(block -> SettlementRules.distancePastRadius(pos, block.pos(), SettlementRules.joinRadius(block)))
+                .min().orElse(Double.MAX_VALUE);
     }
 
     /**

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "civmod:block/settlement_lantern"
+    },
+    "hanging=true": {
+      "model": "civmod:block/settlement_lantern_hanging"
+    }
+  }
+}

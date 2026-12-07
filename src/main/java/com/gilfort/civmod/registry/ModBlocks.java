@@ -9,6 +9,7 @@ import com.gilfort.civmod.block.CenterBlock;
 import com.gilfort.civmod.block.GravestoneBlock;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.ScarecrowBlock;
+import com.gilfort.civmod.block.SettlementLanternBlock;
 import com.gilfort.civmod.npc.Races;
 
 import net.minecraft.world.level.block.SoundType;
@@ -92,6 +93,17 @@ public final class ModBlocks {
      */
     public static final DeferredBlock<JobBlock> HUMAN_CENTER_BLOCK = BLOCKS.registerBlock("human_center_block",
             properties -> new CenterBlock(ModJobs.ADMINISTRATOR, Races.HUMAN, properties), ModBlocks::jobBlockProperties);
+
+    /** The light of a Settlement Lantern, that of a vanilla lantern. */
+    private static final int LANTERN_LIGHT = 15;
+    /** How long a Settlement Lantern takes to break, like a vanilla lantern. */
+    private static final float LANTERN_STRENGTH = 3.5F;
+
+    /** The Settlement Lantern, the first Extension Block: a vanilla lantern that widens the settlement border. */
+    public static final DeferredBlock<SettlementLanternBlock> SETTLEMENT_LANTERN = BLOCKS.registerBlock("settlement_lantern",
+            SettlementLanternBlock::new,
+            properties -> properties.mapColor(MapColor.METAL).forceSolidOn().strength(LANTERN_STRENGTH).sound(SoundType.LANTERN)
+                    .lightLevel(state -> LANTERN_LIGHT).noOcclusion().pushReaction(PushReaction.POPPED));
 
     private ModBlocks() {
     }
