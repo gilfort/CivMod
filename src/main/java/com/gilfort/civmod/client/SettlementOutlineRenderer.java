@@ -53,8 +53,8 @@ public final class SettlementOutlineRenderer {
         if (player == null || level == null || minecraft.isPaused() || player.tickCount % INTERVAL != 0) {
             return;
         }
-        boolean holding = SettlementOutline.isJobBlockItem(player.getItemInHand(InteractionHand.MAIN_HAND))
-                || SettlementOutline.isJobBlockItem(player.getItemInHand(InteractionHand.OFF_HAND));
+        boolean holding = SettlementOutline.showsOutline(player.getItemInHand(InteractionHand.MAIN_HAND))
+                || SettlementOutline.showsOutline(player.getItemInHand(InteractionHand.OFF_HAND));
         if (!holding && !alwaysShow) {
             return;
         }

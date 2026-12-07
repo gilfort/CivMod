@@ -39,6 +39,18 @@ public final class CivModConfig {
                     "Mitigates founding and dissolving settlements to farm starting settlers.")
             .define("limitFoundingPerDay", false);
 
+    /** How far a Settlement Lantern widens the border. */
+    public static final ModConfigSpec.IntValue LANTERN_JOIN_RADIUS = BUILDER
+            .comment("How far a connected Settlement Lantern widens the settlement border, in blocks. Three times this is its exclusion zone.",
+                    "A changed value counts for the connections once a JobBlock or lantern is placed or removed.")
+            .defineInRange("lanternJoinRadius", 7, 1, 48);
+
+    /** How far a Settlement Lantern stops monster spawns. */
+    public static final ModConfigSpec.IntValue LANTERN_SPAWN_PROTECTION_RADIUS = BUILDER
+            .comment("Within this many blocks (horizontally, over the full height) of a connected Settlement Lantern no monster spawns",
+                    "naturally, patrols and phantoms included. 0 turns the protection off.")
+            .defineInRange("lanternSpawnProtectionRadius", 10, 0, 48);
+
     /** Break chance per real minute (and increase per minute without break), in percent. */
     public static final ModConfigSpec.IntValue BREAK_CHANCE_PERCENT = BUILDER
             .comment("Fatigue: break chance per real minute of work in percent; grows by this value every minute without break.")

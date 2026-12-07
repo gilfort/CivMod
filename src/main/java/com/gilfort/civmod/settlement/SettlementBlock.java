@@ -46,7 +46,7 @@ import net.minecraft.world.item.Items;
  * {@link StationTypes}, one pattern {@link Library} per Producing Job. The Mission Board keeps its daily
  * {@link MissionOffer}.
  */
-public final class SettlementBlock {
+public final class SettlementBlock implements BorderBlock {
 
     /**
      * A settler working a JobBlock.
@@ -894,9 +894,7 @@ public final class SettlementBlock {
         return centerRace.isPresent();
     }
 
-    /**
-     * @return whether the block is connected to the settlement chain
-     */
+    @Override
     public boolean connected() {
         return connected;
     }

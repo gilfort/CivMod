@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import com.gilfort.civmod.CivMod;
 import com.mojang.serialization.Codec;
@@ -39,7 +40,9 @@ public final class SettlementData extends SavedData {
             Settlement.CODEC.listOf().optionalFieldOf("settlements", List.of()).forGetter(data -> List.copyOf(data.settlements.values())),
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.LONG).optionalFieldOf("last_founding_day", Map.of())
                     .forGetter(data -> Map.copyOf(data.lastFoundingDay)),
-            SettlementBlock.CODEC.listOf().optionalFieldOf("unsettled", List.of()).forGetter(data -> List.copyOf(data.unsettled.values()))
+            SettlementBlock.CODEC.listOf().optionalFieldOf("unsettled", List.of()).forGetter(data -> List.copyOf(data.unsettled.values())),
+            ExtensionBlock.CODEC.listOf().optionalFieldOf("unsettled_extensions", List.of())
+                    .forGetter(data -> List.copyOf(data.unsettledExtensions()))
     ).apply(instance, SettlementData::new));
 
     /** Saved data type (one file per dimension). */
@@ -57,27 +60,32 @@ public final class SettlementData extends SavedData {
      * position. Every block change on the server asks it ({@link Hearths}), so that question must not walk all settlements.
      */
     private final Map<BlockPos, Set<Integer>> hearthOwners = new HashMap<>();
+    /** The Extension Blocks of the dimension, with and without a settlement. */
+    private final ExtensionIndex extensions = new ExtensionIndex();
     private int revision;
 
     /**
      * Creates empty data.
      */
     public SettlementData() {
-        this(1, List.of(), Map.of(), List.of());
+        this(1, List.of(), Map.of(), List.of(), List.of());
     }
 
-    private SettlementData(int nextId, List<Settlement> settlements, Map<UUID, Long> lastFoundingDay, List<SettlementBlock> unsettled) {
+    private SettlementData(int nextId, List<Settlement> settlements, Map<UUID, Long> lastFoundingDay, List<SettlementBlock> unsettled,
+            List<ExtensionBlock> unsettledExtensions) {
         this.nextId = nextId;
         this.lastFoundingDay.putAll(lastFoundingDay);
         for (Settlement settlement : settlements) {
             this.settlements.put(settlement.id(), settlement);
             settlement.blocks().forEach(block -> index(settlement, block.pos()));
             settlement.hearths().forEach(pos -> indexHearth(settlement, pos));
+            settlement.extensions().forEach(extension -> extensions.put(extension, Optional.of(settlement)));
             // Saves from before the Home Clerk: JobBlocks without one get it now.
             settlement.blocks().stream().filter(block -> block.homeClerk().isEmpty())
                     .forEach(block -> Warehouses.assignHomeClerk(settlement, block));
         }
         unsettled.forEach(this::addUnsettled);
+        unsettledExtensions.forEach(this::addUnsettled);
     }
 
     /**
@@ -133,6 +141,80 @@ public final class SettlementData extends SavedData {
     public Set<BlockPos> blocksInChunk(ChunkPos chunk) {
         Set<BlockPos> positions = byChunk.get(chunk.pack());
         return positions == null ? Set.of() : new HashSet<>(positions);
+    }
+
+    /**
+     * @param pos a position
+     * @return the Extension Block recorded there, with or without a settlement
+     */
+    public Optional<ExtensionBlock> extensionAt(BlockPos pos) {
+        return extensions.get(pos).map(ExtensionIndex.Entry::block);
+    }
+
+    /**
+     * @param pos a position
+     * @return the settlement that records the Extension Block there
+     */
+    public Optional<Settlement> extensionSettlement(BlockPos pos) {
+        return extensions.get(pos).flatMap(ExtensionIndex.Entry::settlement);
+    }
+
+    /**
+     * @param chunk a chunk position
+     * @return positions of recorded Extension Blocks in that chunk (copy)
+     */
+    Set<BlockPos> extensionsInChunk(ChunkPos chunk) {
+        return extensions.inChunk(chunk).map(entry -> entry.block().pos()).collect(Collectors.toSet());
+    }
+
+    /**
+     * @param pos    a position
+     * @param radius a horizontal radius
+     * @return whether a connected Extension Block stands within it; looks only at the chunks the radius covers
+     */
+    boolean connectedExtensionWithin(BlockPos pos, int radius) {
+        return extensions.connectedWithin(pos, radius);
+    }
+
+    List<ExtensionBlock> unsettledExtensions() {
+        return extensions.all().filter(entry -> entry.settlement().isEmpty()).map(ExtensionIndex.Entry::block).toList();
+    }
+
+    void addExtension(Settlement settlement, ExtensionBlock extension) {
+        settlement.put(extension);
+        extensions.put(extension, Optional.of(settlement));
+        changed();
+    }
+
+    void addUnsettled(ExtensionBlock extension) {
+        extensions.put(extension, Optional.empty());
+        changed();
+    }
+
+    Optional<Settlement> removeExtension(BlockPos pos) {
+        Optional<ExtensionIndex.Entry> removed = extensions.remove(pos);
+        if (removed.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Settlement> settlement = removed.get().settlement();
+        settlement.ifPresent(owner -> owner.removeExtension(pos));
+        changed();
+        return settlement;
+    }
+
+    /** An Extension Block without a settlement joins one, connected. */
+    void settle(Settlement settlement, ExtensionBlock extension) {
+        extension.setConnected(true);
+        addExtension(settlement, extension);
+    }
+
+    /** Connects or disconnects a block of a chain. */
+    void setConnected(BorderBlock block, boolean connected) {
+        switch (block) {
+            case SettlementBlock jobBlock -> jobBlock.setConnected(connected);
+            case ExtensionBlock extension -> extension.setConnected(connected);
+        }
+        changed();
     }
 
     /**
@@ -232,7 +314,7 @@ public final class SettlementData extends SavedData {
      */
     public Optional<Settlement> settlementContaining(BlockPos pos) {
         return settlements.values().stream().filter(settlement -> JobAssignments.insideBorder(settlement, pos))
-                .min(java.util.Comparator.comparingDouble(settlement -> settlement.blocks().stream()
+                .min(java.util.Comparator.comparingDouble(settlement -> settlement.chainBlocks()
                         .mapToDouble(block -> SettlementRules.horizontalDistance(block.pos(), pos)).min().orElse(Double.MAX_VALUE)));
     }
 
@@ -430,6 +512,7 @@ public final class SettlementData extends SavedData {
         lastFoundingDay.clear();
         unsettled.clear();
         hearthOwners.clear();
+        extensions.clear();
         changed();
     }
 

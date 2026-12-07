@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:lantern_is_no_job_block",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
