@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "supply",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.defence.guard_gear.supply.text",
+  "title": "book.civmod.handbook.defence.guard_gear.supply.title"
+}

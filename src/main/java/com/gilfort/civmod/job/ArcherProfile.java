@@ -31,10 +31,10 @@ import net.minecraft.world.item.Items;
 public final class ArcherProfile implements GuardSpecializationProfile {
 
     static final double DEFAULT_RANGE_BLOCKS = 24.0;
-    private static final int PLAIN_WEAPON_TOP_SKILL = 60;
-    private static final int REFILL_BELOW = 32;
-    private static final int ARROW_STOCK = 64;
-    private static final double SIDEARM_BLOCKS = 2.0;
+    public static final int PLAIN_WEAPON_TOP_SKILL = 60;
+    public static final int REFILL_BELOW = 32;
+    public static final int ARROW_STOCK = 64;
+    public static final double SIDEARM_BLOCKS = 2.0;
     private static final GuardAttack SIDEARM = new MeleeAttack(SIDEARM_BLOCKS);
 
     private static final OffhandGear ARROWS = arrows(REFILL_BELOW);

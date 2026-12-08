@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "window",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.defence.corpse.window.text",
+  "title": "book.civmod.handbook.defence.corpse.window.title"
+}

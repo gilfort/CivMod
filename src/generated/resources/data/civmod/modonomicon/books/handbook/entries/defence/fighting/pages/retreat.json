@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "retreat",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.defence.fighting.retreat.text",
+  "title": "book.civmod.handbook.defence.fighting.retreat.title"
+}
