@@ -1513,6 +1513,7 @@ public final class SettlerWork {
                 default -> {
                 }
             }
+            GuardOffhand.addBubble(settler, job, on);
         }
         if (meals.hungryNoFood()) {
             on.put(ThoughtBubble.HUNGRY_NO_FOOD,
@@ -1544,6 +1545,10 @@ public final class SettlerWork {
         ItemStack drink = tavern.drinkInHand(activity);
         if (!drink.isEmpty()) {
             return drink;
+        }
+        Optional<ItemStack> fighting = guards.fightingHand();
+        if (fighting.isPresent()) {
+            return fighting.get();
         }
         SettlerJob job = activeJob;
         if (job == null) {
@@ -2786,7 +2791,7 @@ public final class SettlerWork {
      * @return the best tool on the belt that the settler's skill in that job allows
      */
     Optional<ItemStack> tool(SettlerJob job, ToolKind kind) {
-        return kind.best(SettlerTools.belt(settler), toolRule(job, kind));
+        return kind.best(SettlerTools.belt(settler), toolRule(job, kind), () -> effectiveLevel(job));
     }
 
     /**

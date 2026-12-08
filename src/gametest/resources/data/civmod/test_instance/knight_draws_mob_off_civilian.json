@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:knight_draws_mob_off_civilian",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

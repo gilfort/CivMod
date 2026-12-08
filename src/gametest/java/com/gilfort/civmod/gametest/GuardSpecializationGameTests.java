@@ -169,6 +169,8 @@ public final class GuardSpecializationGameTests {
         Settler guard = ToolSupplyGameTests.worker(helper, SettlementData.get(level), settlement, post, post.offset(1, 0, 1), "Guard",
                 ModJobs.REGISTRY.getValue(SPECIALIST));
         guard.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.IRON_SWORD));
+        // With its offhand gear in place the weapon is the only thing it lacks.
+        guard.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.SHIELD));
         guard.getWork().restoreToolNeeds(List.of());
         guard.getWork().decideNow(level);
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_sidearm_keeps_to_its_tier",
+  "max_ticks": 300,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

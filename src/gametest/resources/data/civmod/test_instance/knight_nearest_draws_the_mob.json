@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:knight_nearest_draws_the_mob",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

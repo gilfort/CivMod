@@ -8,6 +8,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.AlchemistProfile;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
+import com.gilfort.civmod.job.ArcherProfile;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.BeekeeperProfile;
 import com.gilfort.civmod.job.ComposterProfile;
@@ -16,6 +17,7 @@ import com.gilfort.civmod.job.DomainProfile;
 import com.gilfort.civmod.job.FarmingProfiles;
 import com.gilfort.civmod.job.FishermanProfile;
 import com.gilfort.civmod.job.InnateProfile;
+import com.gilfort.civmod.job.KnightProfile;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.job.MechanicProfile;
 import com.gilfort.civmod.job.MinerProfile;
@@ -196,6 +198,14 @@ public final class ModJobs {
     public static final DeferredHolder<Job, Job> FOUNDER = JOBS.register("founder", () -> Job.builder(JobCategory.PRODUCING)
             .parent(SMELTER).icon(() -> Items.BLAST_FURNACE).bubbleIcon(() -> Items.IRON_INGOT).displayItem(() -> Items.RAW_IRON).hungerFactor(0.5)
             .baseExp(1).jobFactor(1.0).unlockItem(() -> Items.BLAST_FURNACE).profile(SmelterProfile::founder).build());
+    /** See vault {@code Jobs/Knight.md}; a Specialization of the Guard, unlocked by a shield. */
+    public static final DeferredHolder<Job, Job> KNIGHT = JOBS.register("knight", () -> Job.builder(JobCategory.GUARD)
+            .parent(GUARD).icon(() -> Items.SHIELD).bubbleIcon(() -> Items.SHIELD).hungerFactor(1.0).baseExp(1)
+            .unlockItem(() -> Items.SHIELD).profile(KnightProfile::new).build());
+    /** See vault {@code Jobs/Archer.md}; a Specialization of the Guard, unlocked by a bow. */
+    public static final DeferredHolder<Job, Job> ARCHER = JOBS.register("archer", () -> Job.builder(JobCategory.GUARD)
+            .parent(GUARD).icon(() -> Items.BOW).bubbleIcon(() -> Items.BOW).hungerFactor(1.0).baseExp(1)
+            .unlockItem(() -> Items.BOW).profile(ArcherProfile::new).build());
 
     private ModJobs() {
     }

@@ -23,7 +23,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * ({@link Phase#RECOVERING}) and fights again from more than 80 % ({@link ThreatRules#guardFightsAgain}). While it is
  * withdrawn it looks for no monsters by itself, but it defends itself against a mob that hit it, and it answers a help call
  * ({@link HelpCall}): it leaves what it does, walks to the threatened settler and fights there, as long as it is not below
- * the retreat share. A Guard below 30 % health answers no call ({@link #staysForDoctor}).
+ * the retreat share. A Guard below 30 % health answers no call ({@link #staysForDoctor}), and neither does one whose Job holds
+ * its guard point ({@link GuardSpecializationProfile#holdsPoint}).
  * <p>
  * With a Doctor on shift a hurt Guard leaves its post once it is on duty or recovering, and walks to the Infirmary
  * ({@link SettlerPatient}); that takes the place of the recovery at the post. On that visit, and in a bed the Doctor gives
@@ -198,6 +199,20 @@ public final class GuardRetreat {
     }
 
     /**
+     * @param now the game time
+     * @return whether the Guard can take on an enemy for others: it is on duty and no patient. One that answers a help call
+     *         counts, one that retreats or recovers does not.
+     */
+    boolean standsForOthers(long now) {
+        return fightsOnDuty(now) && !isPatient();
+    }
+
+    /** On a visit to a Doctor or in a bed there. */
+    private boolean isPatient() {
+        return shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
+    }
+
+    /**
      * Whether the Guard may fight a mob now. A Guard on duty may; a withdrawn one only for a call it is fit for, or against the
      * mob that hit it while it recovers. As soon as the health is below the retreat share the phase turns to a retreat and this says no.
      *
@@ -218,16 +233,15 @@ public final class GuardRetreat {
      * A Guard that recovers, or that is on duty but on its visit to a Doctor or in a bed there, looks for no enemies and only
      * hits back.
      *
-     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its attack
+     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its Job
      */
     Optional<Mob> attacker() {
-        boolean patient = shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
-        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && patient;
+        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && isPatient();
         SettlerJob guardJob = job;
         if (!hitsBackOnly || guardJob == null || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }
-        double sight = GuardSpecializationProfile.of(guardJob).attack().sightBlocks();
+        double sight = GuardSpecializationProfile.of(guardJob).sightBlocks(guardJob.jobType());
         boolean near = settler.distanceToSqr(mob) <= sight * sight;
         return mob.isAlive() && near && GuardEnemies.isEnemy(mob) ? Optional.of(mob) : Optional.empty();
     }
@@ -236,7 +250,7 @@ public final class GuardRetreat {
 
     /**
      * The Guard answers a call for help: it leaves what it does, a conversation included, and walks to the spot. A Guard that is
-     * severely injured, or that has no post yet, stays where it is.
+     * severely injured, that has no post yet or that holds its guard point stays where it is.
      *
      * @param level the level
      * @param spot  where the threatened settler is
@@ -245,7 +259,7 @@ public final class GuardRetreat {
     boolean answer(ServerLevel level, BlockPos spot) {
         long now = level.getGameTime();
         refresh(now);
-        if (job == null || staysForDoctor()) {
+        if (job == null || staysForDoctor() || holdsPoint(level, job)) {
             return false;
         }
         callSpot = spot.immutable();
@@ -255,6 +269,10 @@ public final class GuardRetreat {
         shell.breakOffTalk();
         shell.leaveActivity();
         return true;
+    }
+
+    private static boolean holdsPoint(ServerLevel level, SettlerJob guardJob) {
+        return GuardDuty.postMode(level, guardJob).filter(GuardSpecializationProfile.of(guardJob)::holdsPoint).isPresent();
     }
 
     /**

@@ -5,7 +5,6 @@ import java.util.Iterator;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
-import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.SettlementRules;
@@ -39,7 +38,7 @@ public final class GuardKills {
 
     @SubscribeEvent
     static void onDrops(LivingDropsEvent event) {
-        killer(event.getEntity(), event.getSource()).ifPresent(guard -> guardJob(guard)
+        killer(event.getEntity(), event.getSource()).ifPresent(guard -> GuardDuty.guardJob(guard)
                 .ifPresent(job -> take(guard.getWork().buffer(job.jobBlock()), event.getDrops())));
     }
 
@@ -48,7 +47,7 @@ public final class GuardKills {
     static void onDeath(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
         if (dead.level() instanceof ServerLevel level) {
-            killer(dead, event.getSource()).ifPresent(guard -> guardJob(guard)
+            killer(dead, event.getSource()).ifPresent(guard -> GuardDuty.guardJob(guard)
                     .ifPresent(job -> payExp(level, guard.getWork(), job, dead)));
         }
     }
@@ -57,10 +56,6 @@ public final class GuardKills {
         // A burn has no attacker of its own: vanilla remembers who hurt the mob last.
         Entity by = source.is(DamageTypes.ON_FIRE) ? dead.getKillCredit() : source.getEntity();
         return dead instanceof Mob && by instanceof Settler settler ? Optional.of(settler) : Optional.empty();
-    }
-
-    private static Optional<SettlerJob> guardJob(Settler settler) {
-        return settler.getJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst();
     }
 
     /** The EXP of a kill: half the max health per level of the Guard Post, as the job file says. */

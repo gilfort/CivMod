@@ -18,7 +18,8 @@ import net.minecraft.world.item.ItemStack;
 final class GuardWeapons {
 
     /** The tool of the Guard Job for the tool supply: its weapon, shown as an iron sword in the "tool missing" bubble. */
-    static final ToolKind KIND = new ToolKind(GuardWeapons::isWeapon, () -> Items.IRON_SWORD, ToolStaircase::forSkill, GuardWeapons::best);
+    static final ToolKind KIND = new ToolKind(GuardWeapons::isWeapon, () -> Items.IRON_SWORD, ToolStaircase::forSkill,
+            (stacks, rule, isTool, workLevel) -> best(stacks, rule, isTool));
 
     private GuardWeapons() {
     }
@@ -42,15 +43,6 @@ final class GuardWeapons {
     static Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool) {
         Comparator<ItemStack> order = Comparator.<ItemStack>comparingInt(stack -> rule.meets(stack) ? 1 : 0)
                 .thenComparingDouble(GuardCombat::weaponRating).thenComparingInt(rule::rank);
-        ItemStack best = ItemStack.EMPTY;
-        for (ItemStack stack : stacks) {
-            if (stack.isEmpty() || !isTool.test(stack) || !rule.allows(stack)) {
-                continue;
-            }
-            if (best.isEmpty() || order.compare(stack, best) > 0) {
-                best = stack;
-            }
-        }
-        return best.isEmpty() ? Optional.empty() : Optional.of(best);
+        return ToolStaircase.best(stacks, rule, isTool, order);
     }
 }

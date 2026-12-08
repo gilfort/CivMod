@@ -1,5 +1,7 @@
 package com.gilfort.civmod.job;
 
+import java.util.function.Predicate;
+
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.RandomSource;
@@ -7,8 +9,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.ConditionalEffect;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.effects.EnchantmentValueEffect;
 
 /**
  * The numbers of a Guard's fight (vault {@code Jobs/Guard.md}, "Damage", "EXP"): what a hit does, how often the Guard hits and
@@ -28,6 +32,8 @@ public final class GuardCombat {
     public static final int MAX_HIT_INTERVAL_TICKS = 60;
     /** The share of a mob's max health that one point of the JobBlock level of a kill is worth in EXP (the ledger: half). */
     public static final double DEFAULT_KILL_EXP_PER_HEALTH = 0.5;
+
+    private static final RandomSource RATING_RANDOM = RandomSource.createThreadLocalInstance(0L);
 
     private GuardCombat() {
     }
@@ -63,14 +69,33 @@ public final class GuardCombat {
      * on the target (Smite, Bane of Arthropods) acts in the hit only: the pick does not know the next target.
      */
     private static double damageAgainstAnyTarget(ItemStack weapon) {
-        float[] damage = {(float) weaponDamage(weapon)};
-        // Vanilla's damage effects take a random source; a fixed seed keeps the rating the same from one look to the next.
-        RandomSource random = RandomSource.create(0L);
+        return enchantedDamage(weapon, (float) weaponDamage(weapon), effect -> effect.requirements().isEmpty());
+    }
+
+    /**
+     * Vanilla's value effects ask for a random source. The ratings of weapons share one and run on the server thread only.
+     *
+     * @return it, with the same seed every time, so a rating is the same from one look to the next
+     */
+    static RandomSource ratingRandom() {
+        RATING_RANDOM.setSeed(0L);
+        return RATING_RANDOM;
+    }
+
+    /**
+     * @param weapon a weapon
+     * @param damage what it does without enchantments
+     * @param counts which damage effects of its enchantments to apply, judged without a target
+     * @return the damage with those effects
+     */
+    static float enchantedDamage(ItemStack weapon, float damage, Predicate<ConditionalEffect<EnchantmentValueEffect>> counts) {
+        float[] enchanted = {damage};
+        RandomSource random = ratingRandom();
         EnchantmentHelper.runIterationOnItem(weapon, (enchantment, level) -> enchantment.value()
                 .getEffects(EnchantmentEffectComponents.DAMAGE).stream()
-                .filter(effect -> effect.requirements().isEmpty())
-                .forEach(effect -> damage[0] = effect.effect().process(level, random, damage[0])));
-        return damage[0];
+                .filter(counts)
+                .forEach(effect -> enchanted[0] = effect.effect().process(level, random, enchanted[0])));
+        return enchanted[0];
     }
 
     private static ItemAttributeModifiers modifiers(ItemStack weapon) {
@@ -104,6 +129,15 @@ public final class GuardCombat {
             return MAX_HIT_INTERVAL_TICKS;
         }
         return (int) Math.clamp(Math.round(SharedConstants.TICKS_PER_SECOND / weaponSpeed), MIN_HIT_INTERVAL_TICKS, MAX_HIT_INTERVAL_TICKS);
+    }
+
+    /**
+     * @param baseTicks the ticks between two shots of the weapon at skill 0
+     * @param skill     the shooter's level in its Job
+     * @return the ticks between two shots: every level makes it 1 % faster, so level 100 shoots twice as often
+     */
+    public static int shotInterval(int baseTicks, int skill) {
+        return (int) Math.round(baseTicks / (1.0 + Math.max(0, skill) / 100.0));
     }
 
     /**

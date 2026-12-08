@@ -70,7 +70,9 @@ public enum ThoughtBubble {
     /** Problem: a need of its tier is unmet, on a grace day (the need's icon). */
     NEED_UNMET(Kind.PROBLEM),
     /** An Undertaker picks up a dead settler and carries it to its Mortuary: a bone. */
-    CARRYING(Kind.ACTIVITY);
+    CARRYING(Kind.ACTIVITY),
+    /** Problem: an Archer has no arrows in its offhand slot (an arrow). It can show next to {@link #NO_TOOL}. */
+    NO_ARROWS(Kind.PROBLEM);
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, ThoughtBubble> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], ThoughtBubble::ordinal);

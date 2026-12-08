@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:guard_post_one_guard_job",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

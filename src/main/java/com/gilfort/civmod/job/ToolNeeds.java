@@ -41,6 +41,10 @@ public final class ToolNeeds {
          * nothing about the gear.
          */
         private long gearSearchAfter = Long.MIN_VALUE;
+        /** Whether the slot still held some of the gear when that wait started ({@link #searchGear}). */
+        private boolean gearMissedHoldingSome;
+        /** The same for the sidearm of a Guard Job (not saved). */
+        private long sidearmSearchAfter = Long.MIN_VALUE;
     }
 
     /**
@@ -168,25 +172,58 @@ public final class ToolNeeds {
     }
 
     /**
-     * A Guard walked to its collect inventory and took neither a weapon nor its offhand gear: the next search for either
-     * waits an hour.
+     * A Guard walked to its collect inventory and took nothing, neither a weapon nor its offhand gear nor a sidearm: the next
+     * search for any of them waits an hour.
      *
      * @param job  the Guard Job
      * @param time the game time
      */
     void visitedInVain(SettlerJob job, long time) {
         searched(job, time);
-        entries.get(job.jobBlock()).gearSearchAfter = time + SEARCH_INTERVAL;
+        gearMissed(job, time, false);
+        sidearmMissed(job, time);
     }
 
     /**
-     * @param job  a Guard Job
-     * @param time the game time
-     * @return whether the Guard may walk to its collect inventory for its offhand gear now ({@link #visitedInVain})
+     * {@link #search(SettlerJob, long, BooleanSupplier)} for the sidearm of a Guard Job, with a waiting hour of its own: a
+     * collect inventory without one says nothing about the weapon or the offhand gear.
+     *
+     * @param job    the Guard Job
+     * @param time   the game time
+     * @param search the search; answers whether a sidearm is there
+     * @return whether the search ran and found one
      */
-    boolean gearSearchDue(SettlerJob job, long time) {
+    boolean searchSidearm(SettlerJob job, long time, BooleanSupplier search) {
         Entry entry = entries.get(job.jobBlock());
-        return entry == null || time >= entry.gearSearchAfter;
+        boolean due = entry == null || time >= entry.sidearmSearchAfter;
+        return due && run(search, () -> false, () -> sidearmMissed(job, time));
+    }
+
+    private void sidearmMissed(SettlerJob job, long time) {
+        entries.computeIfAbsent(job.jobBlock(), block -> new Entry()).sidearmSearchAfter = time + SEARCH_INTERVAL;
+    }
+
+    /**
+     * {@link #search(SettlerJob, long, BooleanSupplier, BooleanSupplier)} for the offhand gear of a Guard Job, with a waiting
+     * hour of its own. An hour that started while the slot still held some ends once it holds none.
+     *
+     * @param job       the Guard Job
+     * @param time      the game time
+     * @param holdsSome whether the slot holds any of the gear
+     * @param search    the search of the collect inventory; answers whether the gear is there
+     * @param onMiss the supply, run after a fruitless search; answers whether the gear reached the collect inventory meanwhile
+     * @return whether the search ran and found the gear
+     */
+    boolean searchGear(SettlerJob job, long time, boolean holdsSome, BooleanSupplier search, BooleanSupplier onMiss) {
+        Entry entry = entries.get(job.jobBlock());
+        boolean due = entry == null || time >= entry.gearSearchAfter || !holdsSome && entry.gearMissedHoldingSome;
+        return due && run(search, onMiss, () -> gearMissed(job, time, holdsSome));
+    }
+
+    private void gearMissed(SettlerJob job, long time, boolean holdsSome) {
+        Entry entry = entries.computeIfAbsent(job.jobBlock(), block -> new Entry());
+        entry.gearSearchAfter = time + SEARCH_INTERVAL;
+        entry.gearMissedHoldingSome = holdsSome;
     }
 
     /**
@@ -199,6 +236,7 @@ public final class ToolNeeds {
         if (entry != null) {
             entry.searchAfter = Long.MIN_VALUE;
             entry.gearSearchAfter = Long.MIN_VALUE;
+            entry.sidearmSearchAfter = Long.MIN_VALUE;
         }
     }
 
@@ -227,12 +265,14 @@ public final class ToolNeeds {
      * @return whether the search ran and found a tool
      */
     boolean search(SettlerJob job, long time, BooleanSupplier search, BooleanSupplier onMiss) {
-        if (!searchDue(job, time)) {
-            return false;
-        }
+        return searchDue(job, time) && run(search, onMiss, () -> searched(job, time));
+    }
+
+    /** One search that is due; a fruitless one that the supply cannot make good starts the wait. */
+    private static boolean run(BooleanSupplier search, BooleanSupplier onMiss, Runnable startWait) {
         boolean found = search.getAsBoolean();
         if (!found && !onMiss.getAsBoolean()) {
-            searched(job, time);
+            startWait.run();
         }
         return found;
     }

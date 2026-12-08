@@ -218,7 +218,10 @@ public final class SettlerXpGameTests {
         helper.succeed();
     }
 
-    /** First the tool used, then the belt; pockets, armour and the offhand stay as they are. */
+    /**
+     * First the tool used, then the belt, then a shield in the offhand; pockets, armour and anything else in the offhand stay as
+     * they are.
+     */
     private static void mendingOrder(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Settler settler = settler(helper);
@@ -240,6 +243,10 @@ public final class SettlerXpGameTests {
         settler.getWork().collectXp(level, List.of(XpGain.of(4)), ItemStack.EMPTY);
         helper.assertTrue(first.getDamageValue() == 0 && settler.getXp().points() == 3, "No tool used: the belt; the rest is stored");
         helper.assertTrue(pocket.getDamageValue() == 4 && armour.getDamageValue() == 4 && offhand.getDamageValue() == 4, "Pockets, armour and offhand stay");
+        ItemStack shield = tool(level, Items.SHIELD, 4, true);
+        settler.getInventory().setItem(Settler.OFFHAND, shield);
+        settler.getWork().collectXp(level, List.of(XpGain.of(2)), ItemStack.EMPTY);
+        helper.assertTrue(shield.getDamageValue() == 0 && settler.getXp().points() == 3, "A shield in the offhand mends like a belt tool");
         settler.discard();
         helper.succeed();
     }

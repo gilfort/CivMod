@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_cornered_shoots_where_it_stands",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

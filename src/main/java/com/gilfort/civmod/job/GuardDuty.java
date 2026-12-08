@@ -1,11 +1,14 @@
 package com.gilfort.civmod.job;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.GuardMode;
+import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.server.level.ServerLevel;
 
@@ -21,23 +24,50 @@ public final class GuardDuty {
 
     /**
      * @param settler a settler
-     * @return whether it holds a Job of the Guard category, so it is on duty day and night
+     * @return its Job of the Guard category, of which it holds at most one
      */
-    public static boolean holdsGuardJob(Settler settler) {
-        return settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
+    static Optional<SettlerJob> guardJob(Settler settler) {
+        return settler.getJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst();
     }
 
     /**
-     * The Guards a threatened settler can turn to: those of its own settlement within {@value ThreatRules#GUARD_SEARCH_BLOCKS}
-     * blocks (straight line) that live, are no visitors of the inn and are not away. One query of the entities around it.
+     * @param settler a settler
+     * @return whether it holds a Job of the Guard category, so it is on duty day and night
+     */
+    public static boolean holdsGuardJob(Settler settler) {
+        return guardJob(settler).isPresent();
+    }
+
+    /**
+     * @param level the level
+     * @param job   a Guard Job
+     * @return the mode of its Guard Post, empty if the post is not on record
+     */
+    static Optional<GuardMode> postMode(ServerLevel level, SettlerJob job) {
+        return JobBlockSite.blockAt(level, job.jobBlock()).map(block -> block.guard().mode());
+    }
+
+    /**
+     * @param settler a settler
+     * @return whether it is a civilian that a mob can threaten: it lives, holds no Guard Job, is no visitor of the inn and is not
+     *         away
+     */
+    public static boolean isCivilian(Settler settler) {
+        return settler.isAlive() && !settler.isVisitor() && !settler.isAway() && !holdsGuardJob(settler);
+    }
+
+    /**
+     * The Guards around a settler: those of its own settlement within the range (straight line) that live, are no visitors of
+     * the inn and are not away. One query of the entities around it.
      *
-     * @param level   the level
-     * @param settler the threatened settler
+     * @param level       the level
+     * @param settler     the threatened settler
+     * @param rangeBlocks how far a Guard may be from it
      * @return the Guards around it, not the settler itself
      */
-    public static List<Settler> guardsAround(ServerLevel level, Settler settler) {
-        double rangeSquared = ThreatRules.GUARD_SEARCH_BLOCKS * ThreatRules.GUARD_SEARCH_BLOCKS;
-        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
+    public static List<Settler> guardsAround(ServerLevel level, Settler settler, double rangeBlocks) {
+        double rangeSquared = rangeBlocks * rangeBlocks;
+        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(rangeBlocks),
                 other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId()
                         && settler.distanceToSqr(other) <= rangeSquared && !other.isVisitor() && !other.isAway() && holdsGuardJob(other));
     }

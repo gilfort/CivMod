@@ -1,9 +1,12 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
-import java.util.function.Predicate;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.settlement.GuardMode;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.level.ServerLevel;
@@ -12,8 +15,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The test double of a Guard Specialization: it differs from the Guard in everything a Specialization can set. It lives in the
- * package of the Job loops, as the interface it implements is internal.
+ * The test double of a Guard Specialization: it differs from the Guard in what a Specialization can set, the block chance
+ * aside, which the Knight's own tests cover. It lives in the package of the Job loops, as the interface it implements is
+ * internal.
  */
 public final class TestGuardSpecialization implements GuardSpecializationProfile {
 
@@ -22,11 +26,29 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
     /** It retreats below this share of its health: 6 of 20 retreats, 7 does not. */
     private static final int RETREAT_BELOW_PERCENT = 35;
 
+    /**
+     * @param job a Job of the Guard category
+     * @return how far it sees, in blocks; the profile is internal, so tests outside this package ask here
+     */
+    public static double sightOf(Job job) {
+        return GuardSpecializationProfile.of(job).sightBlocks(job);
+    }
+
+    /**
+     * @param settler a settler whose first Job is a Guard Job
+     * @return the weapon it would draw now, in Guard mode and before it has an enemy
+     */
+    public static ItemStack drawsNow(Settler settler) {
+        SettlerJob job = settler.getJobs().getFirst();
+        return GuardSpecializationProfile.of(job).armament(settler.getWork(), job, GuardMode.GUARD, Optional.empty())
+                .map(Armament::weapon).orElse(ItemStack.EMPTY);
+    }
+
     /** Its weapon is the trident, which is none of the Guard's; any one is fine up to skill 40, then it has to be enchanted. */
     @Override
     public ToolKind weapon() {
         return new ToolKind(stack -> stack.is(Items.TRIDENT), () -> Items.TRIDENT,
-                skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL), ToolStaircase::best);
+                skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL), ToolKind.Best.BY_RANK);
     }
 
     /** It looks 24 blocks far, needs no way to the mob and hits from where it stands: 7 damage every second. */
@@ -57,8 +79,9 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
     }
 
     @Override
-    public Optional<Predicate<ItemStack>> offhandGear() {
-        return Optional.of(stack -> stack.is(Items.SHIELD));
+    public Optional<OffhandGear> offhandGear() {
+        return Optional.of(new OffhandGear(stack -> stack.is(Items.SHIELD), () -> Items.SHIELD, OffhandGear.Amounts.ONE,
+                stack -> false, ThoughtBubble.NO_TOOL));
     }
 
     @Override

@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
@@ -15,10 +16,12 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.StationTypes;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -26,6 +29,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,28 +39,30 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Guard benchmark (vault {@code Jobs/Guard.md}, "Benchmark (G5)"; spec #349 and #357): one settlement on a flat stone arena
- * with Guards on their Guard Posts, civilians at their Clerk Blocks and monsters that keep standing around in the arena. It is
+ * The Guard benchmark (vault {@code Jobs/Guard.md}, "Benchmark (G5)"; specs #349, #357 and #425): one settlement on a flat stone
+ * arena with Guards, Knights and Archers on their Guard Posts (one of each per post), civilians at their Clerk Blocks and monsters that keep standing around in the arena. It is
  * the step "monsters attack settlers" that the baseline "Guards attack only" is compared with, and separate from
  * {@link Benchmark} (the PoC benchmark), which has no Guards.
  * <p>
  * What runs at the same time: the monsters go for the settlers ({@code MobTargets}), the civilians flee to a Guard Post or
  * Guard ({@code SettlerFlight}), a hit on a civilian sends a help call that pulls the Guards in reach out of their duty
- * ({@code HelpCall}), the Guards fight, retreat below half health to their post, recover there and fight again, and their
- * armor wears with every hit. {@link CivProfiler} measures the work of the Guards ({@link CivProfiler.Section#GUARD}) next to the
+ * ({@code HelpCall}), the Guards fight, retreat when badly hurt to their post, recover there and fight again, and their
+ * armor wears with every hit. The Knights block with their shields and draw monsters off the civilians near them
+ * ({@code KnightProtection}), the Archers look farther and shoot arrows. {@link CivProfiler} measures the work of the Guards ({@link CivProfiler.Section#GUARD}) next to the
  * usual sections.
  * <p>
  * The arena keeps its scale for the whole run: {@link #topUp} replaces every monster a Guard kills, every Guard that dies (at its
- * own Guard Post, with new gear) and every civilian that dies (at its own Clerk Block), and counts them
- * ({@link #monstersSpawned}, {@link #guardsLost}, {@link #civiliansLost}). Dropped items and the corpses of the dead are
- * cleared, so the arena does not fill up with them.
+ * own Guard Post, in the same job, with new gear) and every civilian that dies (at its own Clerk Block), and counts them
+ * ({@link #monstersSpawned}, {@link #guardsLost}, {@link #civiliansLost}). It also gives the Archers new arrows, so they never
+ * stop shooting. Dropped items and the corpses of the dead are cleared, so the arena does not fill up with them; spent arrows
+ * stay until vanilla removes them, as they are part of what an Archer costs.
  */
 public final class GuardBenchmark {
 
     /**
      * How big the benchmark is.
      *
-     * @param guards    Guards on duty
+     * @param guards    settlers with a Guard job on duty, in turn Guard, Knight and Archer
      * @param civilians civilians (Clerks) that work and flee; they give the help call something to answer
      * @param monsters  monsters in the arena at all times (each kill is replaced)
      */
@@ -68,6 +74,8 @@ public final class GuardBenchmark {
 
     /** Guards a level 5 Guard Post takes. */
     private static final int GUARDS_PER_POST = 3;
+    /** The arrows an Archer holds in its offhand slot. */
+    private static final int ARCHER_ARROWS = 64;
     private static final int POST_LEVEL = 5;
     /** Distance between two Guard Posts, in blocks. */
     private static final int POST_SPACING = 16;
@@ -86,7 +94,8 @@ public final class GuardBenchmark {
     private static final int CLERKS_PER_ROW = 6;
     /** Where the first Clerk Block stands, counted from the corner of the arena. */
     private static final int CLERK_ROW_START = 2;
-    private static final int CLERK_ROW_Z = 4;
+    /** Far enough from the posts that a Knight on its post draws no monster off a civilian of the first row. */
+    private static final int CLERK_ROW_Z = 1;
     /** The armor of a Guard, head to feet (the order of the settler's armor slots). */
     private static final List<Item> GUARD_ARMOR = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
 
@@ -95,8 +104,8 @@ public final class GuardBenchmark {
     private final Scale scale;
     private final AABB arena;
     private final List<Settler> guards = new ArrayList<>();
-    /** The Guard Post of each Guard, in the order of {@link #guards}. */
-    private final List<BlockPos> guardPosts = new ArrayList<>();
+    /** Where each Guard serves and as what, in the order of {@link #guards}. */
+    private final List<Seat> seats = new ArrayList<>();
     private final List<Settler> civilians = new ArrayList<>();
     /** The Clerk Block of each civilian, in the order of {@link #civilians}. */
     private final List<BlockPos> clerkBlocks = new ArrayList<>();
@@ -104,6 +113,10 @@ public final class GuardBenchmark {
     private long guardsLost;
     private long civiliansLost;
     private int named;
+
+    /** One place at a Guard Post and the job its settler holds. */
+    private record Seat(BlockPos post, Job job) {
+    }
 
     /**
      * @param level  the level
@@ -155,16 +168,14 @@ public final class GuardBenchmark {
         int placed = 0;
         for (int post = 0; placed < scale.guards(); post++) {
             BlockPos postPos = origin.offset(post % perSide * POST_SPACING, 0, post / perSide * POST_SPACING);
-            level.setBlock(postPos, ModBlocks.GUARD_POST.get().defaultBlockState(), Block.UPDATE_ALL);
-            if (level.getBlockEntity(postPos) instanceof JobBlockEntity block) {
-                block.setJobLevel(POST_LEVEL);
-            }
-            SettlementWorld.setLevel(level, postPos, POST_LEVEL);
+            placePost(postPos);
+            List<Job> jobs = List.of(ModJobs.GUARD.get(), ModJobs.KNIGHT.get(), ModJobs.ARCHER.get());
             for (int slot = 0; slot < GUARDS_PER_POST && placed < scale.guards(); slot++) {
-                Settler guard = spawnGuard(data, settlement, postPos);
+                Seat seat = new Seat(postPos, jobs.get(slot));
+                Settler guard = spawnGuard(data, settlement, seat);
                 if (guard != null) {
                     guards.add(guard);
-                    guardPosts.add(postPos);
+                    seats.add(seat);
                 }
                 placed++;
             }
@@ -184,19 +195,51 @@ public final class GuardBenchmark {
         return guards.size();
     }
 
-    private @Nullable Settler spawnGuard(SettlementData data, Settlement settlement, BlockPos post) {
-        Settler settler = spawnSettler(data, settlement, post, "Bench Guard");
+    /** A Guard Post of the top level that offers the Knight and the Archer besides the Guard. */
+    private void placePost(BlockPos post) {
+        level.setBlock(post, ModBlocks.GUARD_POST.get().defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockEntity(post) instanceof JobBlockEntity block) {
+            block.setJobLevel(POST_LEVEL);
+        }
+        SettlementWorld.setLevel(level, post, POST_LEVEL);
+        unlock(post, 0, Items.SHIELD);
+        unlock(post, 1, Items.BOW);
+    }
+
+    private void unlock(BlockPos post, int slot, Item item) {
+        StationTypes.PutResult result = StationTypes.put(level, post, slot, new ItemStack(item));
+        if (result != StationTypes.PutResult.UNLOCKED) {
+            throw new IllegalStateException("The Guard Post at " + post + " did not take " + item + ": " + result);
+        }
+    }
+
+    private @Nullable Settler spawnGuard(SettlementData data, Settlement settlement, Seat seat) {
+        Settler settler = spawnSettler(data, settlement, seat.post(), "Bench Guard");
         if (settler == null) {
             return null;
         }
-        // A stone sword is the best weapon the need tier of these settlers allows; an iron sword would stay on the belt unused.
-        // The iron armor makes a Guard last a few fights. Some still die, and those are replaced.
-        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_SWORD));
-        for (int piece = 0; piece < GUARD_ARMOR.size(); piece++) {
-            settler.getInventory().setItem(Settler.ARMOR_START + piece, new ItemStack(GUARD_ARMOR.get(piece)));
-        }
-        SettlementWorld.assign(level, post, settler, ModJobs.GUARD.get());
+        equip(settler.getInventory(), seat.job());
+        SettlementWorld.assign(level, seat.post(), settler, seat.job());
         return settler;
+    }
+
+    /**
+     * A stone sword is the best weapon the need tier of these settlers allows; an iron sword would stay on the belt unused. The
+     * iron armor makes a Guard last a few fights. Some still die, and those are replaced. The Knight gets a shield, the Archer
+     * a bow, arrows and the sword as its sidearm.
+     */
+    private static void equip(Container inventory, Job job) {
+        int swordSlot = Settler.BELT_START;
+        if (job == ModJobs.ARCHER.get()) {
+            inventory.setItem(swordSlot++, new ItemStack(Items.BOW));
+            inventory.setItem(Settler.OFFHAND, arrows());
+        } else if (job == ModJobs.KNIGHT.get()) {
+            inventory.setItem(Settler.OFFHAND, new ItemStack(Items.SHIELD));
+        }
+        inventory.setItem(swordSlot, new ItemStack(Items.STONE_SWORD));
+        for (int piece = 0; piece < GUARD_ARMOR.size(); piece++) {
+            inventory.setItem(Settler.ARMOR_START + piece, new ItemStack(GUARD_ARMOR.get(piece)));
+        }
     }
 
     private @Nullable Settler spawnCivilian(SettlementData data, Settlement settlement, BlockPos block) {
@@ -224,12 +267,25 @@ public final class GuardBenchmark {
     }
 
     /**
-     * Brings the arena back to its scale: replaces the Guards and civilians that died and the monsters that were killed, and
-     * clears what the dead left. Call it about once a second.
+     * Brings the arena back to its scale: replaces the Guards and civilians that died and the monsters that were killed, gives
+     * the Archers new arrows and clears what the dead left. Call it about once a second.
      */
     public void topUp() {
         replaceFallen();
+        refillArrows();
         spawnMonsters();
+    }
+
+    private static ItemStack arrows() {
+        return new ItemStack(Items.ARROW, ARCHER_ARROWS);
+    }
+
+    private void refillArrows() {
+        for (int i = 0; i < guards.size(); i++) {
+            if (seats.get(i).job() == ModJobs.ARCHER.get()) {
+                guards.get(i).getInventory().setItem(Settler.OFFHAND, arrows());
+            }
+        }
     }
 
     /** A settler that died has left the settlement and freed its job block; a new one takes its place there. */
@@ -238,7 +294,7 @@ public final class GuardBenchmark {
         Settlement settlement = data.settlementAt(origin).orElseThrow();
         for (int i = 0; i < guards.size(); i++) {
             if (!guards.get(i).isAlive()) {
-                Settler guard = spawnGuard(data, settlement, guardPosts.get(i));
+                Settler guard = spawnGuard(data, settlement, seats.get(i));
                 if (guard != null) {
                     guards.set(i, guard);
                     guardsLost++;
@@ -302,11 +358,19 @@ public final class GuardBenchmark {
         return civilians;
     }
 
-    /** Removes the Guards, the civilians, the monsters and what the dead left. */
+    /**
+     * @return the Guard Posts of the benchmark
+     */
+    public List<BlockPos> guardPosts() {
+        return seats.stream().map(Seat::post).distinct().toList();
+    }
+
+    /** Removes the Guards, the civilians, the monsters, the arrows and what the dead left. */
     public void finish() {
         guards.forEach(Settler::discard);
         civilians.forEach(Settler::discard);
         level.getEntitiesOfClass(Zombie.class, arena).forEach(Zombie::discard);
+        level.getEntitiesOfClass(AbstractArrow.class, arena).forEach(AbstractArrow::discard);
         clearRemains();
     }
 

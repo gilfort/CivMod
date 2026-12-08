@@ -1,9 +1,7 @@
 package com.gilfort.civmod.job;
 
 import com.gilfort.civmod.CivMod;
-import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.SettlerJob;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -30,8 +28,7 @@ public final class GuardStride {
         if (speed == null) {
             throw new IllegalStateException("A settler without movement speed: " + settler);
         }
-        double factor = settler.getJobs().stream().map(SettlerJob::jobType).filter(job -> job.category() == JobCategory.GUARD)
-                .findFirst().map(job -> GuardSpecializationProfile.of(job).walkingFactor())
+        double factor = GuardDuty.guardJob(settler).map(job -> GuardSpecializationProfile.of(job).walkingFactor())
                 .orElse(GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR);
         if (factor == GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR) {
             speed.removeModifier(ID);

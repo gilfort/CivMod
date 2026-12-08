@@ -2,7 +2,11 @@
 
 A Guard Job holds a post. CivMod runs the loop for every Job of the Guard category: its settlers stand at the guard point of the half day, or next to their Guard Post, around the clock. Read [getting-started.md](getting-started.md) first.
 
-CivMod's own Guard is the one Job of this category. The loop also fights: the weapons, the enemies and the loot are described below and need no hook; the gear tiers decide which weapons and armor a Guard may use and orders, and a pack sorts modded gear into tiers with item tags (see "Gear tiers" below).
+CivMod's Jobs of this category are the Guard and its Specializations, the Knight and the Archer. A settler holds at most one Job of the category: the job picker refuses a second one and the job switcher does not offer it. The loop also fights: the weapons, the enemies and the loot are described below and need no hook; the gear tiers decide which weapons and armor a Guard may use and orders, and a pack sorts modded gear into tiers with item tags (see "Gear tiers" below).
+
+The weapons and the fight described below are those of the Guard, and of every addon Job of the category. CivMod's Archer shoots a bow or a crossbow (`#c:tools/bow`, `#c:tools/crossbow`, so a tagged modded one counts) with the arrows of its offhand slot instead; the enchantments of the weapon act as in vanilla, and with a bow and a crossbow on its belt it takes the one with the higher damage per second. `guard.range_blocks` in `civmod_jobs/archer.json` (1 to 64, default 24) sets how far it looks and shoots, and has no effect on a melee Job. It keeps up to 64 arrows there and supplies itself below 32 (with Infinity only when it has no arrow left), from the collect inventory or with an order of plain arrows at the Home Clerk. Any arrow of `#minecraft:arrows` in the collect inventory counts, and the ones that are not `minecraft:arrow` are taken first. Without arrows it shows a "no arrows" bubble. Its sidearm is a sword, axe or spear of the tier its skill allows: it fights with it while it has no arrows or neither bow nor crossbow, and against an enemy within 2 blocks. It takes one from the collect inventory and never orders one. In Guard mode it does not move for an enemy or a help call; in Patrol and Roam mode it steps back from an enemy closer than 6 blocks to about 10 while it can shoot, and walks up to its enemy while it can only strike.
+
+CivMod's Knight also differs from the loop below in a few points, which an addon cannot set yet. It holds a shield in the offhand slot, fetched from the collect inventory or ordered from the Home Clerk; without one it fights on and shows the "tool missing" bubble with a shield. It blocks a hit from the front with a chance of 25 % at skill 1 up to 50 % at skill 100. It walks 30 % slower than the Guard and retreats below 35 % health instead of 50 %. An enemy that goes for a civilian goes for a Knight within 10 blocks of that civilian instead, if the Knight sees the enemy and is within its follow range. A Knight that is retreating, recovering or a patient takes none.
 
 ## The profile
 
@@ -35,7 +39,7 @@ A profile of another category fails at start-up with a message that names both c
 
 ## The JobBlock
 
-A Guard Job needs a JobBlock from `CivModApi.jobBlock`, with the files every JobBlock needs (see [service.md](service.md#register-a-service-job)): blockstate, model, item, recipe, loot table, `civmod_job_blocks/<job>.json` with the Guards per level, and the lang keys `block.<namespace>.<block>`, `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` and `<namespace>.scroll.work_place.<job>`. The window has the Workers tab (with the mode button) and the Storage tab.
+A Guard Job needs a JobBlock from `CivModApi.jobBlock`, with the files every JobBlock needs (see [service.md](service.md#register-a-service-job)): blockstate, model, item, recipe, loot table, `civmod_job_blocks/<job>.json` with the Guards per level, and the lang keys `block.<namespace>.<block>`, `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` and `<namespace>.scroll.work_place.<job>`. The window has the Workers tab (with the mode button) and the Storage tab, and the Station Types tab once the Job has a Specialization.
 
 ## Gear tiers
 

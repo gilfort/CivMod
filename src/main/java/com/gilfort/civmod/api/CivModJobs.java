@@ -83,6 +83,10 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> COOK = job("cook");
     /** Producing: Specialization of the Smelter, smelts ores and metal at blast furnaces; unlocked by a blast furnace. */
     public static final DeferredHolder<Job, Job> FOUNDER = job("founder");
+    /** Guard: Specialization of the Guard with a shield; unlocked by a shield. */
+    public static final DeferredHolder<Job, Job> KNIGHT = job("knight");
+    /** Guard: Specialization of the Guard with a bow; unlocked by a bow. */
+    public static final DeferredHolder<Job, Job> ARCHER = job("archer");
 
     private CivModJobs() {
     }

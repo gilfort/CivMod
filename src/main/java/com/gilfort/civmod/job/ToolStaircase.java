@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -198,12 +199,23 @@ public final class ToolStaircase {
      * @return the best allowed tool of the kind
      */
     static Optional<ItemStack> best(Iterable<ItemStack> stacks, Rule rule, Predicate<ItemStack> kind) {
+        return best(stacks, rule, kind, Comparator.comparingInt(rule::rank));
+    }
+
+    /**
+     * @param stacks stacks to choose from
+     * @param rule   the rule
+     * @param kind   what counts as the Job's tool
+     * @param better the order of the tools, the better one sorts last
+     * @return the best allowed tool of the kind by that order, the first of several that are level
+     */
+    static Optional<ItemStack> best(Iterable<ItemStack> stacks, Rule rule, Predicate<ItemStack> kind, Comparator<ItemStack> better) {
         ItemStack best = ItemStack.EMPTY;
         for (ItemStack stack : stacks) {
             if (stack.isEmpty() || !kind.test(stack) || !rule.allows(stack)) {
                 continue;
             }
-            if (best.isEmpty() || rule.rank(stack) > rule.rank(best)) {
+            if (best.isEmpty() || better.compare(stack, best) > 0) {
                 best = stack;
             }
         }
