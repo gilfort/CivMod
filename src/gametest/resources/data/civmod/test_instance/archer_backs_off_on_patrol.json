@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_backs_off_on_patrol",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

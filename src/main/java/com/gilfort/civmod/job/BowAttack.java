@@ -49,11 +49,6 @@ record BowAttack(double rangeBlocks) implements GuardAttack {
     }
 
     @Override
-    public boolean chases() {
-        return false;
-    }
-
-    @Override
     public int readyTicks() {
         return DRAW_TICKS;
     }

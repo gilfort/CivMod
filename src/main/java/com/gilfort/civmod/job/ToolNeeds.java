@@ -43,6 +43,8 @@ public final class ToolNeeds {
         private long gearSearchAfter = Long.MIN_VALUE;
         /** Whether the slot still held some of the gear when that wait started ({@link #searchGear}). */
         private boolean gearMissedHoldingSome;
+        /** The same for the sidearm of a Guard Job (not saved). */
+        private long sidearmSearchAfter = Long.MIN_VALUE;
     }
 
     /**
@@ -170,8 +172,8 @@ public final class ToolNeeds {
     }
 
     /**
-     * A Guard walked to its collect inventory and took neither a weapon nor its offhand gear: the next search for either
-     * waits an hour.
+     * A Guard walked to its collect inventory and took nothing, neither a weapon nor its offhand gear nor a sidearm: the next
+     * search for any of them waits an hour.
      *
      * @param job  the Guard Job
      * @param time the game time
@@ -179,6 +181,32 @@ public final class ToolNeeds {
     void visitedInVain(SettlerJob job, long time) {
         searched(job, time);
         gearMissed(job, time, false);
+        sidearmMissed(job, time);
+    }
+
+    /**
+     * {@link #search(SettlerJob, long, BooleanSupplier)} for the sidearm of a Guard Job, with a waiting hour of its own: a
+     * collect inventory without one says nothing about the weapon or the offhand gear.
+     *
+     * @param job    the Guard Job
+     * @param time   the game time
+     * @param search the search; answers whether a sidearm is there
+     * @return whether the search ran and found one
+     */
+    boolean searchSidearm(SettlerJob job, long time, BooleanSupplier search) {
+        Entry entry = entries.get(job.jobBlock());
+        if (entry != null && time < entry.sidearmSearchAfter) {
+            return false;
+        }
+        boolean found = search.getAsBoolean();
+        if (!found) {
+            sidearmMissed(job, time);
+        }
+        return found;
+    }
+
+    private void sidearmMissed(SettlerJob job, long time) {
+        entries.computeIfAbsent(job.jobBlock(), block -> new Entry()).sidearmSearchAfter = time + SEARCH_INTERVAL;
     }
 
     /**
@@ -220,6 +248,7 @@ public final class ToolNeeds {
         if (entry != null) {
             entry.searchAfter = Long.MIN_VALUE;
             entry.gearSearchAfter = Long.MIN_VALUE;
+            entry.sidearmSearchAfter = Long.MIN_VALUE;
         }
     }
 

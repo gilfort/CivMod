@@ -1548,6 +1548,11 @@ public final class SettlerWork {
         if (!drink.isEmpty()) {
             return drink;
         }
+        // In a fight the hand holds what the Guard fights with, which need not be the Job's tool.
+        Optional<ItemStack> drawn = guards.drawnWeapon();
+        if (drawn.isPresent()) {
+            return drawn.get().copy();
+        }
         SettlerJob job = activeJob;
         if (job == null) {
             return ItemStack.EMPTY;

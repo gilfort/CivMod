@@ -19,8 +19,10 @@ import net.minecraft.world.phys.Vec3;
  * up to it and hits it with the swing and the sound of vanilla, for the damage of the weapon plus the bonus of the level, as
  * often as the weapon's attack speed says ({@link GuardCombat}). The enchantments of the weapon act through the vanilla
  * helpers, in the order of a vanilla mob's hit. A mob never sweeps, so Sweeping Edge does nothing.
+ *
+ * @param reachBlocks an enemy this near is in reach, besides one within the melee range of vanilla; 0 for that range alone
  */
-final class MeleeAttack implements GuardAttack {
+record MeleeAttack(double reachBlocks) implements GuardAttack {
 
     /** How far around itself a Guard looks for enemies, in blocks. */
     private static final double SIGHT_BLOCKS = 16.0;
@@ -40,7 +42,7 @@ final class MeleeAttack implements GuardAttack {
 
     @Override
     public boolean inReach(Settler guard, Mob mob) {
-        return guard.isWithinMeleeAttackRange(mob);
+        return guard.isWithinMeleeAttackRange(mob) || guard.distanceToSqr(mob) <= reachBlocks * reachBlocks;
     }
 
     @Override

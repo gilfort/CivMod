@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_fetches_a_sidearm",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -6,6 +6,7 @@ import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.settlement.GuardMode;
 
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -40,13 +41,24 @@ interface GuardSpecializationProfile extends GuardProfile {
         return of(job.jobType());
     }
 
+    /** How a Guard moves in a fight. */
+    enum Footwork {
+        /** It walks after an enemy out of reach. */
+        ADVANCE,
+        /** It stays where it is and lets go of an enemy it cannot attack from there. */
+        STAND,
+        /** Like {@link #STAND}, and it steps back from an enemy that comes close ({@link GuardBackOff}). */
+        KEEP_AWAY
+    }
+
     /**
      * What a Guard fights with at one moment.
      *
-     * @param weapon the stack on its belt that strikes and wears
-     * @param attack how it attacks with it
+     * @param weapon   the stack on its belt that strikes and wears
+     * @param attack   how it attacks with it
+     * @param footwork how it moves meanwhile
      */
-    record Armament(ItemStack weapon, GuardAttack attack) {
+    record Armament(ItemStack weapon, GuardAttack attack, Footwork footwork) {
     }
 
     /**
@@ -71,11 +83,28 @@ interface GuardSpecializationProfile extends GuardProfile {
      *
      * @param shell the settler's shell
      * @param job   its Job
+     * @param mode  the mode of its Guard Post when the fight began
      * @param enemy the enemy of the fight, empty before one is picked
-     * @return the weapon and the attack, empty if it can fight no one now
+     * @return the weapon, the attack and the footwork, empty if it can fight no one now
      */
-    default Optional<Armament> armament(SettlerWork shell, SettlerJob job, Optional<Mob> enemy) {
-        return shell.tool(job, weapon()).map(weapon -> new Armament(weapon, attack(job.jobType())));
+    default Optional<Armament> armament(SettlerWork shell, SettlerJob job, GuardMode mode, Optional<Mob> enemy) {
+        return shell.tool(job, weapon()).map(weapon -> new Armament(weapon, attack(job.jobType()), Footwork.ADVANCE));
+    }
+
+    /**
+     * @return a second weapon it carries beside {@link #weapon}, empty for none. It takes one from its collect inventory and
+     *         never orders one ({@link GuardSidearm}); the Tools need leaves it out.
+     */
+    default Optional<ToolKind> sidearm() {
+        return Optional.empty();
+    }
+
+    /**
+     * @param mode the mode of its Guard Post
+     * @return whether it stays on its guard point then, so that a help call does not move it ({@link GuardRetreat#answer})
+     */
+    default boolean holdsPoint(GuardMode mode) {
+        return false;
     }
 
     /**

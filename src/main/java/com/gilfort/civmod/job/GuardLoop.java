@@ -26,6 +26,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,8 +36,9 @@ import net.minecraft.world.phys.Vec3;
  * to its Guard Post without points. In Patrol mode it walks the guard points up by number, in Roam mode it goes from JobBlock
  * to JobBlock; at each stop it waits 10 to 20 seconds ({@link GuardRoute}). It never sleeps ({@link GuardDuty#dayTimes}); fatigue breaks sit it down on the spot. It
  * claims a bed of its own, which counts for the bed need, and never goes to it. Enemies are fought by its {@link GuardFight} goal,
- * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one)
- * and to the offhand gear of a Specialization ({@link GuardOffhand}) and takes the loot of the kills to the drop-off point.
+ * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one),
+ * to the offhand gear ({@link GuardOffhand}) and the sidearm ({@link GuardSidearm}) of a Specialization and takes the loot of the
+ * kills to the drop-off point.
  * <p>
  * Duty EXP is the Job's base EXP times the level of the Guard Post for every in-game hour: live from the clock at each
  * decision, in catch-up for the whole missed time, nights included. Live, the time at a Doctor or in a bed of its
@@ -88,7 +90,7 @@ final class GuardLoop implements CategoryLoop {
         private long period = NO_PERIOD;
         /** Whether the half day changed since the buffer was last taken to the drop-off point. */
         private boolean deliveryAtChange;
-        /** Whether the Guard walks to its collect inventory for a weapon or its offhand gear. */
+        /** Whether the Guard walks to its collect inventory for a weapon, a sidearm or its offhand gear. */
         private boolean fetching;
         /** The visit to the collect inventory of that walk, null when none is going on. */
         private ClerkStorage.@Nullable Visit gearVisit;
@@ -133,6 +135,13 @@ final class GuardLoop implements CategoryLoop {
      */
     boolean fighting() {
         return fight.active();
+    }
+
+    /**
+     * @return the weapon of the running fight, empty outside a fight
+     */
+    Optional<ItemStack> drawnWeapon() {
+        return fight.drawnWeapon();
     }
 
     /**
@@ -208,7 +217,8 @@ final class GuardLoop implements CategoryLoop {
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, specialization.weapon(), site, collect);
         // Asked in every case: a missing shield is ordered while the Guard goes for its weapon.
         boolean gearWaits = GuardOffhand.waits(level, settler, job, site, collect);
-        if (gearWaits || missing.isPresent() && missing.get().inCollect()) {
+        boolean sidearmWaits = GuardSidearm.waits(level, settler, job, collect);
+        if (gearWaits || sidearmWaits || missing.isPresent() && missing.get().inCollect()) {
             return fetchGear(level, site, duty, dayTime);
         }
         duty.fetching = false;
@@ -388,7 +398,7 @@ final class GuardLoop implements CategoryLoop {
     }
 
     /**
-     * At the collect inventory: takes the best weapon and the offhand gear (at a working Clerk's counter after waiting for its
+     * At the collect inventory: takes the best weapon, the sidearm and the offhand gear (at a working Clerk's counter after waiting for its
      * turn). It stays apart from the Resource Collection loop's fetch: that one also refills the inputs of the innate recipes and
      * keeps its visit in the loop, this one takes the Guard's gear only and keeps its visit per Guard job.
      */
@@ -407,7 +417,8 @@ final class GuardLoop implements CategoryLoop {
                 ToolOrders.settled(level, settler, job, weapon);
             }
             boolean geared = GuardOffhand.take(level, settler, job, stock);
-            if (!armed && !geared) {
+            boolean sidearmed = GuardSidearm.take(settler, job, stock);
+            if (!armed && !geared && !sidearmed) {
                 // Nothing to take after all: the next search waits an hour.
                 shell.toolNeeds().visitedInVain(job, level.getGameTime());
             } else if (stock.counter()) {

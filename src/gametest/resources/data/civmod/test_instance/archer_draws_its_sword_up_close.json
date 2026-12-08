@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_draws_its_sword_up_close",
+  "max_ticks": 500,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

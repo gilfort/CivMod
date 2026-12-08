@@ -7,15 +7,14 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * How a Guard Job attacks ({@link GuardSpecializationProfile#attack}). The fight ({@link GuardFight}) picks the enemy, walks
- * towards it while it is out of reach if the attack {@link #chases}, asks for line of sight before an attack and wears the
- * weapon. The attack only answers how far, whether, and what one attack does. An implementation keeps nothing about a settler or
- * a fight.
+ * How a Guard Job attacks ({@link GuardSpecializationProfile#attack}). The fight ({@link GuardFight}) picks the enemy, moves as
+ * the {@link GuardSpecializationProfile.Footwork} says, asks for line of sight before an attack and wears the weapon. The attack
+ * only answers how far, whether, and what one attack does. An implementation keeps nothing about a settler or a fight.
  */
 interface GuardAttack {
 
     /** The attack of the Guard: walk up and hit with the weapon in hand. */
-    GuardAttack MELEE = new MeleeAttack();
+    GuardAttack MELEE = new MeleeAttack(0.0);
 
     /**
      * @return how far around itself it looks for enemies, and from how far it still hits back, in blocks
@@ -23,7 +22,7 @@ interface GuardAttack {
     double sightBlocks();
 
     /**
-     * Asked for one enemy per scan at most, so it may search a path.
+     * Asked only of a Guard that walks after its enemies, for one enemy per scan at most, so it may search a path.
      *
      * @param guard the Guard
      * @param mob   an enemy it sees
@@ -37,13 +36,6 @@ interface GuardAttack {
      * @return whether it attacks from where it stands
      */
     boolean inReach(Settler guard, Mob mob);
-
-    /**
-     * @return whether the Guard walks after an enemy out of reach; if not, it lets go of one that is out of reach or sight
-     */
-    default boolean chases() {
-        return true;
-    }
 
     /**
      * @return the ticks before an attack in which the Guard holds its weapon in use, such as drawing a bow; the first attack of

@@ -12,9 +12,12 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.debug.CivProfiler;
 import com.gilfort.civmod.job.GuardSpecializationProfile.Armament;
+import com.gilfort.civmod.job.GuardSpecializationProfile.Footwork;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.GuardMode;
 import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 
@@ -32,9 +35,10 @@ import net.minecraft.world.phys.AABB;
  * The fight of one Guard (vault {@code Jobs/Guard.md}, "Scan and chase"): a goal of the settler that outranks its work goal
  * while an enemy is being fought. It scans for enemies every {@value #SCAN_INTERVAL_TICKS} ticks (staggered by the settler's id)
  * and takes the nearest one it can see and get at, walks towards it until it is in reach and attacks it. What it fights with
- * comes from the Job ({@link GuardSpecializationProfile#armament}); how far it looks, what it can get at, what is in reach,
- * whether it walks after the enemy and what an attack does come from that {@link GuardAttack}. Path finding runs only during a
- * fight. Outside the border of its settlement the Guard goes at most {@value #CHASE_PAST_BORDER_BLOCKS} blocks, then lets the mob go and the work goal brings it back to its post.
+ * and how it moves come from the Job ({@link GuardSpecializationProfile#armament}); how far it looks, what it can get at, what
+ * is in reach and what an attack does come from that {@link GuardAttack}. A Guard that stands or keeps its distance takes only
+ * enemies it can attack from where it is; one that keeps its distance also steps back from them ({@link GuardBackOff}), unless it
+ * only hits back. Path finding runs only during a fight. Outside the border of its settlement the Guard goes at most {@value #CHASE_PAST_BORDER_BLOCKS} blocks, then lets the mob go and the work goal brings it back to its post.
  * <p>
  * A fight starts only while the Guard works at its Guard Job ({@link #onDuty}) and has what to fight with; the loop
  * holds the decisions of the Settler Shell while it lasts ({@link #active}).
@@ -65,6 +69,7 @@ final class GuardFight extends Goal {
     private final GuardRetreat retreat;
     /** Called when a fight starts, to end a work break. */
     private final Runnable endBreak;
+    private final GuardBackOff backOff;
     /** Mobs left alone for a while (entity id to game time), because they are out of reach or too far out. */
     private final Map<Integer, Long> ignoredUntil = new HashMap<>();
     private @Nullable SettlerJob job;
@@ -73,6 +78,10 @@ final class GuardFight extends Goal {
     private @Nullable Mob target;
     /** What it fights with, as of the last check of the running fight. */
     private @Nullable Armament armed;
+    /** The mode of the Guard Post at the last scan, kept through the fight it starts. */
+    private GuardMode mode = GuardMode.GUARD;
+    /** Whether the Guard only hits back at the mob that hit it: it recovers, or is a patient. */
+    private boolean hittingBack;
     private long nextHit;
     private long nextCheck;
     private int pathFails;
@@ -85,6 +94,7 @@ final class GuardFight extends Goal {
         this.settler = shell.settler();
         this.retreat = retreat;
         this.endBreak = endBreak;
+        this.backOff = new GuardBackOff(settler);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
@@ -105,6 +115,13 @@ final class GuardFight extends Goal {
      */
     boolean active() {
         return target != null;
+    }
+
+    /**
+     * @return the weapon of the running fight, empty outside a fight
+     */
+    Optional<ItemStack> drawnWeapon() {
+        return Optional.ofNullable(target == null ? null : armed).map(Armament::weapon);
     }
 
     /**
@@ -141,15 +158,17 @@ final class GuardFight extends Goal {
         boolean onDuty = retreat.fightsOnDuty(now) && now < dutyUntil && shell.isWorking(guardJob);
         boolean answering = retreat.answering(now);
         offDuty = !onDuty;
+        hittingBack = !onDuty && !answering;
+        mode = JobBlockSite.blockAt(level, guardJob.jobBlock()).map(block -> block.guard().mode()).orElse(GuardMode.GUARD);
         // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
         Optional<Armament> beforeScan = armament(guardJob, Optional.empty());
         if (beforeScan.isEmpty() || !onDuty && !answering && retreat.attacker().isEmpty()) {
             return false;
         }
-        GuardAttack attack = beforeScan.get().attack();
+        Armament with = beforeScan.get();
         long profile = CivProfiler.start();
-        target = onDuty || answering ? nearestEnemy(level, attack, now).orElse(null)
-                : retreat.attacker().filter(mob -> attack.chases() || attacksFromHere(attack, mob)).orElse(null);
+        target = onDuty || answering ? nearestEnemy(level, with, now).orElse(null)
+                : retreat.attacker().filter(mob -> takes(with, mob)).orElse(null);
         CivProfiler.stop(CivProfiler.Section.GUARD, profile);
         return target != null;
     }
@@ -171,6 +190,7 @@ final class GuardFight extends Goal {
         over = false;
         pathFails = 0;
         nextCheck = 0L;
+        backOff.reset();
         endBreak.run();
         shell.setStatus(guardJob.jobBlock(), JobStatus.FIGHTING);
         Optional<Armament> first = armament(guardJob, Optional.ofNullable(target));
@@ -181,6 +201,7 @@ final class GuardFight extends Goal {
 
     @Override
     public void stop() {
+        Armament last = armed;
         target = null;
         armed = null;
         over = false;
@@ -188,8 +209,13 @@ final class GuardFight extends Goal {
         settler.getNavigation().stop();
         SettlerJob guardJob = job;
         if (guardJob != null) {
+            Optional<ItemStack> own = weapon(guardJob);
+            // A sidearm goes back to the belt: the hand holds the Job's own weapon again, if there is one.
+            if (last != null && own.filter(stack -> stack == last.weapon()).isEmpty()) {
+                shell.hold(own.map(ItemStack::copy).orElse(ItemStack.EMPTY));
+            }
             // A fight that ended because the belt weapon broke shows "tool missing" until the next decision orders a new one.
-            shell.setStatus(guardJob.jobBlock(), weapon(guardJob).isPresent() ? JobStatus.GUARDING : JobStatus.NO_TOOL);
+            shell.setStatus(guardJob.jobBlock(), own.isPresent() ? JobStatus.GUARDING : JobStatus.NO_TOOL);
         }
         // The next mob is looked for at once, not a second later.
         nextScan = 0L;
@@ -214,14 +240,38 @@ final class GuardFight extends Goal {
             check(level, mob, now);
         }
         Armament with = armed;
-        if (!over && with != null && with.attack().inReach(settler, mob)) {
-            settler.getNavigation().stop();
-            ready(with, now);
-            if (now >= nextHit && settler.hasLineOfSight(mob)) {
-                hit(level, mob, now);
-            }
+        if (!over && with != null) {
+            fight(level, with, mob, now);
         }
         CivProfiler.stop(CivProfiler.Section.GUARD, profile);
+    }
+
+    /** Steps back where the footwork says so, and attacks what is in reach. */
+    private void fight(ServerLevel level, Armament with, Mob mob, long now) {
+        if (with.footwork() == Footwork.KEEP_AWAY && !hittingBack && backOff.tick(mob, spot -> withinChaseLimit(level, spot))) {
+            // It stands again: the next attack is made ready first.
+            nextHit = Math.max(nextHit, now + with.attack().readyTicks());
+        }
+        if (backOff.walking() && with.attack().readyTicks() > 0) {
+            // What has to get ready waits until it stands; a sidearm strikes on the way.
+            lower();
+            return;
+        }
+        if (!with.attack().inReach(settler, mob)) {
+            return;
+        }
+        if (!backOff.walking()) {
+            settler.getNavigation().stop();
+        }
+        ready(with, now);
+        if (now >= nextHit && settler.hasLineOfSight(mob)) {
+            hit(level, mob, now);
+        }
+    }
+
+    private boolean withinChaseLimit(ServerLevel level, BlockPos pos) {
+        return SettlementData.get(level).settlement(settler.getSettlementId())
+                .filter(settlement -> JobAssignments.distancePastBorder(settlement, pos) <= CHASE_PAST_BORDER_BLOCKS).isPresent();
     }
 
     // ---------------------------------------------------------------- choosing the target
@@ -230,16 +280,18 @@ final class GuardFight extends Goal {
      * The nearest mob that is an enemy, that the Guard sees (vanilla line of sight), can reach and need not go too far out for.
      * A scan runs at most one path search ({@link GuardEnemies#pickTarget}).
      */
-    private Optional<Mob> nearestEnemy(ServerLevel level, GuardAttack attack, long now) {
+    private Optional<Mob> nearestEnemy(ServerLevel level, Armament with, long now) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isEmpty()) {
             return Optional.empty();
         }
         ignoredUntil.values().removeIf(until -> until <= now);
+        GuardAttack attack = with.attack();
         AABB box = settler.getBoundingBox().inflate(attack.sightBlocks());
         double radiusSquared = attack.sightBlocks() * attack.sightBlocks();
         List<Mob> enemies = level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId())
-                && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob));
+                && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob)
+                && (with.footwork() == Footwork.ADVANCE || attack.inReach(settler, mob)));
         enemies.sort(Comparator.comparingDouble(settler::distanceToSqr));
         return GuardEnemies.pickTarget(enemies, new GuardEnemies.Probe<>() {
             @Override
@@ -254,7 +306,7 @@ final class GuardFight extends Goal {
 
             @Override
             public boolean reachable(Mob mob) {
-                return attack.canGetAt(settler, mob);
+                return with.footwork() != Footwork.ADVANCE || attack.canGetAt(settler, mob);
             }
 
             @Override
@@ -268,7 +320,7 @@ final class GuardFight extends Goal {
 
     /**
      * Ends the fight when the mob stopped being an enemy, there is nothing left to fight with or the Guard went too far out; else
-     * walks on, or, with an attack that does not chase, lets go of a mob it cannot attack from where it stands.
+     * walks on, or, where the Guard does not walk after its enemy, lets go of a mob it cannot attack from where it stands.
      */
     private void check(ServerLevel level, Mob mob, long now) {
         SettlerJob guardJob = job;
@@ -278,16 +330,16 @@ final class GuardFight extends Goal {
             over = true;
             return;
         }
-        armed = current.get();
+        arm(current.get(), now);
         if (JobAssignments.distancePastBorder(settlement.get(), settler.blockPosition()) > CHASE_PAST_BORDER_BLOCKS) {
             ignoredUntil.put(mob.getId(), now + IGNORE_TICKS);
             over = true;
             return;
         }
         GuardAttack attack = current.get().attack();
-        if (!attack.chases()) {
+        if (current.get().footwork() != Footwork.ADVANCE) {
             // Not left alone for a while: the next scan takes it again as soon as the Guard sees it.
-            over = !attacksFromHere(attack, mob);
+            over = !backOff.walking() && !attacksFromHere(attack, mob);
         } else if (!attack.inReach(settler, mob) && !settler.getNavigation().moveTo(mob, CHASE_SPEED) && ++pathFails >= MAX_PATH_FAILS) {
             ignoredUntil.put(mob.getId(), now + IGNORE_TICKS);
             over = true;
@@ -298,12 +350,34 @@ final class GuardFight extends Goal {
         return attack.inReach(settler, mob) && settler.hasLineOfSight(mob);
     }
 
+    /** Whether it takes on the mob that hit it: it walks after it, or reaches it from where it is. */
+    private boolean takes(Armament with, Mob mob) {
+        return with.footwork() == Footwork.ADVANCE || attacksFromHere(with.attack(), mob);
+    }
+
+    /**
+     * Takes up what it fights with from now on. A change of weapon, such as drawing the sword, shows at once, and the new one is
+     * made ready first.
+     */
+    private void arm(Armament next, long now) {
+        Armament before = armed;
+        armed = next;
+        if (next.footwork() != Footwork.KEEP_AWAY) {
+            backOff.reset();
+        }
+        if (before != null && before.weapon() != next.weapon()) {
+            lower();
+            show(next.weapon());
+            nextHit = now + next.attack().readyTicks();
+        }
+    }
+
     private Optional<ItemStack> weapon(SettlerJob guardJob) {
         return shell.tool(guardJob, GuardSpecializationProfile.of(guardJob).weapon());
     }
 
     private Optional<Armament> armament(SettlerJob guardJob, Optional<Mob> enemy) {
-        return GuardSpecializationProfile.of(guardJob).armament(shell, guardJob, enemy);
+        return GuardSpecializationProfile.of(guardJob).armament(shell, guardJob, mode, enemy);
     }
 
     // ---------------------------------------------------------------- a hit
@@ -331,18 +405,20 @@ final class GuardFight extends Goal {
             over = true;
             return;
         }
-        armed = current.get();
-        if (!armed.attack().inReach(settler, mob)) {
-            // It just changed to an attack with a shorter reach: it closes in first.
+        arm(current.get(), now);
+        Armament with = current.get();
+        if (now < nextHit || !with.attack().inReach(settler, mob)) {
+            // It just changed its weapon: the new one gets ready, or it closes in first.
             return;
         }
-        ItemStack weapon = armed.weapon();
+        ItemStack weapon = with.weapon();
         lower();
         show(weapon);
-        nextHit = now + armed.attack().strike(level, settler, mob, weapon, shell.effectiveLevel(guardJob));
+        nextHit = now + with.attack().strike(level, settler, mob, weapon, shell.effectiveLevel(guardJob));
+        backOff.attacked();
         SettlerTools.wear(level, settler, weapon);
         if (weapon.isEmpty()) {
-            // The belt weapon broke: the hand shows nothing, the next decision orders a new one.
+            // The belt weapon broke: the hand shows nothing, the next decision sees to a new one.
             shell.hold(ItemStack.EMPTY);
             over = true;
         }
