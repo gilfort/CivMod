@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.Optional;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.SharedConstants;
@@ -22,6 +23,14 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
     /** It retreats below this share of its health: 6 of 20 retreats, 7 does not. */
     private static final int RETREAT_BELOW_PERCENT = 35;
 
+    /**
+     * @param job a Job of the Guard category
+     * @return how far its attack looks, in blocks; the attack is internal, so tests outside this package ask here
+     */
+    public static double sightBlocks(Job job) {
+        return GuardSpecializationProfile.of(job).attack(job).sightBlocks();
+    }
+
     /** Its weapon is the trident, which is none of the Guard's; any one is fine up to skill 40, then it has to be enchanted. */
     @Override
     public ToolKind weapon() {
@@ -31,7 +40,7 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
 
     /** It looks 24 blocks far, needs no way to the mob and hits from where it stands: 7 damage every second. */
     @Override
-    public GuardAttack attack() {
+    public GuardAttack attack(Job job) {
         return new GuardAttack() {
             @Override
             public double sightBlocks() {

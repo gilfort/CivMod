@@ -180,6 +180,8 @@ public final class KnightGameTests {
         Settler knight = scene.performer();
         knight.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.SHIELD));
         Zombie ahead = GuardCombatGameTests.spawn(helper, EntityTypes.ZOMBIE, new BlockPos(2, 1, 4));
+        // A hit of its own would raise the shield again and blur when the first block ends.
+        ahead.setNoAi(true);
         face(knight, ahead, 2.0);
         DamageSource melee = helper.getLevel().damageSources().mobAttack(ahead);
         for (int hit = 0; hit < 100 && !knight.isUsingItem(); hit++) {

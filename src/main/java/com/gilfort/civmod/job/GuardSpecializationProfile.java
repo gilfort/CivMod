@@ -7,6 +7,9 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
 
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+
 /**
  * What a Specialization of the Guard can set (vault {@code Jobs/Guard.md}, spec #425). Every Job of the Guard category runs the
  * same loop; a Job whose profile is one of these changes the points below, every other one behaves as the Guard
@@ -38,6 +41,15 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
+     * What a Guard fights with at one moment.
+     *
+     * @param weapon the stack on its belt that strikes and wears
+     * @param attack how it attacks with it
+     */
+    record Armament(ItemStack weapon, GuardAttack attack) {
+    }
+
+    /**
      * @return its weapon: which items count, the bubble icon, what a skill allows and requires and which one of the belt it
      *         takes. The tool supply (fetching, ordering) and the Tools need work on it as given.
      */
@@ -46,10 +58,24 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
-     * @return how it attacks the enemies it fights
+     * @param job the Job asked for, so that the attack can take numbers from its job file
+     * @return how it attacks the enemies it fights; it also says how far the Guard still hits back
      */
-    default GuardAttack attack() {
+    default GuardAttack attack(Job job) {
         return GuardAttack.MELEE;
+    }
+
+    /**
+     * What it fights with now. The fight asks before it looks for an enemy, with none, and again for the enemy it has at every
+     * check and before every attack, so the answer may change with what the settler carries and with how near the enemy is.
+     *
+     * @param shell the settler's shell
+     * @param job   its Job
+     * @param enemy the enemy of the fight, empty before one is picked
+     * @return the weapon and the attack, empty if it can fight no one now
+     */
+    default Optional<Armament> armament(SettlerWork shell, SettlerJob job, Optional<Mob> enemy) {
+        return shell.tool(job, weapon()).map(weapon -> new Armament(weapon, attack(job.jobType())));
     }
 
     /**
