@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "surplus",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.logistics.warehouses.surplus.text",
+  "title": "book.civmod.handbook.logistics.warehouses.surplus.title"
+}

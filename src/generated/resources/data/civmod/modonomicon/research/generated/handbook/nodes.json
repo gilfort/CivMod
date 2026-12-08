@@ -118,5 +118,53 @@
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
     ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_clerk",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_stock_rules",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_requests",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_stock_rules"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_sub_requests",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_one_time_orders",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_deliveryman",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_warehouses",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_delivery_slips",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
+    ]
   }
 ]
