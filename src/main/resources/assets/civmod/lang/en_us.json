@@ -1069,7 +1069,7 @@
   "civmod.scroll.work_place.knight": "a block to stand on",
   "job.civmod.archer": "Archer",
   "job.civmod.archer.indefinite": "an Archer",
-  "job.civmod.archer.description": "A Guard unlocked with a bow; holds a post around the clock",
+  "job.civmod.archer.description": "A Guard that shoots arrows from a bow or crossbow",
   "civmod.scroll.work_place.archer": "a block to stand on",
   "civmod.job.status.guarding": "Guarding",
   "civmod.job.status.fighting": "Fighting",
