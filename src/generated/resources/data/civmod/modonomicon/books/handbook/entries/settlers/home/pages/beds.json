@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "beds",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.settlers.home.beds.text",
+  "title": "book.civmod.handbook.settlers.home.beds.title"
+}
