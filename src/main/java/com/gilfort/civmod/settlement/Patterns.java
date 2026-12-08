@@ -66,7 +66,7 @@ public final class Patterns {
     /** Metal items: ingots, nuggets, raw materials and metal blocks (the future Smith's domain). */
     public static final TagKey<Item> METALS = TagKey.create(Registries.ITEM, CivMod.id("metals"));
     /** One more checkmark per this many skill levels. */
-    private static final int LEVELS_PER_CHECKMARK = 5;
+    public static final int LEVELS_PER_CHECKMARK = 5;
 
     private Patterns() {
     }

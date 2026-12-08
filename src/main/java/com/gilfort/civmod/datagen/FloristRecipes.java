@@ -57,13 +57,13 @@ public final class FloristRecipes extends JsonCodecProvider<Recipe<?>> {
     /** Both flower tags together ({@code data/civmod/tags/item/florist_flowers.json}): the pool of the "different type" outcome. */
     private static final TagKey<Item> ANY_FLOWER = TagKey.create(Registries.ITEM, CivMod.id("florist_flowers"));
     /** Percent of the draw for two of the same flower. */
-    private static final int DOUBLE_PERCENT = 75;
+    public static final int DOUBLE_PERCENT = 75;
     /** Percent of the draw for the flower and one other flower. */
-    private static final int DIFFERENT_PERCENT = 10;
+    public static final int DIFFERENT_PERCENT = 10;
     /** Percent of the draw for the flower coming back alone. */
-    private static final int COMES_BACK_PERCENT = 10;
+    public static final int COMES_BACK_PERCENT = 10;
     /** Percent of the draw for nothing coming back. */
-    private static final int LOST_PERCENT = 5;
+    public static final int LOST_PERCENT = 5;
     /** Writes a recipe with its {@code type} field, like the files in a datapack. */
     private static final Codec<Recipe<?>> CODEC = BuiltInRegistries.RECIPE_SERIALIZER.byNameCodec().dispatch(Recipe::getSerializer,
             RecipeSerializer::codec);
