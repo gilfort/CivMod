@@ -473,26 +473,21 @@ public final class JobAssignments {
         if (JobPlaces.line(block, job).isEmpty()) {
             return AssignResult.NOT_OFFERED;
         }
-        if (job.category() == JobCategory.MISSION && holdsAny(currentJobs, JobCategory.MISSION)) {
-            return AssignResult.MISSION_JOB;
-        }
-        if (currentJobs.contains(job)) {
+        // The Guard offered a second Guard Post reads that it is a Guard already; a Mission Job reads as the second one.
+        if (currentJobs.contains(job) && job.category() != JobCategory.MISSION) {
             return AssignResult.DUPLICATE;
         }
-        // After the duplicate check: the Guard offered a second Guard Post reads that it is a Guard already.
-        if (job.category() == JobCategory.GUARD && holdsAny(currentJobs, JobCategory.GUARD)) {
-            return AssignResult.GUARD_JOB;
-        }
-        return AssignResult.OK;
+        return secondOfItsKind(job, currentJobs).orElse(AssignResult.OK);
     }
 
-    private static boolean holdsAny(Collection<Job> jobs, JobCategory category) {
-        return jobs.stream().anyMatch(job -> job.category() == category);
-    }
-
-    /** Whether the Job would be a second one of a category a settler holds once, next to the Jobs it holds elsewhere. */
-    private static boolean secondOfItsKind(Job job, Collection<Job> otherJobs) {
-        return (job.category() == JobCategory.MISSION || job.category() == JobCategory.GUARD) && holdsAny(otherJobs, job.category());
+    /** The refusal of a Job that would be the second one of a category a settler holds once, empty if it is none. */
+    private static Optional<AssignResult> secondOfItsKind(Job job, Collection<Job> jobs) {
+        Optional<AssignResult> heldOnce = switch (job.category()) {
+            case MISSION -> Optional.of(AssignResult.MISSION_JOB);
+            case GUARD -> Optional.of(AssignResult.GUARD_JOB);
+            default -> Optional.empty();
+        };
+        return heldOnce.filter(refusal -> jobs.stream().anyMatch(held -> held.category() == job.category()));
     }
 
     private static void add(SettlementData data, BlockPos jobBlock, SettlementBlock block, UUID settler, String settlerName, Job job) {
@@ -526,7 +521,7 @@ public final class JobAssignments {
         Job current = own.get().job();
         return JobPlaces.lines(block.get()).stream()
                 .filter(line -> line.job() != current && !otherJobs.contains(line.job()))
-                .filter(line -> !secondOfItsKind(line.job(), otherJobs))
+                .filter(line -> secondOfItsKind(line.job(), otherJobs).isEmpty())
                 .filter(line -> base(line.job()) == base(current) || !line.full())
                 .map(JobPlaces.Line::job).toList();
     }
