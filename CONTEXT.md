@@ -337,10 +337,18 @@ The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a set
 _Avoid_: Soldier (a later Specialization), Guard Post for the job
 
 **Knight** / **Archer**:
-The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. The Knight has the **Protection**; otherwise it behaves as the Guard so far. The Archer's weapon is a bow (`#c:tools/bow`, any one up to skill 60, an enchanted one from 61) and it shoots the arrows of its offhand slot at enemies it sees within its range (24 blocks, `guard.range_blocks` in `civmod_jobs/archer.json`), without walking up; its arrows fly through settlers, players and tamed animals. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`), `BowAttack`, `ArcherArrows`.
+The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. The Knight blocks with a **Shield block**, walks 30 % slower, retreats below 35 % health and has the **Protection**. The Archer's weapon is a bow (`#c:tools/bow`, any one up to skill 60, an enchanted one from 61) and it shoots the arrows of its offhand slot at enemies it sees within its range (24 blocks, `guard.range_blocks` in `civmod_jobs/archer.json`), without walking up; its arrows fly through settlers, players and tamed animals. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`), `BowAttack`, `ArcherArrows`.
 
 **Armament**:
 What a Guard fights with at one moment: the belt stack that strikes and the attack that goes with it (`GuardAttack`). The Job answers before a scan and again for the enemy of a fight (`GuardSpecializationProfile.armament`); the Archer without arrows has none. Code: `GuardSpecializationProfile.Armament`.
+
+**Offhand gear**:
+What a Guard Job holds in the offhand slot besides its weapon (the Knight's shield): which items count, what is ordered, the count below which a supply is due and the count it is filled to. Fetched from the collect inventory or ordered at the Home Clerk, at most once an in-game hour; a settler that holds none shows the "tool missing" bubble with that item and works on. Code: `OffhandGear`, `GuardSpecializationProfile.offhandGear`, `GuardOffhand`.
+_Avoid_: calling it a tool (no tier, no Tools need)
+
+**Shield block**:
+The chance per hit from the front that a Knight takes no damage: 25 % at skill 1 to 50 % at skill 100, by the effective level, rolled in `ShieldBlock` on the incoming damage. The shield wears as a player's, sounds and is raised for half a second. Vanilla's item blocking is switched off for settlers. Code: `ShieldBlock`, `GuardSpecializationProfile.blockChance`.
+_Avoid_: relying on `LivingEntity.isBlocking` for a settler
 
 **Protection**:
 An enemy that goes for a civilian goes for a Knight instead: the nearest one of the civilian's settlement within 10 blocks of the civilian that sees the enemy, is within the enemy's follow range, is on duty and is no patient (`GuardRetreat.standsForOthers`). It hangs on vanilla's target change, so nothing scans for it. A goal-driven mob repeats that change while it hunts, so a Knight that arrives later takes it over, searched at most once a second per mob; a brain-driven mob (piglin, hoglin, zoglin) is redirected only when it picks. Code: `KnightProtection`, `GuardSpecializationProfile.protectsCivilians`.

@@ -154,17 +154,21 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         return state.skin.body().texturePath();
     }
 
+    /** A drawn bow and a raised shield take vanilla's poses; every other full hand just holds its item. */
     @Override
     protected HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
         ItemStack held = settler.getItemHeldByArm(arm);
         if (held.isEmpty()) {
             return HumanoidModel.ArmPose.EMPTY;
         }
-        if (settler.isUsingItem() && settler.getUsedItemHand().asArm(settler.getMainArm()) == arm
-                && held.getUseAnimation() == ItemUseAnimation.BOW) {
-            return HumanoidModel.ArmPose.BOW_AND_ARROW;
+        if (!settler.isUsingItem() || settler.getUsedItemHand().asArm(settler.getMainArm()) != arm) {
+            return HumanoidModel.ArmPose.ITEM;
         }
-        return HumanoidModel.ArmPose.ITEM;
+        return switch (held.getUseAnimation()) {
+            case BOW -> HumanoidModel.ArmPose.BOW_AND_ARROW;
+            case BLOCK -> HumanoidModel.ArmPose.BLOCK;
+            default -> HumanoidModel.ArmPose.ITEM;
+        };
     }
 
     @Override

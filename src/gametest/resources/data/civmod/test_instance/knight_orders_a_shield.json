@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:knight_orders_a_shield",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

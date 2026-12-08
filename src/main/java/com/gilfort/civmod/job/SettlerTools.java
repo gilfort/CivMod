@@ -10,6 +10,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -314,7 +315,7 @@ final class SettlerTools {
 
     /**
      * Repairs Mending tools from newly collected XP (vault {@code Systems/Settler XP.md}): first the tool the action used,
-     * then the others on the belt.
+     * then the others on the belt, then a shield in the offhand slot.
      *
      * @param settler the settler
      * @param used    the tool the action used (empty: none)
@@ -325,6 +326,10 @@ final class SettlerTools {
         int rest = mend(used, xp);
         for (int i = Settler.BELT_START; i < Settler.BELT_START + Settler.BELT_SIZE && rest > 0; i++) {
             rest = mend(settler.getInventory().getItem(i), rest);
+        }
+        ItemStack offhand = settler.getInventory().getItem(Settler.OFFHAND);
+        if (offhand.has(DataComponents.BLOCKS_ATTACKS)) {
+            rest = mend(offhand, rest);
         }
         return rest;
     }

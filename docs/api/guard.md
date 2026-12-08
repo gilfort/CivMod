@@ -6,6 +6,8 @@ CivMod's Jobs of this category are the Guard and its Specializations, the Knight
 
 The weapons and the fight described below are those of the Guard, and of every addon Job of the category. CivMod's Archer shoots a bow with the arrows of its offhand slot instead; `guard.range_blocks` in `civmod_jobs/archer.json` (1 to 64, default 24) sets how far it looks and shoots, and has no effect on a melee Job.
 
+CivMod's Knight also differs from the loop below in a few points, which an addon cannot set yet. It holds a shield in the offhand slot, fetched from the collect inventory or ordered from the Home Clerk; without one it fights on and shows the "tool missing" bubble with a shield. It blocks a hit from the front with a chance of 25 % at skill 1 up to 50 % at skill 100. It walks 30 % slower than the Guard and retreats below 35 % health instead of 50 %.
+
 ## The profile
 
 `GuardProfile` has no hook yet. A Guard Job declares it, or any profile of its own that extends it:

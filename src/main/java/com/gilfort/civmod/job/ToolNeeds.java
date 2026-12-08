@@ -180,13 +180,25 @@ public final class ToolNeeds {
     }
 
     /**
-     * @param job  a Guard Job
-     * @param time the game time
-     * @return whether the Guard may walk to its collect inventory for its offhand gear now ({@link #visitedInVain})
+     * {@link #search(SettlerJob, long, BooleanSupplier, BooleanSupplier)} for the offhand gear of a Guard Job, with a waiting
+     * hour of its own.
+     *
+     * @param job    the Guard Job
+     * @param time   the game time
+     * @param search the search of the collect inventory; answers whether the gear is there
+     * @param onMiss the supply, run after a fruitless search; answers whether the gear reached the collect inventory meanwhile
+     * @return whether the search ran and found the gear
      */
-    boolean gearSearchDue(SettlerJob job, long time) {
+    boolean searchGear(SettlerJob job, long time, BooleanSupplier search, BooleanSupplier onMiss) {
         Entry entry = entries.get(job.jobBlock());
-        return entry == null || time >= entry.gearSearchAfter;
+        if (entry != null && time < entry.gearSearchAfter) {
+            return false;
+        }
+        boolean found = search.getAsBoolean();
+        if (!found && !onMiss.getAsBoolean()) {
+            entries.computeIfAbsent(job.jobBlock(), block -> new Entry()).gearSearchAfter = time + SEARCH_INTERVAL;
+        }
+        return found;
     }
 
     /**

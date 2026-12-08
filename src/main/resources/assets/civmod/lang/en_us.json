@@ -1065,7 +1065,7 @@
   "civmod.scroll.work_place.guard": "a block to stand on",
   "job.civmod.knight": "Knight",
   "job.civmod.knight.indefinite": "a Knight",
-  "job.civmod.knight.description": "A Guard unlocked with a shield; holds a post around the clock",
+  "job.civmod.knight.description": "A slower Guard that blocks hits with a shield and retreats later",
   "civmod.scroll.work_place.knight": "a block to stand on",
   "job.civmod.archer": "Archer",
   "job.civmod.archer.indefinite": "an Archer",
