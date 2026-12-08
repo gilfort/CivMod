@@ -8,6 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModJobs;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.job.JobStatus;
+import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.TestGuardSpecialization;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -68,6 +69,8 @@ public final class ArcherCrossbowGameTests {
             register(helper, "archer_takes_a_bow_before_a_crossbow", ArcherCrossbowGameTests::bowBeforeCrossbow);
             register(helper, "archer_fetches_a_bow_before_a_crossbow", ArcherCrossbowGameTests::fetchesTheBow);
             register(helper, "archer_uses_the_stronger_weapon", ArcherCrossbowGameTests::strongerWeapon);
+            register(helper, "archer_holds_the_weapon_it_fights_with", ArcherCrossbowGameTests::holdsWhatItShoots);
+            register(helper, "archer_keeps_its_crossbow_loaded", ArcherCrossbowGameTests::staysLoaded);
             register(helper, "archer_bow_enchantments", ArcherCrossbowGameTests::bowEnchantments);
             register(helper, "archer_multishot", ArcherCrossbowGameTests::multishot);
             register(helper, "archer_piercing", ArcherCrossbowGameTests::piercing);
@@ -224,6 +227,55 @@ public final class ArcherCrossbowGameTests {
         ItemStack drawn = TestGuardSpecialization.drawsNow(settler);
         helper.assertTrue(ItemStack.matches(drawn, expected), "Of " + crossbow.getComponentsPatch() + " crossbow and "
                 + bow.getComponentsPatch() + " bow it draws the " + expected + ": " + drawn);
+    }
+
+    /**
+     * At level 100 a bow beats a crossbow with Quick Charge I, which would be the better one without the bonus of the level.
+     * The Archer holds the bow on duty, in the fight and after it.
+     */
+    private static void holdsWhatItShoots(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = ArcherGameTests.scene(helper);
+        Settler settler = scene.performer();
+        ArcherGameTests.skill(helper, settler, 100);
+        settler.getInventory().setItem(Settler.BELT_START, enchanted(helper, Items.CROSSBOW, Enchantments.QUICK_CHARGE, 1));
+        settler.getInventory().setItem(Settler.BELT_START + 1, enchanted(helper, Items.BOW, Enchantments.UNBREAKING, 3));
+        settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.ARROW, PLAIN_ARROWS));
+        settler.getWork().decideNow(helper.getLevel());
+        helper.assertTrue(settler.getMainHandItem().is(Items.BOW), "On duty it holds the bow: " + settler.getMainHandItem());
+        Creeper target = sturdyCreeper(helper, NEAR);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(ArcherGameTests.status(helper, settler) == JobStatus.FIGHTING, "It fights"))
+                .thenExecute(() -> {
+                    helper.assertTrue(settler.getMainHandItem().is(Items.BOW), "It shoots the bow: " + settler.getMainHandItem());
+                    target.discard();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(ArcherGameTests.status(helper, settler) != JobStatus.FIGHTING, "The fight ends"))
+                .thenExecute(() -> {
+                    helper.assertTrue(settler.getMainHandItem().is(Items.BOW), "And holds it after: " + settler.getMainHandItem());
+                    StationTypeGameTests.setLevel(helper, ServiceGameTests.JOB_BLOCK, 1);
+                    ServiceGameTests.cleanUp(helper.getLevel(), scene);
+                })
+                .thenSucceed();
+    }
+
+    /** A decision in the middle of a fight shows the new status and leaves the loaded crossbow in the hand. */
+    private static void staysLoaded(GameTestHelper helper) {
+        ServiceGameTests.Scene scene = ArcherGameTests.armed(helper, new ItemStack(Items.CROSSBOW), new ItemStack(Items.ARROW, PLAIN_ARROWS));
+        Settler settler = scene.performer();
+        // Its next decision of its own is 99 ticks off, so the one below is the first to see the fight.
+        settler.tickCount = SettlerWork.DECISION_INTERVAL * 100 + 1 - settler.getId();
+        Creeper target = sturdyCreeper(helper, NEAR);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(CrossbowItem.isCharged(settler.getMainHandItem()), "Loaded"))
+                .thenExecute(() -> {
+                    settler.getWork().decideNow(helper.getLevel());
+                    helper.assertTrue(CrossbowItem.isCharged(settler.getMainHandItem()), "Still loaded: " + settler.getMainHandItem());
+                    target.discard();
+                    ServiceGameTests.cleanUp(helper.getLevel(), scene);
+                })
+                .thenSucceed();
     }
 
     /** The Archer on a spot of the scene with a weapon and plain arrows, on duty. */

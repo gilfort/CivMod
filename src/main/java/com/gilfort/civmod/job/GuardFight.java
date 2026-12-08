@@ -118,10 +118,10 @@ final class GuardFight extends Goal {
     }
 
     /**
-     * @return the weapon of the running fight, empty outside a fight
+     * @return what the hand shows in the running fight, which need not be the Job's tool; empty outside a fight
      */
-    Optional<ItemStack> drawnWeapon() {
-        return Optional.ofNullable(target == null ? null : armed).map(Armament::weapon);
+    Optional<ItemStack> hand() {
+        return Optional.ofNullable(target == null ? null : armed).map(with -> inHand(with.weapon()));
     }
 
     /**
@@ -431,14 +431,19 @@ final class GuardFight extends Goal {
         }
     }
 
+    private void show(ItemStack weapon) {
+        shell.hold(inHand(weapon));
+    }
+
     /**
      * Vanilla reads the enchantments of a kill off the hand (Looting), so the hand holds a copy of the weapon that strikes: the
-     * belt pick can change during a fight, and so can the hand. Wear alone sends no new copy.
+     * belt pick can change during a fight, and so can the hand. A hand that shows this weapon already keeps its copy, so wear
+     * alone sends no new one and a loaded crossbow stays loaded.
      */
-    private void show(ItemStack weapon) {
+    private ItemStack inHand(ItemStack weapon) {
         ItemStack held = settler.getMainHandItem();
-        if (!held.is(weapon.getItem()) || !Objects.equals(held.get(DataComponents.ENCHANTMENTS), weapon.get(DataComponents.ENCHANTMENTS))) {
-            shell.hold(weapon.copy());
-        }
+        boolean shows = held.is(weapon.getItem())
+                && Objects.equals(held.get(DataComponents.ENCHANTMENTS), weapon.get(DataComponents.ENCHANTMENTS));
+        return shows ? held : weapon.copy();
     }
 }

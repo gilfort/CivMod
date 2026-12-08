@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_holds_the_weapon_it_fights_with",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

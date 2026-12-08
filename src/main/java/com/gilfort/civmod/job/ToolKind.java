@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -37,22 +38,27 @@ record ToolKind(Predicate<ItemStack> isTool, Supplier<Item> icon, IntFunction<To
     @FunctionalInterface
     interface Best {
 
+        /** The tool of the highest rank, at every level. */
+        Best BY_RANK = (stacks, rule, isTool, workLevel) -> ToolStaircase.best(stacks, rule, isTool);
+
         /**
-         * @param stacks the stacks to choose from (empty ones included)
-         * @param rule   what the Job skill allows
-         * @param isTool which stacks are tools of the Job
+         * @param stacks    the stacks to choose from (empty ones included)
+         * @param rule      what the Job skill allows
+         * @param isTool    which stacks are tools of the Job
+         * @param workLevel the level the settler works at, asked only by a pick that depends on it
          * @return the best allowed tool, empty if there is none
          */
-        Optional<ItemStack> of(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool);
+        Optional<ItemStack> of(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool, IntSupplier workLevel);
     }
 
     /**
-     * @param stacks the stacks to choose from (empty ones included)
-     * @param rule   what the Job skill allows
+     * @param stacks    the stacks to choose from (empty ones included)
+     * @param rule      what the Job skill allows
+     * @param workLevel the level the settler works at
      * @return the best allowed tool of this kind among the stacks, empty if there is none
      */
-    Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule) {
-        return best.of(stacks, rule, isTool);
+    Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, IntSupplier workLevel) {
+        return best.of(stacks, rule, isTool, workLevel);
     }
 
     /**
@@ -60,7 +66,7 @@ record ToolKind(Predicate<ItemStack> isTool, Supplier<Item> icon, IntFunction<To
      * @return the kind of its tool: the staircase rule of its skill, the best tool is the one of the highest rank
      */
     static ToolKind of(ResourceCollectionProfile profile) {
-        return new ToolKind(profile::isTool, profile::toolIcon, skill -> ToolStaircase.rule(profile, skill), ToolStaircase::best);
+        return new ToolKind(profile::isTool, profile::toolIcon, skill -> ToolStaircase.rule(profile, skill), Best.BY_RANK);
     }
 
     /**

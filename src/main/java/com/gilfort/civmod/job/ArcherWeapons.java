@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 import net.minecraft.SharedConstants;
@@ -102,13 +103,14 @@ final class ArcherWeapons {
      * @param stacks the stacks of the belt
      * @param rule   what the Archer's skill allows
      * @param isTool which stacks are weapons of the Archer
-     * @param skill  the level it shoots at
+     * @param skill  the level it shoots at, asked only when there are two to compare
      * @return the weapon that meets the requirement of the skill, among those the one with the higher damage per second at that
      *         level, then the bow. When none meets it, the allowed one with the higher damage per second.
      */
-    static Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool, int skill) {
+    static Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool,
+            IntSupplier skill) {
         return ToolStaircase.best(stacks, rule, isTool, Comparator.<ItemStack>comparingInt(stack -> rule.meets(stack) ? 1 : 0)
-                .thenComparingDouble(stack -> damagePerTick(stack, skill))
+                .thenComparingDouble(stack -> damagePerTick(stack, skill.getAsInt()))
                 .thenComparing(BOW_FIRST.reversed())
                 .thenComparingInt(rule::rank));
     }

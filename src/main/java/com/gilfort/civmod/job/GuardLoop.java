@@ -138,10 +138,10 @@ final class GuardLoop implements CategoryLoop {
     }
 
     /**
-     * @return the weapon of the running fight, empty outside a fight
+     * @return what the hand shows in the running fight, empty outside a fight
      */
-    Optional<ItemStack> drawnWeapon() {
-        return fight.drawnWeapon();
+    Optional<ItemStack> fightingHand() {
+        return fight.hand();
     }
 
     /**

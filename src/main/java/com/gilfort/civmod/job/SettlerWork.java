@@ -1548,10 +1548,9 @@ public final class SettlerWork {
         if (!drink.isEmpty()) {
             return drink;
         }
-        // In a fight the hand holds what the Guard fights with, which need not be the Job's tool.
-        Optional<ItemStack> drawn = guards.drawnWeapon();
-        if (drawn.isPresent()) {
-            return drawn.get().copy();
+        Optional<ItemStack> fighting = guards.fightingHand();
+        if (fighting.isPresent()) {
+            return fighting.get();
         }
         SettlerJob job = activeJob;
         if (job == null) {
@@ -2794,7 +2793,7 @@ public final class SettlerWork {
      * @return the best tool on the belt that the settler's skill in that job allows
      */
     Optional<ItemStack> tool(SettlerJob job, ToolKind kind) {
-        return kind.best(SettlerTools.belt(settler), toolRule(job, kind));
+        return kind.best(SettlerTools.belt(settler), toolRule(job, kind), () -> effectiveLevel(job));
     }
 
     /**

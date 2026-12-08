@@ -48,7 +48,7 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
     @Override
     public ToolKind weapon() {
         return new ToolKind(stack -> stack.is(Items.TRIDENT), () -> Items.TRIDENT,
-                skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL), ToolStaircase::best);
+                skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL), ToolKind.Best.BY_RANK);
     }
 
     /** It looks 24 blocks far, needs no way to the mob and hits from where it stands: 7 damage every second. */

@@ -18,7 +18,8 @@ import net.minecraft.world.item.Items;
 /**
  * The Archer, a Specialization of the Guard unlocked by a bow (vault {@code Jobs/Archer.md}, spec #425). Its weapon is a bow or
  * a crossbow ({@link ArcherWeapons}) and it shoots the arrows in its offhand slot ({@link BowAttack}, {@link CrossbowAttack}).
- * With both on its belt it takes the one with the higher damage per second; a bow is fetched and asked for first. Its sidearm is
+ * With both on its belt it takes the one with the higher damage per second at the level it works at, in the fight and outside
+ * it; a bow is fetched and asked for first. Its sidearm is
  * a weapon of the Guard ({@link GuardWeapons}, with the same tier limit by skill): it fights with it while it has no bow or
  * crossbow or no arrows, and against an enemy within {@value #SIDEARM_BLOCKS} blocks. In Guard mode it stays on its guard point; in Patrol and Roam mode it keeps its
  * distance while it can shoot, and walks up to its enemy while it can only strike.
@@ -42,7 +43,7 @@ public final class ArcherProfile implements GuardSpecializationProfile {
 
     private static final ToolKind WEAPON = new ToolKind(ArcherWeapons::isWeapon, () -> Items.BOW,
             skill -> new ToolStaircase.Rule(ToolTiers.MAX_TIER, ToolStaircase.NO_TIER, skill > PLAIN_WEAPON_TOP_SKILL),
-            (stacks, rule, isTool) -> ArcherWeapons.best(stacks, rule, isTool, 0), ArcherWeapons.BOW_FIRST);
+            ArcherWeapons::best, ArcherWeapons.BOW_FIRST);
 
     @Override
     public ToolKind weapon() {
@@ -64,7 +65,7 @@ public final class ArcherProfile implements GuardSpecializationProfile {
         Settler settler = shell.settler();
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
         boolean lasting = settler.level() instanceof ServerLevel level && ARROWS.fits().test(held)
-                && shooter(shell, job).filter(weapon -> ArcherArrows.usedUp(level, settler, weapon, held) == 0).isPresent();
+                && shell.tool(job, WEAPON).filter(weapon -> ArcherArrows.usedUp(level, settler, weapon, held) == 0).isPresent();
         return Optional.of(lasting ? LASTING_ARROWS : ARROWS);
     }
 
@@ -89,7 +90,7 @@ public final class ArcherProfile implements GuardSpecializationProfile {
         boolean holds = holdsPoint(mode);
         Optional<ItemStack> blade = shell.tool(job, GuardWeapons.KIND);
         boolean hasArrows = ARROWS.fits().test(settler.getInventory().getItem(Settler.OFFHAND));
-        Optional<ItemStack> shooter = hasArrows ? shooter(shell, job) : Optional.empty();
+        Optional<ItemStack> shooter = hasArrows ? shell.tool(job, WEAPON) : Optional.empty();
         if (shooter.isEmpty()) {
             return blade.map(sword -> new Armament(sword, SIDEARM, holds ? Footwork.STAND : Footwork.ADVANCE));
         }
@@ -97,12 +98,6 @@ public final class ArcherProfile implements GuardSpecializationProfile {
         boolean close = enemy.filter(mob -> SIDEARM.inReach(settler, mob)).isPresent();
         return Optional.of(blade.filter(sword -> close).map(sword -> new Armament(sword, SIDEARM, footwork))
                 .orElseGet(() -> new Armament(shooter.get(), shooting(settler, job.jobType(), shooter.get()), footwork)));
-    }
-
-    /** The weapon of the belt it shoots with: with a bow and a crossbow, the stronger one at the level it works at. */
-    private static Optional<ItemStack> shooter(SettlerWork shell, SettlerJob job) {
-        return ArcherWeapons.best(SettlerTools.belt(shell.settler()), shell.toolRule(job, WEAPON), WEAPON.isTool(),
-                shell.effectiveLevel(job));
     }
 
     private static GuardAttack shooting(Settler settler, Job job, ItemStack weapon) {
