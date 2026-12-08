@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "arrows",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.defence.archer.arrows.text",
+  "title": "book.civmod.handbook.defence.archer.arrows.title"
+}

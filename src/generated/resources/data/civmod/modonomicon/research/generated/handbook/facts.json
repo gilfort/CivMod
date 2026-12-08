@@ -25,5 +25,38 @@
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_overview"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_points"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guarded"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_gear"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_health"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_death"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_corpse"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_revival"
   }
 ]
