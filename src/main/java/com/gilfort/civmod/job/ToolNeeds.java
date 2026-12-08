@@ -195,14 +195,8 @@ public final class ToolNeeds {
      */
     boolean searchSidearm(SettlerJob job, long time, BooleanSupplier search) {
         Entry entry = entries.get(job.jobBlock());
-        if (entry != null && time < entry.sidearmSearchAfter) {
-            return false;
-        }
-        boolean found = search.getAsBoolean();
-        if (!found) {
-            sidearmMissed(job, time);
-        }
-        return found;
+        boolean due = entry == null || time >= entry.sidearmSearchAfter;
+        return due && run(search, () -> false, () -> sidearmMissed(job, time));
     }
 
     private void sidearmMissed(SettlerJob job, long time) {
@@ -222,14 +216,8 @@ public final class ToolNeeds {
      */
     boolean searchGear(SettlerJob job, long time, boolean holdsSome, BooleanSupplier search, BooleanSupplier onMiss) {
         Entry entry = entries.get(job.jobBlock());
-        if (entry != null && time < entry.gearSearchAfter && (holdsSome || !entry.gearMissedHoldingSome)) {
-            return false;
-        }
-        boolean found = search.getAsBoolean();
-        if (!found && !onMiss.getAsBoolean()) {
-            gearMissed(job, time, holdsSome);
-        }
-        return found;
+        boolean due = entry == null || time >= entry.gearSearchAfter || !holdsSome && entry.gearMissedHoldingSome;
+        return due && run(search, onMiss, () -> gearMissed(job, time, holdsSome));
     }
 
     private void gearMissed(SettlerJob job, long time, boolean holdsSome) {
@@ -277,12 +265,14 @@ public final class ToolNeeds {
      * @return whether the search ran and found a tool
      */
     boolean search(SettlerJob job, long time, BooleanSupplier search, BooleanSupplier onMiss) {
-        if (!searchDue(job, time)) {
-            return false;
-        }
+        return searchDue(job, time) && run(search, onMiss, () -> searched(job, time));
+    }
+
+    /** One search that is due; a fruitless one that the supply cannot make good starts the wait. */
+    private static boolean run(BooleanSupplier search, BooleanSupplier onMiss, Runnable startWait) {
         boolean found = search.getAsBoolean();
         if (!found && !onMiss.getAsBoolean()) {
-            searched(job, time);
+            startWait.run();
         }
         return found;
     }

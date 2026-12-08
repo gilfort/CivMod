@@ -83,17 +83,8 @@ final class SettlerTools {
     /** The index of the first of the best allowed tools of the kind, by the order given. */
     private static Optional<Integer> find(Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule, Comparator<ItemStack> better) {
         List<ItemStack> contents = stock.contents();
-        int bestIndex = -1;
-        for (int i = 0; i < contents.size(); i++) {
-            ItemStack stack = contents.get(i);
-            if (stack.isEmpty() || !kind.test(stack) || !rule.allows(stack)) {
-                continue;
-            }
-            if (bestIndex < 0 || better.compare(stack, contents.get(bestIndex)) > 0) {
-                bestIndex = i;
-            }
-        }
-        return bestIndex < 0 ? Optional.empty() : Optional.of(bestIndex);
+        // A stack equals only itself, so this is the index of the one picked.
+        return ToolStaircase.best(contents, rule, kind, better).map(contents::indexOf);
     }
 
     private static Comparator<ItemStack> byRank(ToolStaircase.Rule rule) {
