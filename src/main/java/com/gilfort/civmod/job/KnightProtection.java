@@ -80,6 +80,6 @@ public final class KnightProtection {
     }
 
     private static boolean isKnight(Settler guard) {
-        return guard.getJobs().stream().anyMatch(job -> GuardSpecializationProfile.of(job).protectsCivilians());
+        return GuardDuty.guardJob(guard).filter(job -> GuardSpecializationProfile.of(job).protectsCivilians()).isPresent();
     }
 }

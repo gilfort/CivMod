@@ -1,7 +1,6 @@
 package com.gilfort.civmod.job;
 
 import com.gilfort.civmod.CivMod;
-import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.SharedConstants;
@@ -73,7 +72,7 @@ final class ShieldBlock {
     }
 
     private static double chance(Settler settler) {
-        return settler.getJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst()
+        return GuardDuty.guardJob(settler)
                 .map(job -> GuardSpecializationProfile.of(job).blockChance(settler.getWork().effectiveLevel(job)))
                 .orElse(0.0);
     }

@@ -1,9 +1,11 @@
 package com.gilfort.civmod.job;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
 
 import net.minecraft.server.level.ServerLevel;
@@ -20,10 +22,18 @@ public final class GuardDuty {
 
     /**
      * @param settler a settler
+     * @return its Job of the Guard category, of which it holds at most one
+     */
+    static Optional<SettlerJob> guardJob(Settler settler) {
+        return settler.getJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst();
+    }
+
+    /**
+     * @param settler a settler
      * @return whether it holds a Job of the Guard category, so it is on duty day and night
      */
     public static boolean holdsGuardJob(Settler settler) {
-        return settler.getJobs().stream().anyMatch(job -> job.jobType().category() == JobCategory.GUARD);
+        return guardJob(settler).isPresent();
     }
 
     /**
