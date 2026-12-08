@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "write",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.logistics.delivery_slips.write.text",
+  "title": "book.civmod.handbook.logistics.delivery_slips.write.title"
+}

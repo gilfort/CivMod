@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_stock_rules",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.stock_rules.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:ledger"
+  },
+  "id": "civmod:logistics/stock_rules",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.stock_rules.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/clerk"
+    }
+  ],
+  "sort_number": 2,
+  "x": 4,
+  "y": -1
+}

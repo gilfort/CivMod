@@ -217,6 +217,12 @@ public final class CivModConfig {
                     "1 means every day. Each settler rolls once a day, at waking time; an unused chance is lost at bedtime.")
             .defineInRange("settlerStoryShareOneIn", 3, 1, 100);
 
+    /** Gives a player the Settler's Handbook with the first JobBlock they craft. */
+    public static final ModConfigSpec.BooleanValue FREE_HANDBOOK = BUILDER
+            .comment("If true, a player gets The Settler's Handbook with the first JobBlock they craft, once per player.",
+                    "Needs the Modonomicon mod. With false, a book and the Scroll of Assignment still craft it.")
+            .define("freeHandbook", true);
+
     /** The built config spec, registered in the mod constructor. */
     public static final ModConfigSpec SPEC = BUILDER.build();
 

@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_delivery_slips",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.delivery_slips.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:delivery_slip"
+  },
+  "id": "civmod:logistics/delivery_slips",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.delivery_slips.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/deliveryman"
+    }
+  ],
+  "sort_number": 8,
+  "x": 6,
+  "y": 3
+}
