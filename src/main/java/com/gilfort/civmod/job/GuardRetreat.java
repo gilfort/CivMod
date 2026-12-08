@@ -227,7 +227,7 @@ public final class GuardRetreat {
         if (!hitsBackOnly || guardJob == null || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }
-        double sight = GuardSpecializationProfile.of(guardJob).attack().sightBlocks();
+        double sight = GuardSpecializationProfile.of(guardJob).attack(guardJob.jobType()).sightBlocks();
         boolean near = settler.distanceToSqr(mob) <= sight * sight;
         return mob.isAlive() && near && GuardEnemies.isEnemy(mob) ? Optional.of(mob) : Optional.empty();
     }

@@ -24,6 +24,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -155,7 +156,15 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
 
     @Override
     protected HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
-        return settler.getItemHeldByArm(arm).isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        ItemStack held = settler.getItemHeldByArm(arm);
+        if (held.isEmpty()) {
+            return HumanoidModel.ArmPose.EMPTY;
+        }
+        if (settler.isUsingItem() && settler.getUsedItemHand().asArm(settler.getMainArm()) == arm
+                && held.getUseAnimation() == ItemUseAnimation.BOW) {
+            return HumanoidModel.ArmPose.BOW_AND_ARROW;
+        }
+        return HumanoidModel.ArmPose.ITEM;
     }
 
     @Override

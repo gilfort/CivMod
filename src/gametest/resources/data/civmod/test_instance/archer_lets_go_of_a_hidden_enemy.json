@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_lets_go_of_a_hidden_enemy",
+  "max_ticks": 700,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
