@@ -22,6 +22,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
@@ -154,18 +155,22 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         return state.skin.body().texturePath();
     }
 
-    /** A drawn bow and a raised shield take vanilla's poses; every other full hand just holds its item. */
+    /** A drawn bow, a crossbow being loaded or held loaded and a raised shield take vanilla's poses; every other full hand just holds its item. */
     @Override
     protected HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
         ItemStack held = settler.getItemHeldByArm(arm);
         if (held.isEmpty()) {
             return HumanoidModel.ArmPose.EMPTY;
         }
+        if (CrossbowItem.isCharged(held)) {
+            return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+        }
         if (!settler.isUsingItem() || settler.getUsedItemHand().asArm(settler.getMainArm()) != arm) {
             return HumanoidModel.ArmPose.ITEM;
         }
         return switch (held.getUseAnimation()) {
             case BOW -> HumanoidModel.ArmPose.BOW_AND_ARROW;
+            case CROSSBOW -> HumanoidModel.ArmPose.CROSSBOW_CHARGE;
             case BLOCK -> HumanoidModel.ArmPose.BLOCK;
             default -> HumanoidModel.ArmPose.ITEM;
         };

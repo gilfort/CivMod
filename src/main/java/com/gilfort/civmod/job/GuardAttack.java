@@ -46,6 +46,27 @@ interface GuardAttack {
     }
 
     /**
+     * Asked only of an attack with {@link #readyTicks}.
+     *
+     * @param held          what the Guard's main hand shows
+     * @param ticksToAttack the ticks until the next attack
+     * @return whether the Guard takes its weapon in use now
+     */
+    default boolean readies(ItemStack held, long ticksToAttack) {
+        return ticksToAttack <= readyTicks();
+    }
+
+    /**
+     * Called each tick the Guard holds its weapon in use, for an attack that is done with it before it strikes, such as loading a
+     * crossbow.
+     *
+     * @param level the level
+     * @param guard the Guard
+     */
+    default void whileInUse(ServerLevel level, Settler guard) {
+    }
+
+    /**
      * One attack on an enemy that is in reach and in sight.
      *
      * @param level  the level

@@ -102,7 +102,7 @@ public final class ArcherGameTests {
     // ---------------------------------------------------------------- setup
 
     /** A Guard Post with the Archer unlocked and a settler holding that Job, with an empty belt. */
-    private static ServiceGameTests.Scene scene(GameTestHelper helper) {
+    static ServiceGameTests.Scene scene(GameTestHelper helper) {
         ServiceGameTests.Scene guard = ServiceGameTests.scene(helper, CivMod.id("guard_post"), CivMod.id("guard"));
         ServerLevel level = helper.getLevel();
         BlockPos post = helper.absolutePos(POST);
@@ -111,12 +111,12 @@ public final class ArcherGameTests {
         return new ServiceGameTests.Scene(guard.settlement(), guard.performer(), archer(), guard.forced());
     }
 
-    private static Job archer() {
+    static Job archer() {
         return CivModJobs.ARCHER.get();
     }
 
     /** {@link #scene} with a bow on the belt and arrows in the offhand slot, decided once so the Archer is on duty. */
-    private static ServiceGameTests.Scene armed(GameTestHelper helper, ItemStack bow, ItemStack arrows) {
+    static ServiceGameTests.Scene armed(GameTestHelper helper, ItemStack bow, ItemStack arrows) {
         ServiceGameTests.Scene scene = scene(helper);
         Settler settler = scene.performer();
         settler.getInventory().setItem(Settler.BELT_START, bow);
@@ -125,7 +125,7 @@ public final class ArcherGameTests {
         return scene;
     }
 
-    private static Creeper creeper(GameTestHelper helper, BlockPos at) {
+    static Creeper creeper(GameTestHelper helper, BlockPos at) {
         return GuardCombatGameTests.spawn(helper, EntityTypes.CREEPER, at);
     }
 
@@ -135,16 +135,16 @@ public final class ArcherGameTests {
         return stack;
     }
 
-    private static void skill(GameTestHelper helper, Settler settler, int level) {
+    static void skill(GameTestHelper helper, Settler settler, int level) {
         StationTypeGameTests.setLevel(helper, POST, 5);
         settler.getSkills().set(archer(), new SettlerSkills.Skill(level, 0));
     }
 
-    private static JobStatus status(GameTestHelper helper, Settler settler) {
+    static JobStatus status(GameTestHelper helper, Settler settler) {
         return settler.getWork().status(helper.absolutePos(POST));
     }
 
-    private static int arrows(Settler settler) {
+    static int arrows(Settler settler) {
         return settler.getInventory().getItem(Settler.OFFHAND).getCount();
     }
 
@@ -153,26 +153,26 @@ public final class ArcherGameTests {
     }
 
     /** One hit as the target felt it. */
-    private record Hit(long tick, float damage) {
+    record Hit(long tick, float damage) {
     }
 
     /** Records every loss of health of a creeper with its tick. */
-    private static final class Hits {
-        private final List<Hit> hits = new ArrayList<>();
+    static final class Hits {
+        final List<Hit> hits = new ArrayList<>();
         private float health;
 
-        private Hits(Creeper creeper) {
+        Hits(Creeper creeper) {
             this.health = creeper.getHealth();
         }
 
-        private void look(GameTestHelper helper, Creeper creeper) {
+        void look(GameTestHelper helper, Creeper creeper) {
             if (creeper.getHealth() < health) {
                 hits.add(new Hit(helper.getTick(), health - creeper.getHealth()));
                 health = creeper.getHealth();
             }
         }
 
-        private long between() {
+        long between() {
             return hits.get(1).tick() - hits.get(0).tick();
         }
     }
@@ -435,6 +435,15 @@ public final class ArcherGameTests {
         settler.getWork().checkNeedsNow(level, 101L);
         helper.assertTrue(settler.getWork().toolLevel(job) == 60, "A plain bow at 61 is not enough: " + settler.getWork().toolLevel(job));
         settler.getInventory().setItem(Settler.BELT_START, enchanted(helper, Items.BOW));
+        settler.getWork().checkNeedsNow(level, 101L);
+        helper.assertTrue(settler.getWork().toolLevel(job) == 61, "An enchanted one is: " + settler.getWork().toolLevel(job));
+        // A crossbow is judged by the same rule.
+        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.CROSSBOW));
+        settler.getWork().restoreToolNeeds(List.of());
+        settler.getWork().checkNeedsNow(level, 100L);
+        settler.getWork().checkNeedsNow(level, 101L);
+        helper.assertTrue(settler.getWork().toolLevel(job) == 60, "A plain crossbow at 61 is not enough: " + settler.getWork().toolLevel(job));
+        settler.getInventory().setItem(Settler.BELT_START, enchanted(helper, Items.CROSSBOW));
         settler.getWork().checkNeedsNow(level, 101L);
         helper.assertTrue(settler.getWork().toolLevel(job) == 61, "An enchanted one is: " + settler.getWork().toolLevel(job));
         StationTypeGameTests.setLevel(helper, POST, 1);

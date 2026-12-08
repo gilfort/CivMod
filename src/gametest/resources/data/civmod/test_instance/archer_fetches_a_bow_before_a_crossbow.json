@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_fetches_a_bow_before_a_crossbow",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

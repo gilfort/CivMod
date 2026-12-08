@@ -412,7 +412,7 @@ final class GuardLoop implements CategoryLoop {
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
             ToolKind weapon = GuardSpecializationProfile.of(job).weapon();
-            boolean armed = SettlerTools.swap(settler, stock, weapon.isTool(), shell.toolRule(job, weapon));
+            boolean armed = SettlerTools.swap(settler, stock, weapon, shell.toolRule(job, weapon));
             if (armed) {
                 ToolOrders.settled(level, settler, job, weapon);
             }

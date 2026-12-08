@@ -482,7 +482,8 @@ final class WorkRules {
     static boolean refill(Settler settler, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Stock collect) {
         boolean taken = false;
         if (profile.needsTool()) {
-            taken |= SettlerTools.swap(settler, collect, profile::isTool, settler.getWork().toolRule(job, ToolKind.of(profile)));
+            ToolKind tool = ToolKind.of(profile);
+            taken |= SettlerTools.swap(settler, collect, tool, settler.getWork().toolRule(job, tool));
         }
         Optional<Predicate<ItemStack>> secondary = secondaryTool(profile, site.block());
         if (secondary.isPresent() && SettlerTools.best(settler, secondary.get()).isEmpty()) {

@@ -4,7 +4,9 @@ import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.settlement.GuardMode;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.level.ServerLevel;
@@ -30,6 +32,16 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
      */
     public static double sightBlocks(Job job) {
         return GuardSpecializationProfile.of(job).attack(job).sightBlocks();
+    }
+
+    /**
+     * @param settler a settler whose first Job is a Guard Job
+     * @return the weapon it would draw now, in Guard mode and before it has an enemy
+     */
+    public static ItemStack drawsNow(Settler settler) {
+        SettlerJob job = settler.getJobs().getFirst();
+        return GuardSpecializationProfile.of(job).armament(settler.getWork(), job, GuardMode.GUARD, Optional.empty())
+                .map(Armament::weapon).orElse(ItemStack.EMPTY);
     }
 
     /** Its weapon is the trident, which is none of the Guard's; any one is fine up to skill 40, then it has to be enchanted. */

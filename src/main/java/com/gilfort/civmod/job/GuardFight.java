@@ -263,7 +263,7 @@ final class GuardFight extends Goal {
         if (!backOff.walking()) {
             settler.getNavigation().stop();
         }
-        ready(with, now);
+        ready(level, with, now);
         if (now >= nextHit && settler.hasLineOfSight(mob)) {
             hit(level, mob, now);
         }
@@ -382,11 +382,18 @@ final class GuardFight extends Goal {
 
     // ---------------------------------------------------------------- a hit
 
-    /** Takes the weapon in use while the next attack is near, for an attack that takes time to get ready. */
-    private void ready(Armament with, long now) {
-        if (!settler.isUsingItem() && nextHit - now <= with.attack().readyTicks() && with.attack().readyTicks() > 0) {
+    /** Takes the weapon in use for an attack that takes time to get ready, when that attack says so ({@link GuardAttack#readies}). */
+    private void ready(ServerLevel level, Armament with, long now) {
+        GuardAttack attack = with.attack();
+        if (settler.isUsingItem()) {
+            if (settler.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+                attack.whileInUse(level, settler);
+            }
+        } else if (attack.readyTicks() > 0) {
             show(with.weapon());
-            settler.startUsingItem(InteractionHand.MAIN_HAND);
+            if (attack.readies(settler.getMainHandItem(), nextHit - now)) {
+                settler.startUsingItem(InteractionHand.MAIN_HAND);
+            }
         }
     }
 

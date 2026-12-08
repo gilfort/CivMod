@@ -56,7 +56,7 @@ final class GuardOffhand {
 
     /**
      * Takes the offhand gear into the offhand slot, if a supply is due and the stock has some. Once the slot is supplied, the
-     * request for it ends.
+     * request for it ends; a weapon taken just before can be what makes it so (an Infinity bow).
      *
      * @param level   the level
      * @param settler the Guard
@@ -65,11 +65,15 @@ final class GuardOffhand {
      * @return whether it took any
      */
     static boolean take(ServerLevel level, Settler settler, SettlerJob job, Stock stock) {
-        Optional<OffhandGear> due = due(settler, job);
-        if (due.isEmpty()) {
-            return false;
-        }
-        OffhandGear gear = due.get();
+        boolean took = due(settler, job).filter(gear -> fill(settler, gear, stock)).isPresent();
+        ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
+        GuardSpecializationProfile.of(job).offhandGear(settler.getWork(), job).filter(gear -> gear.missing(held) == 0)
+                .ifPresent(gear -> ToolOrders.cancel(level, settler.getUUID(), gear.kind()));
+        return took;
+    }
+
+    /** @return whether the slot got more of the gear, or better */
+    private static boolean fill(Settler settler, OffhandGear gear, Stock stock) {
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
         ItemStack filled = swapForSpecial(stock, gear, held).orElseGet(() -> toppedUp(stock, gear, held));
         if (filled.isEmpty() || ItemStack.matches(filled, held)) {
@@ -79,9 +83,6 @@ final class GuardOffhand {
             putAway(settler, held);
         }
         settler.getInventory().setItem(Settler.OFFHAND, filled);
-        if (gear.missing(filled) == 0) {
-            ToolOrders.cancel(level, settler.getUUID(), gear.kind());
-        }
         return true;
     }
 
@@ -167,7 +168,7 @@ final class GuardOffhand {
     /** The gear of the Job, while a supply is due and what the slot holds instead has a free pocket to go to. */
     private static Optional<OffhandGear> due(Settler settler, SettlerJob job) {
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return GuardSpecializationProfile.of(job).offhandGear().filter(gear -> gear.missing(held) > 0
+        return GuardSpecializationProfile.of(job).offhandGear(settler.getWork(), job).filter(gear -> gear.missing(held) > 0
                 && (held.isEmpty() || gear.fits().test(held) || settler.getWork().meals().hasFreePocket()));
     }
 }

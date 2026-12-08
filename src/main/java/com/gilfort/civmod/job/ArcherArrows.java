@@ -4,14 +4,17 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpectralArrowItem;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -32,16 +35,33 @@ final class ArcherArrows {
      * @param level  the level
      * @param archer who shoots
      * @param ammo   the stack the arrow is taken from; a spectral arrow stays one, any other keeps its potion
-     * @param bow    the bow, for its enchantments
-     * @param damage what the arrow does on a hit, before the enchantments of the bow
+     * @param weapon the bow or crossbow, for its enchantments
+     * @param damage what the arrow does on a hit, before the enchantments of the weapon
      * @return an arrow at the Archer's eyes, not yet shot
      */
-    static AbstractArrow of(ServerLevel level, Settler archer, ItemStack ammo, ItemStack bow, double damage) {
+    static AbstractArrow of(ServerLevel level, Settler archer, ItemStack ammo, ItemStack weapon, double damage) {
         ItemStack one = ammo.copyWithCount(1);
-        AbstractArrow arrow = ammo.getItem() instanceof SpectralArrowItem ? new Spectral(level, archer, one, bow, damage)
-                : new Plain(level, archer, one, bow, damage);
+        AbstractArrow arrow = ammo.getItem() instanceof SpectralArrowItem ? new Spectral(level, archer, one, weapon, damage)
+                : new Plain(level, archer, one, weapon, damage);
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        if (ArcherWeapons.Launcher.of(weapon) == ArcherWeapons.Launcher.CROSSBOW) {
+            arrow.setSoundEvent(SoundEvents.CROSSBOW_HIT);
+        }
         return arrow;
+    }
+
+    /**
+     * @param level  the level
+     * @param archer who shoots
+     * @param weapon the bow or crossbow
+     * @param ammo   the stack in the offhand slot
+     * @return how many arrows a shot takes out of the stack, as in vanilla: none of the plain ones with Infinity
+     */
+    static int usedUp(ServerLevel level, Settler archer, ItemStack weapon, ItemStack ammo) {
+        if (ammo.getItem() instanceof ArrowItem arrow && arrow.isInfinite(ammo, weapon, archer)) {
+            return 0;
+        }
+        return EnchantmentHelper.processAmmoUse(level, weapon, ammo, 1);
     }
 
     private static boolean passes(Entity entity) {

@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -76,6 +77,11 @@ final class SettlerTools {
      * @return the index (in {@link Stock#contents()}) of the best allowed tool of that kind
      */
     static Optional<Integer> find(Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule) {
+        return find(stock, kind, rule, byRank(rule));
+    }
+
+    /** The index of the first of the best allowed tools of the kind, by the order given. */
+    private static Optional<Integer> find(Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule, Comparator<ItemStack> better) {
         List<ItemStack> contents = stock.contents();
         int bestIndex = -1;
         for (int i = 0; i < contents.size(); i++) {
@@ -83,11 +89,15 @@ final class SettlerTools {
             if (stack.isEmpty() || !kind.test(stack) || !rule.allows(stack)) {
                 continue;
             }
-            if (bestIndex < 0 || rule.rank(stack) > rule.rank(contents.get(bestIndex))) {
+            if (bestIndex < 0 || better.compare(stack, contents.get(bestIndex)) > 0) {
                 bestIndex = i;
             }
         }
         return bestIndex < 0 ? Optional.empty() : Optional.of(bestIndex);
+    }
+
+    private static Comparator<ItemStack> byRank(ToolStaircase.Rule rule) {
+        return Comparator.comparingInt(rule::rank);
     }
 
     /**
@@ -128,15 +138,17 @@ final class SettlerTools {
     /**
      * Tool swap (vault {@code Systems/Needs.md}): when no tool of the kind on the belt meets the requirement, takes the
      * best allowed one from the collect inventory if it is better than the belt's best. With a full belt it first puts
-     * the weakest tool of that kind back. Never swaps when the requirement is met.
+     * the weakest tool of that kind back. Never swaps when the requirement is met. Between tools of one rank in the collect
+     * inventory it takes the one the kind prefers ({@link ToolKind#preferred}).
      *
-     * @param settler the settler
-     * @param stock   what the settler reaches at its collect inventory
-     * @param kind    the kind of tool
-     * @param rule    what the Job skill allows and requires
+     * @param settler  the settler
+     * @param stock    what the settler reaches at its collect inventory
+     * @param toolKind the kind of tool
+     * @param rule     what the Job skill allows and requires
      * @return whether a tool was taken
      */
-    static boolean swap(Settler settler, Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule) {
+    static boolean swap(Settler settler, Stock stock, ToolKind toolKind, ToolStaircase.Rule rule) {
+        Predicate<ItemStack> kind = toolKind.isTool();
         Optional<ItemStack> belt = best(settler, kind, rule);
         if (belt.isPresent() && rule.meets(belt.get())) {
             return false;
@@ -152,7 +164,8 @@ final class SettlerTools {
                 return false;
             }
         }
-        ItemStack tool = stock.takeOne(find(stock, kind, rule).orElseThrow());
+        Comparator<ItemStack> preferred = byRank(rule).thenComparing(toolKind.preferred().reversed());
+        ItemStack tool = stock.takeOne(find(stock, kind, rule, preferred).orElseThrow());
         if (tool.isEmpty()) {
             return false;
         }

@@ -78,11 +78,10 @@ public final class ToolOrders {
             return false;
         }
         ReservedFor me = ReservedFor.settler(settler.getUUID());
-        Predicate<ItemKey> kind = byItem(kindOf(tool));
         // What the settler may still gain: a tool must rank above the best allowed one it carries, so it is never offered a
         // tool that is not better (and never moves down).
         int floor = settler.getWork().tool(job, tool).map(ToolTiers::tier).orElse(NO_TOOL);
-        Need need = new Need(level, settlement, site, job, me, kind, rule, home.get(), floor);
+        Need need = new Need(level, settlement, site, job, me, tool, rule, home.get(), floor);
         HeldSupply.Held held = HeldSupply.handOver(need.want());
         if (held != HeldSupply.Held.NOTHING) {
             return held == HeldSupply.Held.IN_COLLECT;
@@ -174,12 +173,17 @@ public final class ToolOrders {
      *
      * @param floor the tier of the best allowed tool the settler carries, {@link #NO_TOOL} if it has none; only a better one is asked for
      */
-    private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, Predicate<ItemKey> kind,
+    private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, ToolKind tool,
             ToolStaircase.Rule rule, BlockPos home, int floor) {
+
+        /** The items that are tools of the Job. */
+        Predicate<ItemKey> kind() {
+            return byItem(kindOf(tool));
+        }
 
         /** What of the settler's tools waits in the Clerk and where it goes. */
         HeldSupply.Want want() {
-            return new HeldSupply.Want(level, settlement, site, job, me, kind, rule::allows);
+            return new HeldSupply.Want(level, settlement, site, job, me, kind(), rule::allows);
         }
     }
 
@@ -191,7 +195,7 @@ public final class ToolOrders {
      */
     private static boolean reserveFromStore(Need need) {
         Predicate<ItemKey> fits = key -> need.kind().test(key) && need.rule().meets(key.toStack()) && ToolTiers.tier(key.toStack()) > need.floor();
-        return HeldSupply.holdFromStore(need.want(), need.home(), fits, bestFirst(need.rule()), 1) > 0;
+        return HeldSupply.holdFromStore(need.want(), need.home(), fits, bestFirst(need), 1) > 0;
     }
 
     /**
@@ -245,7 +249,7 @@ public final class ToolOrders {
     private static List<Item> ladder(Need need, int below) {
         record Rated(Item item, int tier) {
         }
-        Comparator<ItemKey> order = bestFirst(need.rule());
+        Comparator<ItemKey> order = bestFirst(need);
         return ToolStaircase.orderable(item -> need.kind().test(ItemKey.of(item)), need.rule())
                 .map(item -> new Rated(item, ToolTiers.tier(new ItemStack(item))))
                 .filter(rated -> rated.tier() > need.floor() && rated.tier() < below)
@@ -257,14 +261,17 @@ public final class ToolOrders {
 
     /**
      * The one order of "best tool", used for the tools in the store and for the items of the ladder: a tool that meets the
-     * requirement first, then the higher tier, then an enchanted one; after that vanilla before other namespaces, then the
-     * later id (so the stone tool comes before the copper one).
+     * requirement first, then the higher tier, then an enchanted one; after that the one the tool kind prefers
+     * ({@link ToolKind#preferred}), then vanilla before other namespaces, then the later id (so the stone tool comes before the
+     * copper one).
      *
-     * @param rule the settler's rule
+     * @param need the settler's need
      * @return the comparator, the best tool first
      */
-    private static Comparator<ItemKey> bestFirst(ToolStaircase.Rule rule) {
-        return Comparator.comparingInt((ItemKey key) -> -rule.rank(key.toStack())).thenComparing(vanillaFirst());
+    private static Comparator<ItemKey> bestFirst(Need need) {
+        return Comparator.comparingInt((ItemKey key) -> -need.rule().rank(key.toStack()))
+                .thenComparing(ItemKey::toStack, need.tool().preferred())
+                .thenComparing(vanillaFirst());
     }
 
     /** Between tools of one rank: vanilla before other namespaces, then the later id (so the stone tool comes before the copper one). */

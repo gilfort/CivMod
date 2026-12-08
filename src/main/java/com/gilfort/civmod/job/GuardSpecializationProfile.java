@@ -116,6 +116,15 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
+     * @param shell the settler's shell
+     * @param job   its Job
+     * @return {@link #offhandGear()} as this settler is supplied with it now: what it carries can change when a supply is due
+     */
+    default Optional<OffhandGear> offhandGear(SettlerWork shell, SettlerJob job) {
+        return offhandGear();
+    }
+
+    /**
      * @return the factor on its walking speed, on every movement, for as long as a settler holds the Job
      *         ({@link GuardStride})
      */
