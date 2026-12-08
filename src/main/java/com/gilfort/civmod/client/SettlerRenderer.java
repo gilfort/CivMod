@@ -19,11 +19,13 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -153,9 +155,16 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         return state.skin.body().texturePath();
     }
 
+    /** The arm of a raised shield takes vanilla's blocking pose; every other full hand just holds its item. */
     @Override
     protected HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
-        return settler.getItemHeldByArm(arm).isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        ItemStack held = settler.getItemHeldByArm(arm);
+        if (held.isEmpty()) {
+            return HumanoidModel.ArmPose.EMPTY;
+        }
+        InteractionHand hand = arm == settler.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        boolean used = settler.isUsingItem() && settler.getUsedItemHand() == hand;
+        return used && held.getUseAnimation() == ItemUseAnimation.BLOCK ? HumanoidModel.ArmPose.BLOCK : HumanoidModel.ArmPose.ITEM;
     }
 
     @Override

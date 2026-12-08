@@ -1,14 +1,11 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
-import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
-
-import net.minecraft.world.item.ItemStack;
 
 /**
  * What a Specialization of the Guard can set (vault {@code Jobs/Guard.md}, spec #425). Every Job of the Guard category runs the
@@ -56,9 +53,10 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
-     * @return what it holds in the offhand slot besides its weapon, empty for nothing ({@link GuardOffhand})
+     * @return what it holds in the offhand slot besides its weapon and how it is supplied, empty for nothing
+     *         ({@link GuardOffhand})
      */
-    default Optional<Predicate<ItemStack>> offhandGear() {
+    default Optional<OffhandGear> offhandGear() {
         return Optional.empty();
     }
 
@@ -68,6 +66,14 @@ interface GuardSpecializationProfile extends GuardProfile {
      */
     default double walkingFactor() {
         return NEUTRAL_WALKING_FACTOR;
+    }
+
+    /**
+     * @param skill the effective skill level in the Job
+     * @return the chance, 0 to 1, that it blocks a hit from the front with the shield in its offhand ({@link ShieldBlock})
+     */
+    default double blockChance(int skill) {
+        return 0.0;
     }
 
     /**

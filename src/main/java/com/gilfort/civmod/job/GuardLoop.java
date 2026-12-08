@@ -35,8 +35,8 @@ import net.minecraft.world.phys.Vec3;
  * to its Guard Post without points. In Patrol mode it walks the guard points up by number, in Roam mode it goes from JobBlock
  * to JobBlock; at each stop it waits 10 to 20 seconds ({@link GuardRoute}). It never sleeps ({@link GuardDuty#dayTimes}); fatigue breaks sit it down on the spot. It
  * claims a bed of its own, which counts for the bed need, and never goes to it. Enemies are fought by its {@link GuardFight} goal,
- * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one),
- * fetches the offhand gear of a Specialization ({@link GuardOffhand}) and takes the loot of the kills to the drop-off point.
+ * which outranks the work goal; the loop holds its decisions meanwhile. The loop sees to the weapon (fetching it, ordering one)
+ * and to the offhand gear of a Specialization ({@link GuardOffhand}) and takes the loot of the kills to the drop-off point.
  * <p>
  * Duty EXP is the Job's base EXP times the level of the Guard Post for every in-game hour: live from the clock at each
  * decision, in catch-up for the whole missed time, nights included. Live, the time at a Doctor or in a bed of its
@@ -206,8 +206,9 @@ final class GuardLoop implements CategoryLoop {
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
         GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job);
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, specialization.weapon(), site, collect);
-        if (missing.isPresent() && missing.get().inCollect()
-                || shell.toolNeeds().gearSearchDue(job, level.getGameTime()) && GuardOffhand.waits(shell, specialization, collect)) {
+        // Asked in every case: a missing shield is ordered while the Guard goes for its weapon.
+        boolean gearWaits = GuardOffhand.waits(level, settler, job, site, collect);
+        if (gearWaits || missing.isPresent() && missing.get().inCollect()) {
             return fetchGear(level, site, duty, dayTime);
         }
         duty.fetching = false;
@@ -400,13 +401,12 @@ final class GuardLoop implements CategoryLoop {
                 return JobStep.STAY;
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
-            GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job);
-            ToolKind weapon = specialization.weapon();
+            ToolKind weapon = GuardSpecializationProfile.of(job).weapon();
             boolean armed = SettlerTools.swap(settler, stock, weapon.isTool(), shell.toolRule(job, weapon));
             if (armed) {
                 ToolOrders.settled(level, settler, job, weapon);
             }
-            boolean geared = GuardOffhand.take(shell, specialization, stock);
+            boolean geared = GuardOffhand.take(level, settler, job, stock);
             if (!armed && !geared) {
                 // Nothing to take after all: the next search waits an hour.
                 shell.toolNeeds().visitedInVain(job, level.getGameTime());

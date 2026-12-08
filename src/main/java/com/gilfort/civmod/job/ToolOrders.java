@@ -297,6 +297,7 @@ public final class ToolOrders {
      */
     public static void jobGone(ServerLevel level, Settler settler, SettlerJob job) {
         ToolKind.of(job).filter(tool -> needsTool(job)).ifPresent(tool -> cancel(level, settler.getUUID(), byItem(kindOf(tool))));
+        GuardSpecializationProfile.of(job).offhandGear().ifPresent(gear -> cancel(level, settler.getUUID(), gear.kind()));
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
         // the animal types seen since the last start: so everything reserved for it goes.
         job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), key -> true));

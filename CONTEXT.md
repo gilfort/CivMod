@@ -337,7 +337,15 @@ The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a set
 _Avoid_: Soldier (a later Specialization), Guard Post for the job
 
 **Knight** / **Archer**:
-The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. So far both behave as the Guard. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`).
+The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. The Knight blocks with a **Shield block**, walks 30 % slower and retreats below 35 % health; the Archer so far behaves as the Guard. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`).
+
+**Offhand gear**:
+What a Guard Job holds in the offhand slot besides its weapon (the Knight's shield): which items count, what is ordered, the count below which a supply is due and the count it is filled to. Fetched from the collect inventory or ordered at the Home Clerk, at most once an in-game hour; a settler that holds none shows the "tool missing" bubble with that item and works on. Code: `OffhandGear`, `GuardSpecializationProfile.offhandGear`, `GuardOffhand`.
+_Avoid_: calling it a tool (no tier, no Tools need)
+
+**Shield block**:
+The chance per hit from the front that a Knight takes no damage: 25 % at skill 1 to 50 % at skill 100, by the effective level, rolled in `ShieldBlock` on the incoming damage. The shield wears as a player's, sounds and is raised for half a second. Vanilla's item blocking is switched off for settlers. Code: `ShieldBlock`, `GuardSpecializationProfile.blockChance`.
+_Avoid_: relying on `LivingEntity.isBlocking` for a settler
 
 **Guard Post**:
 The JobBlock of the Guard: places `[1, 2, 2, 3, 3]`, recipe stone sword on top, barrel in the middle, planks around, default upgrade costs, a stone sword in its inventory when new, the Workers tab (with the mode button), the Storage tab and the Station Types tab (a shield unlocks the **Knight**, a bow the **Archer**). Its level is the skill cap of its Guards. Code: `ModBlocks.GUARD_POST`, `SettlementBlock.guard()` (`GuardPost`).

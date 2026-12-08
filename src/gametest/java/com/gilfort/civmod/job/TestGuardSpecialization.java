@@ -1,7 +1,6 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
-import java.util.function.Predicate;
 
 import com.gilfort.civmod.npc.Settler;
 
@@ -12,8 +11,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The test double of a Guard Specialization: it differs from the Guard in everything a Specialization can set. It lives in the
- * package of the Job loops, as the interface it implements is internal.
+ * The test double of a Guard Specialization: it differs from the Guard in what a Specialization can set, the block chance
+ * aside, which the Knight's own tests cover. It lives in the package of the Job loops, as the interface it implements is
+ * internal.
  */
 public final class TestGuardSpecialization implements GuardSpecializationProfile {
 
@@ -57,8 +57,8 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
     }
 
     @Override
-    public Optional<Predicate<ItemStack>> offhandGear() {
-        return Optional.of(stack -> stack.is(Items.SHIELD));
+    public Optional<OffhandGear> offhandGear() {
+        return Optional.of(new OffhandGear(stack -> stack.is(Items.SHIELD), () -> Items.SHIELD, 1, 1));
     }
 
     @Override

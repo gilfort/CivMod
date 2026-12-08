@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:knight_blocks_from_the_front",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

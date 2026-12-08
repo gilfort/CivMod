@@ -4,6 +4,8 @@ A Guard Job holds a post. CivMod runs the loop for every Job of the Guard catego
 
 CivMod's Jobs of this category are the Guard and its Specializations, the Knight and the Archer. A settler holds at most one Job of the category: the job picker refuses a second one and the job switcher does not offer it. The loop also fights: the weapons, the enemies and the loot are described below and need no hook; the gear tiers decide which weapons and armor a Guard may use and orders, and a pack sorts modded gear into tiers with item tags (see "Gear tiers" below).
 
+The Knight differs from the loop below in a few points, which an addon cannot set yet. It holds a shield in the offhand slot, fetched from the collect inventory or ordered from the Home Clerk; without one it fights on and shows the "tool missing" bubble with a shield. It blocks a hit from the front with a chance of 25 % at skill 1 up to 50 % at skill 100. It walks 30 % slower than the Guard and retreats below 35 % health instead of 50 %.
+
 ## The profile
 
 `GuardProfile` has no hook yet. A Guard Job declares it, or any profile of its own that extends it:
