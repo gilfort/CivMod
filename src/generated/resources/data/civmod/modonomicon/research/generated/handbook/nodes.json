@@ -18,6 +18,72 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_needs",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_day"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_day",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_food",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_home",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_clothing",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tools",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tavern",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_entertainment",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_talent",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_past"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_past",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_new_settlers",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_to_logistics",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
@@ -201,6 +267,96 @@
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_delivery_slips",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard_points",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_guard"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guarded",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_points"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_control",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_guarded"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard_gear",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_guard"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_fighting",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_gear"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_knight",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_archer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_health",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_injuries",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_health"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_healing",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_death",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_corpse",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_death"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_revival",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_corpse"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_graves",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/defence_revival"
     ]
   }
 ]

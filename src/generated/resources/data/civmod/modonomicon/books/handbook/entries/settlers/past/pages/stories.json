@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "stories",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.settlers.past.stories.text",
+  "title": "book.civmod.handbook.settlers.past.stories.title"
+}

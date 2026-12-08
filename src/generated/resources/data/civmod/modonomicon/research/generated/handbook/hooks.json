@@ -18,6 +18,36 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day_hook",
+    "trigger_target": "civmod:settlers/day",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview_hook",
+    "trigger_target": "civmod:settlers/overview",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs_hook",
+    "trigger_target": "civmod:settlers/needs",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment_hook",
+    "trigger_target": "civmod:settlers/entertainment",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_past",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_past_hook",
+    "trigger_target": "civmod:settlers/past",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics_hook",
     "trigger_target": "civmod:jobs/basics",
@@ -63,6 +93,72 @@
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman_hook",
     "trigger_target": "civmod:logistics/deliveryman",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_overview",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_overview_hook",
+    "trigger_target": "civmod:defence/overview",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_hook",
+    "trigger_target": "civmod:defence/guard",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_points",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_points_hook",
+    "trigger_target": "civmod:defence/guard_points",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guarded",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guarded_hook",
+    "trigger_target": "civmod:defence/guarded",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_gear",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_gear_hook",
+    "trigger_target": "civmod:defence/guard_gear",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting_hook",
+    "trigger_target": "civmod:defence/fighting",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_health",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_health_hook",
+    "trigger_target": "civmod:defence/health",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries_hook",
+    "trigger_target": "civmod:defence/injuries",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_death",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_death_hook",
+    "trigger_target": "civmod:defence/death",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_corpse",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_corpse_hook",
+    "trigger_target": "civmod:defence/corpse",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/defence_revival",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/defence_revival_hook",
+    "trigger_target": "civmod:defence/revival",
     "trigger_type": "modonomicon:entry_viewed_once"
   }
 ]

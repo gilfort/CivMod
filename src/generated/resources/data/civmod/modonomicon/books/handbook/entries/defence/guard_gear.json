@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:defence",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard_gear",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.defence.guard_gear.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:iron_chestplate"
+  },
+  "id": "civmod:defence/guard_gear",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.defence.guard_gear.name",
+  "parents": [
+    {
+      "entry": "civmod:defence/guard"
+    }
+  ],
+  "sort_number": 5,
+  "x": 4,
+  "y": -2
+}

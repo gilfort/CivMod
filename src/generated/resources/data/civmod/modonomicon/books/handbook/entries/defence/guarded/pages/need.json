@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "need",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.defence.guarded.need.text",
+  "title": "book.civmod.handbook.defence.guarded.need.title"
+}

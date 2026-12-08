@@ -22,10 +22,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * @param reachBlocks an enemy this near is in reach, besides one within the melee range of vanilla; 0 for that range alone
  */
-record MeleeAttack(double reachBlocks) implements GuardAttack {
+public record MeleeAttack(double reachBlocks) implements GuardAttack {
 
     /** How far around itself a Guard looks for enemies, in blocks. */
-    private static final double SIGHT_BLOCKS = 16.0;
+    public static final double SIGHT_BLOCKS = 16.0;
     /** A turn limit that lets the Guard face its target at once, in degrees. */
     private static final float ANY_TURN_DEGREES = 360.0F;
 

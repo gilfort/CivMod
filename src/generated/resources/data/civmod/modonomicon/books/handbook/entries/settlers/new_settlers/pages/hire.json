@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "hire",
+  "show_title_separator": true,
+  "sort_number": 5,
+  "text": "book.civmod.handbook.settlers.new_settlers.hire.text",
+  "title": "book.civmod.handbook.settlers.new_settlers.hire.title"
+}

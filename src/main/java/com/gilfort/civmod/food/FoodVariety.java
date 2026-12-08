@@ -39,9 +39,12 @@ public final class FoodVariety {
         public static final int FIVE_FOODS_TIER = 4;
         /** The tier from which 10 foods are asked, and the favourite meal. */
         public static final int TEN_FOODS_TIER = 5;
-        private static final int THREE_FOODS = 3;
-        private static final int FIVE_FOODS = 5;
-        private static final int TEN_FOODS = 10;
+        /** Distinct foods asked from {@link #THREE_FOODS_TIER} on. */
+        public static final int THREE_FOODS = 3;
+        /** Distinct foods asked from {@link #FIVE_FOODS_TIER} on. */
+        public static final int FIVE_FOODS = 5;
+        /** Distinct foods asked from {@link #TEN_FOODS_TIER} on. */
+        public static final int TEN_FOODS = 10;
 
         /**
          * @param tier a need tier
