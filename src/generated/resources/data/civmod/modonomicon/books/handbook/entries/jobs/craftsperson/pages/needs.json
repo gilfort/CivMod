@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "needs",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.jobs.craftsperson.needs.text",
+  "title": "book.civmod.handbook.jobs.craftsperson.needs.title"
+}

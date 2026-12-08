@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "mastery_hits",
+  "show_title_separator": true,
+  "sort_number": 7,
+  "text": "book.civmod.handbook.jobs.craftsperson.mastery_hits.text",
+  "title": "book.civmod.handbook.jobs.craftsperson.mastery_hits.title"
+}

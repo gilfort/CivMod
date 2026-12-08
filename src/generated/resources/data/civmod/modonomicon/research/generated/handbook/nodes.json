@@ -186,6 +186,132 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_craftsperson",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_smelter",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_carpenter",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_stonemason",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_smith",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_mechanic",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_fletcher",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_tailor",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_dyer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_baker",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_printer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_brewer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_alchemist",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_bottler",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_concrete_mixer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_crusher",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_sifter",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_composter",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_florist",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_cook",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_founder",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_clerk",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview"

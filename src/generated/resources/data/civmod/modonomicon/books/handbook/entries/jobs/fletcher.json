@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_fletcher",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.fletcher.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:fletching_table"
+  },
+  "id": "civmod:jobs/fletcher",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.fletcher.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/craftsperson"
+    }
+  ],
+  "sort_number": 24,
+  "x": -1,
+  "y": 4
+}

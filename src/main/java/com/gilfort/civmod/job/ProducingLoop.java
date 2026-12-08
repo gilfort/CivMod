@@ -95,16 +95,16 @@ import net.minecraft.world.phys.Vec3;
  * go to its own drop-off (leaving the JobBlock: straight into it while it is loaded; death: the death path). The round
  * lives in the job's {@link Workplace}. Catch-up runs the same round without walking.
  */
-final class ProducingLoop implements CategoryLoop {
+public final class ProducingLoop implements CategoryLoop {
 
     /** Requests tried per decision. */
     static final int MAX_TRIES = 3;
     /** How long a request the producer lacks inputs for is skipped (30 s). */
     static final long SKIP_TICKS = 600L;
     /** Stations are searched within this distance of the JobBlock. */
-    private static final int STATION_RADIUS = 16;
+    public static final int STATION_RADIUS = 16;
     /** ... and this many blocks up and down. */
-    private static final int STATION_HEIGHT = 8;
+    public static final int STATION_HEIGHT = 8;
     /** Arm swing and sound every 0.5 s. */
     private static final int SWING_INTERVAL = 10;
     /** How long a crafted item is shown in the hand. */
