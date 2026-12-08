@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:guard_threat_night",
+  "function": "civmod:knight_draws_a_hunting_zombie",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

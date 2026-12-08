@@ -82,7 +82,7 @@ public final class SettlerFlight {
      * @param mob the mob
      */
     public void threatenedBy(Mob mob) {
-        if (!(settler.level() instanceof ServerLevel level) || !flees()) {
+        if (!(settler.level() instanceof ServerLevel level) || !GuardDuty.isCivilian(settler)) {
             return;
         }
         long now = level.getGameTime();
@@ -132,7 +132,7 @@ public final class SettlerFlight {
         if (threats.isEmpty()) {
             return false;
         }
-        if (!flees()) {
+        if (!GuardDuty.isCivilian(settler)) {
             threats.clear();
         }
         threats.removeIf(mob -> !ThreatRules.keepsFlightGoing(isInWorld(mob), mob.getTarget() == settler, distanceTo(mob)));
@@ -187,11 +187,6 @@ public final class SettlerFlight {
      */
     Optional<FleeRefuge> refuge() {
         return Optional.ofNullable(refuge);
-    }
-
-    /** A civilian flees; a Guard holds its post, a visitor of the inn and an away settler cannot be hurt or targeted. */
-    private boolean flees() {
-        return settler.isAlive() && !settler.isVisitor() && !settler.isAway() && !GuardDuty.holdsGuardJob(settler);
     }
 
     private boolean isInWorld(Mob mob) {

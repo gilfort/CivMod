@@ -39,12 +39,11 @@ public final class HelpCall {
      * @return how many Guards answer
      */
     public static int send(Settler threatened) {
-        if (!(threatened.level() instanceof ServerLevel level) || threatened.getSettlementId() < 0 || threatened.isVisitor()
-                || threatened.isAway() || GuardDuty.holdsGuardJob(threatened)) {
+        if (!(threatened.level() instanceof ServerLevel level) || threatened.getSettlementId() < 0 || !GuardDuty.isCivilian(threatened)) {
             return 0;
         }
         BlockPos spot = threatened.blockPosition();
-        return (int) GuardDuty.guardsAround(level, threatened).stream()
+        return (int) GuardDuty.guardsAround(level, threatened, ThreatRules.GUARD_SEARCH_BLOCKS).stream()
                 .filter(guard -> guard.getWork().guardRetreat().answer(level, spot)).count();
     }
 }

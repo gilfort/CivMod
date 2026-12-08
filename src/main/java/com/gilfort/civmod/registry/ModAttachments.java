@@ -52,6 +52,13 @@ public final class ModAttachments {
             () -> AttachmentType.builder(() -> 0L).build());
 
     /**
+     * Game time from which the Knight's protection looks for a Knight again for a mob that goes for a civilian (vault
+     * {@code Jobs/Knight.md}); not saved, the wait is a second.
+     */
+    public static final Supplier<AttachmentType<Long>> NEXT_PROTECTOR_SEARCH = ATTACHMENT_TYPES.register("next_protector_search",
+            () -> AttachmentType.builder(() -> 0L).build());
+
+    /**
      * The running conversion of a Villager into a Settler (vault {@code Systems/NPC Population.md}); synced so clients
      * show the Villager shaking. Its bed reservation is kept by the settlement.
      */

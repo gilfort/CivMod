@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.settlement.DayClock;
 
 import net.minecraft.server.level.ServerLevel;
@@ -28,16 +27,26 @@ public final class GuardDuty {
     }
 
     /**
-     * The Guards a threatened settler can turn to: those of its own settlement within {@value ThreatRules#GUARD_SEARCH_BLOCKS}
-     * blocks (straight line) that live, are no visitors of the inn and are not away. One query of the entities around it.
+     * @param settler a settler
+     * @return whether it is a civilian that a mob can threaten: it lives, holds no Guard Job, is no visitor of the inn and is not
+     *         away
+     */
+    public static boolean isCivilian(Settler settler) {
+        return settler.isAlive() && !settler.isVisitor() && !settler.isAway() && !holdsGuardJob(settler);
+    }
+
+    /**
+     * The Guards around a settler: those of its own settlement within the range (straight line) that live, are no visitors of
+     * the inn and are not away. One query of the entities around it.
      *
-     * @param level   the level
-     * @param settler the threatened settler
+     * @param level       the level
+     * @param settler     the threatened settler
+     * @param rangeBlocks how far a Guard may be from it
      * @return the Guards around it, not the settler itself
      */
-    public static List<Settler> guardsAround(ServerLevel level, Settler settler) {
-        double rangeSquared = ThreatRules.GUARD_SEARCH_BLOCKS * ThreatRules.GUARD_SEARCH_BLOCKS;
-        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(ThreatRules.GUARD_SEARCH_BLOCKS),
+    public static List<Settler> guardsAround(ServerLevel level, Settler settler, double rangeBlocks) {
+        double rangeSquared = rangeBlocks * rangeBlocks;
+        return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(rangeBlocks),
                 other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId()
                         && settler.distanceToSqr(other) <= rangeSquared && !other.isVisitor() && !other.isAway() && holdsGuardJob(other));
     }

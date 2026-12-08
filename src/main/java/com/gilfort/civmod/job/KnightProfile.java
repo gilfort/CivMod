@@ -11,7 +11,8 @@ import net.neoforged.neoforge.common.Tags;
 
 /**
  * The Knight, a Specialization of the Guard unlocked by a shield (vault {@code Jobs/Knight.md}, spec #425). It holds a shield in
- * the offhand and blocks hits with it, walks slower than the Guard and retreats later.
+ * the offhand and blocks hits with it, walks slower than the Guard, retreats later and draws enemies off civilians
+ * ({@link KnightProtection}).
  */
 public final class KnightProfile implements GuardSpecializationProfile {
 
@@ -46,5 +47,10 @@ public final class KnightProfile implements GuardSpecializationProfile {
     @Override
     public int retreatBelowPercent() {
         return RETREAT_BELOW_PERCENT;
+    }
+
+    @Override
+    public boolean protectsCivilians() {
+        return true;
     }
 }
