@@ -36,6 +36,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -296,6 +297,9 @@ public final class KnightGameTests {
         settler.setHealth(settler.getMaxHealth());
         settler.damageCooldownTime = 0;
         settler.hurtServer(helper.getLevel(), source, damage);
+        // The knockback of many hits in one tick adds up and throws the settler off the floor. In a chunk the test does not force
+        // it stops ticking, and its shield stays up.
+        settler.setDeltaMovement(Vec3.ZERO);
         return settler.getHealth() == settler.getMaxHealth();
     }
 
