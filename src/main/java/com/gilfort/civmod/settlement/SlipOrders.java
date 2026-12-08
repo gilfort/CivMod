@@ -30,7 +30,7 @@ import net.minecraft.world.item.ItemStack;
 public final class SlipOrders {
 
     /** Empty visits in a row that double the cooldown. */
-    static final int EMPTY_VISITS_PER_STEP = 3;
+    public static final int EMPTY_VISITS_PER_STEP = 3;
     /** Game ticks in a second, to turn the cooldown of the config into game time. */
     static final long TICKS_PER_SECOND = 20L;
 
@@ -89,7 +89,7 @@ public final class SlipOrders {
      * @param emptyVisits visits in a row that moved nothing
      * @return the factor the base cooldown is multiplied with: 1 below three empty visits, 2 up to five, then 4 (the cap)
      */
-    static int cooldownFactor(int emptyVisits) {
+    public static int cooldownFactor(int emptyVisits) {
         return 1 << Math.min(2, emptyVisits / EMPTY_VISITS_PER_STEP);
     }
 

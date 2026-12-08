@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "parts",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.logistics.sub_requests.parts.text",
+  "title": "book.civmod.handbook.logistics.sub_requests.parts.title"
+}

@@ -34,5 +34,35 @@
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter_hook",
     "trigger_target": "civmod:jobs/smelter",
     "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview_hook",
+    "trigger_target": "civmod:logistics/overview",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk_hook",
+    "trigger_target": "civmod:logistics/clerk",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_stock_rules",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_stock_rules_hook",
+    "trigger_target": "civmod:logistics/stock_rules",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests_hook",
+    "trigger_target": "civmod:logistics/requests",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman_hook",
+    "trigger_target": "civmod:logistics/deliveryman",
+    "trigger_type": "modonomicon:entry_viewed_once"
   }
 ]

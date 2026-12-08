@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "held",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.logistics.sub_requests.held.text",
+  "title": "book.civmod.handbook.logistics.sub_requests.held.title"
+}

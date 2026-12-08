@@ -51,12 +51,12 @@ import net.neoforged.neoforge.capabilities.Capabilities;
  * settler when the job is removed), 9 stacks at skill level 1 to 27 at 100. EXP per delivered stack. Catch-up: per
  * simulated hour at most the carry capacity times the trips the distance allows.
  */
-final class DeliverymanLoop implements CategoryLoop {
+public final class DeliverymanLoop implements CategoryLoop {
 
     /** Carry stacks at skill level 1. */
-    static final int MIN_CARRY = 9;
+    public static final int MIN_CARRY = 9;
     /** Carry stacks at skill level 100. */
-    static final int MAX_CARRY = 27;
+    public static final int MAX_CARRY = 27;
     /** Walking speed of a settler for the catch-up trip estimate (about 4 blocks per second). */
     static final double WALK_BLOCKS_PER_TICK = 0.2;
     /** Ticks a Deliveryman spends at each stop of a trip (catch-up estimate). */
