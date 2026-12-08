@@ -42,8 +42,6 @@ final class SettlerMeals {
     private static final int EFFECT_INTERVAL_TICKS = 6;
     /** Ticks a foraging settler walks before it vanishes. */
     private static final int FORAGE_WALK_TICKS = 600;
-    /** Food value gained per level of a working Tavern Host: +1 % (Lv 100: +100 %). */
-    private static final double MEAL_BONUS_PER_LEVEL = 0.01;
     /** Players within this distance get the hunger message. */
     private static final double COMPLAIN_RANGE = 32.0;
     /** Lowest pitch of an eating or drinking sound; the pitch of one sound varies from here by {@link #PITCH_SPREAD}. */
@@ -611,7 +609,7 @@ final class SettlerMeals {
     }
 
     private double bonusAtCounter(ServerLevel level, ClerkStorage.FoodPoint point, boolean served) {
-        return served ? 1.0 + MEAL_BONUS_PER_LEVEL * ClerkCounter.clerkSkill(level, point.clerk()) : 1.0;
+        return served ? 1.0 + SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL * ClerkCounter.clerkSkill(level, point.clerk()) : 1.0;
     }
 
     /** Bowls and bottles of earlier meals and drinks go back into the stock. */

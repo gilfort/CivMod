@@ -67,7 +67,9 @@ import net.minecraft.world.level.block.state.BlockState;
 @ApiStatus.Experimental
 public final class SimpleCollectionProfile implements DropPoolProfile {
 
-    private static final int AUTO_SEARCH_HORIZONTAL = 20;
+    /** How far along x and z the work place search reaches from the JobBlock. */
+    @ApiStatus.Internal
+    public static final int AUTO_SEARCH_HORIZONTAL = 20;
     /** How far up and down the scan and the work place search reach. */
     private static final int HALF_HEIGHT = 10;
 

@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 abstract class FarmProfile implements ResourceCollectionProfile {
 
     /** How far along x and z the work place search reaches from the JobBlock. */
-    static final int AUTO_SEARCH_HORIZONTAL = 20;
+    public static final int AUTO_SEARCH_HORIZONTAL = 20;
     /** The scan radius per JobBlock level. */
     static final int RADIUS_PER_LEVEL = 5;
 

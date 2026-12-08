@@ -8,12 +8,12 @@ import net.minecraft.util.Mth;
  * to 100 sets the chance to keep a Totem, the walking speed bonus and the extra hearts; the Mortuary's level only scales the
  * EXP. The numbers come from {@link UndertakerNumbers}.
  */
-final class UndertakerRules {
+public final class UndertakerRules {
 
     /** The lowest and the highest skill level, which the numbers of a datapack name. */
     private static final int LOWEST_SKILL = 1;
     /** How far past the border of its settlement an Undertaker still goes for a dead settler, in blocks. */
-    static final double FETCH_RANGE_PAST_BORDER_BLOCKS = 64.0;
+    public static final double FETCH_RANGE_PAST_BORDER_BLOCKS = 64.0;
 
     private UndertakerRules() {
     }

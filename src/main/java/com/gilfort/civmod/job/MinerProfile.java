@@ -37,7 +37,8 @@ import net.neoforged.neoforge.common.Tags;
  */
 public final class MinerProfile implements ResourceCollectionProfile {
 
-    private static final int AUTO_SEARCH_HORIZONTAL = 20;
+    /** How far along x and z the work place search reaches from the JobBlock. */
+    public static final int AUTO_SEARCH_HORIZONTAL = 20;
     private static final int AUTO_SEARCH_VERTICAL = 30;
     /** Below this chance (0.05 %) the Found tab shows the "below minimum" text instead of 0.0. */
     private static final double MIN_SHOWN_CHANCE = 0.0005;

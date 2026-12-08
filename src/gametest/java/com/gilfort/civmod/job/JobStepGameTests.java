@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModBlocks;
@@ -125,7 +126,7 @@ public final class JobStepGameTests {
         work.missions().reserve(board, CivMod.id("job_step_test"), false);
         JobBlockSite site = JobBlockSite.at(level, board).orElseThrow();
 
-        JobStep step = Objects.requireNonNull(work.loop(job)).plan(level, job, site, DayClock.day(level), MissionLoop.DEPARTURE_END);
+        JobStep step = Objects.requireNonNull(work.loop(job)).plan(level, job, site, DayClock.day(level), MissionRules.DEPARTURE_END);
 
         helper.assertTrue(step instanceof JobStep.Wait wait && wait.status() == JobStatus.WAITING_DEPARTURE, "Waits for the departure: " + step);
         helper.assertTrue(work.activeJob().isEmpty(), "The loop does not set the active job");

@@ -49,8 +49,6 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
  */
 final class MissionLoop implements CategoryLoop {
 
-    /** Settlers leave only before this day time (10:00): departure is at the start of work. */
-    static final long DEPARTURE_END = 4000L;
     /** Players within this distance hear about a return. */
     private static final double RETURN_RANGE = 32.0;
     /** Ticks a departing settler walks out before it vanishes. */
@@ -128,7 +126,7 @@ final class MissionLoop implements CategoryLoop {
      * @return whether a reserved mission is due to leave now
      */
     boolean departureDue(long dayTime) {
-        return trip != null && !trip.departed() && dayTime < DEPARTURE_END;
+        return trip != null && !trip.departed() && dayTime < MissionRules.DEPARTURE_END;
     }
 
     /**
@@ -181,7 +179,7 @@ final class MissionLoop implements CategoryLoop {
             MissionPicks.request(level, board, settler);
             return JobStep.skip();
         }
-        if (dayTime < DEPARTURE_END) {
+        if (dayTime < MissionRules.DEPARTURE_END) {
             return depart(level, day);
         }
         return new JobStep.Wait(JobStatus.WAITING_DEPARTURE);
@@ -288,7 +286,7 @@ final class MissionLoop implements CategoryLoop {
     public void outranked(ServerLevel level, SettlerJob job, long day, long dayTime) {
         // A higher priority has work at the start of the day: the reserved mission goes back to the board (still
         // assigned to this settler if the player assigned it).
-        if (trip != null && !trip.departed() && dayTime < DEPARTURE_END) {
+        if (trip != null && !trip.departed() && dayTime < MissionRules.DEPARTURE_END) {
             MissionOffers.giveBack(SettlementData.get(level), trip.board(), trip.mission(),
                     trip.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), trip.assigned());
             trip = null;

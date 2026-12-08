@@ -51,7 +51,8 @@ public final class FishermanProfile implements FishingProfile {
     public static final double FISHING_REACH = 6.0;
     /** Open water for full productivity. */
     public static final int WATER_THRESHOLD = 50;
-    private static final int AUTO_SEARCH_HORIZONTAL = 20;
+    /** How far along x and z the work place search reaches from the JobBlock. */
+    public static final int AUTO_SEARCH_HORIZONTAL = 20;
     private static final int AUTO_SEARCH_VERTICAL = 15;
     /** The XP of a catch, as vanilla fishing. */
     static final XpGain CATCH_XP = XpGain.of(1, 6);
