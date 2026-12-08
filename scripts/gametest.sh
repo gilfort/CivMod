@@ -4,7 +4,7 @@
 #
 # Usage: scripts/gametest.sh [-t <selector>] [extra gradle args]
 #   -t <selector>  run only matching tests: namespaced ID with wildcards, e.g. 'civmod:delivery*'.
-#                  Without -t every test runs (CI always runs every test).
+#                  Without -t every CivMod test runs (CI always runs them all).
 # Exit code: Gradle's (non-zero on a compile error or a failed required test).
 set -u
 cd "$(dirname "$0")/.."
