@@ -1,0 +1,213 @@
+package com.gilfort.civmod.datagen.handbook;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Stream;
+
+import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.JobBlockSettlers;
+import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.job.BiomeBonuses;
+import com.gilfort.civmod.job.Laborer;
+import com.gilfort.civmod.job.SkillRules;
+import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.SettlementRules;
+
+/** The pages of the core node of the Jobs map: what holds for every Job. */
+final class JobBasics {
+
+    private JobBasics() {
+    }
+
+    /**
+     * @return the pages in reading order
+     */
+    static HandbookPage[] pages() {
+        return Stream.of(assigning(), places(), skill(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+                .flatMap(List::stream)
+                .toArray(HandbookPage[]::new);
+    }
+
+    private static List<HandbookPage> assigning() {
+        return List.of(
+                new HandbookPage.Text("jobs", "Jobs", """
+                        A settler does a Job at a JobBlock, and each JobBlock offers its own Jobs.
+
+                        Hand them out with the Scroll of Assignment, as in Getting Started. A settler holds one Job per
+                        JobBlock.
+                        """),
+                new HandbookPage.Text("several", "Several Jobs", """
+                        One settler can have Jobs at several JobBlocks, with at most one mission Job and one guard Job.
+
+                        It works the first Job on its list that has something to do. Open the Jobs tab of its window to
+                        reorder or remove them.
+                        """),
+                new HandbookPage.Text("auto", "Automatic assignment", """
+                        Each Job in the Workers tab of a JobBlock has a button for automatic assignment, off at first.
+
+                        When it is on, settlers without a Job fill the free places at once and then every morning at
+                        06:00. The most skilled go first.
+                        """));
+    }
+
+    private static List<HandbookPage> places() {
+        return List.of(
+                new HandbookPage.Text("work_places", "Work places", HandbookChapter.text("""
+                        With the scroll bound to a JobBlock, use it on a block the Job can work at, such as a log for the
+                        Lumberjack. That adds a work place, up to %d per JobBlock.
+
+                        Use it there again to remove it. A container first takes the two roles on the next page.
+                        """,
+                        SettlementBlock.MAX_WORK_POINTS)),
+                new HandbookPage.Text("chests", "Tools and goods", """
+                        Use the bound scroll on a chest to make it the collect inventory, where tools and materials come
+                        from. Use it again to make it the drop-off for goods, and once more to clear it.
+
+                        Without them the JobBlock's inventory does both. Some blocks, like the Clerk Block, differ.
+                        """));
+    }
+
+    private static List<HandbookPage> skill() {
+        SkillRules rules = SkillRules.merge(List.of(HandbookChapter.shippedData("civmod_skill/levels.json")));
+        return List.of(
+                new HandbookPage.Text("skill", "Skill", HandbookChapter.text("""
+                        A settler has its own skill level in every Job, from 1 to %d.
+
+                        Work earns EXP, more at a higher JobBlock. Level 2 takes %d EXP and each level after it %d more
+                        (default). A talent for the Job adds %d %% EXP (default).
+                        """,
+                        SkillRules.MAX_LEVEL, rules.expToNext(1), rules.perLevel(), rules.talentBonusPercent())),
+                new HandbookPage.Text("cap", "Skill cap", HandbookChapter.text("""
+                        A JobBlock allows %d skill levels per block level, so %d at a new block and %d at level %d. At
+                        that cap, further EXP is lost.
+
+                        A settler with more skill than that works at the cap. Unmet needs and a weak tool can lower the
+                        level further.
+                        """,
+                        SettlementRules.SKILL_CAP_PER_LEVEL, SettlementRules.skillCap(1),
+                        SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
+    }
+
+    private static List<HandbookPage> upgrading() {
+        return List.of(
+                new HandbookPage.Text("upgrade", "Upgrading", HandbookChapter.text("""
+                        Use a JobBlock Upgrade on a JobBlock to raise it one level, up to level %d.
+
+                        First a settler with a Job there must reach the block's skill cap. The Center Block needs no one.
+
+                        You craft each Upgrade around your scroll and keep the scroll.
+                        """,
+                        SettlementRules.MAX_LEVEL)),
+                new HandbookPage.Recipes("upgrade_recipes_low", CivMod.id("job_block_upgrade_2"),
+                        CivMod.id("job_block_upgrade_3")),
+                new HandbookPage.Recipes("upgrade_recipes_high", CivMod.id("job_block_upgrade_4"),
+                        CivMod.id("job_block_upgrade_5")),
+                new HandbookPage.Text("levels", "What a level gives", HandbookChapter.text("""
+                        - a skill cap %d higher
+                        - %d blocks more reach to connect other blocks (not the Center Block)
+                        - a wider search area for collecting Jobs
+                        - one more Station Type slot, where there are any
+                        - at some JobBlocks, room for more settlers
+                        """,
+                        SettlementRules.SKILL_CAP_PER_LEVEL, SettlementRules.JOIN_RADIUS_PER_LEVEL)));
+    }
+
+    private static List<HandbookPage> stationTypes() {
+        return List.of(
+                new HandbookPage.Text("station_types", "Station Types", """
+                        A JobBlock with Specializations has a Station Types tab. Put an unlock item into a slot and the
+                        block offers that Specialization too. One slot is open per JobBlock level.
+
+                        The item is used up. Another one put into a filled slot replaces it.
+                        """),
+                new HandbookPage.Text("stations", "Stations in the world", """
+                        An unlock item is no work station. A Specialization that works at a station still needs one
+                        placed in the world.
+
+                        If you replace a Specialization, its settlers go back to the Base Job. One who has that Job
+                        elsewhere leaves the block.
+                        """));
+    }
+
+    private static List<HandbookPage> laborer() {
+        return List.of(new HandbookPage.Text("laborer", "The Laborer", HandbookChapter.text("""
+                A settler with no Job, or with nothing to do in its Jobs, works as a Laborer. It helps at a collecting
+                JobBlock, such as the Lumberjack Block, at %d %% of the usual speed.
+
+                A block takes up to %d Laborers (default). Blocks without a worker come first.
+                """,
+                percent(Laborer.SPEED), JobBlockSettlers.DEFAULT_LABORERS)));
+    }
+
+    private static List<HandbookPage> biomes() {
+        return List.of(
+                new HandbookPage.Text("lumberjack_biomes", "Biome bonuses", HandbookChapter.text("""
+                        The biome of the work place can help. For a Lumberjack (default):
+
+                        - forests: %d %% faster
+                        - jungles: %d %% chance of double jungle logs
+                        - dark forest: %d %% for double dark oak logs
+                        - old growth taiga: %d %% for double spruce logs
+                        """,
+                        faster("lumberjack_forests"), doubled("lumberjack_jungles"), doubled("lumberjack_dark_forest"),
+                        doubled("lumberjack_old_growth_taigas"))),
+                new HandbookPage.Text("miner_biomes", "Miner bonuses", HandbookChapter.text("""
+                        For a Miner (default):
+
+                        - mountains: ore %d %% more likely
+                        - deep dark: ore %d %% more likely
+                        - badlands: %d %% chance of double raw gold
+                        - dripstone caves: %d %% for double raw copper
+                        """,
+                        rarer("miner_mountains"), rarer("miner_deep_dark"), doubled("miner_badlands"),
+                        doubled("miner_dripstone_caves"))),
+                new HandbookPage.Text("fisherman_biomes", "Fisherman bonuses", HandbookChapter.text("""
+                        For a Fisherman (default):
+
+                        - rivers: %d %% faster
+                        - oceans: treasure %d %% more likely
+                        - cold biomes: %d %% chance of double salmon
+                        """,
+                        faster("fisherman_rivers"), rarer("fisherman_oceans"), doubled("fisherman_cold"))));
+    }
+
+    private static List<HandbookPage> routine() {
+        return List.of(
+                new HandbookPage.Text("breaks", "Breaks and tools", HandbookChapter.text("""
+                        Settlers take breaks of %d to %d seconds. After a minute of work the chance is %d %%, and it
+                        rises every minute. After a break they work at least %d minutes (default).
+
+                        A collecting tool loses %s durability per resource (default).
+                        """,
+                        CivModConfig.BREAK_MIN_SECONDS.getDefault(), CivModConfig.BREAK_MAX_SECONDS.getDefault(),
+                        CivModConfig.BREAK_CHANCE_PERCENT.getDefault(), CivModConfig.BREAK_FREE_MINUTES.getDefault(),
+                        BigDecimal.valueOf(CivModConfig.TOOL_WEAR_MULTIPLIER.getDefault()).stripTrailingZeros()
+                                .toPlainString())),
+                new HandbookPage.Text("away", "While you are away", HandbookChapter.text("""
+                        Settlers in an unloaded area make up the missed work when it loads again: up to %d in-game days,
+                        at %d %% of the usual output (default).
+                        """,
+                        CivModConfig.CATCH_UP_MAX_DAYS.getDefault(),
+                        percent(CivModConfig.CATCH_UP_MULTIPLIER.getDefault()))));
+    }
+
+    private static long faster(String bonus) {
+        return percent(biomeBonus(bonus).speed().orElseThrow() - 1);
+    }
+
+    private static long rarer(String bonus) {
+        return percent(biomeBonus(bonus).rareChance().orElseThrow() - 1);
+    }
+
+    private static long doubled(String bonus) {
+        return percent(biomeBonus(bonus).doubleDrop().getFirst().chance());
+    }
+
+    private static BiomeBonuses.BonusFile biomeBonus(String name) {
+        return BiomeBonuses.parse(HandbookChapter.shippedData("civmod_biome_bonuses/" + name + ".json")).getOrThrow();
+    }
+
+    private static long percent(double share) {
+        return Math.round(share * 100);
+    }
+}

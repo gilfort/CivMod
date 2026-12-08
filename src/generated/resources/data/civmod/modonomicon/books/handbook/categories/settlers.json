@@ -1,0 +1,29 @@
+{
+  "background": "modonomicon:textures/gui/dark_slate_seamless.png",
+  "background_height": 512,
+  "background_parallax_layers": [],
+  "background_texture_zoom_multiplier": 1.0,
+  "background_width": 512,
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_assign_settlers",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.getting_started.assign_settlers.name"
+        }
+      ]
+    }
+  },
+  "description": "",
+  "display_mode": "node",
+  "icon": {
+    "id": "civmod:settler_spawn_egg"
+  },
+  "max_scroll_x": 512,
+  "max_scroll_y": 512,
+  "name": "book.civmod.handbook.settlers.name",
+  "show_category_button": true,
+  "sort_number": 1
+}
