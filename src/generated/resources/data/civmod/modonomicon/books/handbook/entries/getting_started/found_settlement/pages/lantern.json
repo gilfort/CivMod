@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "lantern",
+  "show_title_separator": true,
+  "sort_number": 4,
+  "text": "book.civmod.handbook.getting_started.found_settlement.lantern.text",
+  "title": "book.civmod.handbook.getting_started.found_settlement.lantern.title"
+}

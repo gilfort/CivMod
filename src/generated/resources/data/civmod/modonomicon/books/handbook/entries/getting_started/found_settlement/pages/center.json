@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "center",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.getting_started.found_settlement.center.text",
+  "title": "book.civmod.handbook.getting_started.found_settlement.center.title"
+}

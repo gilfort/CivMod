@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "connect",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.getting_started.found_settlement.connect.text",
+  "title": "book.civmod.handbook.getting_started.found_settlement.connect.title"
+}

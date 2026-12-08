@@ -1,0 +1,14 @@
+[
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about_hook",
+    "trigger_target": "civmod:getting_started/about",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement_hook",
+    "trigger_target": "civmod:getting_started/found_settlement",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  }
+]

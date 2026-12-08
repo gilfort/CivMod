@@ -1,0 +1,48 @@
+package com.gilfort.civmod.datagen.handbook;
+
+import java.util.List;
+import java.util.Locale;
+
+import com.klikli_dev.modonomicon.api.datagen.CategoryProvider;
+import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
+
+import net.minecraft.world.level.ItemLike;
+
+/**
+ * One chapter of the Handbook: a map of nodes. A chapter is a subclass with a file of its own; {@link HandbookBook} puts
+ * it into the book.
+ * <p>
+ * Entry ids are saved with the player's reading progress, so they stay as they are once released.
+ */
+abstract class HandbookChapter extends CategoryProvider {
+
+    HandbookChapter(HandbookBook book) {
+        super(book);
+    }
+
+    /**
+     * Adds one node with its pages to the map. Place it with {@code withLocation} and connect it with
+     * {@code withParent} on the returned entry; a parent is also the node's lock.
+     *
+     * @param id    the entry id inside this chapter
+     * @param name  the shown name
+     * @param icon  the item drawn on the node
+     * @param pages the pages in reading order
+     * @return the entry
+     */
+    final BookEntryModel node(String id, String name, ItemLike icon, HandbookPage... pages) {
+        return new HandbookEntry(this, new HandbookEntry.Node(id, name, icon), List.of(pages)).generate();
+    }
+
+    /**
+     * A page text with numbers from the code in it. Take them from constants and from the {@code getDefault()} of a
+     * config value (configs are not loaded in a data run), and call a value a server or datapack can change a default.
+     *
+     * @param template the text with {@link java.util.Formatter} placeholders
+     * @param values   the numbers
+     * @return the text, with a decimal point on every machine
+     */
+    static String text(String template, Object... values) {
+        return String.format(Locale.ROOT, template, values);
+    }
+}

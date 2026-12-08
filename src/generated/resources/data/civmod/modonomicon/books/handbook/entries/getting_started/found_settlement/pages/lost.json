@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "lost",
+  "show_title_separator": true,
+  "sort_number": 6,
+  "text": "book.civmod.handbook.getting_started.found_settlement.lost.text",
+  "title": "book.civmod.handbook.getting_started.found_settlement.lost.title"
+}

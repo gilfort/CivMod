@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:getting_started",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_assign_settlers",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.getting_started.assign_settlers.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:scroll_of_assignment"
+  },
+  "id": "civmod:getting_started/assign_settlers",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.getting_started.assign_settlers.name",
+  "parents": [
+    {
+      "entry": "civmod:getting_started/found_settlement"
+    }
+  ],
+  "sort_number": 2,
+  "x": 4,
+  "y": 0
+}

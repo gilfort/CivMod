@@ -1,0 +1,10 @@
+{
+  "type": "modonomicon:crafting_recipe",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "recipes",
+  "recipe_id_1": "civmod:scroll_of_assignment",
+  "recipe_id_2": "civmod:human_center_block",
+  "sort_number": 1
+}
