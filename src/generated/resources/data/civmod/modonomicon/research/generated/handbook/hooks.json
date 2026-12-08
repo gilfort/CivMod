@@ -18,6 +18,36 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day_hook",
+    "trigger_target": "civmod:settlers/day",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview_hook",
+    "trigger_target": "civmod:settlers/overview",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs_hook",
+    "trigger_target": "civmod:settlers/needs",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment_hook",
+    "trigger_target": "civmod:settlers/entertainment",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_past",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_past_hook",
+    "trigger_target": "civmod:settlers/past",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics_hook",
     "trigger_target": "civmod:jobs/basics",

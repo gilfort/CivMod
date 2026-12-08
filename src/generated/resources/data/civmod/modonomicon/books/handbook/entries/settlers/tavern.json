@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:settlers",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tavern",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.settlers.tavern.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:beer"
+  },
+  "id": "civmod:settlers/tavern",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.settlers.tavern.name",
+  "parents": [
+    {
+      "entry": "civmod:settlers/entertainment"
+    }
+  ],
+  "sort_number": 7,
+  "x": 4,
+  "y": -4
+}
