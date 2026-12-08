@@ -77,8 +77,7 @@ final class ArcherWeapons {
                 return baseShotTicks;
             }
             MutableFloat seconds = new MutableFloat((float) baseShotTicks / SharedConstants.TICKS_PER_SECOND);
-            // Vanilla's effects take a random source; a fixed seed keeps the answer the same from one look to the next.
-            RandomSource random = RandomSource.create(0L);
+            RandomSource random = GuardCombat.ratingRandom();
             EnchantmentHelper.runIterationOnItem(weapon,
                     (enchantment, level) -> enchantment.value().modifyCrossbowChargeTime(random, level, seconds));
             return Math.max(0, Math.round(seconds.floatValue() * SharedConstants.TICKS_PER_SECOND));

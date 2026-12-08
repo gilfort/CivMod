@@ -95,8 +95,9 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
-     * What it fights with now. The fight asks before it looks for an enemy, with none, and again for the enemy it has at every
-     * check and before every attack, so the answer may change with what the settler carries and with how near the enemy is.
+     * What it fights with now. The fight asks when a scan finds enemies around, before it has picked one, and again for the
+     * enemy it has at every check and before every attack, so the answer may change with what the settler carries and with how
+     * near the enemy is.
      *
      * @param shell the settler's shell
      * @param job   its Job

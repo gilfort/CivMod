@@ -27,7 +27,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 
 /**
  * The fight of one Guard (vault {@code Jobs/Guard.md}, "Scan and chase"): a goal of the settler that outranks its work goal
@@ -158,15 +157,10 @@ final class GuardFight extends Goal {
         offDuty = !onDuty;
         hittingBack = !onDuty && !answering;
         mode = GuardDuty.postMode(level, guardJob).orElse(GuardMode.GUARD);
-        // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
-        Optional<Armament> beforeScan = armament(guardJob, Optional.empty());
-        if (beforeScan.isEmpty() || !onDuty && !answering && retreat.attacker().isEmpty()) {
-            return false;
-        }
-        Armament with = beforeScan.get();
         long profile = CivProfiler.start();
-        target = onDuty || answering ? nearestEnemy(level, with, now).orElse(null)
-                : retreat.attacker().filter(mob -> takes(with, mob)).orElse(null);
+        // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
+        target = (hittingBack ? retreat.attacker().filter(mob -> takes(guardJob, mob)) : nearestEnemy(level, guardJob, now))
+                .orElse(null);
         CivProfiler.stop(CivProfiler.Section.GUARD, profile);
         return target != null;
     }
@@ -276,20 +270,31 @@ final class GuardFight extends Goal {
 
     /**
      * The nearest mob that is an enemy, that the Guard sees (vanilla line of sight), can reach and need not go too far out for.
-     * A scan runs at most one path search ({@link GuardEnemies#pickTarget}).
+     * Most scans find nobody around, so what the Guard fights with is asked only once there is someone. A scan runs at most one
+     * path search ({@link GuardEnemies#pickTarget}).
      */
-    private Optional<Mob> nearestEnemy(ServerLevel level, Armament with, long now) {
+    private Optional<Mob> nearestEnemy(ServerLevel level, SettlerJob guardJob, long now) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
         if (settlement.isEmpty()) {
             return Optional.empty();
         }
         ignoredUntil.values().removeIf(until -> until <= now);
+        // As far as the Job sees, or a sidearm, which sees as the Guard does.
+        double around = Math.max(GuardSpecializationProfile.of(guardJob).sightBlocks(guardJob.jobType()), GuardAttack.MELEE.sightBlocks());
+        List<Mob> enemies = level.getEntitiesOfClass(Mob.class, settler.getBoundingBox().inflate(around),
+                mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId()) && within(mob, around) && GuardEnemies.isEnemy(mob));
+        return enemies.isEmpty() ? Optional.empty()
+                : armament(guardJob, Optional.empty()).flatMap(with -> pick(enemies, with, settlement.get(), now));
+    }
+
+    private boolean within(Mob mob, double blocks) {
+        return settler.distanceToSqr(mob) <= blocks * blocks;
+    }
+
+    /** The nearest of the enemies around that the Guard takes on with what it fights with. */
+    private Optional<Mob> pick(List<Mob> enemies, Armament with, Settlement settlement, long now) {
         GuardAttack attack = with.attack();
-        AABB box = settler.getBoundingBox().inflate(attack.sightBlocks());
-        double radiusSquared = attack.sightBlocks() * attack.sightBlocks();
-        List<Mob> enemies = level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId())
-                && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob)
-                && (with.footwork().walksAfter() || attack.inReach(settler, mob)));
+        enemies.removeIf(mob -> !within(mob, attack.sightBlocks()) || !with.footwork().walksAfter() && !attack.inReach(settler, mob));
         enemies.sort(Comparator.comparingDouble(settler::distanceToSqr));
         return GuardEnemies.pickTarget(enemies, new GuardEnemies.Probe<>() {
             @Override
@@ -299,7 +304,7 @@ final class GuardFight extends Goal {
 
             @Override
             public boolean withinChaseLimit(Mob mob) {
-                return JobAssignments.distancePastBorder(settlement.get(), mob.blockPosition()) <= CHASE_PAST_BORDER_BLOCKS;
+                return JobAssignments.distancePastBorder(settlement, mob.blockPosition()) <= CHASE_PAST_BORDER_BLOCKS;
             }
 
             @Override
@@ -349,8 +354,9 @@ final class GuardFight extends Goal {
     }
 
     /** Whether it takes on the mob that hit it: it walks after it, or reaches it from where it is. */
-    private boolean takes(Armament with, Mob mob) {
-        return with.footwork().walksAfter() || attacksFromHere(with.attack(), mob);
+    private boolean takes(SettlerJob guardJob, Mob mob) {
+        return armament(guardJob, Optional.empty())
+                .filter(with -> with.footwork().walksAfter() || attacksFromHere(with.attack(), mob)).isPresent();
     }
 
     /**

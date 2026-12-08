@@ -33,6 +33,8 @@ public final class GuardCombat {
     /** The share of a mob's max health that one point of the JobBlock level of a kill is worth in EXP (the ledger: half). */
     public static final double DEFAULT_KILL_EXP_PER_HEALTH = 0.5;
 
+    private static final RandomSource RATING_RANDOM = RandomSource.createThreadLocalInstance(0L);
+
     private GuardCombat() {
     }
 
@@ -71,6 +73,16 @@ public final class GuardCombat {
     }
 
     /**
+     * Vanilla's value effects ask for a random source. The ratings of weapons share one and run on the server thread only.
+     *
+     * @return it, with the same seed every time, so a rating is the same from one look to the next
+     */
+    static RandomSource ratingRandom() {
+        RATING_RANDOM.setSeed(0L);
+        return RATING_RANDOM;
+    }
+
+    /**
      * @param weapon a weapon
      * @param damage what it does without enchantments
      * @param counts which damage effects of its enchantments to apply, judged without a target
@@ -78,8 +90,7 @@ public final class GuardCombat {
      */
     static float enchantedDamage(ItemStack weapon, float damage, Predicate<ConditionalEffect<EnchantmentValueEffect>> counts) {
         float[] enchanted = {damage};
-        // Vanilla's damage effects take a random source; a fixed seed keeps the rating the same from one look to the next.
-        RandomSource random = RandomSource.create(0L);
+        RandomSource random = ratingRandom();
         EnchantmentHelper.runIterationOnItem(weapon, (enchantment, level) -> enchantment.value()
                 .getEffects(EnchantmentEffectComponents.DAMAGE).stream()
                 .filter(counts)
