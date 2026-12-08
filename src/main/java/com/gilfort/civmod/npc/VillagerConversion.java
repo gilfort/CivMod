@@ -74,7 +74,7 @@ public final class VillagerConversion {
     /** How long a Villager stays Receptive (60 s). */
     public static final int RECEPTIVE_TICKS = 1200;
     /** How long the conversion takes (5 minutes). */
-    private static final int DURATION_TICKS = 6000;
+    public static final int DURATION_TICKS = 6000;
     /** Number of dice averaged for each starting skill. */
     private static final int SKILL_DICE = 4;
     /** Ticks between two particle bursts of a Receptive or converting Villager. */
