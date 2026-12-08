@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -9,10 +10,12 @@ import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -87,13 +90,17 @@ final class GuardOffhand {
     }
 
     /**
+     * A Guard without its offhand gear works on, so no status says so: this adds the bubble that does. A shield shares the bubble
+     * of a missing weapon, which keeps it if it is on already; arrows have a bubble of their own.
+     *
      * @param settler a settler
      * @param job     one of its Jobs
-     * @return the Job's offhand gear while none of it is in the slot, for the bubble that says so
+     * @param on      the problem bubbles that are on, with their icons
      */
-    static Optional<OffhandGear> lacking(Settler settler, SettlerJob job) {
+    static void addBubble(Settler settler, SettlerJob job, Map<ThoughtBubble, Item> on) {
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return GuardSpecializationProfile.of(job).offhandGear().filter(gear -> !gear.fits().test(held));
+        GuardSpecializationProfile.of(job).offhandGear().filter(gear -> !gear.fits().test(held))
+                .ifPresent(gear -> on.putIfAbsent(gear.bubble(), gear.ordered().get()));
     }
 
     /**
