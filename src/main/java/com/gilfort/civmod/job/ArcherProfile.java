@@ -51,8 +51,8 @@ public final class ArcherProfile implements GuardSpecializationProfile {
     }
 
     @Override
-    public GuardAttack attack(Job job) {
-        return new BowAttack(rangeBlocks(job));
+    public double sightBlocks(Job job) {
+        return rangeBlocks(job);
     }
 
     @Override

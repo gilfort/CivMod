@@ -7,7 +7,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * How a Guard Job attacks ({@link GuardSpecializationProfile#attack}). The fight ({@link GuardFight}) picks the enemy, moves as
+ * How a Guard Job attacks ({@link GuardSpecializationProfile#armament}). The fight ({@link GuardFight}) picks the enemy, moves as
  * the {@link GuardSpecializationProfile.Footwork} says, asks for line of sight before an attack and wears the weapon. The attack
  * only answers how far, whether, and what one attack does. An implementation keeps nothing about a settler or a fight.
  */

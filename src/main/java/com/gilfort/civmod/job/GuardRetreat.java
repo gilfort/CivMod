@@ -234,7 +234,7 @@ public final class GuardRetreat {
      * A Guard that recovers, or that is on duty but on its visit to a Doctor or in a bed there, looks for no enemies and only
      * hits back.
      *
-     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its attack
+     * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its Job
      */
     Optional<Mob> attacker() {
         boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && isPatient();
@@ -242,7 +242,7 @@ public final class GuardRetreat {
         if (!hitsBackOnly || guardJob == null || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
         }
-        double sight = GuardSpecializationProfile.of(guardJob).attack(guardJob.jobType()).sightBlocks();
+        double sight = GuardSpecializationProfile.of(guardJob).sightBlocks(guardJob.jobType());
         boolean near = settler.distanceToSqr(mob) <= sight * sight;
         return mob.isAlive() && near && GuardEnemies.isEnemy(mob) ? Optional.of(mob) : Optional.empty();
     }

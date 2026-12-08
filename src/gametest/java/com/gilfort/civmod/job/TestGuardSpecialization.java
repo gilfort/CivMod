@@ -28,10 +28,10 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
 
     /**
      * @param job a Job of the Guard category
-     * @return how far its attack looks, in blocks; the attack is internal, so tests outside this package ask here
+     * @return how far it sees, in blocks; the profile is internal, so tests outside this package ask here
      */
-    public static double sightBlocks(Job job) {
-        return GuardSpecializationProfile.of(job).attack(job).sightBlocks();
+    public static double sightOf(Job job) {
+        return GuardSpecializationProfile.of(job).sightBlocks(job);
     }
 
     /**
@@ -53,7 +53,7 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
 
     /** It looks 24 blocks far, needs no way to the mob and hits from where it stands: 7 damage every second. */
     @Override
-    public GuardAttack attack(Job job) {
+    public GuardAttack attack() {
         return new GuardAttack() {
             @Override
             public double sightBlocks() {

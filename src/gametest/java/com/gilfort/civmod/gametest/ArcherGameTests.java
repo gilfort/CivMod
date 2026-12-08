@@ -189,14 +189,14 @@ public final class ArcherGameTests {
         }
         helper.assertTrue(JobBalancing.of(archer()).guard().flatMap(GuardNumbers::rangeBlocks).orElse(0.0) == 24.0,
                 "archer.json names the range");
-        helper.assertTrue(TestGuardSpecialization.sightBlocks(archer()) == 24.0, "24 blocks: " + TestGuardSpecialization.sightBlocks(archer()));
+        helper.assertTrue(TestGuardSpecialization.sightOf(archer()) == 24.0, "24 blocks: " + TestGuardSpecialization.sightOf(archer()));
         Map<Job, JobBalancing> before = new HashMap<>();
         ModJobs.REGISTRY.stream().forEach(job -> before.put(job, JobBalancing.of(job)));
         try {
             Map<Job, JobBalancing> loaded = new HashMap<>(before);
             loaded.put(archer(), JobBalancing.merge(List.<JsonElement>of(JsonParser.parseString("{\"guard\": {\"range_blocks\": 10}}"))));
             JobBalancing.install(loaded);
-            helper.assertTrue(TestGuardSpecialization.sightBlocks(archer()) == 10.0, "The job file sets the range");
+            helper.assertTrue(TestGuardSpecialization.sightOf(archer()) == 10.0, "The job file sets the range");
         } finally {
             JobBalancing.install(before);
         }

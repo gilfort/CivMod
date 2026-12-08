@@ -70,11 +70,18 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
-     * @param job the Job asked for, so that the attack can take numbers from its job file
-     * @return how it attacks the enemies it fights; it also says how far the Guard still hits back
+     * @return how it attacks with {@link #weapon}, as the default {@link #armament} has it
      */
-    default GuardAttack attack(Job job) {
+    default GuardAttack attack() {
         return GuardAttack.MELEE;
+    }
+
+    /**
+     * @param job the Job asked for, whose job file may set the number
+     * @return how far the Job sees its enemies, in blocks, which is also from how far a Guard that only hits back still does
+     */
+    default double sightBlocks(Job job) {
+        return attack().sightBlocks();
     }
 
     /**
@@ -88,7 +95,7 @@ interface GuardSpecializationProfile extends GuardProfile {
      * @return the weapon, the attack and the footwork, empty if it can fight no one now
      */
     default Optional<Armament> armament(SettlerWork shell, SettlerJob job, GuardMode mode, Optional<Mob> enemy) {
-        return shell.tool(job, weapon()).map(weapon -> new Armament(weapon, attack(job.jobType()), Footwork.ADVANCE));
+        return shell.tool(job, weapon()).map(weapon -> new Armament(weapon, attack(), Footwork.ADVANCE));
     }
 
     /**
