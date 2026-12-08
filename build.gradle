@@ -65,10 +65,8 @@ neoForge {
             // JUnit-like XML report with the run time of every test (scripts/gametest.sh prints the slowest).
             programArguments.addAll '--report', file('build/gametest-report.xml').absolutePath
             // -Pgametests=<selector> runs only matching tests (namespaced ID with wildcards, e.g. civmod:delivery*).
-            def gametests = providers.gradleProperty('gametests').getOrNull()
-            if (gametests) {
-                programArguments.addAll '--tests', gametests
-            }
+            // The default keeps out the GameTests that Modonomicon registers from its own jar.
+            programArguments.addAll '--tests', providers.gradleProperty('gametests').getOrElse("${project.mod_id}:*")
         }
 
         data {
