@@ -48,7 +48,17 @@ interface GuardSpecializationProfile extends GuardProfile {
         /** It stays where it is and lets go of an enemy it cannot attack from there. */
         STAND,
         /** Like {@link #STAND}, and it steps back from an enemy that comes close ({@link GuardBackOff}). */
-        KEEP_AWAY
+        KEEP_AWAY;
+
+        /** @return whether it walks after an enemy out of reach; if not, it fights only what it reaches from where it is */
+        boolean walksAfter() {
+            return this == ADVANCE;
+        }
+
+        /** @return whether it steps back from an enemy that comes close */
+        boolean stepsBack() {
+            return this == KEEP_AWAY;
+        }
     }
 
     /**

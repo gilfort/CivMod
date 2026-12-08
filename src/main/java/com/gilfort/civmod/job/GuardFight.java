@@ -12,7 +12,6 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.debug.CivProfiler;
 import com.gilfort.civmod.job.GuardSpecializationProfile.Armament;
-import com.gilfort.civmod.job.GuardSpecializationProfile.Footwork;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.GuardMode;
@@ -248,7 +247,7 @@ final class GuardFight extends Goal {
 
     /** Steps back where the footwork says so, and attacks what is in reach. */
     private void fight(ServerLevel level, Armament with, Mob mob, long now) {
-        if (with.footwork() == Footwork.KEEP_AWAY && !hittingBack && backOff.tick(mob, spot -> withinChaseLimit(level, spot))) {
+        if (with.footwork().stepsBack() && !hittingBack && backOff.tick(mob, spot -> withinChaseLimit(level, spot))) {
             // It stands again: the next attack is made ready first.
             nextHit = Math.max(nextHit, now + with.attack().readyTicks());
         }
@@ -291,7 +290,7 @@ final class GuardFight extends Goal {
         double radiusSquared = attack.sightBlocks() * attack.sightBlocks();
         List<Mob> enemies = level.getEntitiesOfClass(Mob.class, box, mob -> mob.isAlive() && !ignoredUntil.containsKey(mob.getId())
                 && settler.distanceToSqr(mob) <= radiusSquared && GuardEnemies.isEnemy(mob)
-                && (with.footwork() == Footwork.ADVANCE || attack.inReach(settler, mob)));
+                && (with.footwork().walksAfter() || attack.inReach(settler, mob)));
         enemies.sort(Comparator.comparingDouble(settler::distanceToSqr));
         return GuardEnemies.pickTarget(enemies, new GuardEnemies.Probe<>() {
             @Override
@@ -306,7 +305,7 @@ final class GuardFight extends Goal {
 
             @Override
             public boolean reachable(Mob mob) {
-                return with.footwork() != Footwork.ADVANCE || attack.canGetAt(settler, mob);
+                return !with.footwork().walksAfter() || attack.canGetAt(settler, mob);
             }
 
             @Override
@@ -337,7 +336,7 @@ final class GuardFight extends Goal {
             return;
         }
         GuardAttack attack = current.get().attack();
-        if (current.get().footwork() != Footwork.ADVANCE) {
+        if (!current.get().footwork().walksAfter()) {
             // Not left alone for a while: the next scan takes it again as soon as the Guard sees it.
             over = !backOff.walking() && !attacksFromHere(attack, mob);
         } else if (!attack.inReach(settler, mob) && !settler.getNavigation().moveTo(mob, CHASE_SPEED) && ++pathFails >= MAX_PATH_FAILS) {
@@ -352,7 +351,7 @@ final class GuardFight extends Goal {
 
     /** Whether it takes on the mob that hit it: it walks after it, or reaches it from where it is. */
     private boolean takes(Armament with, Mob mob) {
-        return with.footwork() == Footwork.ADVANCE || attacksFromHere(with.attack(), mob);
+        return with.footwork().walksAfter() || attacksFromHere(with.attack(), mob);
     }
 
     /**
@@ -362,7 +361,7 @@ final class GuardFight extends Goal {
     private void arm(Armament next, long now) {
         Armament before = armed;
         armed = next;
-        if (next.footwork() != Footwork.KEEP_AWAY) {
+        if (!next.footwork().stepsBack()) {
             backOff.reset();
         }
         if (before != null && before.weapon() != next.weapon()) {
