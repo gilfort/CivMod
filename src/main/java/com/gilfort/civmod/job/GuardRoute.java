@@ -16,12 +16,12 @@ import net.minecraft.util.RandomSource;
  * is the rule of {@link com.gilfort.civmod.settlement.GuardPosts}; this class keeps the state between two decisions. It is not
  * saved: after a reload a Guard starts its route anew. A fight does not touch it, so the Guard returns to where it was.
  */
-final class GuardRoute {
+public final class GuardRoute {
 
     /** The shortest wait at a stop (10 seconds). */
-    static final int MIN_WAIT_TICKS = 10 * SharedConstants.TICKS_PER_SECOND;
+    public static final int MIN_WAIT_TICKS = 10 * SharedConstants.TICKS_PER_SECOND;
     /** The longest wait at a stop (20 seconds). */
-    static final int MAX_WAIT_TICKS = 20 * SharedConstants.TICKS_PER_SECOND;
+    public static final int MAX_WAIT_TICKS = 20 * SharedConstants.TICKS_PER_SECOND;
     private static final long NOT_WAITING = Long.MIN_VALUE;
     /** Before any path search: no day has been checked yet. */
     private static final long NO_DAY = Long.MIN_VALUE;

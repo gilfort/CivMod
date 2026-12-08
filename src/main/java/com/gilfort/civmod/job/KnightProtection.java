@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 public final class KnightProtection {
 
     /** How far a Knight may be from the civilian it protects, in blocks. */
-    private static final double REACH_BLOCKS = 10.0;
+    public static final double REACH_BLOCKS = 10.0;
     /** How long a mob that sets its target again waits between two searches for a Knight, in ticks. */
     private static final int SEARCH_INTERVAL_TICKS = 20;
 
