@@ -39,10 +39,10 @@ import net.minecraft.server.level.ServerLevel;
  * What a Laborer carries stays in its {@link Workplace} of that block like an employee's buffer; once it stopped
  * helping there, the buffer is delivered after work.
  */
-final class Laborer {
+public final class Laborer {
 
     /** The share of an employee's speed a Laborer works at. */
-    static final double SPEED = 0.25;
+    public static final double SPEED = 0.25;
     /** Blocks tried in one search. */
     private static final int TRIES = 3;
 

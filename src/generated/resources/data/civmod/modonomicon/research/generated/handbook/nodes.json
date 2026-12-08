@@ -1,5 +1,11 @@
 [
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_assign_settlers",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_found_settlement",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about"
@@ -9,6 +15,18 @@
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_assign_settlers",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_to_logistics",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_to_defence",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
     ]
   }
 ]

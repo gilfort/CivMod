@@ -1,8 +1,14 @@
 [
   {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
+  },
+  {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about"
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
   }
 ]

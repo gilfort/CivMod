@@ -1,0 +1,10 @@
+{
+  "type": "modonomicon:crafting_recipe",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "upgrade_recipes_high",
+  "recipe_id_1": "civmod:job_block_upgrade_4",
+  "recipe_id_2": "civmod:job_block_upgrade_5",
+  "sort_number": 9
+}

@@ -29,7 +29,8 @@ final class HandbookBook extends SingleBookSubProvider {
 
     /** The chapters behind Getting Started, in the order of their tabs: Settlers, Jobs, Logistics, Defence. */
     private List<HandbookChapter> laterChapters() {
-        return List.of();
+        return List.of(new SettlersChapter(this), new JobsChapter(this), new LogisticsChapter(this),
+                new DefenceChapter(this));
     }
 
     @Override

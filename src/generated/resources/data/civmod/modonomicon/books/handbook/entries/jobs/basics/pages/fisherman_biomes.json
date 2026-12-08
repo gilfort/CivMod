@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "fisherman_biomes",
+  "show_title_separator": true,
+  "sort_number": 16,
+  "text": "book.civmod.handbook.jobs.basics.fisherman_biomes.text",
+  "title": "book.civmod.handbook.jobs.basics.fisherman_biomes.title"
+}

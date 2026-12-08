@@ -1,8 +1,16 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 
+import com.gilfort.civmod.CivMod;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.klikli_dev.modonomicon.api.datagen.CategoryProvider;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 
@@ -44,5 +52,23 @@ abstract class HandbookChapter extends CategoryProvider {
      */
     static String text(String template, Object... values) {
         return String.format(Locale.ROOT, template, values);
+    }
+
+    /**
+     * A data file CivMod ships, for the numbers a datapack can change. A data run loads no data packs, so the file is
+     * read directly.
+     *
+     * @param path the path under {@code data/civmod/}
+     * @return its content
+     */
+    static JsonElement shippedData(String path) {
+        try (InputStream stream = CivMod.class.getResourceAsStream("/data/civmod/" + path)) {
+            if (stream == null) {
+                throw new IllegalStateException("CivMod ships no data file " + path);
+            }
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the data file " + path, e);
+        }
     }
 }

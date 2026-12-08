@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "levels",
+  "show_title_separator": true,
+  "sort_number": 10,
+  "text": "book.civmod.handbook.jobs.basics.levels.text",
+  "title": "book.civmod.handbook.jobs.basics.levels.title"
+}

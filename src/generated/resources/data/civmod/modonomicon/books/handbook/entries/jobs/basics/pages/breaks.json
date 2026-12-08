@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "breaks",
+  "show_title_separator": true,
+  "sort_number": 17,
+  "text": "book.civmod.handbook.jobs.basics.breaks.text",
+  "title": "book.civmod.handbook.jobs.basics.breaks.title"
+}
