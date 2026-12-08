@@ -38,13 +38,12 @@ public final class JobBlockTabs {
                 case RESOURCE_COLLECTION -> {
                     tabs.add(new FoundTab());
                     // Only a Base Job with Specializations (the Gatherer): Lumberjack, Miner and Fisherman keep three tabs.
-                    if (StationTypes.hasStationTypes(jobType)) {
-                        tabs.add(new StationTypesTab(true));
-                    }
+                    tabs.addAll(stationTypes(jobType));
                 }
                 case PRODUCING -> tabs.addAll(producing(jobType));
                 case MISSION -> tabs.addAll(List.of(new MissionsTab(), new StationTypesTab(StationTypes.hasStationTypes(jobType))));
-                case GUARD, LOGISTICS -> {
+                case GUARD -> tabs.addAll(stationTypes(jobType));
+                case LOGISTICS -> {
                     // Workers and Storage only.
                 }
                 case SERVICE -> {
@@ -59,6 +58,11 @@ public final class JobBlockTabs {
         // Base Job's Patterns tab before its Specializations').
         tabs.sort(Comparator.comparing(JobBlockTab::group));
         return tabs;
+    }
+
+    /** The Station Types tab of a Base Job with Specializations, none for a Job without. */
+    private static List<JobBlockTab> stationTypes(Job jobType) {
+        return StationTypes.hasStationTypes(jobType) ? List.of(new StationTypesTab(true)) : List.of();
     }
 
     /**

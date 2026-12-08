@@ -2,7 +2,7 @@
 
 A Guard Job holds a post. CivMod runs the loop for every Job of the Guard category: its settlers stand at the guard point of the half day, or next to their Guard Post, around the clock. Read [getting-started.md](getting-started.md) first.
 
-CivMod's own Guard is the one Job of this category. The loop also fights: the weapons, the enemies and the loot are described below and need no hook; the gear tiers decide which weapons and armor a Guard may use and orders, and a pack sorts modded gear into tiers with item tags (see "Gear tiers" below).
+CivMod's Jobs of this category are the Guard and its Specializations, the Knight and the Archer. A settler holds at most one Job of the category: the job picker refuses a second one and the job switcher does not offer it. The loop also fights: the weapons, the enemies and the loot are described below and need no hook; the gear tiers decide which weapons and armor a Guard may use and orders, and a pack sorts modded gear into tiers with item tags (see "Gear tiers" below).
 
 ## The profile
 
@@ -35,7 +35,7 @@ A profile of another category fails at start-up with a message that names both c
 
 ## The JobBlock
 
-A Guard Job needs a JobBlock from `CivModApi.jobBlock`, with the files every JobBlock needs (see [service.md](service.md#register-a-service-job)): blockstate, model, item, recipe, loot table, `civmod_job_blocks/<job>.json` with the Guards per level, and the lang keys `block.<namespace>.<block>`, `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` and `<namespace>.scroll.work_place.<job>`. The window has the Workers tab (with the mode button) and the Storage tab.
+A Guard Job needs a JobBlock from `CivModApi.jobBlock`, with the files every JobBlock needs (see [service.md](service.md#register-a-service-job)): blockstate, model, item, recipe, loot table, `civmod_job_blocks/<job>.json` with the Guards per level, and the lang keys `block.<namespace>.<block>`, `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` and `<namespace>.scroll.work_place.<job>`. The window has the Workers tab (with the mode button) and the Storage tab, and the Station Types tab once the Job has a Specialization.
 
 ## Gear tiers
 

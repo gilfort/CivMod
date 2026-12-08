@@ -89,6 +89,8 @@ public final class JobAssignments {
         SAME_BLOCK,
         /** The settler already has a Mission Job (at most one). */
         MISSION_JOB,
+        /** The settler already has a Job of the Guard category (at most one). */
+        GUARD_JOB,
         /** The settler belongs to another settlement or is homeless. */
         OTHER_SETTLEMENT,
         /** The settler already has this job. */
@@ -395,7 +397,8 @@ public final class JobAssignments {
 
     /**
      * Assigns one Job of a JobBlock to a settler (the job picker's choice). A settler holds at most one Job per JobBlock,
-     * each Job once and at most one Mission Job; a Job takes settlers up to its places ({@link JobPlaces}).
+     * each Job once, at most one Mission Job and at most one Guard Job; a Job takes settlers up to its places
+     * ({@link JobPlaces}).
      * <p>Edits only the JobBlock side: game code goes through {@link SettlementWorld}, which keeps the settler's job list
      * and Workplace in sync; GameTests that build settlement data without settler entities use {@code TestAssignments}.
      *
@@ -470,13 +473,26 @@ public final class JobAssignments {
         if (JobPlaces.line(block, job).isEmpty()) {
             return AssignResult.NOT_OFFERED;
         }
-        if (job.category() == JobCategory.MISSION && currentJobs.stream().anyMatch(current -> current.category() == JobCategory.MISSION)) {
+        if (job.category() == JobCategory.MISSION && holdsAny(currentJobs, JobCategory.MISSION)) {
             return AssignResult.MISSION_JOB;
         }
         if (currentJobs.contains(job)) {
             return AssignResult.DUPLICATE;
         }
+        // After the duplicate check: the Guard offered a second Guard Post reads that it is a Guard already.
+        if (job.category() == JobCategory.GUARD && holdsAny(currentJobs, JobCategory.GUARD)) {
+            return AssignResult.GUARD_JOB;
+        }
         return AssignResult.OK;
+    }
+
+    private static boolean holdsAny(Collection<Job> jobs, JobCategory category) {
+        return jobs.stream().anyMatch(job -> job.category() == category);
+    }
+
+    /** Whether the Job would be a second one of a category a settler holds once, next to the Jobs it holds elsewhere. */
+    private static boolean secondOfItsKind(Job job, Collection<Job> otherJobs) {
+        return (job.category() == JobCategory.MISSION || job.category() == JobCategory.GUARD) && holdsAny(otherJobs, job.category());
     }
 
     private static void add(SettlementData data, BlockPos jobBlock, SettlementBlock block, UUID settler, String settlerName, Job job) {
@@ -492,8 +508,8 @@ public final class JobAssignments {
     /**
      * The job switcher's choices (vault {@code Systems/Jobs.md}): the other Jobs unlocked at the settler's JobBlock it
      * may switch to. A Job sharing the settler's places (same Base Job) always has room; a Job with own places (the
-     * Clerk JobBlock's Deliveryman) needs a free one. Jobs the settler holds at other JobBlocks and a second Mission Job
-     * are left out, like in the job picker.
+     * Clerk JobBlock's Deliveryman) needs a free one. Jobs the settler holds at other JobBlocks and a second Mission or
+     * Guard Job are left out, as the job picker refuses them.
      *
      * @param data      the dimension's settlement data
      * @param jobBlock  the JobBlock the settler works
@@ -508,10 +524,9 @@ public final class JobAssignments {
             return List.of();
         }
         Job current = own.get().job();
-        boolean otherMission = otherJobs.stream().anyMatch(job -> job.category() == JobCategory.MISSION);
         return JobPlaces.lines(block.get()).stream()
                 .filter(line -> line.job() != current && !otherJobs.contains(line.job()))
-                .filter(line -> !(otherMission && line.job().category() == JobCategory.MISSION))
+                .filter(line -> !secondOfItsKind(line.job(), otherJobs))
                 .filter(line -> base(line.job()) == base(current) || !line.full())
                 .map(JobPlaces.Line::job).toList();
     }
