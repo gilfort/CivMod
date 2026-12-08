@@ -107,6 +107,15 @@ public final class GuardCombat {
     }
 
     /**
+     * @param baseTicks the ticks between two shots of the weapon at skill 0
+     * @param skill     the shooter's level in its Job
+     * @return the ticks between two shots: every level makes it 1 % faster, so level 100 shoots twice as often
+     */
+    public static int shotInterval(int baseTicks, int skill) {
+        return (int) Math.round(baseTicks / (1.0 + Math.max(0, skill) / 100.0));
+    }
+
+    /**
      * @param maxHealth    the max health of the killed mob
      * @param jobLevel     the level of the Guard Post
      * @param perHealth    the EXP one point of max health is worth per level of the post
