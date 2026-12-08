@@ -42,15 +42,6 @@ final class GuardWeapons {
     static Optional<ItemStack> best(Iterable<ItemStack> stacks, ToolStaircase.Rule rule, Predicate<ItemStack> isTool) {
         Comparator<ItemStack> order = Comparator.<ItemStack>comparingInt(stack -> rule.meets(stack) ? 1 : 0)
                 .thenComparingDouble(GuardCombat::weaponRating).thenComparingInt(rule::rank);
-        ItemStack best = ItemStack.EMPTY;
-        for (ItemStack stack : stacks) {
-            if (stack.isEmpty() || !isTool.test(stack) || !rule.allows(stack)) {
-                continue;
-            }
-            if (best.isEmpty() || order.compare(stack, best) > 0) {
-                best = stack;
-            }
-        }
-        return best.isEmpty() ? Optional.empty() : Optional.of(best);
+        return ToolStaircase.best(stacks, rule, isTool, order);
     }
 }

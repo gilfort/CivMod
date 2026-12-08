@@ -1,5 +1,7 @@
 package com.gilfort.civmod.job;
 
+import java.util.function.Predicate;
+
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.RandomSource;
@@ -7,8 +9,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.ConditionalEffect;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.effects.EnchantmentValueEffect;
 
 /**
  * The numbers of a Guard's fight (vault {@code Jobs/Guard.md}, "Damage", "EXP"): what a hit does, how often the Guard hits and
@@ -63,14 +67,24 @@ public final class GuardCombat {
      * on the target (Smite, Bane of Arthropods) acts in the hit only: the pick does not know the next target.
      */
     private static double damageAgainstAnyTarget(ItemStack weapon) {
-        float[] damage = {(float) weaponDamage(weapon)};
+        return enchantedDamage(weapon, (float) weaponDamage(weapon), effect -> effect.requirements().isEmpty());
+    }
+
+    /**
+     * @param weapon a weapon
+     * @param damage what it does without enchantments
+     * @param counts which damage effects of its enchantments to apply, judged without a target
+     * @return the damage with those effects
+     */
+    static float enchantedDamage(ItemStack weapon, float damage, Predicate<ConditionalEffect<EnchantmentValueEffect>> counts) {
+        float[] enchanted = {damage};
         // Vanilla's damage effects take a random source; a fixed seed keeps the rating the same from one look to the next.
         RandomSource random = RandomSource.create(0L);
         EnchantmentHelper.runIterationOnItem(weapon, (enchantment, level) -> enchantment.value()
                 .getEffects(EnchantmentEffectComponents.DAMAGE).stream()
-                .filter(effect -> effect.requirements().isEmpty())
-                .forEach(effect -> damage[0] = effect.effect().process(level, random, damage[0])));
-        return damage[0];
+                .filter(counts)
+                .forEach(effect -> enchanted[0] = effect.effect().process(level, random, enchanted[0])));
+        return enchanted[0];
     }
 
     private static ItemAttributeModifiers modifiers(ItemStack weapon) {
