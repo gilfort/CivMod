@@ -67,7 +67,7 @@ final class GuardOffhand {
     static boolean take(ServerLevel level, Settler settler, SettlerJob job, Stock stock) {
         boolean took = due(settler, job).filter(gear -> fill(settler, gear, stock)).isPresent();
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        GuardSpecializationProfile.of(job).offhandGear(settler.getWork(), job).filter(gear -> gear.missing(held) == 0)
+        GuardSpecializationProfile.of(job).offhandSupply(settler.getWork(), job).filter(gear -> gear.missing(held) == 0)
                 .ifPresent(gear -> ToolOrders.cancel(level, settler.getUUID(), gear.kind()));
         return took;
     }
@@ -168,7 +168,7 @@ final class GuardOffhand {
     /** The gear of the Job, while a supply is due and what the slot holds instead has a free pocket to go to. */
     private static Optional<OffhandGear> due(Settler settler, SettlerJob job) {
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return GuardSpecializationProfile.of(job).offhandGear(settler.getWork(), job).filter(gear -> gear.missing(held) > 0
+        return GuardSpecializationProfile.of(job).offhandSupply(settler.getWork(), job).filter(gear -> gear.missing(held) > 0
                 && (held.isEmpty() || gear.fits().test(held) || settler.getWork().meals().hasFreePocket()));
     }
 }

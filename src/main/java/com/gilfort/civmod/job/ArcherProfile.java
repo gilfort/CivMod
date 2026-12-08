@@ -61,7 +61,7 @@ public final class ArcherProfile implements GuardSpecializationProfile {
     }
 
     @Override
-    public Optional<OffhandGear> offhandGear(SettlerWork shell, SettlerJob job) {
+    public Optional<OffhandGear> offhandSupply(SettlerWork shell, SettlerJob job) {
         Settler settler = shell.settler();
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
         boolean lasting = settler.level() instanceof ServerLevel level && ARROWS.fits().test(held)
