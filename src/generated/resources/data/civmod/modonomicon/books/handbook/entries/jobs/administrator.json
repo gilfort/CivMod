@@ -1,0 +1,38 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_administrator",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.administrator.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:writable_book"
+  },
+  "id": "civmod:jobs/administrator",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.administrator.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/basics",
+      "line_reversed": true
+    }
+  ],
+  "sort_number": 17,
+  "x": 3,
+  "y": -8
+}

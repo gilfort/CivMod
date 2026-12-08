@@ -1,14 +1,66 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+
+import com.gilfort.civmod.api.Entertain;
+import com.gilfort.civmod.api.FarmCurve;
+import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.api.ResourceCollectionProfile;
+import com.gilfort.civmod.api.ServiceAct;
+import com.gilfort.civmod.api.SimpleCollectionProfile;
+import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.food.SettlerFood;
+import com.gilfort.civmod.inn.InnRules;
+import com.gilfort.civmod.job.AnimalFarmerProfile;
+import com.gilfort.civmod.job.AnimalFood;
+import com.gilfort.civmod.job.BardProfile;
+import com.gilfort.civmod.job.BeekeeperProfile;
+import com.gilfort.civmod.job.DoctorNumbers;
+import com.gilfort.civmod.job.FishermanProfile;
+import com.gilfort.civmod.job.LumberjackOutput;
+import com.gilfort.civmod.job.LumberjackProfile;
+import com.gilfort.civmod.job.MinerProfile;
+import com.gilfort.civmod.job.MinerWeights;
+import com.gilfort.civmod.job.ServiceRound;
+import com.gilfort.civmod.job.SkillRules;
+import com.gilfort.civmod.job.UndertakerNumbers;
+import com.gilfort.civmod.job.UndertakerRules;
+import com.gilfort.civmod.job.VeggyFarmerProfile;
+import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.mission.MissionRules;
+import com.gilfort.civmod.mission.OutcomeRules;
+import com.gilfort.civmod.registry.ModItems;
+import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.Bonuses;
+import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.GraveSpots;
+import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.Shrine;
+import com.google.gson.JsonElement;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
+import com.klikli_dev.modonomicon.api.datagen.book.BookEntryParentModel;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 /**
  * The Jobs map entries of the collecting, mission, service and settlement Jobs, the Gatherer family included (#445).
  * <p>
  * Map area: above the core node, rows -2 to -10, columns -10 to 10. One node per Job with the Job's id as entry id. A
- * Base Job takes {@code withParent(core)}, a Specialization takes its Base Job as parent.
+ * Base Job hangs on the core node, a Specialization on its Base Job. The collecting Jobs stand left of the middle, the
+ * others right of it.
  */
 final class CollectingAndServiceJobEntries {
+
+    /** The wall clock at day time 0. */
+    private static final LocalTime DAY_START = LocalTime.of(6, 0);
+    private static final long MINUTES_PER_HOUR = 60;
 
     private CollectingAndServiceJobEntries() {
     }
@@ -18,6 +70,494 @@ final class CollectingAndServiceJobEntries {
      * @param core its core node
      */
     static void add(JobsChapter jobs, BookEntryModel core) {
-        // The entries come with #445.
+        addCollecting(jobs, core);
+        addGathererFamily(jobs, core);
+        addServices(jobs, core);
+    }
+
+    private static void addCollecting(JobsChapter jobs, BookEntryModel core) {
+        jobs.node("lumberjack", "Lumberjack", ModItems.LUMBERJACK_BLOCK.get(), lumberjack())
+                .withLocation(-3, -2).withParent(branch(core));
+        jobs.node("miner", "Miner", ModItems.MINER_BLOCK.get(), miner())
+                .withLocation(-5, -3).withParent(branch(core));
+        jobs.node("fisherman", "Fisherman", ModItems.FISHERMAN_BLOCK.get(), fisherman())
+                .withLocation(-3, -4).withParent(branch(core));
+    }
+
+    private static void addGathererFamily(JobsChapter jobs, BookEntryModel core) {
+        BookEntryModel gatherer = jobs.node("gatherer", "Gatherer", ModItems.GATHERER_BLOCK.get(), gatherer())
+                .withLocation(-4, -7).withParent(branch(core));
+        jobs.node("plantation_farmer", "Plantation Farmer", Items.BAMBOO, plantationFarmer())
+                .withLocation(-7, -5).withParent(gatherer);
+        jobs.node("veggy_farmer", "Veggy Farmer", ModItems.SCARECROW.get(), veggyFarmer())
+                .withLocation(-9, -6).withParent(gatherer);
+        jobs.node("animal_farmer", "Animal Farmer", Items.HAY_BLOCK, animalFarmer())
+                .withLocation(-9, -8).withParent(gatherer);
+        jobs.node("beekeeper", "Beekeeper", Items.BEEHIVE, beekeeper())
+                .withLocation(-7, -9).withParent(gatherer);
+    }
+
+    private static void addServices(JobsChapter jobs, BookEntryModel core) {
+        jobs.node("adventurer", "Adventurer", ModItems.MISSION_BOARD.get(), adventurer())
+                .withLocation(3, -2).withParent(branch(core));
+        jobs.node("bard", "Bard", ModItems.STAGE_BLOCK.get(), bard()).withLocation(5, -3).withParent(branch(core));
+        jobs.node("doctor", "Doctor", ModItems.INFIRMARY.get(), doctor()).withLocation(3, -4).withParent(branch(core));
+        jobs.node("undertaker", "Undertaker", ModItems.MORTUARY.get(), undertaker())
+                .withLocation(5, -5).withParent(branch(core));
+        jobs.node("tavern_host", "Tavern Host", ModItems.PANTRY_BLOCK.get(), tavernHost())
+                .withLocation(3, -6).withParent(branch(core));
+        jobs.node("priest", "Priest", Items.BELL, priest()).withLocation(5, -7).withParent(branch(core));
+        jobs.node("administrator", "Administrator", Items.WRITABLE_BOOK, administrator())
+                .withLocation(3, -8).withParent(branch(core));
+    }
+
+    /** The line from the core node to a Base Job: up the middle of the map first, then sideways to the node. */
+    private static BookEntryParentModel branch(BookEntryModel core) {
+        return BookEntryParentModel.create(core.getId()).withLineReversed(true);
+    }
+
+    private static HandbookPage[] lumberjack() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Lumberjack", """
+                        Works at a log and brings in wood. The trees stay standing.
+
+                        Craft the Lumberjack Block from 4 planks, a barrel and a stone axe. The settler needs an axe.
+                        """),
+                new HandbookPage.Text("forest", "The forest", HandbookChapter.text("""
+                        Without a marked log it takes one within %d blocks of its block.
+
+                        Once a day it counts the logs within %d blocks per block level. Below %d it stops, from %d on it
+                        works at full speed (default). Stripped logs do not count.
+                        """,
+                        LumberjackProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.LUMBERJACK),
+                        CivModConfig.LUMBERJACK_MINIMUM_LOGS.getDefault(),
+                        CivModConfig.LUMBERJACK_FULL_LOGS.getDefault())),
+                new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
+                        %d %% are logs of the woods it counted. The rest is sticks, saplings and, near oak or dark oak,
+                        apples.
+
+                        The Workers tab can add leaves, which need shears. With a Silk Touch axe the rest is leaves only.
+                        The Found tab switches woods off.
+                        """,
+                        percent(LumberjackOutput.COMMON_SHARE)))
+        };
+    }
+
+    private static HandbookPage[] miner() {
+        MinerWeights weights = MinerWeights.merge(List.of(HandbookChapter.shippedData("civmod_miner/weights.json")));
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Miner", """
+                        Works at stone or ore and brings in both without digging anything away.
+
+                        Craft the Miner Block from 4 planks, a barrel and a stone pickaxe. The settler needs a pickaxe.
+                        """),
+                new HandbookPage.Text("survey", "The survey", HandbookChapter.text("""
+                        Without a marked block it takes open stone or ore within %d blocks.
+
+                        It surveys all heights within %d blocks per block level, around the first marked block or else its
+                        JobBlock. It looks again only when that area changes.
+                        """,
+                        MinerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.MINER))),
+                new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
+                        Only kinds the survey found. Ore is %.1f %% of the finds at skill 1 and %d %% at skill %d
+                        (default).
+
+                        Some ores need a better pickaxe. Fortune and Silk Touch work. The Found tab switches kinds off.
+                        """,
+                        (1 - weights.stoneShare(1)) * 100, percent(1 - weights.stoneShare(SkillRules.MAX_LEVEL)),
+                        SkillRules.MAX_LEVEL))
+        };
+    }
+
+    private static HandbookPage[] fisherman() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Fisherman", """
+                        Casts a line from the shore and brings in fish.
+
+                        Craft the Fisherman Block from 4 planks, a barrel and a raw fish. The settler needs a fishing rod.
+                        """),
+                new HandbookPage.Text("water", "The water", HandbookChapter.text("""
+                        It needs 5 by 5 open water, 2 deep in the middle, and a place to stand within %d blocks. Without a
+                        marked spot it looks within %d blocks.
+
+                        With fewer than %d water source blocks within %d blocks per block level, each missing one costs
+                        %d %% speed.
+                        """,
+                        Math.round(FishermanProfile.FISHING_REACH), FishermanProfile.AUTO_SEARCH_HORIZONTAL,
+                        FishermanProfile.WATER_THRESHOLD, reach(ModJobs.FISHERMAN),
+                        percent(1 - FishermanProfile.waterProductivity(FishermanProfile.WATER_THRESHOLD - 1)))),
+                new HandbookPage.Text("treasure", "Treasure", HandbookChapter.text("""
+                        The treasure chance grows from %d %% to %d %% with skill. Luck of the Sea adds %d %% per level,
+                        and Lure brings catches faster.
+
+                        The Workers tab can turn treasure off, the Found tab single fish.
+                        """,
+                        percent(FishermanProfile.treasureChance(1, 0)),
+                        percent(FishermanProfile.treasureChance(SkillRules.MAX_LEVEL, 0)),
+                        percent(FishermanProfile.treasureChance(1, 1))))
+        };
+    }
+
+    private static HandbookPage[] gatherer() {
+        FarmCurve curve = farmCurve("gatherer");
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Gatherer", """
+                        Picks wild plants bare-handed and leaves them standing: grass, ferns, bushes, mushrooms, leaf
+                        litter, and berries that are ripe.
+
+                        Craft the Gatherer Block from 4 planks, a barrel and wheat seeds.
+                        """),
+                new HandbookPage.Text("patch", "The patch", HandbookChapter.text("""
+                        It works at a marked plant or one within %d blocks of its block. Once a day it counts the plants
+                        within %d blocks per block level.
+
+                        Bushes give a few crop seeds too. The Found tab switches kinds off.
+                        """,
+                        SimpleCollectionProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.GATHERER))),
+                new HandbookPage.Text("size", "A bigger patch", HandbookChapter.text("""
+                        With few plants it works at %d %% of the usual speed, and more plants raise that up to %d %%.
+
+                        A level 1 block counts %d plants at most, a level %d block %d (default).
+                        """,
+                        percent(FarmCurve.BASE), percent(FarmCurve.MAX), curve.cap(1), SettlementRules.MAX_LEVEL,
+                        curve.cap(SettlementRules.MAX_LEVEL)))
+        };
+    }
+
+    private static HandbookPage[] plantationFarmer() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Plantation Farmer", """
+                        Unlocked with bamboo. It collects from sugar cane, bamboo, cactus, ripe cocoa, vines, melons,
+                        pumpkins, kelp and sea pickles, and breaks none of them.
+
+                        The settler needs an axe.
+                        """),
+                new HandbookPage.Text("plantation", "The plantation", HandbookChapter.text("""
+                        It works at a marked plant or one within %d blocks, and counts them within %d blocks per block
+                        level.
+
+                        Each block of a tall plant counts. As with the Gatherer, a bigger plantation is faster.
+                        """,
+                        SimpleCollectionProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.PLANTATION_FARMER)))
+        };
+    }
+
+    private static HandbookPage[] veggyFarmer() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Veggy Farmer", """
+                        Unlocked with a composter. It collects from fully grown crops and nether wart without harvesting
+                        them.
+
+                        The settler needs a hoe, and the field needs a Scarecrow: a carved pumpkin, a hay bale and a
+                        stick, crafted in a column.
+                        """),
+                new HandbookPage.Text("field", "The field", HandbookChapter.text("""
+                        It uses a marked Scarecrow, or one within %d blocks of its block, and counts the crops within %d
+                        blocks of it per block level.
+
+                        As with the Gatherer, a bigger field is faster.
+                        """,
+                        VeggyFarmerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.VEGGY_FARMER)))
+        };
+    }
+
+    private static HandbookPage[] animalFarmer() {
+        FarmCurve curve = farmCurve("animal_farmer");
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Animal Farmer", """
+                        Unlocked with a hay bale. It collects meat, leather, eggs and more from grown farm animals
+                        without hurting them.
+
+                        The settler needs an axe, and the pasture a hay bale.
+                        """),
+                new HandbookPage.Text("food", "Feed", HandbookChapter.text("""
+                        Taking an animal's drops costs %d of its breeding food from the collect inventory.
+
+                        With shears there it shears sheep, with buckets it milks cows, with bowls it gets mooshroom stew.
+                        These cost no food.
+                        """,
+                        AnimalFood.PER_ROLL)),
+                new HandbookPage.Text("herd", "The herd", HandbookChapter.text("""
+                        It takes a hay bale within %d blocks and counts adults within %d blocks of it per block level.
+
+                        A bigger herd is faster: %d animals count at level 1 (%d %% speed), %d at level %d (%d %%,
+                        default).
+                        """,
+                        AnimalFarmerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.ANIMAL_FARMER), curve.cap(1),
+                        speedAtCap(curve, 1), curve.cap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL,
+                        speedAtCap(curve, SettlementRules.MAX_LEVEL)))
+        };
+    }
+
+    private static HandbookPage[] beekeeper() {
+        FarmCurve curve = farmCurve("beekeeper");
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Beekeeper", """
+                        Unlocked with a beehive. It takes honeycomb from hives and nests that hold honey, and the honey
+                        stays in them.
+
+                        The settler needs shears. Glass bottles in the collect inventory bring honey bottles from full
+                        hives.
+                        """),
+                new HandbookPage.Text("hives", "The hives", HandbookChapter.text("""
+                        It takes a hive within %d blocks and counts those with honey within %d blocks of it per block
+                        level.
+
+                        More hives are faster: %d count at level 1 (%d %% speed), %d at level %d (%d %%, default).
+                        """,
+                        BeekeeperProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.BEEKEEPER), curve.cap(1),
+                        speedAtCap(curve, 1), curve.cap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL,
+                        speedAtCap(curve, SettlementRules.MAX_LEVEL)))
+        };
+    }
+
+    private static HandbookPage[] adventurer() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Adventurer", """
+                        Goes on missions and brings back loot or villagers. There is no work place, only the board.
+
+                        Craft the Mission Board from 4 planks, a barrel and leather boots.
+                        """),
+                offerPage(),
+                new HandbookPage.Text("who", "Who goes", """
+                        A free settler takes the hardest marked mission its skill reaches.
+
+                        Right-click a marked mission to give it to one settler, whatever the skill. A hurt settler stays
+                        home.
+                        """),
+                new HandbookPage.Text("trip", "The trip", HandbookChapter.text("""
+                        Settlers set out in the morning, before %s, and return in the evening of the last day. The board
+                        shows how many days a mission takes.
+
+                        Loot goes to the drop-off.
+                        """,
+                        clock(MissionRules.DEPARTURE_END))),
+                riskPage(),
+                new HandbookPage.Text("rewards", "Rewards", HandbookChapter.text("""
+                        A success pays one extra loot roll per %d skill levels above the mission's level.
+
+                        Some missions bring villagers instead of loot. More skill means fewer nitwits. Harder missions
+                        and a higher board give more EXP, a failure less.
+                        """,
+                        MissionRules.LEVELS_PER_EXTRA_ROLL))
+        };
+    }
+
+    private static HandbookPage offerPage() {
+        Job adventurer = ModJobs.ADVENTURER.get();
+        // A board of level 1 has one Station Types slot, and no Specialization fills it.
+        Map<Job, Integer> offer = MissionRules.quotas(List.of(adventurer), 1, 1);
+        return new HandbookPage.Text("offer", "The offer", HandbookChapter.text("""
+                The Missions tab offers %d missions per block level, new ones every day.
+
+                Click one to mark it. Settlers only take marked missions, and a marked one stays on the board. "Auto"
+                chooses missions that get marked on their own.
+                """,
+                offer.get(adventurer)));
+    }
+
+    private static HandbookPage riskPage() {
+        MissionRules.Chances even = MissionRules.chances(OutcomeRules.FALLBACK, 1, 1);
+        return new HandbookPage.Text("risk", "Risk", HandbookChapter.text("""
+                At the mission's level: %d %% success, %d %% death, the rest fails and brings no loot (default). More
+                skill helps, less hurts.
+
+                A settler who dies out there is gone for good, with all it carried.
+                """,
+                percent(even.success()), percent(even.death())));
+    }
+
+    private static HandbookPage[] bard() {
+        List<ServiceAct> acts = new BardProfile().acts();
+        ServiceAct round = act(acts, ServiceAct.Kind.ROUND);
+        ServiceAct stage = act(acts, ServiceAct.Kind.STATIONARY);
+        Entertain music = (Entertain) stage.effects().getFirst();
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Bard", """
+                        Plays music that raises the Entertainment of settlers. All it needs is its Stage.
+
+                        Craft the Stage Block from 4 planks, a barrel and a note block.
+                        """),
+                new HandbookPage.Text("day", "A Bard's day", HandbookChapter.text("""
+                        From %s to %s it visits settlers at work and plays %d seconds, one visit per block level.
+
+                        From %s to %s it plays on its Stage. Both reach %d blocks (default).
+                        """,
+                        clock(round.start()), clock(round.end()), seconds(ServiceRound.STOP_TICKS),
+                        clock(stage.start()), clock(stage.end()), Math.round(stage.radius()))),
+                new HandbookPage.Text("music", "The music", HandbookChapter.text("""
+                        A listener gets %d point from a visit and %d from the evening, once a day each. Every skill level
+                        adds %d %% (default).
+
+                        With the bound scroll, pick a block within %d blocks as the center of the evening show.
+                        """,
+                        Math.round(((Entertain) round.effects().getFirst()).points()), Math.round(music.points()),
+                        Math.round(music.percentPerLevel()), SettlementRules.MAX_SOUND_DISTANCE))
+        };
+    }
+
+    private static HandbookPage[] doctor() {
+        DoctorNumbers numbers = jobNumbers("doctor", DoctorNumbers.CODEC);
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Doctor", """
+                        Treats hurt settlers at the Infirmary during the work day. They walk there on their own.
+
+                        Craft the Infirmary from 4 planks, a barrel and a golden apple.
+                        """),
+                new HandbookPage.Text("supplies", "Supplies", HandbookChapter.text("""
+                        A water bottle and kelp heal %d health points (default). Potions of Healing and Regeneration fill
+                        a store the Doctor shares out.
+
+                        Put them in the collect inventory, or let a Clerk supply them.
+                        """,
+                        numbers.pointsPerDoseOrDefault())),
+                new HandbookPage.Text("beds", "Beds", HandbookChapter.text("""
+                        Use the bound scroll on beds within %d blocks: %d per block level. The badly hurt lie in them.
+
+                        A treatment takes %d seconds at skill 1 and %d at skill %d (default).
+                        """,
+                        numbers.bedRadiusOrDefault(), numbers.bedsPerLevelOrDefault(),
+                        numbers.treatmentSecondsOrDefault().atSkill1(),
+                        numbers.treatmentSecondsOrDefault().atSkill100(), SkillRules.MAX_LEVEL))
+        };
+    }
+
+    private static HandbookPage[] undertaker() {
+        UndertakerNumbers numbers = jobNumbers("undertaker", UndertakerNumbers.CODEC);
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Undertaker", HandbookChapter.text("""
+                        Carries the dead to the Mortuary, also from up to %d blocks past the border.
+
+                        With a Totem of Undying in the Mortuary it brings them back to life, also from their graves.
+                        """,
+                        Math.round(UndertakerRules.FETCH_RANGE_PAST_BORDER_BLOCKS))),
+                new HandbookPage.Text("burial", "Burials", HandbookChapter.text("""
+                        Without a Totem it buries them. That takes a Gravestone and a grave spot. Use the bound scroll on
+                        the ground to mark up to %d spots.
+
+                        What the dead carried goes to the drop-off.
+                        """,
+                        GraveSpots.MAX_SPOTS)),
+                new HandbookPage.Text("skill", "Practice", HandbookChapter.text("""
+                        A ceremony takes %d seconds. Skill can save the Totem, up to %d %% of the time (default), and
+                        makes the Undertaker quicker and tougher on the way to a corpse.
+
+                        It orders Gravestones from a Clerk on its own, but never Totems.
+                        """,
+                        numbers.ceremonySecondsOrDefault(),
+                        Math.round(numbers.keepChanceOrDefault().maxPercent()))),
+                new HandbookPage.Recipes("recipes", ModItems.MORTUARY.getId(), ModItems.GRAVESTONE.getId())
+        };
+    }
+
+    private static HandbookPage[] tavernHost() {
+        Job host = ModJobs.TAVERN_HOST.get();
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Tavern Host", HandbookChapter.text("""
+                        Runs the Pantry, where settlers fetch their meals. It takes only food, drinks, and empty bowls
+                        and bottles: %d slots, %d at level %d.
+
+                        Craft the Pantry from a barrel and bread.
+                        """,
+                        SettlementRules.storageSlots(host, 1),
+                        SettlementRules.storageSlots(host, SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)),
+                new HandbookPage.Text("serving", "At the counter", HandbookChapter.text("""
+                        Settlers can help themselves. A meal handed out by the Host fills %d %% more per skill level.
+
+                        The Host serves until %s and keeps the tavern open in the evening. Mark stand spots with the bound
+                        scroll to say where it waits.
+                        """,
+                        percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL), clock(ClerkStorage.TAVERN_SHIFT_END))),
+                innPage()
+        };
+    }
+
+    private static HandbookPage innPage() {
+        InnRules inn = InnRules.merge(List.of(HandbookChapter.shippedData("civmod_inn/rules.json")));
+        EntertainmentRules entertainment = EntertainmentRules
+                .merge(List.of(HandbookChapter.shippedData("civmod_entertainment/rules.json")));
+        return new HandbookPage.Text("inn", "The inn", HandbookChapter.text("""
+                Use the bound scroll on beds within %d blocks, %d per block level, and the Pantry is an inn.
+
+                With a Host, visitors may come and stay %d to %d days. To hire one, right-click it with its price.
+                Inns per settlement: %d (default).
+                """,
+                entertainment.tavernRadius(), inn.bedsPerLevel(), inn.minStayDays(), inn.maxStayDays(),
+                CivModConfig.MAX_INNS_PER_SETTLEMENT.getDefault()));
+    }
+
+    private static HandbookPage[] priest() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Priest", HandbookChapter.text("""
+                        A second Job of the Center Block.
+
+                        Once a day the block glows for an hour, starting between %s and %s. Only then does the Priest
+                        work: it walks up to the block and prays.
+                        """,
+                        clock(Shrine.EARLIEST_START), clock(Shrine.LATEST_START))),
+                new HandbookPage.Text("prayers", "Prayers", HandbookChapter.text("""
+                        A prayer takes %d seconds. It brings a new settler with a chance of %d %%, plus %.1f %% per skill
+                        level, if there is a free bed and room for one.
+
+                        Success keeps the glow for another hour. Failure ends it.
+                        """,
+                        seconds(Shrine.PRAYER_TICKS), percent(Shrine.chance(0)),
+                        (Shrine.chance(1) - Shrine.chance(0)) * 100)),
+                new HandbookPage.Text("blessing", "Blessing", HandbookChapter.text("""
+                        Every prayer, answered or not, speeds up work in the whole settlement by %d %% for %d hours.
+                        """,
+                        percent(Bonuses.Kind.WORK_SPEED.factor() - 1),
+                        Bonuses.BLESSING_TICKS / DayClock.HOUR_TICKS))
+        };
+    }
+
+    private static HandbookPage[] administrator() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Administrator", """
+                        A Job of the Center Block.
+
+                        It has no work yet. A settler who holds it moves on to the next Job on its list.
+                        """)
+        };
+    }
+
+    /** How far a collecting Job looks around, in blocks per level of its JobBlock. */
+    private static int reach(DeferredHolder<Job, Job> job) {
+        return job.get().profile(ResourceCollectionProfile.class).orElseThrow().scanRadius(1);
+    }
+
+    private static FarmCurve farmCurve(String job) {
+        return jobData(job, "farm_curve", FarmCurve.CODEC);
+    }
+
+    /** The numbers of a service Job, which its job file keeps under the Job's own name. */
+    private static <T> T jobNumbers(String job, Codec<T> codec) {
+        return jobData(job, job, codec);
+    }
+
+    private static <T> T jobData(String job, String key, Codec<T> codec) {
+        JsonElement file = HandbookChapter.shippedData("civmod_jobs/" + job + ".json");
+        return codec.parse(JsonOps.INSTANCE, file.getAsJsonObject().get(key)).getOrThrow();
+    }
+
+    /** The speed of a farm that fills the count of its JobBlock level, in percent of the usual speed. */
+    private static long speedAtCap(FarmCurve curve, int jobBlockLevel) {
+        return percent(curve.productivity(curve.cap(jobBlockLevel), jobBlockLevel));
+    }
+
+    private static ServiceAct act(List<ServiceAct> acts, ServiceAct.Kind kind) {
+        return acts.stream().filter(act -> act.kind() == kind).findFirst().orElseThrow();
+    }
+
+    private static String clock(long dayTime) {
+        return DAY_START.plusMinutes(dayTime * MINUTES_PER_HOUR / DayClock.HOUR_TICKS).toString();
+    }
+
+    private static int seconds(int ticks) {
+        return ticks / SharedConstants.TICKS_PER_SECOND;
+    }
+
+    private static long percent(double share) {
+        return Math.round(share * 100);
     }
 }

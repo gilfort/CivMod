@@ -28,5 +28,95 @@
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
     ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_lumberjack",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_miner",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_fisherman",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_gatherer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_plantation_farmer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_veggy_farmer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_animal_farmer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_beekeeper",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_adventurer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_bard",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_doctor",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_undertaker",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_tavern_host",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_priest",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_administrator",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+    ]
   }
 ]

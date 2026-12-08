@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "hives",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.jobs.beekeeper.hives.text",
+  "title": "book.civmod.handbook.jobs.beekeeper.hives.title"
+}

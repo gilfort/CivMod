@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "finds",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.jobs.miner.finds.text",
+  "title": "book.civmod.handbook.jobs.miner.finds.title"
+}
