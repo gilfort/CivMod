@@ -48,7 +48,7 @@ public final class PlayerTalk {
     }
 
     /** Entertainment points of the first talk with a player per settler and day. */
-    static final double TALK_POINTS = 0.5;
+    public static final double TALK_POINTS = 0.5;
 
     private static final int SMALL_TALK_VARIANTS = 3;
     /** The day time the afternoon starts: 12:00 (0 = 06:00). The evening starts when work ends, at 17:30. */

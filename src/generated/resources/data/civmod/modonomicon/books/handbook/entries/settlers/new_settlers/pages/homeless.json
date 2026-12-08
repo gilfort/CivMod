@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "homeless",
+  "show_title_separator": true,
+  "sort_number": 6,
+  "text": "book.civmod.handbook.settlers.new_settlers.homeless.text",
+  "title": "book.civmod.handbook.settlers.new_settlers.homeless.title"
+}
