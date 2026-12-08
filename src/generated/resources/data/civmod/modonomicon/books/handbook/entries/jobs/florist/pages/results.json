@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "results",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.jobs.florist.results.text",
+  "title": "book.civmod.handbook.jobs.florist.results.title"
+}

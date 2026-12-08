@@ -10,5 +10,11 @@
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter"
   }
 ]
