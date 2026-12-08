@@ -7,6 +7,8 @@ import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.GuardMode;
+import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.server.level.ServerLevel;
 
@@ -34,6 +36,15 @@ public final class GuardDuty {
      */
     public static boolean holdsGuardJob(Settler settler) {
         return guardJob(settler).isPresent();
+    }
+
+    /**
+     * @param level the level
+     * @param job   a Guard Job
+     * @return the mode of its Guard Post, empty if the post is not on record
+     */
+    static Optional<GuardMode> postMode(ServerLevel level, SettlerJob job) {
+        return JobBlockSite.blockAt(level, job.jobBlock()).map(block -> block.guard().mode());
     }
 
     /**

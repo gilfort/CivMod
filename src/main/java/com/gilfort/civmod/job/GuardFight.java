@@ -16,7 +16,6 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.GuardMode;
 import com.gilfort.civmod.settlement.JobAssignments;
-import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 
@@ -158,7 +157,7 @@ final class GuardFight extends Goal {
         boolean answering = retreat.answering(now);
         offDuty = !onDuty;
         hittingBack = !onDuty && !answering;
-        mode = JobBlockSite.blockAt(level, guardJob.jobBlock()).map(block -> block.guard().mode()).orElse(GuardMode.GUARD);
+        mode = GuardDuty.postMode(level, guardJob).orElse(GuardMode.GUARD);
         // A Guard that has withdrawn looks for no monster; it answers a call, or hits back at the mob that hit it.
         Optional<Armament> beforeScan = armament(guardJob, Optional.empty());
         if (beforeScan.isEmpty() || !onDuty && !answering && retreat.attacker().isEmpty()) {

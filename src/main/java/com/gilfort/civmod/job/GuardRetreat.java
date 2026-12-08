@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
-import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.core.BlockPos;
@@ -273,8 +272,7 @@ public final class GuardRetreat {
     }
 
     private static boolean holdsPoint(ServerLevel level, SettlerJob guardJob) {
-        return JobBlockSite.blockAt(level, guardJob.jobBlock())
-                .filter(block -> GuardSpecializationProfile.of(guardJob).holdsPoint(block.guard().mode())).isPresent();
+        return GuardDuty.postMode(level, guardJob).filter(GuardSpecializationProfile.of(guardJob)::holdsPoint).isPresent();
     }
 
     /**
