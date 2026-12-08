@@ -68,6 +68,14 @@ public final class ModAttachments {
                     .sync(VillagerConversion.Conversion.STREAM_CODEC)
                     .build());
 
+    /**
+     * Whether a player has had the free Settler's Handbook (vault {@code Systems/Handbook.md}), saved with the player and
+     * kept through a death.
+     */
+    public static final Supplier<AttachmentType<Boolean>> HANDBOOK_RECEIVED = ATTACHMENT_TYPES.register("handbook_received",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL.fieldOf("received"), received -> received)
+                    .copyOnDeath().build());
+
     private ModAttachments() {
     }
 
