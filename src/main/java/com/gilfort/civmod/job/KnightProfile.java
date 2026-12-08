@@ -2,6 +2,8 @@ package com.gilfort.civmod.job;
 
 import java.util.Optional;
 
+import com.gilfort.civmod.npc.ThoughtBubble;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
@@ -21,7 +23,8 @@ public final class KnightProfile implements GuardSpecializationProfile {
     private static final double BLOCK_CHANCE_AT_TOP_LEVEL = 0.5;
     /** One shield, of any make that can block; it has no tier and needs no enchantment. */
     private static final OffhandGear SHIELD = new OffhandGear(
-            stack -> stack.is(Tags.Items.TOOLS_SHIELD) && stack.has(DataComponents.BLOCKS_ATTACKS), () -> Items.SHIELD, 1, 1);
+            stack -> stack.is(Tags.Items.TOOLS_SHIELD) && stack.has(DataComponents.BLOCKS_ATTACKS), () -> Items.SHIELD,
+            OffhandGear.Amounts.ONE, stack -> false, ThoughtBubble.NO_TOOL);
 
     @Override
     public Optional<OffhandGear> offhandGear() {

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThoughtBubble;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.level.ServerLevel;
@@ -67,7 +68,8 @@ public final class TestGuardSpecialization implements GuardSpecializationProfile
 
     @Override
     public Optional<OffhandGear> offhandGear() {
-        return Optional.of(new OffhandGear(stack -> stack.is(Items.SHIELD), () -> Items.SHIELD, 1, 1));
+        return Optional.of(new OffhandGear(stack -> stack.is(Items.SHIELD), () -> Items.SHIELD, OffhandGear.Amounts.ONE,
+                stack -> false, ThoughtBubble.NO_TOOL));
     }
 
     @Override

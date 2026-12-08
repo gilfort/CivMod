@@ -13,14 +13,17 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * The supply of the offhand gear of a Guard Job ({@link OffhandGear}): while a supply is due and the collect inventory has
  * some, the Guard takes it there ({@link GuardLoop}); while it has none, the Guard asks the Home Clerk for it, at most once an
  * in-game hour ({@link ToolNeeds#searchGear}). What else the slot held moves to the pockets; without a free pocket it stays,
  * and the Guard neither goes nor asks.
+ * <p>
+ * Special gear (tipped and spectral arrows) goes first: a trip takes it and puts the ordinary stack of the slot back into the
+ * collect inventory. A special stack is used up before anything else comes into the slot.
  */
 final class GuardOffhand {
 
@@ -44,9 +47,11 @@ final class GuardOffhand {
         }
         OffhandGear gear = due.get();
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return settler.getWork().toolNeeds().searchGear(job, level.getGameTime(),
-                () -> SettlerTools.find(collect, gear.toAddTo(held)).isPresent(),
-                () -> order(new ConsumableOrders.Worker(level, settler, job, site), gear));
+        boolean special = gear.holdsSpecial(held);
+        return settler.getWork().toolNeeds().searchGear(job, level.getGameTime(), gear.fits().test(held),
+                () -> !special && SettlerTools.find(collect, gear.fits().and(gear.special())).isPresent()
+                        || SettlerTools.find(collect, gear.toAddTo(held)).isPresent(),
+                () -> !special && order(new ConsumableOrders.Worker(level, settler, job, site), gear));
     }
 
     /**
@@ -66,7 +71,7 @@ final class GuardOffhand {
         }
         OffhandGear gear = due.get();
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        ItemStack filled = filled(stock, gear, held);
+        ItemStack filled = swapForSpecial(stock, gear, held).orElseGet(() -> toppedUp(stock, gear, held));
         if (filled.isEmpty() || ItemStack.matches(filled, held)) {
             return false;
         }
@@ -83,34 +88,55 @@ final class GuardOffhand {
     /**
      * @param settler a settler
      * @param job     one of its Jobs
-     * @return the item to show in a bubble while the Job's offhand gear is not in the slot at all
+     * @return the Job's offhand gear while none of it is in the slot, for the bubble that says so
      */
-    static Optional<Item> lacking(Settler settler, SettlerJob job) {
+    static Optional<OffhandGear> lacking(Settler settler, SettlerJob job) {
         ItemStack held = settler.getInventory().getItem(Settler.OFFHAND);
-        return GuardSpecializationProfile.of(job).offhandGear().filter(gear -> !gear.fits().test(held))
-                .map(gear -> gear.ordered().get());
+        return GuardSpecializationProfile.of(job).offhandGear().filter(gear -> !gear.fits().test(held));
     }
 
     /**
-     * One stack of the gear: what the slot holds of it, if any, and as much of what is missing as the stock gives, one item at
-     * a time.
+     * A stack of special gear for the slot. The gear the slot held goes back into the stock; where it does not fit, nothing
+     * changes.
+     *
+     * @return the stack, empty if the slot holds special gear already, the stock has none or the old gear has no room
      */
-    private static ItemStack filled(Stock stock, OffhandGear gear, ItemStack held) {
-        ItemStack filled = gear.fits().test(held) ? held.copy() : ItemStack.EMPTY;
-        int missing = gear.missing(held);
-        for (int added = 0; added < missing; added++) {
-            Predicate<ItemStack> next = gear.toAddTo(filled);
-            ItemStack one = SettlerTools.find(stock, next).map(stock::takeOne).orElse(ItemStack.EMPTY);
-            if (one.isEmpty()) {
-                break;
-            }
-            if (filled.isEmpty()) {
-                filled = one;
-            } else {
-                filled.grow(one.getCount());
-            }
+    private static Optional<ItemStack> swapForSpecial(Stock stock, OffhandGear gear, ItemStack held) {
+        if (gear.holdsSpecial(held)) {
+            return Optional.empty();
         }
+        ItemStack special = takeStack(stock, gear.fits().and(gear.special()), gear.amounts().fillTo());
+        if (special.isEmpty()) {
+            return Optional.empty();
+        }
+        if (gear.fits().test(held)) {
+            if (stock.fits(held) < held.getCount()) {
+                stock.insert(special);
+                return Optional.empty();
+            }
+            stock.insert(held);
+        }
+        return Optional.of(special);
+    }
+
+    /** One stack of the gear: what the slot holds of it, if any, and as much of what is missing as the stock gives. */
+    private static ItemStack toppedUp(Stock stock, OffhandGear gear, ItemStack held) {
+        ItemStack more = takeStack(stock, gear.toAddTo(held), gear.missing(held));
+        if (!gear.fits().test(held)) {
+            return more;
+        }
+        ItemStack filled = held.copy();
+        filled.grow(more.getCount());
         return filled;
+    }
+
+    /**
+     * @return up to {@code most} items out of the stock, all alike, of the kind {@link SettlerTools#find} comes to first
+     */
+    private static ItemStack takeStack(Stock stock, Predicate<ItemStack> kind, int most) {
+        return SettlerTools.find(stock, kind).map(slot -> stock.contents().get(slot))
+                .map(one -> stock.take(ItemResource.of(one), Math.min(most, one.getMaxStackSize())))
+                .orElse(ItemStack.EMPTY);
     }
 
     private static void putAway(Settler settler, ItemStack held) {
@@ -135,7 +161,7 @@ final class GuardOffhand {
         }
         int missing = gear.missing(who.settler().getInventory().getItem(Settler.OFFHAND));
         return ConsumableOrders.fetch(who, ReservedFor.settler(who.settler().getUUID()), home.get(), new ConsumableOrders.Wanted(
-                gear.kind(), List.of(ItemKey.of(gear.ordered().get())), missing, ConsumableOrders.Rest.AT_ONCE));
+                gear.orderable(), List.of(ItemKey.of(gear.ordered().get())), missing, ConsumableOrders.Rest.AT_ONCE));
     }
 
     /** The gear of the Job, while a supply is due and what the slot holds instead has a free pocket to go to. */

@@ -41,6 +41,8 @@ public final class ToolNeeds {
          * nothing about the gear.
          */
         private long gearSearchAfter = Long.MIN_VALUE;
+        /** Whether the slot still held some of the gear when that wait started ({@link #searchGear}). */
+        private boolean gearMissedHoldingSome;
     }
 
     /**
@@ -176,29 +178,36 @@ public final class ToolNeeds {
      */
     void visitedInVain(SettlerJob job, long time) {
         searched(job, time);
-        entries.get(job.jobBlock()).gearSearchAfter = time + SEARCH_INTERVAL;
+        gearMissed(job, time, false);
     }
 
     /**
      * {@link #search(SettlerJob, long, BooleanSupplier, BooleanSupplier)} for the offhand gear of a Guard Job, with a waiting
-     * hour of its own.
+     * hour of its own. An hour that started while the slot still held some ends once it holds none.
      *
-     * @param job    the Guard Job
-     * @param time   the game time
-     * @param search the search of the collect inventory; answers whether the gear is there
+     * @param job       the Guard Job
+     * @param time      the game time
+     * @param holdsSome whether the slot holds any of the gear
+     * @param search    the search of the collect inventory; answers whether the gear is there
      * @param onMiss the supply, run after a fruitless search; answers whether the gear reached the collect inventory meanwhile
      * @return whether the search ran and found the gear
      */
-    boolean searchGear(SettlerJob job, long time, BooleanSupplier search, BooleanSupplier onMiss) {
+    boolean searchGear(SettlerJob job, long time, boolean holdsSome, BooleanSupplier search, BooleanSupplier onMiss) {
         Entry entry = entries.get(job.jobBlock());
-        if (entry != null && time < entry.gearSearchAfter) {
+        if (entry != null && time < entry.gearSearchAfter && (holdsSome || !entry.gearMissedHoldingSome)) {
             return false;
         }
         boolean found = search.getAsBoolean();
         if (!found && !onMiss.getAsBoolean()) {
-            entries.computeIfAbsent(job.jobBlock(), block -> new Entry()).gearSearchAfter = time + SEARCH_INTERVAL;
+            gearMissed(job, time, holdsSome);
         }
         return found;
+    }
+
+    private void gearMissed(SettlerJob job, long time, boolean holdsSome) {
+        Entry entry = entries.computeIfAbsent(job.jobBlock(), block -> new Entry());
+        entry.gearSearchAfter = time + SEARCH_INTERVAL;
+        entry.gearMissedHoldingSome = holdsSome;
     }
 
     /**

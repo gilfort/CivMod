@@ -1513,8 +1513,9 @@ public final class SettlerWork {
                 default -> {
                 }
             }
-            // A Guard without its shield works on, so no status says so; a missing weapon, set above, takes the bubble first.
-            GuardOffhand.lacking(settler, job).ifPresent(icon -> on.putIfAbsent(ThoughtBubble.NO_TOOL, icon));
+            // A Guard without its offhand gear works on, so no status says so. A shield shares the bubble of a missing weapon, which,
+            // set above, takes it first; arrows have a bubble of their own.
+            GuardOffhand.lacking(settler, job).ifPresent(gear -> on.putIfAbsent(gear.bubble(), gear.ordered().get()));
         }
         if (meals.hungryNoFood()) {
             on.put(ThoughtBubble.HUNGRY_NO_FOOD,

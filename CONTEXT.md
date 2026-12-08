@@ -343,7 +343,7 @@ The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at
 What a Guard fights with at one moment: the belt stack that strikes and the attack that goes with it (`GuardAttack`). The Job answers before a scan and again for the enemy of a fight (`GuardSpecializationProfile.armament`); the Archer without arrows has none. Code: `GuardSpecializationProfile.Armament`.
 
 **Offhand gear**:
-What a Guard Job holds in the offhand slot besides its weapon (the Knight's shield): which items count, what is ordered, the count below which a supply is due and the count it is filled to. Fetched from the collect inventory or ordered at the Home Clerk, at most once an in-game hour; a settler that holds none shows the "tool missing" bubble with that item and works on. Code: `OffhandGear`, `GuardSpecializationProfile.offhandGear`, `GuardOffhand`.
+What a Guard Job holds in the offhand slot besides its weapon (the Knight's shield, the Archer's arrows): which items count, what is ordered, the count below which a supply is due and the count it is filled to, which items are **special** and which problem bubble it raises. Fetched from the collect inventory or ordered at the Home Clerk, at most once an in-game hour (the hour ends early when the slot runs empty); a settler that holds none shows the bubble with the ordered item ("tool missing" for the shield, "no arrows" for the Archer) and works on. Special gear (every arrow but `minecraft:arrow`) is never ordered, is taken first, in exchange for the ordinary stack, and is used up before anything else comes into the slot. Code: `OffhandGear`, `GuardSpecializationProfile.offhandGear`, `GuardOffhand`, `ThoughtBubble.NO_ARROWS`.
 _Avoid_: calling it a tool (no tier, no Tools need)
 
 **Shield block**:

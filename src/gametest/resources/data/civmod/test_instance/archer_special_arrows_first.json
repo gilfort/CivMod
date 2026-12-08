@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:archer_special_arrows_first",
+  "max_ticks": 800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

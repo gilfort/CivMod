@@ -384,6 +384,8 @@ public final class ArcherGameTests {
         Settler settler = ToolSupplyGameTests.worker(helper, SettlementData.get(level), settlement, post, post.offset(1, 0, 1), "Archer",
                 archer());
         settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.IRON_SWORD));
+        // With a full stock of arrows, so that the bow is all it asks for.
+        settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.ARROW, 64));
         settler.getWork().restoreToolNeeds(List.of());
         settler.getWork().decideNow(level);
 

@@ -188,6 +188,7 @@ final class SettlerThoughts {
             case PLAYING -> Items.NOTE_BLOCK;
             case STORY -> Items.WRITABLE_BOOK;
             case CARRYING -> Items.BONE;
+            case NO_ARROWS -> Items.ARROW;
             case JOB, TALENT, FAVOURITE_MEAL, NO_TOOL, NO_WORK_PLACE, BLOCKED, NEED_UNMET -> throw new IllegalArgumentException("Icon depends on the job or need: " + activity);
         };
     }
