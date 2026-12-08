@@ -71,6 +71,13 @@ interface GuardSpecializationProfile extends GuardProfile {
     }
 
     /**
+     * @return whether it draws the enemies that go for a civilian near it onto itself ({@link KnightProtection})
+     */
+    default boolean protectsCivilians() {
+        return false;
+    }
+
+    /**
      * @return the share of its maximum health, in percent, below which it breaks off and retreats
      */
     default int retreatBelowPercent() {

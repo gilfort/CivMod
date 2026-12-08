@@ -337,7 +337,10 @@ The Base Job of the Guard category (`civmod:guard`) on the **Guard Post**: a set
 _Avoid_: Soldier (a later Specialization), Guard Post for the job
 
 **Knight** / **Archer**:
-The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. So far both behave as the Guard. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`).
+The Specializations of the Guard (`civmod:knight`, `civmod:archer`), unlocked at the Guard Post by a shield and a bow. The Knight has the **Protection**; otherwise both behave as the Guard so far. Code: `ModJobs.KNIGHT`, `ModJobs.ARCHER`, profiles `KnightProfile` and `ArcherProfile` (both a `GuardSpecializationProfile`).
+
+**Protection**:
+An enemy that goes for a civilian goes for a Knight instead: the nearest one of the civilian's settlement within 10 blocks of the civilian that sees the enemy, is on duty and is no patient (`GuardRetreat.standsForOthers`). It hangs on vanilla's target change, so nothing scans for it, and looks for a Knight at most once a second per mob. A goal-driven mob repeats its target change while it hunts, so a Knight that arrives later takes it over; a brain-driven mob (piglin, hoglin, zoglin) is redirected only when it picks. Code: `KnightProtection`, `GuardSpecializationProfile.protectsCivilians`.
 
 **Guard Post**:
 The JobBlock of the Guard: places `[1, 2, 2, 3, 3]`, recipe stone sword on top, barrel in the middle, planks around, default upgrade costs, a stone sword in its inventory when new, the Workers tab (with the mode button), the Storage tab and the Station Types tab (a shield unlocks the **Knight**, a bow the **Archer**). Its level is the skill cap of its Guards. Code: `ModBlocks.GUARD_POST`, `SettlementBlock.guard()` (`GuardPost`).

@@ -198,6 +198,20 @@ public final class GuardRetreat {
     }
 
     /**
+     * @param now the game time
+     * @return whether the Guard can take on an enemy for others: it is on duty and no patient. One that answers a help call
+     *         counts, one that retreats or recovers does not.
+     */
+    boolean standsForOthers(long now) {
+        return fightsOnDuty(now) && !isPatient();
+    }
+
+    /** On a visit to a Doctor or in a bed there. */
+    private boolean isPatient() {
+        return shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
+    }
+
+    /**
      * Whether the Guard may fight a mob now. A Guard on duty may; a withdrawn one only for a call it is fit for, or against the
      * mob that hit it while it recovers. As soon as the health is below the retreat share the phase turns to a retreat and this says no.
      *
@@ -221,8 +235,7 @@ public final class GuardRetreat {
      * @return the mob that hit such a Guard lately, while it lives and is an enemy within the sight of its attack
      */
     Optional<Mob> attacker() {
-        boolean patient = shell.activity() == Schedule.Activity.PATIENT || shell.bedRest().holdsInfirmaryBed();
-        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && patient;
+        boolean hitsBackOnly = phase == Phase.RECOVERING || phase == Phase.DUTY && isPatient();
         SettlerJob guardJob = job;
         if (!hitsBackOnly || guardJob == null || !(settler.getLastHurtByMob() instanceof Mob mob)) {
             return Optional.empty();
