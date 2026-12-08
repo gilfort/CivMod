@@ -10,5 +10,20 @@
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_stock_rules"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
   }
 ]
