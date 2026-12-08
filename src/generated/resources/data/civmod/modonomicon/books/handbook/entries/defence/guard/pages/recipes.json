@@ -1,0 +1,10 @@
+{
+  "type": "modonomicon:crafting_recipe",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "recipes",
+  "recipe_id_1": "civmod:guard_post",
+  "recipe_id_2": "minecraft:stone_sword",
+  "sort_number": 1
+}

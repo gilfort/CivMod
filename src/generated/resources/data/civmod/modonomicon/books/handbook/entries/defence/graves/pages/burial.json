@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "burial",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.defence.graves.burial.text",
+  "title": "book.civmod.handbook.defence.graves.burial.title"
+}
