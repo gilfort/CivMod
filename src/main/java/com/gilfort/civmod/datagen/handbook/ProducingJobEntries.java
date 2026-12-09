@@ -294,10 +294,9 @@ final class ProducingJobEntries {
     }
 
     private static String places(String baseJob) {
-        JsonArray settlers = HandbookChapter.shippedData("civmod_job_blocks/" + baseJob + ".json").getAsJsonObject()
-                .getAsJsonArray("settlers");
+        List<Integer> settlers = HandbookChapter.settlersPerLevel(baseJob);
         return HandbookChapter.text("places for %d settler at level 1 and %d at level %d (default)",
-                settlers.get(0).getAsInt(), settlers.get(settlers.size() - 1).getAsInt(), settlers.size());
+                settlers.getFirst(), settlers.getLast(), settlers.size());
     }
 
     private static String fasterThanCraftsperson(String job) {

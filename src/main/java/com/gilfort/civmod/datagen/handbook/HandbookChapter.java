@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -89,6 +90,18 @@ abstract class HandbookChapter extends CategoryProvider {
         long hour = Math.floorMod(FIRST_HOUR + Math.floorDiv(dayTime, DayClock.HOUR_TICKS), HOURS_PER_DAY);
         long minute = Math.floorMod(dayTime, DayClock.HOUR_TICKS) * MINUTES_PER_HOUR / DayClock.HOUR_TICKS;
         return text("%02d:%02d", hour, minute);
+    }
+
+    /**
+     * The settlers a JobBlock holds in its Base Job on each level, read from the shipped file with the codec of the
+     * game.
+     *
+     * @param baseJob the Base Job's name, such as {@code clerk}
+     * @return the number per JobBlock level, the first for level 1
+     */
+    static List<Integer> settlersPerLevel(String baseJob) {
+        return JobBlockSettlers.merge(List.of(shippedData("civmod_job_blocks/" + baseJob + ".json")))
+                .orElseThrow(() -> new IllegalStateException("CivMod ships no settlers list for " + baseJob));
     }
 
     /**

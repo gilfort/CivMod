@@ -1,5 +1,6 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import java.util.List;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -90,7 +91,7 @@ final class LogisticsChapter extends HandbookChapter {
                         The Clerk makes nothing. It serves settlers one at a time, taking %d seconds at skill 1 and %d at
                         skill %d. Each hand-out earns EXP.
                         """,
-                        places("clerk", SettlementRules.MIN_LEVEL), clock(-Schedule.WINDOW_TICKS), clock(0),
+                        settlersPerLevel("clerk").getFirst(), clock(-Schedule.WINDOW_TICKS), clock(0),
                         clock(ClerkStorage.SHIFT_END), serviceSeconds(1), serviceSeconds(SkillRules.MAX_LEVEL),
                         SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("storage", "Storage", text("""
@@ -227,6 +228,7 @@ final class LogisticsChapter extends HandbookChapter {
     }
 
     private BookEntryModel deliveryman() {
+        List<Integer> deliverymen = settlersPerLevel("deliveryman");
         return node("deliveryman", "The Deliveryman", Items.BUNDLE,
                 new HandbookPage.Text("job", "Carrying", text("""
                         Deliverymen work from a Clerk Block, which takes %s of them by block level (default).
@@ -234,8 +236,8 @@ final class LogisticsChapter extends HandbookChapter {
                         They need no tool. One carries %d stacks at skill 1 and %d at skill %d, and earns EXP for the
                         stacks it delivers.
                         """,
-                        perLevel(level -> places("deliveryman", level)), DeliverymanLoop.MIN_CARRY,
-                        DeliverymanLoop.MAX_CARRY, SkillRules.MAX_LEVEL)),
+                        perLevel(level -> deliverymen.get(level - SettlementRules.MIN_LEVEL)),
+                        DeliverymanLoop.MIN_CARRY, DeliverymanLoop.MAX_CARRY, SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("trips", "What they carry", """
                         - goods from collecting Jobs to the Home Clerk
                         - materials and results of producers
@@ -339,12 +341,6 @@ final class LogisticsChapter extends HandbookChapter {
                 """,
                 seconds, step, seconds * SlipOrders.cooldownFactor(step), step,
                 seconds * SlipOrders.cooldownFactor(2 * step)));
-    }
-
-    /** The settlers a Clerk Block holds in a Job at a level, from the shipped data file. */
-    private static int places(String job, int level) {
-        return shippedData("civmod_job_blocks/" + job + ".json").getAsJsonObject().getAsJsonArray("settlers")
-                .get(level - SettlementRules.MIN_LEVEL).getAsInt();
     }
 
     /** A number for each JobBlock level, "2 / 4 / 6". */

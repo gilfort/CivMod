@@ -22,7 +22,6 @@ import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
-import com.google.gson.JsonArray;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
 import com.mojang.serialization.JsonOps;
@@ -90,14 +89,14 @@ final class DefenceChapter extends HandbookChapter {
     }
 
     private BookEntryModel guard() {
-        JsonArray places = shippedData("civmod_job_blocks/guard.json").getAsJsonObject().getAsJsonArray("settlers");
+        List<Integer> places = settlersPerLevel("guard");
         return node("guard", "Guard", ModItems.GUARD_POST.get(),
                 new HandbookPage.Text("job", "The Guard", text("""
                         Place a Guard Post and give a settler the Guard Job there. A new post has a stone sword inside.
 
                         There is room for %d Guard at level 1 and %d at level %d (default).
                         """,
-                        places.get(0).getAsInt(), places.get(places.size() - 1).getAsInt(), places.size())),
+                        places.getFirst(), places.getLast(), places.size())),
                 new HandbookPage.Recipes("recipes", CivMod.id("guard_post"),
                         Identifier.withDefaultNamespace("stone_sword")),
                 new HandbookPage.Text("duty", "Day and night", """
