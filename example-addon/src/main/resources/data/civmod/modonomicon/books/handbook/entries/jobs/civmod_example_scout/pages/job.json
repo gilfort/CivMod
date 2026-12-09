@@ -1,0 +1,7 @@
+{
+  "type": "modonomicon:text",
+  "id": "job",
+  "title": "book.civmod.handbook.jobs.civmod_example_scout.job.title",
+  "text": "book.civmod.handbook.jobs.civmod_example_scout.job.text",
+  "show_title_separator": true
+}

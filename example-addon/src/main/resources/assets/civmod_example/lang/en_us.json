@@ -17,5 +17,8 @@
   "job.civmod_example.bell_ringer": "Bell Ringer",
   "job.civmod_example.bell_ringer.indefinite": "a Bell Ringer",
   "job.civmod_example.bell_ringer.description": "Rings the morning bell: settlers nearby work faster, players nearby get Haste",
-  "civmod_example.scroll.work_place.bell_ringer": "no work place (stands next to its block)"
+  "civmod_example.scroll.work_place.bell_ringer": "no work place (stands next to its block)",
+  "book.civmod.handbook.jobs.civmod_example_scout.name": "Scout",
+  "book.civmod.handbook.jobs.civmod_example_scout.job.title": "The Scout",
+  "book.civmod.handbook.jobs.civmod_example_scout.job.text": "A Scout is an Adventurer who avoids danger. Put a spyglass into a Station Types slot of the Mission Board, then give a settler the Scout Job.\n\nIt takes the Scouting Trip mission and dies only half as often as other Adventurers."
 }

@@ -105,6 +105,11 @@ public final class HandbookGameTests {
             }
         }
         helper.assertTrue(unformattable.isEmpty(), "Texts a client cannot format (a literal % must be %%): " + unformattable);
+        // The example addon adds an entry the way docs/api/handbook.md describes.
+        BookEntry addonEntry = book.getEntry(CivMod.id("jobs/civmod_example_scout"));
+        helper.assertTrue(addonEntry != null && addonEntry.getCategoryId().equals(CivMod.id("jobs"))
+                && addonEntry.getParents().stream().anyMatch(parent -> parent.getEntryId().equals(CivMod.id("jobs/adventurer"))),
+                "The example addon's entry loaded into the Jobs chapter under the Adventurer");
         helper.succeed();
     }
 
