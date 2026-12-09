@@ -220,6 +220,10 @@ A seated guest fetches a drink at the counter of the Pantry, sips it at its seat
 
 The numbers are datapack values in the same `rules.json`: `drink_points` (0.5, plus 1 % per skill level of the Tavern Host), `sips_min` and `sips_max` (3 and 5), `sip_ticks` (60), `pause_min_ticks` and `pause_max_ticks` (100 and 200), `max_drinks_per_evening` (3), `refill_limit_ticks` (1000: no new drink when fewer ticks are left until 20:00) and `catchup_drinks` (2 for a missed evening).
 
+## Handbook entries
+
+The Settler's Handbook (book `civmod:handbook`, chapters `getting_started`, `settlers`, `jobs`, `logistics`, `defence`) takes entries from addons as data files: see [handbook.md](handbook.md). Modonomicon stays optional for the addon.
+
 ## Social life
 
 Settlers greet each other and the players near them. In its normal 5 second decision step a settler that can be interrupted (awake and visible; not away on a Mission, leading Villagers, serving a customer at a counter, eating or playing as a Bard) looks for other settlers of its settlement and for players within the radius and rolls once for each: a conversation (20 %, settlers only), a greeting (30 %) or nothing. A greeting is a head turn and one arm swing, needs line of sight and gives no points; the same pair greets again after 60 seconds at the earliest. In a conversation the settler whose roll succeeded walks up to the other, who stops and turns; they talk for 6 seconds with a speech bubble above both and each gets 0.5 Entertainment. A settler talks again after 2000 ticks and at most twice per day, and the walk gives up after 5 seconds without a way. The numbers are datapack values in `data/<namespace>/civmod_social/rules.json`: `conversation_chance`, `greeting_chance`, `radius` (blocks), `greeting_cooldown_ticks`, `conversation_ticks`, `walk_give_up_ticks`, `conversation_cooldown_ticks`, `daily_limit` and `points`. Later packs override earlier ones per value. The server config `socialLife` (default `true`) switches the whole check off.
