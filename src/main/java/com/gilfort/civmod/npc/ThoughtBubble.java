@@ -136,6 +136,15 @@ public enum ThoughtBubble {
     }
 
     /**
+     * @return whether the client still draws it while the settler lies down (the sleeping pose, in a bed, on straw or on the
+     *         ground): the bed bubble, which plays out above the bed, and the severe injury, which the player has to see even at
+     *         night. Every other bubble stays hidden.
+     */
+    public boolean shownWhileLying() {
+        return this == BED || this == SEVERELY_INJURED;
+    }
+
+    /**
      * @return whether the server turns it on and off and the client shows it again every 30 seconds while it is on (every problem, and
      *         the story bubble)
      */
