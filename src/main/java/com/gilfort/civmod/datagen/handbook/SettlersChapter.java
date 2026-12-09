@@ -339,54 +339,81 @@ final class SettlersChapter extends HandbookChapter {
     }
 
     private BookEntryModel newSettlers() {
-        InnRules inn = innRules();
         return node("new_settlers", "New settlers", Blocks.BED.pick(DyeColor.RED),
-                new HandbookPage.Text("ways", "A growing town", """
-                        After your first settlers, more can join:
+                waysPage(),
+                prayerPage(),
+                villagersPage(),
+                missionVillagersPage(),
+                innPage(innRules()),
+                hiringPage(),
+                homelessPage());
+    }
 
-                        - by a Priest's prayer
-                        - as a converted Villager
-                        - as a hired inn visitor
+    private static HandbookPage.Text waysPage() {
+        return new HandbookPage.Text("ways", "A growing town", """
+                After your first settlers, more can join:
 
-                        Each of these needs a free bed. By default your town has no size limit.
-                        """),
-                new HandbookPage.Text("priest", "Prayer", """
-                        A Priest works at the Center Block. Once a day the block glows for an hour.
+                - by a Priest's prayer
+                - as a converted Villager
+                - as a hired inn visitor
 
-                        A prayer during the glow may bring a new settler. If it does, the block glows for another hour.
-                        """),
-                new HandbookPage.Text("convert", "Villagers", text("""
-                        Inside your settlement, use a water bottle on a Villager, then give it bread within %d seconds
-                        (default items).
+                Each of these needs a free bed. By default your town has no size limit.
+                """);
+    }
 
-                        %d minutes later it is your settler. A splash water bottle works too.
-                        """,
-                        seconds(VillagerConversion.RECEPTIVE_TICKS),
-                        VillagerConversion.DURATION_TICKS / SharedConstants.TICKS_PER_MINUTE)),
-                new HandbookPage.Text("missions", "Villagers from afar", """
-                        Some Adventurer missions bring Villagers home. Convert them the same way.
+    private static HandbookPage.Text prayerPage() {
+        return new HandbookPage.Text("priest", "Prayer", """
+                A Priest works at the Center Block. Once a day the block glows for an hour.
 
-                        Unless it is a nitwit, such a Villager arrives with skill, up to the mission's level. Others
-                        start at level 1.
-                        """),
-                new HandbookPage.Text("inn", "An inn", text("""
-                        Bind beds to a Pantry with the scroll to open an inn. While the Tavern Host works, visitors may
-                        come and stay %d to %d days (default).
+                A prayer during the glow may bring a new settler. If it does, the block glows for another hour.
+                """);
+    }
 
-                        The better your settlers' needs are met, the more visitors come.
-                        """,
-                        inn.minStayDays(), inn.maxStayDays())),
-                new HandbookPage.Text("hire", "Hiring", """
-                        Talk to a visitor to hear its trade and price. Right-click it with the price to hire it.
+    private static HandbookPage.Text villagersPage() {
+        return new HandbookPage.Text("convert", "Villagers", text("""
+                Inside your settlement, use a water bottle on a Villager, then give it bread within %d seconds
+                (default items).
 
-                        The free bed it needs cannot be a guest bed. The more skilled the visitor, the more it asks.
-                        """),
-                new HandbookPage.Text("homeless", "Homeless", text("""
-                        A settler without a settlement joins one with a JobBlock within %d blocks. You can also dismiss
-                        it in its window.
+                %d minutes later it is your settler. A splash water bottle works too.
+                """,
+                seconds(VillagerConversion.RECEPTIVE_TICKS),
+                VillagerConversion.DURATION_TICKS / SharedConstants.TICKS_PER_MINUTE));
+    }
 
-                        A Settler Spawn Egg from the creative inventory places such a settler.
-                        """,
-                        (int) Settler.HOMELESS_JOIN_DISTANCE)));
+    private static HandbookPage.Text missionVillagersPage() {
+        return new HandbookPage.Text("missions", "Villagers from afar", """
+                Some Adventurer missions bring Villagers home. Convert them the same way.
+
+                Unless it is a nitwit, such a Villager arrives with skill, up to the mission's level. Others
+                start at level 1.
+                """);
+    }
+
+    private static HandbookPage.Text innPage(InnRules inn) {
+        return new HandbookPage.Text("inn", "An inn", text("""
+                Bind beds to a Pantry with the scroll to open an inn. While the Tavern Host works, visitors may
+                come and stay %d to %d days (default).
+
+                The better your settlers' needs are met, the more visitors come.
+                """,
+                inn.minStayDays(), inn.maxStayDays()));
+    }
+
+    private static HandbookPage.Text hiringPage() {
+        return new HandbookPage.Text("hire", "Hiring", """
+                Talk to a visitor to hear its trade and price. Right-click it with the price to hire it.
+
+                The free bed it needs cannot be a guest bed. The more skilled the visitor, the more it asks.
+                """);
+    }
+
+    private static HandbookPage.Text homelessPage() {
+        return new HandbookPage.Text("homeless", "Homeless", text("""
+                A settler without a settlement joins one with a JobBlock within %d blocks. You can also dismiss
+                it in its window.
+
+                A Settler Spawn Egg from the creative inventory places such a settler.
+                """,
+                (int) Settler.HOMELESS_JOIN_DISTANCE));
     }
 }

@@ -50,68 +50,100 @@ final class ProducingJobEntries {
     private static HandbookPage[] craftspersonPages() {
         MasteryRules mastery = MasteryRules.merge(List.of(HandbookChapter.shippedData("civmod_mastery/rules.json")));
         return new HandbookPage[] {
-                new HandbookPage.Text("about", "Craftsperson", HandbookChapter.text("""
-                        The Craftsperson works at a crafting table. It takes every crafting recipe, but works slowly.
+                craftspersonAbout(),
+                craftspersonNeeds(),
+                craftspersonOrders(),
+                patternsPage(),
+                checkmarksPage(),
+                domainsPage(),
+                masteryPage(mastery),
+                masteryHitsPage(mastery) };
+    }
 
-                        The Craftsperson Block has %s, shared with its Specializations.
-                        """,
-                        places("craftsperson"))),
-                new HandbookPage.Text("needs", "What it needs", HandbookChapter.text("""
-                        - a crafting table inside the settlement, up to %d blocks from its JobBlock and %d up or down,
-                        or one marked with the scroll
-                        - patterns that say what to make
-                        - materials in its collect inventory or the Clerk's storage
-                        """,
-                        ProducingLoop.STATION_RADIUS, ProducingLoop.STATION_HEIGHT)),
-                new HandbookPage.Text("orders", "Orders", """
-                        It fills orders from a Clerk (see Logistics), and the goods go to that Clerk. Missing parts, such
-                        as sticks, it makes from its own checked patterns.
+    private static HandbookPage.Text craftspersonAbout() {
+        return new HandbookPage.Text("about", "Craftsperson", HandbookChapter.text("""
+                The Craftsperson works at a crafting table. It takes every crafting recipe, but works slowly.
 
-                        With no order open, patterns set to Always produce take turns.
-                        """),
-                new HandbookPage.Text("patterns", "Patterns", HandbookChapter.text("""
-                        In the Patterns tab, click a slot while holding the item you want. This recipe pattern takes
-                        whatever the recipe accepts, such as any planks.
+                The Craftsperson Block has %s, shared with its Specializations.
+                """,
+                places("craftsperson")));
+    }
 
-                        Change an input yourself for an exact pattern, which uses only those items.
+    private static HandbookPage.Text craftspersonNeeds() {
+        return new HandbookPage.Text("needs", "What it needs", HandbookChapter.text("""
+                - a crafting table inside the settlement, up to %d blocks from its JobBlock and %d up or down,
+                or one marked with the scroll
+                - patterns that say what to make
+                - materials in its collect inventory or the Clerk's storage
+                """,
+                ProducingLoop.STATION_RADIUS, ProducingLoop.STATION_HEIGHT));
+    }
 
-                        Each Job has its own %d slots.
-                        """,
-                        Pattern.SLOTS)),
-                new HandbookPage.Text("checkmarks", "Checkmarks", HandbookChapter.text("""
-                        Only checked patterns are made. Right-click one to check or uncheck it.
+    private static HandbookPage.Text craftspersonOrders() {
+        return new HandbookPage.Text("orders", "Orders", """
+                It fills orders from a Clerk (see Logistics), and the goods go to that Clerk. Missing parts, such
+                as sticks, it makes from its own checked patterns.
 
-                        You get %d checkmarks and 1 more per %d skill levels of your best settler in that Job at the
-                        block. If the limit drops, the last checkmarks come off.
-                        """,
-                        Patterns.BASE_CHECKMARKS, Patterns.LEVELS_PER_CHECKMARK)),
-                new HandbookPage.Text("domains", "Specializations", HandbookChapter.text("""
-                        A Specialization takes only patterns of its field: the result belongs to it, or at least %d %% of
-                        the ingredients do (default).
+                With no order open, patterns set to Always produce take turns.
+                """);
+    }
 
-                        Some know recipes that you cannot craft. These sit locked in the first slots, already checked,
-                        and use no checkmark.
-                        """,
-                        HandbookChapter.percent(DomainRule.DEFAULT_INPUT_SHARE))),
-                new HandbookPage.Text("mastery", "Mastery", HandbookChapter.text("""
-                        A Specialization sometimes gets a hit, a lucky bonus on a craft. The plain Craftsperson never
-                        does.
+    private static HandbookPage.Text patternsPage() {
+        return new HandbookPage.Text("patterns", "Patterns", HandbookChapter.text("""
+                In the Patterns tab, click a slot while holding the item you want. This recipe pattern takes
+                whatever the recipe accepts, such as any planks.
 
-                        The chance is %s %% per skill level, up to %d %%. After a hit it rolls again, up to %d hits per
-                        craft (default).
-                        """,
-                        HandbookChapter.number(mastery.chancePerLevel() * 100),
-                        HandbookChapter.percent(mastery.maxChance()), mastery.maxHits())),
-                new HandbookPage.Text("mastery_hits", "What a hit gives", HandbookChapter.text("""
-                        - gear: a masterwork, one bonus per hit
-                        - %d ingredients or more: %d %% are saved per hit, at least %d (default)
-                        - fewer: the output once more per hit
+                Change an input yourself for an exact pattern, which uses only those items.
 
-                        Recipes you can undo, like ingots into blocks, save and add nothing. Sifter and Florist have no
-                        Mastery.
-                        """,
-                        mastery.savingMinIngredients(), HandbookChapter.percent(mastery.savingShare()),
-                        mastery.savingMinimum())) };
+                Each Job has its own %d slots.
+                """,
+                Pattern.SLOTS));
+    }
+
+    private static HandbookPage.Text checkmarksPage() {
+        return new HandbookPage.Text("checkmarks", "Checkmarks", HandbookChapter.text("""
+                Only checked patterns are made. Right-click one to check or uncheck it.
+
+                You get %d checkmarks and 1 more per %d skill levels of your best settler in that Job at the
+                block. If the limit drops, the last checkmarks come off.
+                """,
+                Patterns.BASE_CHECKMARKS, Patterns.LEVELS_PER_CHECKMARK));
+    }
+
+    private static HandbookPage.Text domainsPage() {
+        return new HandbookPage.Text("domains", "Specializations", HandbookChapter.text("""
+                A Specialization takes only patterns of its field: the result belongs to it, or at least %d %% of
+                the ingredients do (default).
+
+                Some know recipes that you cannot craft. These sit locked in the first slots, already checked,
+                and use no checkmark.
+                """,
+                HandbookChapter.percent(DomainRule.DEFAULT_INPUT_SHARE)));
+    }
+
+    private static HandbookPage.Text masteryPage(MasteryRules mastery) {
+        return new HandbookPage.Text("mastery", "Mastery", HandbookChapter.text("""
+                A Specialization sometimes gets a hit, a lucky bonus on a craft. The plain Craftsperson never
+                does.
+
+                The chance is %s %% per skill level, up to %d %%. After a hit it rolls again, up to %d hits per
+                craft (default).
+                """,
+                HandbookChapter.number(mastery.chancePerLevel() * 100),
+                HandbookChapter.percent(mastery.maxChance()), mastery.maxHits()));
+    }
+
+    private static HandbookPage.Text masteryHitsPage(MasteryRules mastery) {
+        return new HandbookPage.Text("mastery_hits", "What a hit gives", HandbookChapter.text("""
+                - gear: a masterwork, one bonus per hit
+                - %d ingredients or more: %d %% are saved per hit, at least %d (default)
+                - fewer: the output once more per hit
+
+                Recipes you can undo, like ingots into blocks, save and add nothing. Sifter and Florist have no
+                Mastery.
+                """,
+                mastery.savingMinIngredients(), HandbookChapter.percent(mastery.savingShare()),
+                mastery.savingMinimum()));
     }
 
     private static HandbookPage[] smelterPages() {
