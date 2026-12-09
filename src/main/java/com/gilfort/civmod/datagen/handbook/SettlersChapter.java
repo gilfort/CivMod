@@ -2,7 +2,6 @@ package com.gilfort.civmod.datagen.handbook;
 
 import java.util.List;
 
-import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.chronicle.Chronicle;
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.config.CivModConfig;
@@ -272,8 +271,8 @@ final class SettlersChapter extends HandbookChapter {
 
                         These are defaults. A skilled Bard gives more.
                         """,
-                        number(points(bard, 0)), number(points(bard, 1)), number(social.points()), social.dailyLimit(),
-                        number(PlayerTalk.TALK_POINTS))));
+                        number(bard.roundPoints()), number(bard.stagePoints()), number(social.points()),
+                        social.dailyLimit(), number(PlayerTalk.TALK_POINTS))));
     }
 
     private BookEntryModel tavern() {
@@ -389,10 +388,5 @@ final class SettlersChapter extends HandbookChapter {
                         A Settler Spawn Egg from the creative inventory places such a settler.
                         """,
                         (int) Settler.HOMELESS_JOIN_DISTANCE)));
-    }
-
-    /** The Entertainment one act of the Bard gives: the round by day comes first, the stage act second. */
-    private static double points(BardProfile bard, int act) {
-        return ((Entertain) bard.acts().get(act).effects().getFirst()).points();
     }
 }

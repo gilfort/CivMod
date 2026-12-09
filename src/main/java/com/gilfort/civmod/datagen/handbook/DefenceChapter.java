@@ -8,7 +8,6 @@ import com.gilfort.civmod.guard.GuardEffectRules;
 import com.gilfort.civmod.job.ArcherProfile;
 import com.gilfort.civmod.job.GuardCombat;
 import com.gilfort.civmod.job.GuardFight;
-import com.gilfort.civmod.job.GuardNumbers;
 import com.gilfort.civmod.job.GuardRoute;
 import com.gilfort.civmod.job.KnightProfile;
 import com.gilfort.civmod.job.KnightProtection;
@@ -24,7 +23,6 @@ import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
-import com.mojang.serialization.JsonOps;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
@@ -231,8 +229,6 @@ final class DefenceChapter extends HandbookChapter {
     }
 
     private BookEntryModel archer() {
-        GuardNumbers numbers = GuardNumbers.CODEC.parse(JsonOps.INSTANCE,
-                shippedData("civmod_jobs/archer.json").getAsJsonObject().get("guard")).getOrThrow();
         return node("archer", "Archer", Items.BOW,
                 new HandbookPage.Text("job", "The Archer", text("""
                         Put a bow into a Station Types slot of the Guard Post, then give a settler the Archer Job.
@@ -240,7 +236,7 @@ final class DefenceChapter extends HandbookChapter {
                         An Archer shoots a bow or crossbow at monsters within %d blocks (default). Above skill %d it
                         wants an enchanted one.
                         """,
-                        Math.round(numbers.rangeBlocks().orElseThrow()), ArcherProfile.PLAIN_WEAPON_TOP_SKILL)),
+                        Math.round(archerRangeBlocks()), ArcherProfile.PLAIN_WEAPON_TOP_SKILL)),
                 new HandbookPage.Text("arrows", "Arrows", text("""
                         It carries up to %d arrows and restocks below %d, from its collect inventory or through a Clerk.
                         Tipped and spectral arrows in that inventory go first.
@@ -464,6 +460,11 @@ final class DefenceChapter extends HandbookChapter {
 
                         Breaking a Gravestone loses the settler for good. Explosions and pistons leave it standing.
                         """));
+    }
+
+    /** The range of an Archer's shot, in blocks, from the shipped job file. */
+    private static double archerRangeBlocks() {
+        return jobBalancing("archer").guard().orElseThrow().rangeBlocks().orElseThrow();
     }
 
     private static GuardEffectRules guardEffects() {

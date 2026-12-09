@@ -13,6 +13,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.inn.InnRules;
+import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
@@ -139,6 +140,14 @@ abstract class HandbookChapter extends CategoryProvider {
      */
     static String number(double value) {
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * @param job a Job's name, such as {@code archer}
+     * @return the numbers its shipped job file sets
+     */
+    static JobBalancing jobBalancing(String job) {
+        return JobBalancing.merge(List.of(shippedData("civmod_jobs/" + job + ".json")));
     }
 
     /**

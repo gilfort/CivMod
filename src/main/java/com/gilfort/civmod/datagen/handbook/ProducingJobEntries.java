@@ -300,18 +300,15 @@ final class ProducingJobEntries {
 
     private static String fasterThanCraftsperson(String job) {
         return HandbookChapter.text("%d times as fast as a Craftsperson (default)",
-                Math.round(jobFactor(balancing(job)) / jobFactor(balancing("craftsperson"))));
+                Math.round(jobFactor(HandbookChapter.jobBalancing(job))
+                        / jobFactor(HandbookChapter.jobBalancing("craftsperson"))));
     }
 
     private static String fasterNear(String job, String block) {
-        JobBalancing balancing = balancing(job);
+        JobBalancing balancing = HandbookChapter.jobBalancing(job);
         StationExtra extra = balancing.stationExtras().orElseThrow().getFirst();
         return HandbookChapter.text("%d times as fast with %s up to %d blocks from the station (default)",
                 Math.round(extra.jobFactor() / jobFactor(balancing)), block, extra.radius());
-    }
-
-    private static JobBalancing balancing(String job) {
-        return JobBalancing.merge(List.of(HandbookChapter.shippedData("civmod_jobs/" + job + ".json")));
     }
 
     private static double jobFactor(JobBalancing balancing) {
