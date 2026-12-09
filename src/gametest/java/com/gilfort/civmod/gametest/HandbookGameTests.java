@@ -5,10 +5,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.IllegalFormatException;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.klikli_dev.modonomicon.book.Book;
@@ -90,6 +95,16 @@ public final class HandbookGameTests {
             helper.assertValueEqual(spots, (long) chapter.getEntries().size(), "own map spot per entry of " + chapter.getId());
         });
         GETTING_STARTED.forEach(entry -> helper.assertTrue(book.getEntry(CivMod.id(entry)) != null, "Entry " + entry + " loaded"));
+        // The client runs String.format on every value (I18n.get), so a lone % would show as "Format error: ...".
+        List<String> unformattable = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> text : texts.entrySet()) {
+            try {
+                String ignored = String.format(Locale.ROOT, text.getValue().getAsString());
+            } catch (IllegalFormatException e) {
+                unformattable.add(text.getKey());
+            }
+        }
+        helper.assertTrue(unformattable.isEmpty(), "Texts a client cannot format (a literal % must be %%): " + unformattable);
         helper.succeed();
     }
 
