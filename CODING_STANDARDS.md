@@ -87,3 +87,9 @@ A behaviour-preserving refactor (rename, extract, move) goes in its own commit, 
 A new Producing Job joins the request chain (vault `Systems/Sub-Requests.md`) through the shared Producing loop and its profile: it posts a child request for an input it cannot make itself and it serves child requests with its checked patterns. Delivery mode (Self or Deliveryman) is transport only. No Job, profile or mode gets its own rule for sub-requests, holds or the skip clock. A new profile is picked up by the generic GameTest over all registered Producing Jobs (`sub_request_every_profile`).
 
 *Review:* a Job, profile or delivery-mode branch inside `ProducingLoop`, `SubRequests` or `Holds`; a Producing Job that posts or serves requests outside the shared loop; a new kind of holder that does not extend `ReservedFor`.
+
+## 13. The handbook changes with the game
+
+A story that changes a Job, a system or a number that the Settler's Handbook states updates the affected handbook pages in the same pull request (vault `Systems/Handbook.md`; the pages are written in `src/main/java/com/gilfort/civmod/datagen/handbook/`). Numbers in a page come from the code, a constant or the `getDefault()` of a config value, through `HandbookChapter.text`, so a changed value reaches the book when `runData` runs again; a figure typed into a page text goes stale. A literal `%` in a page text is written `%%`, because Minecraft formats every lang value. The generated files are committed with the story.
+
+*Review:* a diff that changes a Job, a system, a recipe or a number without touching the matching chapter in `datagen/handbook/`; a handbook diff without the regenerated files in `src/generated/resources`; a figure typed into a page text where a constant or a config default exists; a lone `%` in a page text (the book would show "Format error").
