@@ -42,7 +42,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * with an item icon, a red "!" in the corner for problems. Each bubble shows for {@value #SHOW_TICKS} ticks and shrinks
  * away at the end; bubbles that arrive meanwhile wait their turn. Problems and the story bubble repeat every {@value #REPEAT_TICKS} ticks
  * while they are on. Only within {@value #DISTANCE} blocks, never while the settler sleeps (except the bed bubble, which
- * plays out) or is away (Mission), and as
+ * plays out, and the severe-injury bubble) or is away (Mission), and as
  * the client option "Show thought bubbles" allows.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID, value = Dist.CLIENT)
@@ -186,15 +186,15 @@ public final class ThoughtBubbleRenderer {
                 entries.remove();
                 continue;
             }
-            advance(thoughts, now);
+            advance(thoughts, now, settler.isSleeping());
             if (thoughts.idle()) {
                 entries.remove();
                 continue;
             }
             Bubble current = thoughts.current;
             // Out of range: no position, no render state. The bed bubble plays out while the settler falls asleep, so a
-            // settler whose bed is close does not swallow it.
-            if (current == null || settler.isSleeping() && current.type != ThoughtBubble.BED || settler.isInvisible()
+            // settler whose bed is close does not swallow it. The player must see a severe injury even at night.
+            if (current == null || settler.isSleeping() && !current.type.shownWhileLying() || settler.isInvisible()
                     || settler.position().distanceToSqr(viewer) > DISTANCE * DISTANCE) {
                 continue;
             }
@@ -206,15 +206,24 @@ public final class ThoughtBubbleRenderer {
         frame = frames;
     }
 
-    /** Ends a bubble whose time is up, queues due problem repeats and shows the next allowed bubble. */
-    private static void advance(Thoughts thoughts, long now) {
+    /**
+     * Ends a bubble whose time is up, queues due problem repeats and shows the next allowed bubble. A sleeping settler lets only
+     * the bubbles of {@link ThoughtBubble#shownWhileLying()} through, so hidden ones never hold up the severe injury.
+     */
+    private static void advance(Thoughts thoughts, long now, boolean sleeping) {
+        if (sleeping) {
+            thoughts.queue.removeIf(waiting -> !waiting.type.shownWhileLying());
+            if (thoughts.current != null && !thoughts.current.type.shownWhileLying()) {
+                thoughts.current = null;
+            }
+        }
         if (thoughts.current != null && now - thoughts.shownAt >= SHOW_TICKS) {
             thoughts.current = null;
         }
         thoughts.problems.forEach((type, problem) -> {
             if (problem.nextRepeat <= now) {
                 problem.nextRepeat = now + REPEAT_TICKS;
-                if (type.showsThisTime(RANDOM)) {
+                if (type.showsThisTime(RANDOM) && (!sleeping || type.shownWhileLying())) {
                     thoughts.add(new Bubble(type, problem.icon));
                 }
             }
