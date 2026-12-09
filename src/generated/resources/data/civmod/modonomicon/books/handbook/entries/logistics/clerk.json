@@ -8,12 +8,12 @@
   "category": "civmod:logistics",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_clerk",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_overview",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.logistics.clerk.name"
+          "translate": "book.civmod.handbook.logistics.overview.name"
         }
       ]
     }

@@ -1,450 +1,168 @@
 [
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_about",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_found_settlement",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_day",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_day"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_overview",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_needs",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_entertainment",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment"
+    ]
+  },
+  {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_past",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_past"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_assign_settlers",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_found_settlement",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_assign_settlers",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_needs",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_day"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_day",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_food",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_home",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_clothing",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tools",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tavern",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_entertainment"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_entertainment",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_needs"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_talent",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_past"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_past",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_new_settlers",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/settlers_overview"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_to_logistics",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_basics",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_to_defence",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_lumberjack",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_miner",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_fisherman",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_gatherer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_plantation_farmer",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_gatherer",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_veggy_farmer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_animal_farmer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_beekeeper",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_adventurer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_bard",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_doctor",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_undertaker",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_tavern_host",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_priest",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_administrator",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_craftsperson",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_smelter",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_carpenter",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_craftsperson",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_stonemason",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_smith",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_mechanic",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_fletcher",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_tailor",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_dyer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_baker",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_printer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_brewer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_alchemist",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_bottler",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_concrete_mixer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_crusher",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_sifter",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_composter",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_florist",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_cook",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_smelter",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_founder",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/jobs_smelter"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_clerk",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_overview",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_overview"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_stock_rules",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_clerk",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_requests",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_stock_rules",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_stock_rules"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_sub_requests",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_requests",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_one_time_orders",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/logistics_requests"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_deliveryman",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/logistics_clerk"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_warehouses",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_deliveryman",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_delivery_slips",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/logistics_deliveryman"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_overview",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_overview"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard_points",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_guard",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_guard"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guarded",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_guard_points",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_points"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_control",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_guarded",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_guarded"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_guard_gear",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/defence_guard"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_fighting",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_guard_gear",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_guard_gear"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_knight",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_fighting",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_archer",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/defence_fighting"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_health",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/defence_overview"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_injuries",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_health",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_health"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_healing",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_injuries",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_death",
-    "required_facts": [
-      "civmod:generated/handbook/facts/entry_viewed_once/defence_injuries"
-    ]
-  },
-  {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_corpse",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_death",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_death"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_revival",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_corpse",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_corpse"
     ]
   },
   {
-    "id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_graves",
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_revival",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/defence_revival"
     ]

@@ -8,12 +8,12 @@
   "category": "civmod:settlers",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_food",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_needs",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.settlers.food.name"
+          "translate": "book.civmod.handbook.settlers.needs.name"
         }
       ]
     }

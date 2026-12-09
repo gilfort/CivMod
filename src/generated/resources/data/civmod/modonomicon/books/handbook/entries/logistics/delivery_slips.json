@@ -8,12 +8,12 @@
   "category": "civmod:logistics",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_delivery_slips",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_deliveryman",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.logistics.delivery_slips.name"
+          "translate": "book.civmod.handbook.logistics.deliveryman.name"
         }
       ]
     }

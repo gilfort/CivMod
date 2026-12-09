@@ -8,12 +8,12 @@
   "category": "civmod:settlers",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_talent",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_past",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.settlers.talent.name"
+          "translate": "book.civmod.handbook.settlers.past.name"
         }
       ]
     }

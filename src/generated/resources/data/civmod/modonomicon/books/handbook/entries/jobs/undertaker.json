@@ -8,12 +8,12 @@
   "category": "civmod:jobs",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/jobs_undertaker",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_basics",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.jobs.undertaker.name"
+          "translate": "book.civmod.handbook.jobs.basics.name"
         }
       ]
     }

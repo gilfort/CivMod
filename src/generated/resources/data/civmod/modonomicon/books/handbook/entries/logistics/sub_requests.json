@@ -8,12 +8,12 @@
   "category": "civmod:logistics",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/logistics_sub_requests",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_requests",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.logistics.sub_requests.name"
+          "translate": "book.civmod.handbook.logistics.requests.name"
         }
       ]
     }

@@ -8,12 +8,12 @@
   "category": "civmod:settlers",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_tavern",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_entertainment",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.settlers.tavern.name"
+          "translate": "book.civmod.handbook.settlers.entertainment.name"
         }
       ]
     }

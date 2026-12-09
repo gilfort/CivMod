@@ -1,8 +1,5 @@
 [
   {
-    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
-  },
-  {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_about"
   },
   {
@@ -22,6 +19,9 @@
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_past"
+  },
+  {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"

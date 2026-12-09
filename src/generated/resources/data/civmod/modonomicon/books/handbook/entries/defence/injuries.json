@@ -8,12 +8,12 @@
   "category": "civmod:defence",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/defence_injuries",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_health",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.defence.injuries.name"
+          "translate": "book.civmod.handbook.defence.health.name"
         }
       ]
     }

@@ -8,12 +8,12 @@
   "category": "civmod:settlers",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/settlers_day",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_overview",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.settlers.day.name"
+          "translate": "book.civmod.handbook.settlers.overview.name"
         }
       ]
     }

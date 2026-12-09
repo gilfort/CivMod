@@ -8,12 +8,12 @@
   "category": "civmod:getting_started",
   "condition": {
     "type": "modonomicon:research_node_unlocked",
-    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/getting_started_found_settlement",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_about",
     "tooltip": {
       "translate": "tooltip.modonomicon.condition.entry_unlocked",
       "with": [
         {
-          "translate": "book.civmod.handbook.getting_started.found_settlement.name"
+          "translate": "book.civmod.handbook.getting_started.about.name"
         }
       ]
     }
