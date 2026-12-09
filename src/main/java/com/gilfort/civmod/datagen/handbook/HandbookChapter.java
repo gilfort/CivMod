@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.klikli_dev.modonomicon.api.datagen.CategoryProvider;
@@ -23,6 +24,11 @@ import net.minecraft.world.level.ItemLike;
  * Entry ids are saved with the player's reading progress, so they stay as they are once released.
  */
 abstract class HandbookChapter extends CategoryProvider {
+
+    /** Day time 0 is this hour of the clock. */
+    private static final int FIRST_HOUR = 6;
+    private static final long HOURS_PER_DAY = DayClock.DAY_TICKS / DayClock.HOUR_TICKS;
+    private static final long MINUTES_PER_HOUR = 60;
 
     HandbookChapter(HandbookBook book) {
         super(book);
@@ -70,5 +76,18 @@ abstract class HandbookChapter extends CategoryProvider {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the data file " + path, e);
         }
+    }
+
+    /**
+     * A day time as the clock shows it. A negative day time lies before the first hour, one past the end of the day
+     * wraps around to the next morning.
+     *
+     * @param dayTime ticks since the start of the day (0 = 06:00)
+     * @return the time, such as "18:30"
+     */
+    static String clock(long dayTime) {
+        long hour = Math.floorMod(FIRST_HOUR + Math.floorDiv(dayTime, DayClock.HOUR_TICKS), HOURS_PER_DAY);
+        long minute = Math.floorMod(dayTime, DayClock.HOUR_TICKS) * MINUTES_PER_HOUR / DayClock.HOUR_TICKS;
+        return text("%02d:%02d", hour, minute);
     }
 }

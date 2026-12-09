@@ -20,7 +20,6 @@ import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
-import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
 import com.google.gson.JsonArray;
@@ -36,9 +35,6 @@ import net.minecraft.world.item.Items;
  * Defence: the Guard family above the {@code overview} node, and health, death and revival below it (#449).
  */
 final class DefenceChapter extends HandbookChapter {
-
-    /** The hour of the day clock's tick 0. */
-    private static final int FIRST_HOUR_OF_DAY = 6;
 
     DefenceChapter(HandbookBook book) {
         super(book);
@@ -135,7 +131,7 @@ final class DefenceChapter extends HandbookChapter {
                         - Patrol: walk the points in order
                         - Roam: walk from JobBlock to JobBlock
                         """,
-                        clockTime(GuardPosts.EVENING))),
+                        clock(GuardPosts.EVENING))),
                 new HandbookPage.Text("stops", "Stops", text("""
                         On patrol or roaming, a Guard waits %d to %d seconds at each stop. With no point to go to, it
                         stands next to its post.
@@ -491,12 +487,6 @@ final class DefenceChapter extends HandbookChapter {
 
     private static long seconds(long ticks) {
         return ticks / SharedConstants.TICKS_PER_SECOND;
-    }
-
-    /** A day time as the clock shows it, such as 18:30. */
-    private static String clockTime(long dayTime) {
-        return text("%02d:%02d", FIRST_HOUR_OF_DAY + dayTime / DayClock.HOUR_TICKS,
-                dayTime % DayClock.HOUR_TICKS * 60 / DayClock.HOUR_TICKS);
     }
 
     private static String listed(List<Integer> numbers) {

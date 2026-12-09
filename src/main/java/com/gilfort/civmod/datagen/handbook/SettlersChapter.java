@@ -38,10 +38,6 @@ import net.minecraft.world.level.block.Blocks;
  */
 final class SettlersChapter extends HandbookChapter {
 
-    private static final int MORNING_HOUR = 6;
-    private static final int HOURS_PER_DAY = 24;
-    private static final int MINUTES_PER_HOUR = 60;
-
     SettlersChapter(HandbookBook book) {
         super(book);
     }
@@ -403,13 +399,6 @@ final class SettlersChapter extends HandbookChapter {
     /** The Entertainment one act of the Bard gives: the round by day comes first, the stage act second. */
     private static double points(BardProfile bard, int act) {
         return ((Entertain) bard.acts().get(act).effects().getFirst()).points();
-    }
-
-    /** A day time (0 = 06:00) as the clock shows it. */
-    private static String clock(long dayTime) {
-        long hour = Math.floorMod(MORNING_HOUR + Math.floorDiv(dayTime, DayClock.HOUR_TICKS), HOURS_PER_DAY);
-        long minute = Math.floorMod(dayTime, DayClock.HOUR_TICKS) * MINUTES_PER_HOUR / DayClock.HOUR_TICKS;
-        return text("%02d:%02d", hour, minute);
     }
 
     /** A number without needless decimals: 8 instead of 8.0. */

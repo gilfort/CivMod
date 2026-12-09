@@ -1,6 +1,5 @@
 package com.gilfort.civmod.datagen.handbook;
 
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -57,10 +56,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
  * others right of it.
  */
 final class CollectingAndServiceJobEntries {
-
-    /** The wall clock at day time 0. */
-    private static final LocalTime DAY_START = LocalTime.of(6, 0);
-    private static final long MINUTES_PER_HOUR = 60;
 
     private CollectingAndServiceJobEntries() {
     }
@@ -331,7 +326,7 @@ final class CollectingAndServiceJobEntries {
 
                         Loot goes to the drop-off.
                         """,
-                        clock(MissionRules.DEPARTURE_END))),
+                        HandbookChapter.clock(MissionRules.DEPARTURE_END))),
                 riskPage(),
                 new HandbookPage.Text("rewards", "Rewards", HandbookChapter.text("""
                         A success pays one extra loot roll per %d skill levels above the mission's level.
@@ -383,8 +378,10 @@ final class CollectingAndServiceJobEntries {
 
                         From %s to %s it plays on its Stage. Both reach %d blocks (default).
                         """,
-                        clock(round.start()), clock(round.end()), seconds(ServiceRound.STOP_TICKS),
-                        clock(stage.start()), clock(stage.end()), Math.round(stage.radius()))),
+                        HandbookChapter.clock(round.start()), HandbookChapter.clock(round.end()),
+                        seconds(ServiceRound.STOP_TICKS),
+                        HandbookChapter.clock(stage.start()), HandbookChapter.clock(stage.end()),
+                        Math.round(stage.radius()))),
                 new HandbookPage.Text("music", "The music", HandbookChapter.text("""
                         A listener gets %d point from a visit and %d from the evening, once a day each. Every skill level
                         adds %d %% (default).
@@ -467,7 +464,8 @@ final class CollectingAndServiceJobEntries {
                         The Host serves until %s and keeps the tavern open in the evening. Mark stand spots with the bound
                         scroll to say where it waits.
                         """,
-                        percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL), clock(ClerkStorage.TAVERN_SHIFT_END))),
+                        percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL),
+                        HandbookChapter.clock(ClerkStorage.TAVERN_SHIFT_END))),
                 innPage()
         };
     }
@@ -494,7 +492,7 @@ final class CollectingAndServiceJobEntries {
                         Once a day the block glows for an hour, starting between %s and %s. Only then does the Priest
                         work: it walks up to the block and prays.
                         """,
-                        clock(Shrine.EARLIEST_START), clock(Shrine.LATEST_START))),
+                        HandbookChapter.clock(Shrine.EARLIEST_START), HandbookChapter.clock(Shrine.LATEST_START))),
                 new HandbookPage.Text("prayers", "Prayers", HandbookChapter.text("""
                         A prayer takes %d seconds. It brings a new settler with a chance of %d %%, plus %.1f %% per skill
                         level, if there is a free bed and room for one.
@@ -547,10 +545,6 @@ final class CollectingAndServiceJobEntries {
 
     private static ServiceAct act(List<ServiceAct> acts, ServiceAct.Kind kind) {
         return acts.stream().filter(act -> act.kind() == kind).findFirst().orElseThrow();
-    }
-
-    private static String clock(long dayTime) {
-        return DAY_START.plusMinutes(dayTime * MINUTES_PER_HOUR / DayClock.HOUR_TICKS).toString();
     }
 
     private static int seconds(int ticks) {
