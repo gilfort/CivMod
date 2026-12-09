@@ -136,7 +136,7 @@ final class JobBasics {
 
                 A block takes up to %d Laborers (default). Blocks without a worker come first.
                 """,
-                percent(Laborer.SPEED), JobBlockSettlers.DEFAULT_LABORERS)));
+                HandbookChapter.percent(Laborer.SPEED), JobBlockSettlers.DEFAULT_LABORERS)));
     }
 
     private static List<HandbookPage> biomes() {
@@ -188,26 +188,22 @@ final class JobBasics {
                         at %d %% of the usual output (default).
                         """,
                         CivModConfig.CATCH_UP_MAX_DAYS.getDefault(),
-                        percent(CivModConfig.CATCH_UP_MULTIPLIER.getDefault()))));
+                        HandbookChapter.percent(CivModConfig.CATCH_UP_MULTIPLIER.getDefault()))));
     }
 
     private static long faster(String bonus) {
-        return percent(biomeBonus(bonus).speed().orElseThrow() - 1);
+        return HandbookChapter.percent(biomeBonus(bonus).speed().orElseThrow() - 1);
     }
 
     private static long rarer(String bonus) {
-        return percent(biomeBonus(bonus).rareChance().orElseThrow() - 1);
+        return HandbookChapter.percent(biomeBonus(bonus).rareChance().orElseThrow() - 1);
     }
 
     private static long doubled(String bonus) {
-        return percent(biomeBonus(bonus).doubleDrop().getFirst().chance());
+        return HandbookChapter.percent(biomeBonus(bonus).doubleDrop().getFirst().chance());
     }
 
     private static BiomeBonuses.BonusFile biomeBonus(String name) {
         return BiomeBonuses.parse(HandbookChapter.shippedData("civmod_biome_bonuses/" + name + ".json")).getOrThrow();
-    }
-
-    private static long percent(double share) {
-        return Math.round(share * 100);
     }
 }

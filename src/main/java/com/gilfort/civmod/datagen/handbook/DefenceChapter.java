@@ -481,10 +481,6 @@ final class DefenceChapter extends HandbookChapter {
         return NeedState.topLevel(tier - 1) + 1;
     }
 
-    private static long percent(double share) {
-        return Math.round(share * 100);
-    }
-
     private static long seconds(long ticks) {
         return ticks / SharedConstants.TICKS_PER_SECOND;
     }

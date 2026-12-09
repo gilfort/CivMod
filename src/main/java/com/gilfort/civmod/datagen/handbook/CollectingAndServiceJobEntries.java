@@ -134,7 +134,7 @@ final class CollectingAndServiceJobEntries {
                         The Workers tab can add leaves, which need shears. With a Silk Touch axe the rest is leaves only.
                         The Found tab switches woods off.
                         """,
-                        percent(LumberjackOutput.COMMON_SHARE)))
+                        HandbookChapter.percent(LumberjackOutput.COMMON_SHARE)))
         };
     }
 
@@ -154,12 +154,13 @@ final class CollectingAndServiceJobEntries {
                         """,
                         MinerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.MINER))),
                 new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
-                        Only kinds the survey found. Ore is %.1f %% of the finds at skill 1 and %d %% at skill %d
+                        Only kinds the survey found. Ore is %s %% of the finds at skill 1 and %d %% at skill %d
                         (default).
 
                         Some ores need a better pickaxe. Fortune and Silk Touch work. The Found tab switches kinds off.
                         """,
-                        (1 - weights.stoneShare(1)) * 100, percent(1 - weights.stoneShare(SkillRules.MAX_LEVEL)),
+                        HandbookChapter.percentWithDecimal(1 - weights.stoneShare(1)),
+                        HandbookChapter.percent(1 - weights.stoneShare(SkillRules.MAX_LEVEL)),
                         SkillRules.MAX_LEVEL))
         };
     }
@@ -180,16 +181,17 @@ final class CollectingAndServiceJobEntries {
                         """,
                         Math.round(FishermanProfile.FISHING_REACH), FishermanProfile.AUTO_SEARCH_HORIZONTAL,
                         FishermanProfile.WATER_THRESHOLD, reach(ModJobs.FISHERMAN),
-                        percent(1 - FishermanProfile.waterProductivity(FishermanProfile.WATER_THRESHOLD - 1)))),
+                        HandbookChapter.percent(
+                                1 - FishermanProfile.waterProductivity(FishermanProfile.WATER_THRESHOLD - 1)))),
                 new HandbookPage.Text("treasure", "Treasure", HandbookChapter.text("""
                         The treasure chance grows from %d %% to %d %% with skill. Luck of the Sea adds %d %% per level,
                         and Lure brings catches faster.
 
                         The Workers tab can turn treasure off, the Found tab single fish.
                         """,
-                        percent(FishermanProfile.treasureChance(1, 0)),
-                        percent(FishermanProfile.treasureChance(SkillRules.MAX_LEVEL, 0)),
-                        percent(FishermanProfile.treasureChance(1, 1))))
+                        HandbookChapter.percent(FishermanProfile.treasureChance(1, 0)),
+                        HandbookChapter.percent(FishermanProfile.treasureChance(SkillRules.MAX_LEVEL, 0)),
+                        HandbookChapter.percent(FishermanProfile.treasureChance(1, 1))))
         };
     }
 
@@ -214,7 +216,8 @@ final class CollectingAndServiceJobEntries {
 
                         A level 1 block counts %d plants at most, a level %d block %d (default).
                         """,
-                        percent(FarmCurve.BASE), percent(FarmCurve.MAX), curve.cap(1), SettlementRules.MAX_LEVEL,
+                        HandbookChapter.percent(FarmCurve.BASE), HandbookChapter.percent(FarmCurve.MAX),
+                        curve.cap(1), SettlementRules.MAX_LEVEL,
                         curve.cap(SettlementRules.MAX_LEVEL)))
         };
     }
@@ -359,7 +362,7 @@ final class CollectingAndServiceJobEntries {
 
                 A settler who dies out there is gone for good, with all it carried.
                 """,
-                percent(even.success()), percent(even.death())));
+                HandbookChapter.percent(even.success()), HandbookChapter.percent(even.death())));
     }
 
     private static HandbookPage[] bard() {
@@ -464,7 +467,7 @@ final class CollectingAndServiceJobEntries {
                         The Host serves until %s and keeps the tavern open in the evening. Mark stand spots with the bound
                         scroll to say where it waits.
                         """,
-                        percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL),
+                        HandbookChapter.percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL),
                         HandbookChapter.clock(ClerkStorage.TAVERN_SHIFT_END))),
                 innPage()
         };
@@ -494,17 +497,17 @@ final class CollectingAndServiceJobEntries {
                         """,
                         HandbookChapter.clock(Shrine.EARLIEST_START), HandbookChapter.clock(Shrine.LATEST_START))),
                 new HandbookPage.Text("prayers", "Prayers", HandbookChapter.text("""
-                        A prayer takes %d seconds. It brings a new settler with a chance of %d %%, plus %.1f %% per skill
+                        A prayer takes %d seconds. It brings a new settler with a chance of %d %%, plus %s %% per skill
                         level, if there is a free bed and room for one.
 
                         Success keeps the glow for another hour. Failure ends it.
                         """,
-                        seconds(Shrine.PRAYER_TICKS), percent(Shrine.chance(0)),
-                        (Shrine.chance(1) - Shrine.chance(0)) * 100)),
+                        seconds(Shrine.PRAYER_TICKS), HandbookChapter.percent(Shrine.chance(0)),
+                        HandbookChapter.percentWithDecimal(Shrine.chance(1) - Shrine.chance(0)))),
                 new HandbookPage.Text("blessing", "Blessing", HandbookChapter.text("""
                         Every prayer, answered or not, speeds up work in the whole settlement by %d %% for %d hours.
                         """,
-                        percent(Bonuses.Kind.WORK_SPEED.factor() - 1),
+                        HandbookChapter.percent(Bonuses.Kind.WORK_SPEED.factor() - 1),
                         Bonuses.BLESSING_TICKS / DayClock.HOUR_TICKS))
         };
     }
@@ -540,7 +543,7 @@ final class CollectingAndServiceJobEntries {
 
     /** The speed of a farm that fills the count of its JobBlock level, in percent of the usual speed. */
     private static long speedAtCap(FarmCurve curve, int jobBlockLevel) {
-        return percent(curve.productivity(curve.cap(jobBlockLevel), jobBlockLevel));
+        return HandbookChapter.percent(curve.productivity(curve.cap(jobBlockLevel), jobBlockLevel));
     }
 
     private static ServiceAct act(List<ServiceAct> acts, ServiceAct.Kind kind) {
@@ -549,9 +552,5 @@ final class CollectingAndServiceJobEntries {
 
     private static int seconds(int ticks) {
         return ticks / SharedConstants.TICKS_PER_SECOND;
-    }
-
-    private static long percent(double share) {
-        return Math.round(share * 100);
     }
 }

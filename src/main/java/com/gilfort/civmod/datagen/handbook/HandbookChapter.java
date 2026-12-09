@@ -90,4 +90,20 @@ abstract class HandbookChapter extends CategoryProvider {
         long minute = Math.floorMod(dayTime, DayClock.HOUR_TICKS) * MINUTES_PER_HOUR / DayClock.HOUR_TICKS;
         return text("%02d:%02d", hour, minute);
     }
+
+    /**
+     * @param share a share, 0.25 for a quarter
+     * @return the share in whole percent, 25
+     */
+    static long percent(double share) {
+        return Math.round(share * 100);
+    }
+
+    /**
+     * @param share a share below a few percent, where whole percent would round to nothing
+     * @return the share in percent with one decimal, such as "0.3"
+     */
+    static String percentWithDecimal(double share) {
+        return text("%.1f", share * 100);
+    }
 }

@@ -93,7 +93,7 @@ final class ProducingJobEntries {
                         Some know recipes that you cannot craft. These sit locked in the first slots, already checked,
                         and use no checkmark.
                         """,
-                        percent(DomainRule.DEFAULT_INPUT_SHARE))),
+                        HandbookChapter.percent(DomainRule.DEFAULT_INPUT_SHARE))),
                 new HandbookPage.Text("mastery", "Mastery", HandbookChapter.text("""
                         A Specialization sometimes gets a hit, a lucky bonus on a craft. The plain Craftsperson never
                         does.
@@ -101,7 +101,8 @@ final class ProducingJobEntries {
                         The chance is %s %% per skill level, up to %d %%. After a hit it rolls again, up to %d hits per
                         craft (default).
                         """,
-                        plain(mastery.chancePerLevel() * 100), percent(mastery.maxChance()), mastery.maxHits())),
+                        plain(mastery.chancePerLevel() * 100), HandbookChapter.percent(mastery.maxChance()),
+                        mastery.maxHits())),
                 new HandbookPage.Text("mastery_hits", "What a hit gives", HandbookChapter.text("""
                         - gear: a masterwork, one bonus per hit
                         - %d ingredients or more: %d %% are saved per hit, at least %d (default)
@@ -110,7 +111,8 @@ final class ProducingJobEntries {
                         Recipes you can undo, like ingots into blocks, save and add nothing. Sifter and Florist have no
                         Mastery.
                         """,
-                        mastery.savingMinIngredients(), percent(mastery.savingShare()), mastery.savingMinimum())) };
+                        mastery.savingMinIngredients(), HandbookChapter.percent(mastery.savingShare()),
+                        mastery.savingMinimum())) };
     }
 
     private static HandbookPage[] smelterPages() {
@@ -330,10 +332,6 @@ final class ProducingJobEntries {
                 .map(String::valueOf)
                 .toList();
         return String.join(", ", levels.subList(0, levels.size() - 1)) + " and " + levels.getLast();
-    }
-
-    private static long percent(double share) {
-        return Math.round(share * 100);
     }
 
     private static String plain(double value) {
