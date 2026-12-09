@@ -65,6 +65,8 @@ final class GettingStartedChapter extends HandbookChapter {
 
                         Know CivMod already? Shift-click the button at the side of the book that marks entries as viewed,
                         and everything opens at once.
+
+                        Lost the book? Craft a new one from a book and your Scroll of Assignment. You keep the scroll.
                         """));
     }
 
