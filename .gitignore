@@ -40,7 +40,6 @@ repo/
 !**/src/**/repo/
 
 ### Claude ###
-CLAUDE.md
 docs/agents/
 .claude/
 .worktreeinclude
