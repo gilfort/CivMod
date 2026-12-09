@@ -8,6 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.DeliverymanLoop;
 import com.gilfort.civmod.job.Schedule;
+import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.CraftPlan;
 import com.gilfort.civmod.logistics.DeliverySlip;
@@ -91,10 +92,11 @@ final class LogisticsChapter extends HandbookChapter {
                         A Clerk Block takes %d Clerk (default), who gets up between %s and %s and works until %s.
 
                         The Clerk makes nothing. It serves settlers one at a time, taking %d seconds at skill 1 and %d at
-                        skill 100. Each hand-out earns EXP.
+                        skill %d. Each hand-out earns EXP.
                         """,
                         places("clerk", SettlementRules.MIN_LEVEL), clock(-Schedule.WINDOW_TICKS), clock(0),
-                        clock(ClerkStorage.SHIFT_END), serviceSeconds(1), serviceSeconds(100))),
+                        clock(ClerkStorage.SHIFT_END), serviceSeconds(1), serviceSeconds(SkillRules.MAX_LEVEL),
+                        SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("storage", "Storage", text("""
                         The Clerk Block has no slots of its own. Bind the scroll to it, then use the scroll on chests in
                         the settlement. Use it on one again to unlink it.
@@ -233,11 +235,11 @@ final class LogisticsChapter extends HandbookChapter {
                 new HandbookPage.Text("job", "Carrying", text("""
                         Deliverymen work from a Clerk Block, which takes %s of them by block level (default).
 
-                        They need no tool. One carries %d stacks at skill 1 and %d at skill 100, and earns EXP for the
+                        They need no tool. One carries %d stacks at skill 1 and %d at skill %d, and earns EXP for the
                         stacks it delivers.
                         """,
                         perLevel(level -> places("deliveryman", level)), DeliverymanLoop.MIN_CARRY,
-                        DeliverymanLoop.MAX_CARRY)),
+                        DeliverymanLoop.MAX_CARRY, SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("trips", "What they carry", """
                         - goods from collecting Jobs to the Home Clerk
                         - materials and results of producers
