@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.compat.modonomicon.HandbookStack;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.registry.ModDataComponents;
@@ -219,6 +220,6 @@ public final class HandbookItemGameTests {
     /** Modonomicon's book item, set to the handbook. */
     private static boolean isHandbook(ItemStack stack) {
         return stack.is(ItemRegistry.MODONOMICON.get())
-                && CivMod.id("handbook").equals(stack.get(DataComponentRegistry.BOOK_ID.get()));
+                && CivMod.id(HandbookStack.BOOK_ID).equals(stack.get(DataComponentRegistry.BOOK_ID.get()));
     }
 }

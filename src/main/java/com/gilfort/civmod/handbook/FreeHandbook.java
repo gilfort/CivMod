@@ -45,7 +45,7 @@ public final class FreeHandbook {
     }
 
     private static boolean isDue(ServerPlayer player) {
-        return CivModConfig.FREE_HANDBOOK.get() && ModList.get().isLoaded("modonomicon")
+        return CivModConfig.FREE_HANDBOOK.get() && ModList.get().isLoaded(HandbookStack.MODONOMICON_MOD_ID)
                 && !player.getData(ModAttachments.HANDBOOK_RECEIVED);
     }
 

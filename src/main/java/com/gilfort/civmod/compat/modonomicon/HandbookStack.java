@@ -12,6 +12,14 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class HandbookStack {
 
+    /**
+     * The path of the book's id in the CivMod namespace. Both constants are compile-time constants, so code that runs
+     * without Modonomicon can read them without loading this class.
+     */
+    public static final String BOOK_ID = "handbook";
+    /** The mod id of Modonomicon. */
+    public static final String MODONOMICON_MOD_ID = "modonomicon";
+
     private HandbookStack() {
     }
 
@@ -20,7 +28,7 @@ public final class HandbookStack {
      */
     public static ItemStack create() {
         ItemStack book = new ItemStack(ItemRegistry.MODONOMICON.get());
-        book.set(DataComponentRegistry.BOOK_ID.get(), CivMod.id("handbook"));
+        book.set(DataComponentRegistry.BOOK_ID.get(), CivMod.id(BOOK_ID));
         return book;
     }
 }

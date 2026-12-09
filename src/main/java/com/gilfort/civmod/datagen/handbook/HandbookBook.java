@@ -3,6 +3,7 @@ package com.gilfort.civmod.datagen.handbook;
 import java.util.List;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.compat.modonomicon.HandbookStack;
 import com.klikli_dev.modonomicon.api.datagen.SingleBookSubProvider;
 import com.klikli_dev.modonomicon.api.datagen.book.BookModel;
 
@@ -15,7 +16,7 @@ import com.klikli_dev.modonomicon.api.datagen.book.BookModel;
 final class HandbookBook extends SingleBookSubProvider {
 
     HandbookBook() {
-        super("handbook", CivMod.MOD_ID);
+        super(HandbookStack.BOOK_ID, CivMod.MOD_ID);
     }
 
     @Override

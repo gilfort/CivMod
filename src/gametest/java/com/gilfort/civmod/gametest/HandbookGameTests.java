@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.compat.modonomicon.HandbookStack;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -74,7 +75,7 @@ public final class HandbookGameTests {
     /** The server's copy of the book, built as it is when a player joins (no test player triggers that). */
     private static Book handbook(GameTestHelper helper) {
         BookDataManager.get().tryBuildBooks(helper.getLevel());
-        Book book = BookDataManager.get().getBook(CivMod.id("handbook"));
+        Book book = BookDataManager.get().getBook(CivMod.id(HandbookStack.BOOK_ID));
         helper.assertTrue(book != null, "The handbook loaded from data");
         return book;
     }
