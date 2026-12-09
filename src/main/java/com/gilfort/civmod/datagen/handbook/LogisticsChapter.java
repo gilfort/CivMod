@@ -15,6 +15,7 @@ import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.logistics.Pickups;
 import com.gilfort.civmod.logistics.StockRule;
 import com.gilfort.civmod.registry.ModItems;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.OneTimeOrders;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SlipOrders;
@@ -33,8 +34,6 @@ final class LogisticsChapter extends HandbookChapter {
 
     /** Day time 0 is this hour of the clock. */
     private static final int FIRST_HOUR = 6;
-    /** Game ticks in an hour of the clock. */
-    private static final int TICKS_PER_HOUR = 1000;
 
     LogisticsChapter(HandbookBook book) {
         super(book);
@@ -364,7 +363,7 @@ final class LogisticsChapter extends HandbookChapter {
 
     /** The clock time of a day time, "18:00"; a negative one lies before the first hour. */
     private static String clock(long dayTime) {
-        long ticks = dayTime + FIRST_HOUR * TICKS_PER_HOUR;
-        return text("%02d:%02d", ticks / TICKS_PER_HOUR, ticks % TICKS_PER_HOUR * 60 / TICKS_PER_HOUR);
+        long ticks = dayTime + FIRST_HOUR * DayClock.HOUR_TICKS;
+        return text("%02d:%02d", ticks / DayClock.HOUR_TICKS, ticks % DayClock.HOUR_TICKS * 60 / DayClock.HOUR_TICKS);
     }
 }
