@@ -23,7 +23,6 @@ import com.gilfort.civmod.settlement.StockRules;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.world.item.Items;
 
 /**
@@ -92,7 +91,8 @@ final class LogisticsChapter extends HandbookChapter {
                         skill %d. Each hand-out earns EXP.
                         """,
                         settlersPerLevel("clerk").getFirst(), clock(-Schedule.WINDOW_TICKS), clock(0),
-                        clock(ClerkStorage.SHIFT_END), serviceSeconds(1), serviceSeconds(SkillRules.MAX_LEVEL),
+                        clock(ClerkStorage.SHIFT_END), seconds(ClerkStorage.serviceTicks(1)),
+                        seconds(ClerkStorage.serviceTicks(SkillRules.MAX_LEVEL)),
                         SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("storage", "Storage", text("""
                         The Clerk Block has no slots of its own. Bind the scroll to it, then use the scroll on chests in
@@ -150,7 +150,7 @@ final class LogisticsChapter extends HandbookChapter {
 
                         Priority goes from %d to %d. Higher numbers are made first.
                         """,
-                        StockRules.CHECK_INTERVAL / SharedConstants.TICKS_PER_SECOND, clock(ClerkStorage.SHIFT_END),
+                        seconds(StockRules.CHECK_INTERVAL), clock(ClerkStorage.SHIFT_END),
                         StockRule.MIN_PRIORITY, StockRule.MAX_PRIORITY)),
                 new HandbookPage.Text("ledgers", "Ledgers", text("""
                         A Clerk Block has %d rules per level. A Ledger used on the block adds %d more.
@@ -348,9 +348,5 @@ final class LogisticsChapter extends HandbookChapter {
         return IntStream.rangeClosed(SettlementRules.MIN_LEVEL, SettlementRules.MAX_LEVEL)
                 .mapToObj(level -> String.valueOf(value.applyAsInt(level)))
                 .collect(Collectors.joining(" / "));
-    }
-
-    private static int serviceSeconds(int skill) {
-        return ClerkStorage.serviceTicks(skill) / SharedConstants.TICKS_PER_SECOND;
     }
 }

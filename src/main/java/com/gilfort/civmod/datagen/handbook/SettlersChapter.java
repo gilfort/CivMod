@@ -1,6 +1,5 @@
 package com.gilfort.civmod.datagen.handbook;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import com.gilfort.civmod.api.Entertain;
@@ -321,7 +320,7 @@ final class SettlersChapter extends HandbookChapter {
     }
 
     private BookEntryModel talent() {
-        SkillRules skill = SkillRules.merge(List.of(shippedData("civmod_skill/levels.json")));
+        SkillRules skill = skillRules();
         return node("talent", "Talent and diary", Items.EXPERIENCE_BOTTLE,
                 new HandbookPage.Text("talent", "Talent", text("""
                         Its upbringing gives a settler a talent for one or two Jobs and their Specializations: %d %%
@@ -341,7 +340,7 @@ final class SettlersChapter extends HandbookChapter {
     }
 
     private BookEntryModel newSettlers() {
-        InnRules inn = InnRules.merge(List.of(shippedData("civmod_inn/rules.json")));
+        InnRules inn = innRules();
         return node("new_settlers", "New settlers", Blocks.BED.pick(DyeColor.RED),
                 new HandbookPage.Text("ways", "A growing town", """
                         After your first settlers, more can join:
@@ -363,7 +362,7 @@ final class SettlersChapter extends HandbookChapter {
 
                         %d minutes later it is your settler. A splash water bottle works too.
                         """,
-                        VillagerConversion.RECEPTIVE_TICKS / SharedConstants.TICKS_PER_SECOND,
+                        seconds(VillagerConversion.RECEPTIVE_TICKS),
                         VillagerConversion.DURATION_TICKS / SharedConstants.TICKS_PER_MINUTE)),
                 new HandbookPage.Text("missions", "Villagers from afar", """
                         Some Adventurer missions bring Villagers home. Convert them the same way.
@@ -392,17 +391,8 @@ final class SettlersChapter extends HandbookChapter {
                         (int) Settler.HOMELESS_JOIN_DISTANCE)));
     }
 
-    private static EntertainmentRules entertainmentRules() {
-        return EntertainmentRules.merge(List.of(shippedData("civmod_entertainment/rules.json")));
-    }
-
     /** The Entertainment one act of the Bard gives: the round by day comes first, the stage act second. */
     private static double points(BardProfile bard, int act) {
         return ((Entertain) bard.acts().get(act).effects().getFirst()).points();
-    }
-
-    /** A number without needless decimals: 8 instead of 8.0. */
-    private static String number(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 }

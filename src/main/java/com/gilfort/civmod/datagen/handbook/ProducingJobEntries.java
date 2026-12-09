@@ -1,6 +1,5 @@
 package com.gilfort.civmod.datagen.handbook;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import com.gilfort.civmod.datagen.FloristRecipes;
@@ -101,8 +100,8 @@ final class ProducingJobEntries {
                         The chance is %s %% per skill level, up to %d %%. After a hit it rolls again, up to %d hits per
                         craft (default).
                         """,
-                        plain(mastery.chancePerLevel() * 100), HandbookChapter.percent(mastery.maxChance()),
-                        mastery.maxHits())),
+                        HandbookChapter.number(mastery.chancePerLevel() * 100),
+                        HandbookChapter.percent(mastery.maxChance()), mastery.maxHits())),
                 new HandbookPage.Text("mastery_hits", "What a hit gives", HandbookChapter.text("""
                         - gear: a masterwork, one bonus per hit
                         - %d ingredients or more: %d %% are saved per hit, at least %d (default)
@@ -331,9 +330,5 @@ final class ProducingJobEntries {
                 .map(String::valueOf)
                 .toList();
         return String.join(", ", levels.subList(0, levels.size() - 1)) + " and " + levels.getLast();
-    }
-
-    private static String plain(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 }

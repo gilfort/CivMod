@@ -26,7 +26,6 @@ import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
 import com.mojang.serialization.JsonOps;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 
@@ -478,10 +477,6 @@ final class DefenceChapter extends HandbookChapter {
     /** The lowest skill level of a need tier. */
     private static int firstLevel(int tier) {
         return NeedState.topLevel(tier - 1) + 1;
-    }
-
-    private static long seconds(long ticks) {
-        return ticks / SharedConstants.TICKS_PER_SECOND;
     }
 
     private static String listed(List<Integer> numbers) {

@@ -1,6 +1,5 @@
 package com.gilfort.civmod.datagen.handbook;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -68,7 +67,7 @@ final class JobBasics {
     }
 
     private static List<HandbookPage> skill() {
-        SkillRules rules = SkillRules.merge(List.of(HandbookChapter.shippedData("civmod_skill/levels.json")));
+        SkillRules rules = HandbookChapter.skillRules();
         return List.of(
                 new HandbookPage.Text("skill", "Skill", HandbookChapter.text("""
                         A settler has its own skill level in every Job, from 1 to %d.
@@ -181,8 +180,7 @@ final class JobBasics {
                         """,
                         CivModConfig.BREAK_MIN_SECONDS.getDefault(), CivModConfig.BREAK_MAX_SECONDS.getDefault(),
                         CivModConfig.BREAK_CHANCE_PERCENT.getDefault(), CivModConfig.BREAK_FREE_MINUTES.getDefault(),
-                        BigDecimal.valueOf(CivModConfig.TOOL_WEAR_MULTIPLIER.getDefault()).stripTrailingZeros()
-                                .toPlainString())),
+                        HandbookChapter.number(CivModConfig.TOOL_WEAR_MULTIPLIER.getDefault()))),
                 new HandbookPage.Text("away", "While you are away", HandbookChapter.text("""
                         Settlers in an unloaded area make up the missed work when it loads again: up to %d in-game days,
                         at %d %% of the usual output (default).

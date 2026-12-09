@@ -8,7 +8,6 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.world.item.Items;
 
 /** Getting Started: what CivMod is, founding a settlement, giving settlers their Jobs. */
@@ -81,7 +80,7 @@ final class GettingStartedChapter extends HandbookChapter {
                         About %d seconds after you found the settlement, its first settlers arrive. There are %d of
                         them by default. They choose a name for their new home.
                         """,
-                        SettlementManager.SETTLER_DELAY_TICKS / SharedConstants.TICKS_PER_SECOND,
+                        seconds(SettlementManager.SETTLER_DELAY_TICKS),
                         CivModConfig.STARTING_SETTLERS.getDefault())),
                 new HandbookPage.Text("connect", "Connecting JobBlocks", text("""
                         A JobBlock works only when it is connected. It connects when it stands close enough to a block

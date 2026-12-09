@@ -44,7 +44,6 @@ import com.klikli_dev.modonomicon.api.datagen.book.BookEntryParentModel;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
@@ -382,7 +381,7 @@ final class CollectingAndServiceJobEntries {
                         From %s to %s it plays on its Stage. Both reach %d blocks (default).
                         """,
                         HandbookChapter.clock(round.start()), HandbookChapter.clock(round.end()),
-                        seconds(ServiceRound.STOP_TICKS),
+                        HandbookChapter.seconds(ServiceRound.STOP_TICKS),
                         HandbookChapter.clock(stage.start()), HandbookChapter.clock(stage.end()),
                         Math.round(stage.radius()))),
                 new HandbookPage.Text("music", "The music", HandbookChapter.text("""
@@ -474,9 +473,8 @@ final class CollectingAndServiceJobEntries {
     }
 
     private static HandbookPage innPage() {
-        InnRules inn = InnRules.merge(List.of(HandbookChapter.shippedData("civmod_inn/rules.json")));
-        EntertainmentRules entertainment = EntertainmentRules
-                .merge(List.of(HandbookChapter.shippedData("civmod_entertainment/rules.json")));
+        InnRules inn = HandbookChapter.innRules();
+        EntertainmentRules entertainment = HandbookChapter.entertainmentRules();
         return new HandbookPage.Text("inn", "The inn", HandbookChapter.text("""
                 Use the bound scroll on beds within %d blocks, %d per block level, and the Pantry is an inn.
 
@@ -502,7 +500,7 @@ final class CollectingAndServiceJobEntries {
 
                         Success keeps the glow for another hour. Failure ends it.
                         """,
-                        seconds(Shrine.PRAYER_TICKS), HandbookChapter.percent(Shrine.chance(0)),
+                        HandbookChapter.seconds(Shrine.PRAYER_TICKS), HandbookChapter.percent(Shrine.chance(0)),
                         HandbookChapter.percentWithDecimal(Shrine.chance(1) - Shrine.chance(0)))),
                 new HandbookPage.Text("blessing", "Blessing", HandbookChapter.text("""
                         Every prayer, answered or not, speeds up work in the whole settlement by %d %% for %d hours.
@@ -548,9 +546,5 @@ final class CollectingAndServiceJobEntries {
 
     private static ServiceAct act(List<ServiceAct> acts, ServiceAct.Kind kind) {
         return acts.stream().filter(act -> act.kind() == kind).findFirst().orElseThrow();
-    }
-
-    private static int seconds(int ticks) {
-        return ticks / SharedConstants.TICKS_PER_SECOND;
     }
 }

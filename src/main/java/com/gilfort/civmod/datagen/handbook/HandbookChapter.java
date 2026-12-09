@@ -4,18 +4,23 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockSettlers;
+import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.inn.InnRules;
+import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.klikli_dev.modonomicon.api.datagen.CategoryProvider;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.world.level.ItemLike;
 
 /**
@@ -118,5 +123,42 @@ abstract class HandbookChapter extends CategoryProvider {
      */
     static String percentWithDecimal(double share) {
         return text("%.1f", share * 100);
+    }
+
+    /**
+     * @param ticks game ticks
+     * @return the whole seconds they take
+     */
+    static long seconds(long ticks) {
+        return ticks / SharedConstants.TICKS_PER_SECOND;
+    }
+
+    /**
+     * @param value a number
+     * @return the number without needless decimals: 8 instead of 8.0
+     */
+    static String number(double value) {
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * @return the skill rules CivMod ships
+     */
+    static SkillRules skillRules() {
+        return SkillRules.merge(List.of(shippedData("civmod_skill/levels.json")));
+    }
+
+    /**
+     * @return the inn rules CivMod ships
+     */
+    static InnRules innRules() {
+        return InnRules.merge(List.of(shippedData("civmod_inn/rules.json")));
+    }
+
+    /**
+     * @return the entertainment rules CivMod ships
+     */
+    static EntertainmentRules entertainmentRules() {
+        return EntertainmentRules.merge(List.of(shippedData("civmod_entertainment/rules.json")));
     }
 }
