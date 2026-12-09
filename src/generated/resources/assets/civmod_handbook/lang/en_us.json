@@ -569,7 +569,7 @@
   "book.civmod.handbook.settlers.new_settlers.missions.text": "Some Adventurer missions bring Villagers home. Convert them the same way.\n\nUnless it is a nitwit, such a Villager arrives with skill, up to the mission's level. Others\nstart at level 1.\n",
   "book.civmod.handbook.settlers.new_settlers.missions.title": "Villagers from afar",
   "book.civmod.handbook.settlers.new_settlers.name": "New settlers",
-  "book.civmod.handbook.settlers.new_settlers.priest.text": "A Priest works at the Center Block. Once a day the block glows for an hour.\n\nA prayer during the glow may bring a new settler. If it does, the block glows for another hour.\n",
+  "book.civmod.handbook.settlers.new_settlers.priest.text": "A Priest works at the Center Block. Once a day the block glows for an hour.\n\nA prayer during the glow can succeed. It brings a new settler if there is a free bed and room, and it\nextends the glow by another hour even if nobody comes. A failed prayer ends the glow for the day.\n",
   "book.civmod.handbook.settlers.new_settlers.priest.title": "Prayer",
   "book.civmod.handbook.settlers.new_settlers.ways.text": "After your first settlers, more can join:\n\n- by a Priest's prayer\n- as a converted Villager\n- as a hired inn visitor\n\nEach of these needs a free bed. By default your town has no size limit.\n",
   "book.civmod.handbook.settlers.new_settlers.ways.title": "A growing town",

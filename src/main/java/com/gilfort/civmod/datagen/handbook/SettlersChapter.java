@@ -365,7 +365,8 @@ final class SettlersChapter extends HandbookChapter {
         return new HandbookPage.Text("priest", "Prayer", """
                 A Priest works at the Center Block. Once a day the block glows for an hour.
 
-                A prayer during the glow may bring a new settler. If it does, the block glows for another hour.
+                A prayer during the glow can succeed. It brings a new settler if there is a free bed and room, and it
+                extends the glow by another hour even if nobody comes. A failed prayer ends the glow for the day.
                 """);
     }
 
