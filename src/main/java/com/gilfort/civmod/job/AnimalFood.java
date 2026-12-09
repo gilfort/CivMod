@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 public final class AnimalFood {
 
     /** What every loot roll costs: the amount that breeds a new animal. */
-    static final int PER_ROLL = 2;
+    public static final int PER_ROLL = 2;
 
     /** How many rolls of food one request asks for. */
     private static final int REQUEST_ROLLS = 8;

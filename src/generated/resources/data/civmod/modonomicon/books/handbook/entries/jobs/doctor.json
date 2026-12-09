@@ -1,0 +1,38 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_basics",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.basics.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:infirmary"
+  },
+  "id": "civmod:jobs/doctor",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.doctor.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/basics",
+      "line_reversed": true
+    }
+  ],
+  "sort_number": 13,
+  "x": 3,
+  "y": -4
+}

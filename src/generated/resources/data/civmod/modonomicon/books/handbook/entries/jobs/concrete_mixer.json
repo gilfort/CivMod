@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_craftsperson",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.craftsperson.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:water_bucket"
+  },
+  "id": "civmod:jobs/concrete_mixer",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.concrete_mixer.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/craftsperson"
+    }
+  ],
+  "sort_number": 32,
+  "x": -3,
+  "y": 8
+}

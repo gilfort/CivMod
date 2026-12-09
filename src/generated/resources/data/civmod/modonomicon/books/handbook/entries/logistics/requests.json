@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_stock_rules",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.stock_rules.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:paper"
+  },
+  "id": "civmod:logistics/requests",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.requests.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/stock_rules"
+    }
+  ],
+  "sort_number": 3,
+  "x": 6,
+  "y": -1
+}

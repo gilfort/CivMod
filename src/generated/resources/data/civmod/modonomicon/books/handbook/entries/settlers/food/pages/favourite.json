@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "favourite",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.settlers.food.favourite.text",
+  "title": "book.civmod.handbook.settlers.food.favourite.title"
+}

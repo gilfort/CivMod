@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_requests",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.requests.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:writable_book"
+  },
+  "id": "civmod:logistics/one_time_orders",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.one_time_orders.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/requests"
+    }
+  ],
+  "sort_number": 5,
+  "x": 8,
+  "y": 0
+}

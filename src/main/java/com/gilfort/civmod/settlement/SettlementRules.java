@@ -22,9 +22,9 @@ public final class SettlementRules {
     /** Exclusion radius per JobBlock level in blocks. */
     public static final int EXCLUSION_RADIUS_PER_LEVEL = 30;
     /** Join radius of a Center Block in blocks, at every level. */
-    private static final int CENTER_JOIN_RADIUS = 25;
+    public static final int CENTER_JOIN_RADIUS = 25;
     /** Exclusion radius of a Center Block in blocks, at every level. */
-    static final int CENTER_EXCLUSION_RADIUS = 75;
+    public static final int CENTER_EXCLUSION_RADIUS = 75;
     /** Whole days a settlement stays after losing its last Center Block; it dissolves on the morning after them. */
     public static final int CENTERLESS_DAYS = 3;
     /** Maximum skill level per JobBlock level. */

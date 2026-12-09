@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "day",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.jobs.bard.day.text",
+  "title": "book.civmod.handbook.jobs.bard.day.title"
+}

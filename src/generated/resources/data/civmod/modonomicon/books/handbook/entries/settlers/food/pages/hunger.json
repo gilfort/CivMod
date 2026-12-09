@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "hunger",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.settlers.food.hunger.text",
+  "title": "book.civmod.handbook.settlers.food.hunger.title"
+}

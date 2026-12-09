@@ -36,7 +36,9 @@ public final class MissionRules {
      */
     public static final int MAX_OFFER_SIZE = SettlementRules.MAX_LEVEL + StationTypes.SLOTS * SettlementRules.MAX_LEVEL;
     /** Skill levels above the recommendation per extra loot roll. */
-    private static final int LEVELS_PER_EXTRA_ROLL = 20;
+    public static final int LEVELS_PER_EXTRA_ROLL = 20;
+    /** Settlers leave only before this day time (10:00): departure is at the start of work. */
+    public static final long DEPARTURE_END = 4000L;
 
     private MissionRules() {
     }

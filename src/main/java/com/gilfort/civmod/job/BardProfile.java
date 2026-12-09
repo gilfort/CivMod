@@ -22,14 +22,31 @@ public final class BardProfile implements ServiceProfile {
     /** The percent the Bard's points grow per skill level. */
     private static final double PERCENT_PER_LEVEL = 1.0;
 
+    private static final Entertain ROUND_ENTERTAIN = new Entertain(1.0, PERCENT_PER_LEVEL, Entertain.Cap.ROUND_STOP);
+    private static final Entertain STAGE_ENTERTAIN = new Entertain(1.0, PERCENT_PER_LEVEL, Entertain.Cap.STAGE_ACT);
+
     private static final List<ServiceAct> ACTS = List.of(
             ServiceAct.round("round", ServiceAct.clock(11, 0), ServiceAct.clock(17, 30), LISTEN_RADIUS,
-                    new Entertain(1.0, PERCENT_PER_LEVEL, Entertain.Cap.ROUND_STOP)),
+                    ROUND_ENTERTAIN),
             ServiceAct.stationary("stage", ServiceAct.clock(18, 30), ServiceAct.clock(20, 0), LISTEN_RADIUS,
-                    new Entertain(1.0, PERCENT_PER_LEVEL, Entertain.Cap.STAGE_ACT)));
+                    STAGE_ENTERTAIN));
 
     @Override
     public List<ServiceAct> acts() {
         return ACTS;
+    }
+
+    /**
+     * @return the Entertainment points a listener gets from a stop of the day round, at skill level 0
+     */
+    public double roundPoints() {
+        return ROUND_ENTERTAIN.points();
+    }
+
+    /**
+     * @return the Entertainment points a listener gets from the evening stage act, at skill level 0
+     */
+    public double stagePoints() {
+        return STAGE_ENTERTAIN.points();
     }
 }

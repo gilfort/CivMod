@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "ledgers",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.logistics.stock_rules.ledgers.text",
+  "title": "book.civmod.handbook.logistics.stock_rules.ledgers.title"
+}

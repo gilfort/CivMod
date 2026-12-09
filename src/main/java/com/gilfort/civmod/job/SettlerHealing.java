@@ -18,9 +18,9 @@ import net.minecraft.server.level.ServerLevel;
 public final class SettlerHealing {
 
     /** Health a settler regains in one hour. */
-    private static final float HEALTH_PER_HOUR = 1.0F;
+    public static final float HEALTH_PER_HOUR = 1.0F;
     /** Factor on the healing while the settler sleeps in its own bed or lies in its Infirmary bed. */
-    private static final int BED_FACTOR = 2;
+    public static final int BED_FACTOR = 2;
     /** Marks that no hour was seen yet. */
     private static final long NO_HOUR = Long.MIN_VALUE;
 

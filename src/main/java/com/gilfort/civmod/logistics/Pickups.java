@@ -31,7 +31,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class Pickups {
 
     /** Items that make a drop-off worth a trip (one stack). */
-    static final int STACK = 64;
+    public static final int STACK = 64;
 
     private Pickups() {
     }

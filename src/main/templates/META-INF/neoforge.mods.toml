@@ -30,3 +30,11 @@ file="META-INF/accesstransformer.cfg"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# The in-game handbook. Without it CivMod runs, only without the book.
+[[dependencies.${mod_id}]]
+    modId="modonomicon"
+    type="optional"
+    versionRange="[${modonomicon_version},)"
+    ordering="AFTER"
+    side="BOTH"

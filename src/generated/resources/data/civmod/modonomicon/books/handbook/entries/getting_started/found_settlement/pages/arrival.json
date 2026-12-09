@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "arrival",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.getting_started.found_settlement.arrival.text",
+  "title": "book.civmod.handbook.getting_started.found_settlement.arrival.title"
+}

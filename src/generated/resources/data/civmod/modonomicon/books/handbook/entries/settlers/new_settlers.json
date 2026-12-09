@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:settlers",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_overview",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.settlers.overview.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:red_bed"
+  },
+  "id": "civmod:settlers/new_settlers",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.settlers.new_settlers.name",
+  "parents": [
+    {
+      "entry": "civmod:settlers/overview"
+    }
+  ],
+  "sort_number": 11,
+  "x": 0,
+  "y": 2
+}

@@ -23,9 +23,9 @@ public final class Shrine {
     /** The Priest stands within this many blocks of the Center Block. */
     public static final double PRAYER_REACH = 3.0;
     /** Earliest start of the glow: 07:00 (day time 0 = 06:00). */
-    static final int EARLIEST_START = 1000;
+    public static final int EARLIEST_START = 1000;
     /** Latest start of the glow: 16:00. */
-    static final int LATEST_START = 10000;
+    public static final int LATEST_START = 10000;
     /** Chance of a Settler at Priest level 0. */
     private static final double BASE_CHANCE = 0.05;
     /** Chance added per Priest level. */

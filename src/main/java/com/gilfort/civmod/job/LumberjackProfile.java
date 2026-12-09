@@ -33,7 +33,8 @@ import net.neoforged.neoforge.common.Tags;
  */
 public final class LumberjackProfile implements SecondaryToolProfile, RoamingProfile {
 
-    private static final int AUTO_SEARCH_HORIZONTAL = 20;
+    /** How far along x and z the work place search reaches from the JobBlock. */
+    public static final int AUTO_SEARCH_HORIZONTAL = 20;
     private static final int AUTO_SEARCH_VERTICAL = 30;
     private static final Predicate<ItemStack> SHEARS = stack -> stack.is(Items.SHEARS) || stack.is(Tags.Items.TOOLS_SHEAR);
 

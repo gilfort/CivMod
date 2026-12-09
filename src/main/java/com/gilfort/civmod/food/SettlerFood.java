@@ -39,6 +39,8 @@ public final class SettlerFood {
     public static final int MAX = 20;
     /** Below this food level a settler eats during work. */
     public static final int HUNGRY = 10;
+    /** Food value gained per level of a working Tavern Host: +1 % (Lv 100: +100 %). */
+    public static final double COUNTER_MEAL_BONUS_PER_LEVEL = 0.01;
     /** Exhaustion per food point (vanilla). */
     public static final float EXHAUSTION_PER_POINT = 4.0F;
     /** Length of the awake day in ticks (06:00–20:00). */

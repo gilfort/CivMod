@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_craftsperson",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.craftsperson.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:hopper"
+  },
+  "id": "civmod:jobs/sifter",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.sifter.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/craftsperson"
+    }
+  ],
+  "sort_number": 34,
+  "x": -1,
+  "y": 8
+}

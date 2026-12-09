@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "convert",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.settlers.new_settlers.convert.text",
+  "title": "book.civmod.handbook.settlers.new_settlers.convert.title"
+}

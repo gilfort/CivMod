@@ -40,12 +40,12 @@ import net.minecraft.world.item.ItemStack;
  * A fight starts only while the Guard works at its Guard Job ({@link #onDuty}) and has what to fight with; the loop
  * holds the decisions of the Settler Shell while it lasts ({@link #active}).
  */
-final class GuardFight extends Goal {
+public final class GuardFight extends Goal {
 
     /** Ticks between two scans for enemies (1 second). */
     static final int SCAN_INTERVAL_TICKS = SharedConstants.TICKS_PER_SECOND;
     /** How far past the border of its settlement a Guard follows an enemy, in blocks. */
-    static final double CHASE_PAST_BORDER_BLOCKS = 24.0;
+    public static final double CHASE_PAST_BORDER_BLOCKS = 24.0;
     /** Ticks between two checks of a running fight: the limits, the weapon and the way to the mob (half a second). */
     private static final int CHECK_INTERVAL_TICKS = 10;
     /** Ticks a mob that cannot be reached, or lies too far out, is left alone (5 seconds). */

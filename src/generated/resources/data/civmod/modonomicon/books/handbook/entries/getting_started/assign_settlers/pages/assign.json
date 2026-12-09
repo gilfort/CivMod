@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "assign",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.getting_started.assign_settlers.assign.text",
+  "title": "book.civmod.handbook.getting_started.assign_settlers.assign.title"
+}

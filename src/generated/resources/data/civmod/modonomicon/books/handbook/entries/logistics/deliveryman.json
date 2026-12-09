@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_clerk",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.clerk.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:bundle"
+  },
+  "id": "civmod:logistics/deliveryman",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.deliveryman.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/clerk"
+    }
+  ],
+  "sort_number": 6,
+  "x": 4,
+  "y": 2
+}

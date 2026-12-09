@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_deliveryman",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.deliveryman.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:barrel"
+  },
+  "id": "civmod:logistics/warehouses",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.warehouses.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/deliveryman"
+    }
+  ],
+  "sort_number": 7,
+  "x": 6,
+  "y": 1
+}

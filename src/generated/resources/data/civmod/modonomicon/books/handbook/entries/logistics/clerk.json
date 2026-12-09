@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_overview",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.overview.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:clerk_block"
+  },
+  "id": "civmod:logistics/clerk",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.clerk.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/overview"
+    }
+  ],
+  "sort_number": 1,
+  "x": 2,
+  "y": 0
+}

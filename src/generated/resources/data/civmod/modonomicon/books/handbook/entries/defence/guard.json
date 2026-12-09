@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:defence",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/defence_overview",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.defence.overview.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:guard_post"
+  },
+  "id": "civmod:defence/guard",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.defence.guard.name",
+  "parents": [
+    {
+      "entry": "civmod:defence/overview"
+    }
+  ],
+  "sort_number": 1,
+  "x": 2,
+  "y": -2
+}
