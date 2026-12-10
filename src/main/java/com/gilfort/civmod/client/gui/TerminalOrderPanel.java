@@ -122,24 +122,27 @@ final class TerminalOrderPanel {
         input.refresh();
     }
 
-    /** Sends the order, then empties the slot and sets the amount back to 1. */
+    /** Sends the order. The input stays until the server confirms it: a refused order gets no answer. */
     private void placeOrder() {
         ItemKey item = input.item();
         if (item == null) {
             return;
         }
-        ClientPacketDistributor.sendToServer(new StorageTerminal.Order(menu.containerId, item, input.amount()));
         message = null;
-        input.reset();
+        ClientPacketDistributor.sendToServer(new StorageTerminal.Order(menu.containerId, item, input.amount()));
     }
 
     /**
-     * Shows the confirmation of a posted order, unless the panel was closed in the meantime.
+     * Shows the confirmation of a posted order, unless the panel was closed in the meantime, and empties the slot and
+     * sets the amount back to 1. Input the player has changed since pressing "Order" stays.
      *
      * @param order the posted order
      */
     void confirm(StorageTerminal.Ordered order) {
         if (open) {
+            if (order.item().equals(input.item()) && order.amount() == input.amount()) {
+                input.reset();
+            }
             message = Component.translatable("civmod.gui.storage.ordered", order.amount(), order.item().toStack().getHoverName());
         }
     }
