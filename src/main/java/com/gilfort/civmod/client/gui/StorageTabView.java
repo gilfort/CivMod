@@ -3,6 +3,7 @@ package com.gilfort.civmod.client.gui;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.gilfort.civmod.config.CivModClientConfig;
 import com.gilfort.civmod.config.CivModClientConfig.StorageSort;
@@ -27,7 +28,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 /**
  * The Storage tab of a Clerk's settler window (vault {@code Jobs/Clerk.md}, terminal): the Clerk's whole storage as a
  * scrolling item grid with search and sort, above the player inventory. Clicks go to the server
- * ({@link StorageTerminal.Click}); outside the Clerk's shift the grid is grey and takes no clicks.
+ * ({@link StorageTerminal.Click}); outside the Clerk's shift the grid is grey and takes no clicks. The "+" button next
+ * to the sort button opens the panel for one-time orders ({@link TerminalOrderPanel}).
  */
 final class StorageTabView {
 
@@ -42,21 +44,24 @@ final class StorageTabView {
     /** Gap between the "Inventory" label and the status line. */
     private static final int STATUS_GAP = 6;
 
-    /** The strip outside the left edge of the panel that carries the sort button. */
+    /** The strip outside the left edge of the panel that carries the sort and the order button. */
     private static final int STRIP_WIDTH = 26;
-    private static final int STRIP_HEIGHT = 24;
+    private static final int STRIP_HEIGHT = 42;
     private static final int STRIP_Y = GRID_Y - 4;
     /** How far the strip reaches under the panel, so the panel's border covers the strip's right border. */
     private static final int STRIP_OVERLAP = 4;
-    private static final int SORT_SIZE = 16;
-    /** Space between the strip's border and the sort button. */
+    private static final int BUTTON_SIZE = 16;
+    /** Space between the strip's border and its buttons. */
     private static final int STRIP_INSET = 3;
+    private static final int ORDER_BUTTON_Y = GRID_Y + BUTTON_SIZE + 2;
 
     private final SettlerScreen screen;
     private final SettlerMenu menu;
     private final ListScroller scroller;
+    private final TerminalOrderPanel orders;
     private EditBox search;
     private Button sort;
+    private Button order;
     private int panelWidth;
     private String query = "";
     /** The shown resources, sorted and filtered; rebuilt when the list, the search or the sort changes. */
@@ -73,6 +78,7 @@ final class StorageTabView {
         this.screen = screen;
         this.menu = menu;
         this.scroller = new ListScroller(screen);
+        this.orders = new TerminalOrderPanel(screen, menu, GRID_Y + ROWS * SLOT);
     }
 
     private static Font font() {
@@ -80,7 +86,8 @@ final class StorageTabView {
     }
 
     /**
-     * Adds the search field (the whole top row up to the help icon) and the sort button (on every rebuild of the screen).
+     * Adds the search field (the whole top row up to the help icon), the sort and the order button and the widgets of an
+     * open order panel (on every rebuild of the screen).
      *
      * @param panelWidth the width of the panel
      */
@@ -91,13 +98,19 @@ final class StorageTabView {
         search.setValue(query);
         search.setHint(Component.translatable("civmod.gui.storage.search"));
         search.setResponder(text -> query = text);
+        int buttonX = screen.left() - STRIP_WIDTH + CivGui.INSET_PADDING + STRIP_INSET;
         sort = screen.addTabWidget(SettlerMenu.TAB_STORAGE, Button.builder(sortLabel(), button -> toggleSort())
-                .bounds(screen.left() - STRIP_WIDTH + CivGui.INSET_PADDING + STRIP_INSET, screen.top() + GRID_Y, SORT_SIZE, SORT_SIZE).build());
+                .bounds(buttonX, screen.top() + GRID_Y, BUTTON_SIZE, BUTTON_SIZE).build());
         sort.setTooltip(Tooltip.create(sortTooltip()));
+        order = screen.addTabWidget(SettlerMenu.TAB_STORAGE, Button.builder(Component.literal("+"), button -> orders.toggle())
+                .bounds(buttonX, screen.top() + ORDER_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE).build());
+        order.setTooltip(Tooltip.create(Component.translatable("civmod.gui.storage.order")));
+        order.active = menu.terminal().onShift();
+        orders.init();
     }
 
     /**
-     * @return the area the strip with the sort button takes outside the panel's left edge (absolute), for the recipe
+     * @return the area the strip with its buttons takes outside the panel's left edge (absolute), for the recipe
      *         viewers' exclusion zones and the click check
      */
     Rect2i strip() {
@@ -164,35 +177,41 @@ final class StorageTabView {
         return shown;
     }
 
+    /** The grid rows the open order panel leaves free; scrolling reaches the entries below them. */
+    private int visibleRows() {
+        return orders.isOpen() ? ROWS - TerminalOrderPanel.HEIGHT / SLOT : ROWS;
+    }
+
     private int maxOffset() {
-        return Math.max(0, (shown().size() + COLUMNS - 1) / COLUMNS - ROWS);
+        return Math.max(0, (shown().size() + COLUMNS - 1) / COLUMNS - visibleRows());
     }
 
     /** The index in {@link #shown()} under the mouse, -1 for none, {@link #shown()}'s size for a free slot. */
     private int indexAt(double mouseX, double mouseY) {
         double relX = mouseX - screen.left() - GRID_X;
         double relY = mouseY - screen.top() - GRID_Y;
-        if (relX < 0 || relY < 0 || relX >= COLUMNS * SLOT || relY >= ROWS * SLOT) {
+        if (relX < 0 || relY < 0 || relX >= COLUMNS * SLOT || relY >= visibleRows() * SLOT) {
             return -1;
         }
         int index = (scroller.offset(maxOffset()) + (int) relY / SLOT) * COLUMNS + (int) relX / SLOT;
         return Math.min(index, shown().size());
     }
 
-    /** Draws the slot backgrounds (absolute coordinates). */
+    /** Draws the slot backgrounds and the order panel (absolute coordinates). */
     void extractBackground(GuiGraphicsExtractor graphics) {
-        for (int i = 0; i < COLUMNS * ROWS; i++) {
+        for (int i = 0; i < COLUMNS * visibleRows(); i++) {
             CivGui.slot(graphics, screen.left() + GRID_X + (i % COLUMNS) * SLOT, screen.top() + GRID_Y + (i / COLUMNS) * SLOT);
         }
+        orders.extractBackground(graphics);
     }
 
-    /** Draws the items, amounts, scrollbar and status (panel coordinates). */
+    /** Draws the items, amounts, scrollbar, order panel and status (panel coordinates). */
     void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         StorageTerminal terminal = menu.terminal();
         List<Row> entries = shown();
         int first = scroller.offset(maxOffset()) * COLUMNS;
         int hovered = indexAt(mouseX, mouseY);
-        for (int i = 0; i < COLUMNS * ROWS; i++) {
+        for (int i = 0; i < COLUMNS * visibleRows(); i++) {
             int x = GRID_X + (i % COLUMNS) * SLOT;
             int y = GRID_Y + (i / COLUMNS) * SLOT;
             int index = first + i;
@@ -208,6 +227,7 @@ final class StorageTabView {
             }
         }
         scroller.extract(graphics, SCROLLBAR_X, GRID_Y, ROWS * SLOT, maxOffset());
+        orders.extractLabels(graphics, mouseX, mouseY);
         if (!terminal.onShift()) {
             status(graphics, Component.translatable("civmod.gui.storage.closed"));
         } else if (terminal.entries().isEmpty()) {
@@ -232,7 +252,7 @@ final class StorageTabView {
     /**
      * A click on the grid: empty-handed left takes a stack, right half a stack, shift-click into the inventory, Ctrl + left
      * click one item (more of the same one with it already on the cursor); with an item on the cursor left stores it,
-     * right stores one.
+     * right stores one. The open order panel takes the clicks on the rows it covers.
      *
      * @param event the click
      * @return whether the click was taken
@@ -241,6 +261,9 @@ final class StorageTabView {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && scroller.press(event.x(), event.y(), SCROLLBAR_X, GRID_Y, ROWS * SLOT, maxOffset())) {
             return true;
+        }
+        if (orders.covers(event.x(), event.y())) {
+            return orders.mouseClicked(event);
         }
         int index = indexAt(event.x(), event.y());
         if (index < 0) {
@@ -293,8 +316,11 @@ final class StorageTabView {
         return scroller.release();
     }
 
-    /** Typing into the search field must not trigger the inventory key or hotbar swaps. */
+    /** Typing into the search or the amount field must not trigger the inventory key or hotbar swaps. */
     boolean keyPressed(KeyEvent event) {
+        if (orders.keyPressed(event)) {
+            return true;
+        }
         if (search != null && search.isFocused() && search.visible && !event.isEscape()) {
             search.keyPressed(event);
             return true;
@@ -302,15 +328,43 @@ final class StorageTabView {
         return false;
     }
 
+    /** Closes the order panel (the player left the Storage tab). */
+    void closeOrders() {
+        orders.close();
+    }
+
+    /** @return the ghost targets of the open order panel */
+    Map<Integer, Rect2i> ghostTargets() {
+        return orders.ghostTargets();
+    }
+
+    /** Puts a dragged item into the order panel's ghost slot ({@link TerminalOrderPanel#acceptGhost}). */
+    boolean acceptGhost(int target, ItemStack stack) {
+        return orders.acceptGhost(target, stack);
+    }
+
+    /** The server posted an order: the panel confirms it. */
+    void ordered(StorageTerminal.Ordered posted) {
+        orders.confirm(posted);
+    }
+
     /** @return the tips of the Storage tab for the help icon */
     List<Component> helpLines() {
         return List.of(Component.translatable("civmod.gui.storage.help.take"), Component.translatable("civmod.gui.storage.help.take_half"),
                 Component.translatable("civmod.gui.storage.help.take_one"), Component.translatable("civmod.gui.storage.help.store"),
-                Component.translatable("civmod.gui.storage.help.store_one"), Component.translatable("civmod.gui.storage.help.shift"));
+                Component.translatable("civmod.gui.storage.help.store_one"), Component.translatable("civmod.gui.storage.help.shift"),
+                Component.translatable("civmod.gui.storage.help.order"), Component.translatable("civmod.gui.storage.help.order_slot"));
     }
 
-    /** The list changed: the first rows are shown again if the list got shorter than the offset. */
+    /**
+     * The list or the shift changed: the first rows are shown again if the list got shorter than the offset, and the
+     * order button and panel are greyed or not.
+     */
     void dataChanged() {
         scroller.offset(maxOffset());
+        if (order != null) {
+            order.active = menu.terminal().onShift();
+        }
+        orders.update();
     }
 }

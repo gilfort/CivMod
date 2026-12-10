@@ -1,6 +1,7 @@
 package com.gilfort.civmod.client.gui;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
@@ -37,7 +38,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * (the one Mission Job, chosen from those the Mission Board offers; only for settlers with a Mission Job), Chronicle (the
  * settler's diary, {@link ChronicleTabView}) and one tab per job below the panel (status and buffer).
  */
-public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
+public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements GhostSlotScreen {
 
     private static final int ROW_HEIGHT = 22;
     /** Extra height of a Jobs tab row that shows the tool line. */
@@ -112,6 +113,13 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
                 // The settler lost or got the Clerk job: the Storage tab goes or comes.
                 screen.rebuildWidgets();
             }
+        }
+    }
+
+    /** Client handler of {@link StorageTerminal.Ordered}: the order panel of the open settler window confirms it. */
+    public static void handleOrdered(StorageTerminal.Ordered payload, IPayloadContext context) {
+        if (Minecraft.getInstance().gui.screen() instanceof SettlerScreen screen && screen.menu.containerId == payload.containerId()) {
+            screen.storage.ordered(payload);
         }
     }
 
@@ -362,16 +370,27 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> {
         return menu.getActiveTab() == SettlerMenu.TAB_STORAGE;
     }
 
-    /** Back to the top of the Needs list and the diary whenever a tab is opened. */
+    /** On a tab change the Needs list and the diary go back to the top, and the order panel closes. */
     @Override
     protected void onTabChanged(int tab) {
         needs.reset();
         chronicle.reset();
+        storage.closeOrders();
+    }
+
+    @Override
+    public Map<Integer, Rect2i> ghostTargets() {
+        return onStorageTab() ? storage.ghostTargets() : Map.of();
+    }
+
+    @Override
+    public boolean acceptGhost(int target, ItemStack stack) {
+        return onStorageTab() && storage.acceptGhost(target, stack);
     }
 
     /**
-     * @return the strip with the sort button outside the panel's left edge (absolute), empty while another tab is shown;
-     *         the recipe viewers keep their overlays off it
+     * @return the strip with the sort and the order button outside the panel's left edge (absolute), empty while another
+     *         tab is shown; the recipe viewers keep their overlays off it
      */
     public Optional<Rect2i> sortStrip() {
         return onStorageTab() ? Optional.of(storage.strip()) : Optional.empty();

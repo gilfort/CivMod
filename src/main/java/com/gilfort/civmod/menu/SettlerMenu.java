@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.inn.Visitors;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Settler;
 
@@ -209,9 +210,26 @@ public class SettlerMenu extends CivMenu {
      * @param action what the click does
      */
     void terminalClick(ServerPlayer player, ItemStack icon, StorageTerminal.Action action) {
-        if (settler != null && settler.level() instanceof ServerLevel level && getActiveTab() == TAB_STORAGE && stillValid(player)) {
-            terminal.click(player, level, DayClock.dayTime(level), icon, action);
-        }
+        storageLevel(player).ifPresent(level -> terminal.click(player, level, DayClock.dayTime(level), icon, action));
+    }
+
+    /** The settler's level while the player may use the Storage tab: the tab is selected and the window still valid. */
+    private Optional<ServerLevel> storageLevel(Player player) {
+        return settler != null && settler.level() instanceof ServerLevel level && getActiveTab() == TAB_STORAGE && stillValid(player)
+                ? Optional.of(level) : Optional.empty();
+    }
+
+    /**
+     * Server: a one-time order from the Storage tab's order panel ({@link StorageTerminal.Order}), refused where a click on
+     * the grid is refused.
+     *
+     * @param player the player using the window
+     * @param item   the item
+     * @param amount the amount
+     * @return whether the order was posted
+     */
+    public boolean terminalOrder(Player player, ItemKey item, int amount) {
+        return storageLevel(player).filter(level -> terminal.order(level, DayClock.dayTime(level), item, amount)).isPresent();
     }
 
     @Override
