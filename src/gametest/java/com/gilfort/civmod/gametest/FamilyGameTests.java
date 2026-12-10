@@ -228,7 +228,7 @@ public final class FamilyGameTests {
             helper.assertTrue(lowest == tiers[2] && highest == 5,
                     "Tiers " + tiers[0] + " and " + tiers[1] + " roll " + tiers[2] + " to 5, not " + lowest + " to " + highest);
         }
-        helper.succeed();
+        NeedTierGameTests.end(helper, mother, jobBlock);
     }
 
     private static void setTier(Settler settler, int tier) {
