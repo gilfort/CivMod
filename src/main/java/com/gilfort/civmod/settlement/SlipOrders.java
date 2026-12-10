@@ -3,9 +3,11 @@ package com.gilfort.civmod.settlement;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -91,6 +93,39 @@ public final class SlipOrders {
      */
     public static int cooldownFactor(int emptyVisits) {
         return 1 << Math.min(2, emptyVisits / EMPTY_VISITS_PER_STEP);
+    }
+
+    /** How a slip handed to a Clerk fared. */
+    public enum HandIn {
+        /** It lies in a slot now. */
+        TAKEN,
+        /** It has no source or no target. */
+        NOT_FILLED,
+        /** Every slot in use is taken. */
+        NO_FREE_SLOT
+    }
+
+    /**
+     * Puts a copy of a slip into the first free slot in use of a Clerk's Delivery Orders. The caller takes the slip from
+     * wherever it came from.
+     *
+     * @param level the level
+     * @param post  the Clerk JobBlock
+     * @param slip  a Delivery Slip
+     * @return whether it went in, and if not why
+     */
+    public static HandIn handIn(ServerLevel level, JobBlockSite post, ItemStack slip) {
+        if (DeliveryOrders.slip(slip).isEmpty()) {
+            return HandIn.NOT_FILLED;
+        }
+        DeliveryOrders orders = post.block().orders();
+        OptionalInt free = IntStream.range(0, post.block().stockSlots()).filter(slot -> orders.slip(slot).isEmpty()).findFirst();
+        if (free.isEmpty()) {
+            return HandIn.NO_FREE_SLOT;
+        }
+        orders.setSlip(free.getAsInt(), slip.copyWithCount(1));
+        changed(level, post);
+        return HandIn.TAKEN;
     }
 
     /**

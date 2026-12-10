@@ -31,6 +31,7 @@ import net.minecraft.world.level.Level;
  * <li>Right-click in the air: open the slip window (filter, variant, limits).</li>
  * <li>Shift + right-click a container: set it as the one source.</li>
  * <li>Right-click a container: add it as a target; right-click it again: remove it.</li>
+ * <li>Right-click a Clerk with the filled slip: put it into the Clerk's post.</li>
  * </ul>
  * Source and targets lie in the same settlement. A slip with a source and a target is filled and goes into the Delivery
  * Orders tab of a Clerk JobBlock; the order itself is the {@link DeliverySlip} component.
@@ -73,6 +74,17 @@ public class DeliverySlipItem extends Item {
             stack.set(ModDataComponents.DELIVERY_SLIP.get(), slip);
         }
         return slip;
+    }
+
+    /**
+     * @param stack a Delivery Slip
+     * @return a second slip with the same order, for a player who keeps the first one: with the same id, both would share
+     *         one task and cooldown
+     */
+    public static ItemStack duplicate(ItemStack stack) {
+        ItemStack copy = stack.copyWithCount(1);
+        copy.set(ModDataComponents.DELIVERY_SLIP.get(), order(copy).withNewId());
+        return copy;
     }
 
     /**

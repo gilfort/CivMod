@@ -138,6 +138,13 @@ public record DeliverySlip(UUID id, Optional<BlockPos> source, List<BlockPos> ta
     }
 
     /**
+     * @return the same order under an id of its own, for a second slip that is worked and cools down apart from this one
+     */
+    public DeliverySlip withNewId() {
+        return new DeliverySlip(UUID.randomUUID(), source, targets, blacklist, filter, variant, fillTo, keep, status);
+    }
+
+    /**
      * @return whether the slip has a source and a target; only such a slip goes into the Delivery Orders tab
      */
     public boolean filled() {

@@ -841,6 +841,8 @@
   "civmod.slip.result.outside": "That container lies outside every settlement",
   "civmod.slip.result.other_settlement": "That container lies in another settlement than the rest of the slip",
   "civmod.slip.result.is_source": "The source cannot be a target",
+  "civmod.slip.hand_over.not_filled": "Slip has no source or target",
+  "civmod.slip.hand_over.no_free_slot": "No free slot for slips",
   "civmod.tooltip.slip.blank": "Not written yet",
   "civmod.tooltip.slip.source": "Source: %s",
   "civmod.tooltip.slip.targets": "Targets: %s",
