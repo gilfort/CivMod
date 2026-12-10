@@ -253,7 +253,21 @@ final class SettlersChapter extends HandbookChapter {
 
                         With no food to be had it waits at the Pantry, then at home. Its needs do not count for the
                         visitors of your inn.
-                        """));
+                        """),
+                new HandbookPage.Text("family", "Family", """
+                        A son takes his father's surname, a daughter her mother's. If that parent has none, the other's
+                        counts.
+
+                        In a talk it tells where it was born, to whom and in which generation. If a parent dies, its
+                        diary says so.
+                        """),
+                new HandbookPage.Text("trade", "Family trade", text("""
+                        A child inherits one talent: %d %% more EXP (default) in the Job that one parent, picked at
+                        random, has trained highest.
+
+                        Jobs the parent has given up count too.
+                        """,
+                        skillRules().talentBonusPercent())));
     }
 
     private BookEntryModel clothing() {
@@ -379,7 +393,7 @@ final class SettlersChapter extends HandbookChapter {
         return node("talent", "Talent and diary", Items.EXPERIENCE_BOTTLE,
                 new HandbookPage.Text("talent", "Talent", text("""
                         Its upbringing gives a settler a talent for one or two Jobs and their Specializations: %d %%
-                        more EXP there (default).
+                        more EXP there (default). A child born here inherits one instead.
 
                         The window names it after the first level-up in such a Job. Until then, its stories can hint
                         at it.

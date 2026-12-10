@@ -63,6 +63,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private static final int SEVERE_LINE_OFFSET = 12;
     /** Y of the partner row: under the severe injury line. */
     private static final int PARTNER_Y = 122;
+    /** Distance between the lines of a child's parents, which follow the partner row. */
+    private static final int PARENT_LINE_HEIGHT = 12;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -296,6 +298,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                         .or(() -> info.person().partner().<Component>map(partner -> Component.translatable("civmod.gui.settler.partner", partner)))
                         .ifPresent(line -> graphics.text(font, CivGui.fit(font, line, imageWidth - 2 * CivGui.PADDING), CivGui.PADDING,
                                 PARTNER_Y, CivGui.LABEL_COLOR, false));
+                extractParentLabels(graphics, info.person().parentLines());
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {
@@ -495,6 +498,13 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     protected List<TabBar.Tab> bottomTabs() {
         return menu.getInfo().jobs().stream().limit(SettlerMenu.MAX_JOB_TABS)
                 .map(job -> new TabBar.Tab(job.jobType().displayName(), job.jobType().icon())).toList();
+    }
+
+    private void extractParentLabels(GuiGraphicsExtractor graphics, List<Component> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, CivGui.fit(font, lines.get(i), imageWidth - 2 * CivGui.PADDING), CivGui.PADDING,
+                    PARTNER_Y + (i + 1) * PARENT_LINE_HEIGHT, CivGui.LABEL_COLOR, false);
+        }
     }
 
     /** The label of the health row; its bar and a tooltip with the exact numbers follow it. */
