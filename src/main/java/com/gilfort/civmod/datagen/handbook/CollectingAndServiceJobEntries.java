@@ -399,7 +399,7 @@ final class CollectingAndServiceJobEntries {
     }
 
     private static HandbookPage[] teacher() {
-        ChildRules rules = ChildRules.merge(List.of(HandbookChapter.shippedData("civmod_children/rules.json")));
+        ChildRules rules = HandbookChapter.childRules();
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Teacher", """
                         Teaches the children of the settlement at its desk during the work day. One Teacher per desk.

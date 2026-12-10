@@ -253,12 +253,15 @@ final class SettlersChapter extends HandbookChapter {
 
                         It needs food and a hearth, nothing else.
                         """),
-                new HandbookPage.Text("day", "A child's day", """
+                new HandbookPage.Text("day", "A child's day", text("""
                         A child eats and sleeps like a settler. By day it stays near its bed, or goes to school.
 
-                        With no food to be had it waits at the Pantry, then at home. Its needs do not count for the
-                        visitors of your inn.
-                        """),
+                        With no food to be had it waits at the Pantry up to %d hours. Then it goes on to school or its
+                        bed; starving, it skips school.
+
+                        Its needs do not count for the visitors of your inn.
+                        """,
+                        Schedule.FOOD_WAIT_TICKS / DayClock.HOUR_TICKS)),
                 new HandbookPage.Text("family", "Family", """
                         A son takes his father's surname, a daughter her mother's. If that parent has none, the other's
                         counts.
@@ -281,7 +284,8 @@ final class SettlersChapter extends HandbookChapter {
                         With a Teacher at a Teacher's Desk, children go to class in the work day. They sit on Cushions
                         within %d blocks of the desk.
 
-                        Until the work day ends, nobody else takes a child's seat.
+                        Until the work day ends, settlers and visitors leave a child's seat alone. If you sit on it, the
+                        child looks for another.
                         """,
                         SettlerSchool.SEAT_RADIUS_BLOCKS)),
                 new HandbookPage.Text("day", "A school day", """
