@@ -106,6 +106,8 @@ public class Settler extends PathfinderMob {
     public static final double HOMELESS_JOIN_DISTANCE = 32.0;
     /** Stroll radius around the last position while homeless. */
     public static final int HOMELESS_RADIUS = 8;
+    /** How tall a child is next to an adult: its model is 18 px high, the adult one 32 px. */
+    public static final float CHILD_SCALE = 18.0F / 32.0F;
 
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     /** Sleeping without bed: -1 = no, 0–3 = straw bed facing (2D value), 4–7 = bare ground facing. */
@@ -274,6 +276,9 @@ public class Settler extends PathfinderMob {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
+        if (CHILD.equals(accessor)) {
+            refreshDimensions();
+        }
         if (!level().isClientSide()) {
             return;
         }
@@ -766,7 +771,8 @@ public class Settler extends PathfinderMob {
 
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return pose == Pose.SITTING ? SITTING_DIMENSIONS : super.getDefaultDimensions(pose);
+        EntityDimensions adult = pose == Pose.SITTING ? SITTING_DIMENSIONS : super.getDefaultDimensions(pose);
+        return isChild() ? adult.scale(CHILD_SCALE) : adult;
     }
 
     /** Sitting keeps the body in the direction it sat down in; the head turns within its usual range. */
