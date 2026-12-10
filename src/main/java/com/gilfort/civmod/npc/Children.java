@@ -10,10 +10,12 @@ import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.origin.Origins;
+import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Birth;
+import com.gilfort.civmod.settlement.Births;
 import com.gilfort.civmod.settlement.Couple;
 import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.Settlement;
@@ -75,6 +77,24 @@ public final class Children {
         settler.setChild(true);
     }
 
+    /**
+     * Writes the death of a parent into the diary of each of its children that has not grown up. A child that is not loaded gets no
+     * entry: a diary is part of the settler.
+     *
+     * @param level  the dimension
+     * @param parent a settler that has just died
+     */
+    static void parentDied(ServerLevel level, Settler parent) {
+        Births births = SettlementData.get(level).births();
+        for (UUID member : births.childrenOf(parent.getUUID())) {
+            if (level.getEntity(member) instanceof Settler child && child.isChild() && child.isAlive()) {
+                boolean mother = births.of(member).orElseThrow().mother().equals(parent.getUUID());
+                Diary.add(child, (mother ? ModDiaryEntryTypes.MOTHER_DIED : ModDiaryEntryTypes.FATHER_DIED).get(),
+                        List.of(parent.getName().getString()));
+            }
+        }
+    }
+
     private static void countChildhood(ServerLevel level, SettlementData data, Settlement settlement, long day) {
         // Members only: a homeless child pauses. Loaded only: nothing counts while the child is away from the world.
         for (UUID member : List.copyOf(settlement.members())) {
@@ -110,7 +130,8 @@ public final class Children {
                 SettlerBeds.freeBedNear(level, settlement, settlement.bedOf(couple.woman()).orElseThrow(),
                                 settlement.bedOf(couple.man()).orElseThrow(), BIRTH_BED_RADIUS_BLOCKS)
                         .filter(bed -> random.nextDouble() < ChildRules.get().birthChance())
-                        .ifPresent(bed -> deliver(level, data, settlement, new Parents(mother, father), new Cradle(bed, day), random));
+                        .ifPresent(bed -> deliver(level, data, settlement, new Origins.Parents(mother, father), new Cradle(bed, day),
+                                random));
             }
         }
     }
@@ -121,15 +142,12 @@ public final class Children {
                 && !data.births().hasGrowingChild(parent.getUUID()) && !parent.getWork().missesNeed(level);
     }
 
-    private record Parents(Settler mother, Settler father) {
-    }
-
     /** Where and when a child is born. */
     private record Cradle(BlockPos bed, long day) {
     }
 
     /** The birth itself. Everything a newborn is given is set here. */
-    private static void deliver(ServerLevel level, SettlementData data, Settlement settlement, Parents parents, Cradle cradle,
+    private static void deliver(ServerLevel level, SettlementData data, Settlement settlement, Origins.Parents parents, Cradle cradle,
             RandomSource random) {
         Settler child = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         if (child == null) {
@@ -141,7 +159,7 @@ public final class Children {
         child.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         child.setRace(mother.getRace());
         child.setSkin(random.nextInt(SettlerSkins.COUNT));
-        Origins.assignBorn(level, child, settlement, random);
+        Origins.assignBorn(level, child, settlement, parents, random);
         for (Job job : ModJobs.REGISTRY) {
             child.getSkills().set(job, SettlerSkills.Skill.START);
         }
@@ -151,7 +169,8 @@ public final class Children {
         SettlerBeds.claim(level, data, settlement, child.getUUID(), cradle.bed());
         level.addFreshEntity(child);
         SettlerSpawner.puff(level, pos);
-        Diary.add(child, ModDiaryEntryTypes.BORN.get(), List.of(mother.getName().getString(), father.getName().getString()));
+        Diary.add(child, ModDiaryEntryTypes.BORN.get(),
+                child.getPast().origin().flatMap(SettlerOrigin::lineage).orElseThrow().params());
         Diary.add(mother, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));
         Diary.add(father, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));
         SettlerSpawner.announce(level, pos,

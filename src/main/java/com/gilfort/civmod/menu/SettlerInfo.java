@@ -15,6 +15,8 @@ import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.origin.Lineage;
+import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.settlement.Birth;
 import com.gilfort.civmod.settlement.Couples;
@@ -102,12 +104,13 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
      * @param name      the settler name
      * @param diary     the diary entries, oldest first
      * @param hasOrigin whether the settler has an origin; one that arrived before the origins existed has none, and its tab says so
-     * @param talent    the Base Jobs of the settler's upbringing, empty until the talent is confirmed (it stays hidden until then)
+     * @param talent    the Jobs of the settler's talent, empty until it is confirmed (it stays hidden until then)
      * @param partner   the name of the settler this one forms a couple with, empty without a partner
      * @param daysUntilGrown the mornings a child still has to count, empty for an adult
+     * @param parents   the names of a child's parents, empty for an adult
      */
     public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent, Optional<Component> partner,
-            Optional<Integer> daysUntilGrown) {
+            Optional<Integer> daysUntilGrown, Optional<ParentNames> parents) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Person> STREAM_CODEC = StreamCodec.composite(
@@ -117,15 +120,17 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 Job.STREAM_CODEC.apply(ByteBufCodecs.list()), Person::talent,
                 ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC), Person::partner,
                 ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Person::daysUntilGrown,
+                ByteBufCodecs.optional(ParentNames.STREAM_CODEC), Person::parents,
                 Person::new);
 
         /**
          * @param name      the settler name
          * @param diary     the diary entries
          * @param hasOrigin whether the settler has an origin
-         * @param talent    the confirmed talent's Base Jobs
+         * @param talent    the confirmed talent's Jobs
          * @param partner   the partner's name
          * @param daysUntilGrown the days of childhood left
+         * @param parents   the names of a child's parents
          */
         public Person {
             diary = List.copyOf(diary);
@@ -137,9 +142,20 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
          * @return its name, diary and, once confirmed, its talent now
          */
         static Person of(Settler settler) {
-            List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.baseJobs(settler) : List.of();
+            List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.talentJobs(settler) : List.of();
+            Optional<Integer> daysUntilGrown = daysUntilGrown(settler);
+            Optional<ParentNames> parents = daysUntilGrown.isPresent()
+                    ? settler.getPast().origin().flatMap(SettlerOrigin::lineage).map(ParentNames::of) : Optional.empty();
             return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent,
-                    partnerName(settler), daysUntilGrown(settler));
+                    partnerName(settler), daysUntilGrown, parents);
+        }
+
+        /**
+         * @return the lines of a child's Overview tab that name its mother and father; none for an adult
+         */
+        public List<Component> parentLines() {
+            return parents.map(names -> List.<Component>of(Component.translatable("civmod.gui.settler.mother", names.mother()),
+                    Component.translatable("civmod.gui.settler.father", names.father()))).orElse(List.of());
         }
 
         /**
@@ -165,6 +181,25 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                     .flatMap(settlement -> Couples.partnerOf(level, settlement, settler.getUUID()))
                     .map(partner -> level.getEntity(partner) instanceof Settler found ? found.getName()
                             : Component.translatable("civmod.gui.settler.partner.away"));
+        }
+    }
+
+    /**
+     * The parents of a child, by the names they had at its birth.
+     *
+     * @param mother the mother's name
+     * @param father the father's name
+     */
+    public record ParentNames(Component mother, Component father) {
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, ParentNames> STREAM_CODEC = StreamCodec.composite(
+                ComponentSerialization.STREAM_CODEC, ParentNames::mother,
+                ComponentSerialization.STREAM_CODEC, ParentNames::father,
+                ParentNames::new);
+
+        static ParentNames of(Lineage lineage) {
+            return new ParentNames(lineage.mother(), lineage.father());
         }
     }
 

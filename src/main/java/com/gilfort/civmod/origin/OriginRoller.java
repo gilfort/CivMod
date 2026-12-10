@@ -97,7 +97,7 @@ public final class OriginRoller {
         return Place.biome(type, hits.get(type));
     }
 
-    private static SettlerName.Surname rollSurname(RaceDefinition race, NameList names, Gender gender, Optional<OriginEntry> upbringing,
+    static SettlerName.Surname rollSurname(RaceDefinition race, NameList names, Gender gender, Optional<OriginEntry> upbringing,
             Place place, RandomSource random) {
         List<SurnameRule> usable = race.surnames().stream()
                 .filter(rule -> rule.weight() > 0 && rule.type().allows(gender) && hasMaterial(race, names, rule.type(), place)).toList();

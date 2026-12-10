@@ -104,7 +104,7 @@ public record Place(Kind kind, Identifier id, Optional<Compass> direction, int d
     }
 
     /**
-     * @return "here", where a settler was born
+     * @return the settlement a settler was born in; the origin's {@link Lineage} names it
      */
     public static Place born() {
         return new Place(Kind.BORN, BORN_ID, Optional.empty(), 0);
