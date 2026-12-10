@@ -2576,11 +2576,12 @@ public final class SettlerWork {
      * Judges the school day of a child now, as its evening does: it counts if the child sat in class with its Teacher for at
      * least half of the Teacher's work day and misses nothing. A day is judged once.
      *
-     * @param level the level
+     * @param level  the level
+     * @param random the random source of what a counted day gives
      * @return whether the day counts now
      */
-    public boolean endSchoolDay(ServerLevel level) {
-        return school.endDay(level, moment(level.getOverworldClockTime()).day());
+    public boolean endSchoolDay(ServerLevel level, RandomSource random) {
+        return school.endDay(level, moment(level.getOverworldClockTime()).day(), random);
     }
 
     /**

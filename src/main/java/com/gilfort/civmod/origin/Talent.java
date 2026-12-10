@@ -21,8 +21,8 @@ import net.minecraft.resources.Identifier;
  * confirms the talent to the player. Whether the player may see it is the {@link com.gilfort.civmod.chronicle.Chronicle}'s flag.
  * A settler without an origin has no talent.
  * <p>
- * {@link #gainExp} is the one place where a settler gains skill EXP, so the bonus and the confirmation apply to every EXP path, live
- * and caught up.
+ * {@link #gainExp} is the one place where a settler gains skill EXP, so the talent bonus, the {@link Education} bonus and the
+ * confirmation apply to every EXP path, live and caught up.
  */
 public final class Talent {
 
@@ -30,7 +30,7 @@ public final class Talent {
      * What an EXP gain did.
      *
      * @param levels    the levels gained
-     * @param exp       the whole EXP points granted: the amount with the bonus and the carried fraction
+     * @param exp       the whole EXP points granted: the amount with the bonuses and the carried fraction
      * @param confirmed whether this gain confirmed the talent for the first time (the caller shows the thought bubble)
      */
     public record Gain(int levels, int exp, boolean confirmed) {
@@ -68,19 +68,20 @@ public final class Talent {
     }
 
     /**
-     * Gives a settler skill EXP: the bonus of a favoured Job is added, and the first level-up in one confirms the talent with a diary
-     * entry. The confirmation does not depend on whether anybody watches; the caller shows the thought bubble.
+     * Gives a settler skill EXP: the bonus of a favoured Job and the one of its education level are added up, and the first level-up
+     * in a favoured Job confirms the talent with a diary entry. The confirmation does not depend on whether anybody watches; the caller shows the thought bubble.
      *
      * @param settler the settler
      * @param job     the Job the EXP is for
-     * @param amount  the EXP of the action, without the bonus
+     * @param amount  the EXP of the action, without bonuses
      * @param cap     the skill cap of the Job's JobBlock
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainExp(Settler settler, Job job, int amount, int cap) {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
-        SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, favoured ? rules.talentBonusPercent() : 0);
+        int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+        SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         return new Gain(added.levels(), added.exp(), added.levels() > 0 && favoured && confirm(settler, job));
     }
 

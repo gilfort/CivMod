@@ -17,6 +17,7 @@ import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Births;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -27,12 +28,13 @@ import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 
 /**
  * School for one settler (vault {@code Systems/Children.md}, {@code Jobs/Teacher.md}). In its work hours a child books a seat
  * near a Teacher's Desk with a Teacher, walks there and sits down; at every decision on that seat with the Teacher at work the
  * time counts. In the evening the day counts if that was at least half of the Teacher's work day and the child misses nothing.
- * The Teacher is paid for it here too.
+ * A counted day gives the child its roll for a higher education level, and the Teacher is paid for it here too.
  * <p>
  * The booking is the seat's reservation for the school day. It is not saved: after a reload the child books again. With fewer
  * seats than children the oldest are served first: a child leaves one free seat for every older child that has none yet.
@@ -146,7 +148,7 @@ public final class SettlerSchool {
         }
         if (dayTime >= shell.dayTimes(day).workEnd()) {
             booking = null;
-            endDay(level, day);
+            endDay(level, day, level.getRandom());
         } else if (current != null && current.day() == day && sitsAtSeat(activity)) {
             count(level, current);
         }
@@ -155,11 +157,12 @@ public final class SettlerSchool {
     /**
      * Judges a school day, once.
      *
-     * @param level the level
-     * @param day   the day
+     * @param level  the level
+     * @param day    the day
+     * @param random the random source of what a counted day gives
      * @return whether it counts now; false for a day judged before
      */
-    boolean endDay(ServerLevel level, long day) {
+    boolean endDay(ServerLevel level, long day, RandomSource random) {
         Optional<SchoolRecord.Lesson> open = record.lesson().filter(lesson -> lesson.day() == day && !lesson.closed());
         if (open.isEmpty()) {
             return false;
@@ -169,13 +172,14 @@ public final class SettlerSchool {
         Schedule.DayTimes teacher = Schedule.dayTimes(lesson.teacher(), day);
         boolean counts = settler.isChild() && 2L * lesson.ticks() >= teacher.workEnd() - teacher.wake() && !shell.missesNeed(level);
         if (counts) {
-            counted(level, lesson);
+            counted(level, lesson, random);
         }
         return counts;
     }
 
     /** A counted school day: everything it gives happens here, with the Teacher, its level and the desk of the lesson. */
-    private void counted(ServerLevel level, SchoolRecord.Lesson lesson) {
+    private void counted(ServerLevel level, SchoolRecord.Lesson lesson, RandomSource random) {
+        Education.schoolDay(settler, lesson.teacherLevel(), random);
         if (level.getEntity(lesson.teacher()) instanceof Settler teacher) {
             teacher.getWork().payForTeaching(level, lesson.desk(), lesson.day());
         }

@@ -138,6 +138,10 @@ _Avoid_: Reading parents' names from the **Birth record** (it holds UUIDs); fami
 A number from 1 to 5 a born settler is given at birth, better the higher its parents' need tiers. Code: `Lineage.disposition()`; a settler from outside has none.
 _Avoid_: Talent, aptitude
 
+**Education level**:
+A number from 0 to 5 every settler has, kept for good and saved with its past. A recruit (hired visitor, pilgrim, converted Villager) arrives with 0 to 2, starting settlers and spawn eggs with 0, and a counted **School day** may raise a child's by 1 (chance from the Teacher's level and the child's **Natural disposition**; a child without one counts as 1). Each level adds 10 % skill EXP, on top of the **Talent**. Code: `Education` (`schoolDay`, `arrive`), `SettlerPast.education`, the bonus in `Talent.gainExp`; the numbers of the roll are `ChildRules.SchoolRoll` (`civmod_children/rules.json`: `education_percent_per_point`, `education_min_percent`).
+_Avoid_: School level, intelligence; adding the bonus outside `Talent.gainExp`
+
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
 _Avoid_: Body; grave for a corpse (a grave is a **Gravestone** that holds the dead settler)

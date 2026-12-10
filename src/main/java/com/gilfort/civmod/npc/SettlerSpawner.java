@@ -13,6 +13,7 @@ import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.origin.Channel;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.origin.OriginData;
 import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.origin.Talent;
@@ -139,7 +140,7 @@ public final class SettlerSpawner {
     /**
      * Recruits one Settler at a Center Block, as the shrine's prayer does (vault {@code Jobs/Priest.md}): only with
      * room under {@code maxSettlersPerSettlement} (running conversions count) and a free bed, which the new Settler
-     * takes. The Settler has level 1 in every Job and 2 bread, appears with a cloud puff and sound, and nearby players
+     * takes. The Settler has level 1 in every Job, a random education level and 2 bread, appears with a cloud puff and sound, and nearby players
      * are told.
      *
      * @param level      the dimension
@@ -165,6 +166,7 @@ public final class SettlerSpawner {
         for (Job job : ModJobs.REGISTRY) {
             settler.getSkills().set(job, new SettlerSkills.Skill(1, 0));
         }
+        Education.arrive(settler, level.getRandom());
         SettlerBeds.claim(level, data, settlement, settler.getUUID(), bed.get());
         announce(level, Vec3.atCenterOf(center), Component.translatable("civmod.conversion.joined", settler.getName(), settlement.displayName()));
         return Optional.of(settler);

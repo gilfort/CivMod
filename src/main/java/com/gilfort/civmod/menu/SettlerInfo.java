@@ -15,6 +15,7 @@ import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.origin.Talent;
@@ -108,9 +109,10 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
      * @param partner   the name of the settler this one forms a couple with, empty without a partner
      * @param daysUntilGrown the mornings a child still has to count, empty for an adult
      * @param parents   the names of a child's parents, empty for an adult
+     * @param schooling education level and natural disposition, empty for a visitor
      */
     public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent, Optional<Component> partner,
-            Optional<Integer> daysUntilGrown, Optional<ParentNames> parents) {
+            Optional<Integer> daysUntilGrown, Optional<ParentNames> parents, Optional<Schooling> schooling) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Person> STREAM_CODEC = StreamCodec.composite(
@@ -121,6 +123,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC), Person::partner,
                 ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Person::daysUntilGrown,
                 ByteBufCodecs.optional(ParentNames.STREAM_CODEC), Person::parents,
+                ByteBufCodecs.optional(Schooling.STREAM_CODEC), Person::schooling,
                 Person::new);
 
         /**
@@ -131,6 +134,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
          * @param partner   the partner's name
          * @param daysUntilGrown the days of childhood left
          * @param parents   the names of a child's parents
+         * @param schooling education level and natural disposition
          */
         public Person {
             diary = List.copyOf(diary);
@@ -147,7 +151,22 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
             Optional<ParentNames> parents = daysUntilGrown.isPresent()
                     ? settler.getPast().origin().flatMap(SettlerOrigin::lineage).map(ParentNames::of) : Optional.empty();
             return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent,
-                    partnerName(settler), daysUntilGrown, parents);
+                    partnerName(settler), daysUntilGrown, parents, settler.isVisitor() ? Optional.empty() : Optional.of(Schooling.of(settler)));
+        }
+
+        /**
+         * @return the line of the Overview tab with the education level; empty for a visitor
+         */
+        public Optional<Component> educationLine() {
+            return schooling.map(school -> Component.translatable("civmod.gui.settler.education", school.level(), Education.MAX_LEVEL));
+        }
+
+        /**
+         * @return what a mouse-over on {@link #educationLine} shows: the natural disposition of a settler born here, else nothing
+         */
+        public Optional<Component> dispositionTooltip() {
+            return schooling.flatMap(Schooling::disposition)
+                    .map(points -> Component.translatable("civmod.gui.settler.disposition", points, Lineage.MAX_DISPOSITION));
         }
 
         /**
@@ -181,6 +200,26 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                     .flatMap(settlement -> Couples.partnerOf(level, settlement, settler.getUUID()))
                     .map(partner -> level.getEntity(partner) instanceof Settler found ? found.getName()
                             : Component.translatable("civmod.gui.settler.partner.away"));
+        }
+    }
+
+    /**
+     * What a settler brings to learning.
+     *
+     * @param level       the education level
+     * @param disposition the natural disposition, empty for a settler that was not born here
+     */
+    public record Schooling(int level, Optional<Integer> disposition) {
+
+        /** Network codec. */
+        public static final StreamCodec<ByteBuf, Schooling> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Schooling::level,
+                ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Schooling::disposition,
+                Schooling::new);
+
+        static Schooling of(Settler settler) {
+            return new Schooling(settler.getPast().education(),
+                    settler.getPast().origin().flatMap(SettlerOrigin::lineage).map(Lineage::disposition));
         }
     }
 

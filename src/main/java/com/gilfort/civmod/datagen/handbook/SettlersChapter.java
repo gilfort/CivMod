@@ -19,6 +19,8 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.npc.Children;
+import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModItems;
@@ -71,7 +73,8 @@ final class SettlersChapter extends HandbookChapter {
         newSettlers().withLocation(0, 2).withParent(overview);
         // Added last, so the sort numbers of the entries above stay.
         BookEntryModel children = children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
-        school().withLocation(12, 0).withParent(children);
+        BookEntryModel school = school().withLocation(12, 0).withParent(children);
+        education().withLocation(14, 0).withParent(school);
     }
 
     private BookEntryModel overview() {
@@ -287,6 +290,37 @@ final class SettlersChapter extends HandbookChapter {
 
                         There is no school while the settlement is not loaded.
                         """));
+    }
+
+    private BookEntryModel education() {
+        ChildRules.SchoolRoll roll = childRules().schoolRoll();
+        return node("education", "Education", Items.BOOK,
+                new HandbookPage.Text("levels", "Education", text("""
+                        A settler has an education level from 0 to %d, kept for life. Each level gives %d %% more EXP in
+                        every Job, so at most %d %%, on top of a talent.
+
+                        The Overview tab shows the level.
+                        """,
+                        Education.MAX_LEVEL, Education.EXP_PERCENT_PER_LEVEL, Education.MAX_LEVEL * Education.EXP_PERCENT_PER_LEVEL)),
+                new HandbookPage.Text("learning", "Learning", text("""
+                        After a school day that counts, a child may gain one level.
+
+                        The chance is the Teacher's level x the child's disposition x %s %%, and at least %s %% (default).
+                        """,
+                        number(roll.percentPerPoint()), number(roll.minPercent()))),
+                new HandbookPage.Text("disposition", "Disposition", text("""
+                        A child born here has a natural disposition from %d to %d. Parents of a higher need tier tend to
+                        have more gifted children.
+
+                        Hold the mouse over the education level to see it.
+                        """,
+                        Lineage.MIN_DISPOSITION, Lineage.MAX_DISPOSITION)),
+                new HandbookPage.Text("recruits", "Recruits", text("""
+                        A pilgrim, a converted Villager and a hired visitor arrive with a level from 0 to %d.
+
+                        Your first settlers and those from a spawn egg start at 0.
+                        """,
+                        Education.MAX_ARRIVAL_LEVEL)));
     }
 
     private BookEntryModel clothing() {

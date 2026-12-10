@@ -18,12 +18,14 @@ import net.minecraft.resources.Identifier;
  * @param mother      the mother's name
  * @param father      the father's name
  * @param generation  1 for a settler that came from outside, so 2 or more here: one above the higher of its parents
- * @param disposition its natural disposition, 1 to {@link #MAX_DISPOSITION}
+ * @param disposition its natural disposition, {@link #MIN_DISPOSITION} to {@link #MAX_DISPOSITION}
  * @param talent      the Job it inherited a talent for, empty if neither parent had trained one
  */
 public record Lineage(Component settlement, Component mother, Component father, int generation, int disposition,
         Optional<Identifier> talent) {
 
+    /** The lowest natural disposition. */
+    public static final int MIN_DISPOSITION = 1;
     /** The highest natural disposition. */
     public static final int MAX_DISPOSITION = 5;
 
@@ -33,7 +35,7 @@ public record Lineage(Component settlement, Component mother, Component father, 
             ComponentSerialization.CODEC.fieldOf("mother").forGetter(Lineage::mother),
             ComponentSerialization.CODEC.fieldOf("father").forGetter(Lineage::father),
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf("generation").forGetter(Lineage::generation),
-            Codec.intRange(1, MAX_DISPOSITION).fieldOf("disposition").forGetter(Lineage::disposition),
+            Codec.intRange(MIN_DISPOSITION, MAX_DISPOSITION).fieldOf("disposition").forGetter(Lineage::disposition),
             Identifier.CODEC.optionalFieldOf("talent").forGetter(Lineage::talent)
     ).apply(instance, Lineage::new));
 

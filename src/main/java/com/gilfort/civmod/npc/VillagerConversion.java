@@ -8,6 +8,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.mission.MissionVillagers;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.registry.ModEntityTypes;
@@ -401,6 +402,7 @@ public final class VillagerConversion {
         settler.setSkin(random.nextInt(SettlerSkins.COUNT));
         Origins.assignConverted(level, settler, settlement, villager);
         rollSkills(settler.getSkills(), villager, random);
+        Education.arrive(settler, random);
         settler.joinSettlement(data, settlement);
 
         villager.releasePoi(MemoryModuleType.HOME);

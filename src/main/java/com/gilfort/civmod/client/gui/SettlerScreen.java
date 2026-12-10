@@ -1,5 +1,6 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,10 +62,10 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private static final int HEALTH_Y = 96;
     /** Distance of the severe injury line from the health row: under the bar. */
     private static final int SEVERE_LINE_OFFSET = 12;
-    /** Y of the partner row: under the severe injury line. */
-    private static final int PARTNER_Y = 122;
-    /** Distance between the lines of a child's parents, which follow the partner row. */
-    private static final int PARENT_LINE_HEIGHT = 12;
+    /** Y of the first family row (partner, or when a child grows up): under the severe injury line. */
+    private static final int FAMILY_Y = 122;
+    /** Distance between the family rows; the education level follows them. */
+    private static final int FAMILY_LINE_HEIGHT = 12;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -293,12 +294,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.xp.tooltip"), mouseX, mouseY);
                 }
                 extractHealthLabels(graphics, info.health(), mouseX, mouseY);
-                // A child has no partner: both lines use the same place.
-                info.person().growingUp()
-                        .or(() -> info.person().partner().<Component>map(partner -> Component.translatable("civmod.gui.settler.partner", partner)))
-                        .ifPresent(line -> graphics.text(font, CivGui.fit(font, line, imageWidth - 2 * CivGui.PADDING), CivGui.PADDING,
-                                PARTNER_Y, CivGui.LABEL_COLOR, false));
-                extractParentLabels(graphics, info.person().parentLines());
+                extractFamilyLabels(graphics, info.person(), mouseX, mouseY);
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {
@@ -500,10 +496,29 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                 .map(job -> new TabBar.Tab(job.jobType().displayName(), job.jobType().icon())).toList();
     }
 
-    private void extractParentLabels(GuiGraphicsExtractor graphics, List<Component> lines) {
+    /**
+     * The rows under the health bar: partner or the days until a child grows up, a child's parents, then the education level
+     * with the natural disposition as its mouse-over.
+     */
+    private void extractFamilyLabels(GuiGraphicsExtractor graphics, SettlerInfo.Person person, int mouseX, int mouseY) {
+        List<Component> lines = new ArrayList<>();
+        // A child has no partner: both lines use the same place.
+        person.growingUp()
+                .or(() -> person.partner().<Component>map(partner -> Component.translatable("civmod.gui.settler.partner", partner)))
+                .ifPresent(lines::add);
+        lines.addAll(person.parentLines());
+        person.educationLine().ifPresent(lines::add);
+        int width = imageWidth - 2 * CivGui.PADDING;
         for (int i = 0; i < lines.size(); i++) {
-            graphics.text(font, CivGui.fit(font, lines.get(i), imageWidth - 2 * CivGui.PADDING), CivGui.PADDING,
-                    PARTNER_Y + (i + 1) * PARENT_LINE_HEIGHT, CivGui.LABEL_COLOR, false);
+            graphics.text(font, CivGui.fit(font, lines.get(i), width), CivGui.PADDING, FAMILY_Y + i * FAMILY_LINE_HEIGHT,
+                    CivGui.LABEL_COLOR, false);
+        }
+        int educationY = topPos + FAMILY_Y + (lines.size() - 1) * FAMILY_LINE_HEIGHT;
+        int left = leftPos + CivGui.PADDING;
+        boolean overEducation = person.educationLine().map(line -> mouseX >= left && mouseX < left + Math.min(width, font.width(line))
+                && mouseY >= educationY && mouseY < educationY + font.lineHeight).orElse(false);
+        if (overEducation) {
+            person.dispositionTooltip().ifPresent(tooltip -> graphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY));
         }
     }
 

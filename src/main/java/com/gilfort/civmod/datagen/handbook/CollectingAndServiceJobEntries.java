@@ -403,6 +403,7 @@ final class CollectingAndServiceJobEntries {
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Teacher", """
                         Teaches the children of the settlement at its desk during the work day. One Teacher per desk.
+                        A day in class can raise a child's education.
 
                         Craft the Teacher's Desk from 4 planks, a barrel and a book.
                         """),

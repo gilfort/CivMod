@@ -283,6 +283,8 @@
   "civmod.gui.settler.grows_up.one": "%s day until %s grows up",
   "civmod.gui.settler.mother": "Mother: %s",
   "civmod.gui.settler.father": "Father: %s",
+  "civmod.gui.settler.education": "Education: %s of %s",
+  "civmod.gui.settler.disposition": "Natural disposition: %s of %s",
   "civmod.child.born": "%1$s was born. The parents are %2$s and %3$s",
   "civmod.child.grown_up": "%s has grown up and can take a job",
   "civmod.gui.settler.bed": "Bed: %s",

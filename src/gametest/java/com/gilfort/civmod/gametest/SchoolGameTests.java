@@ -58,9 +58,9 @@ public final class SchoolGameTests {
     private static final BlockPos CAMPFIRE = new BlockPos(4, 1, 7);
     private static final BlockPos PANTRY = new BlockPos(1, 1, 8);
     /** Decisions in class, 100 ticks each: more than half of the longest work day (12000 ticks). */
-    private static final int LONG_ENOUGH = 60;
+    static final int LONG_ENOUGH = 60;
     /** Less than half of the shortest work day (11000 ticks). */
-    private static final int TOO_SHORT = 54;
+    static final int TOO_SHORT = 54;
 
     private SchoolGameTests() {
     }
@@ -89,7 +89,7 @@ public final class SchoolGameTests {
     // ---------------------------------------------------------------- fixtures
 
     /** A settlement with a Teacher's Desk at {@link #DESK} on a stone floor; no starting settlers spawn. */
-    private static Settlement classroom(GameTestHelper helper) {
+    static Settlement classroom(GameTestHelper helper) {
         TavernGameTests.floor(helper);
         helper.setBlock(CAMPFIRE, Blocks.CAMPFIRE);
         TestSettlements.setBlock(helper, DESK, ModBlocks.TEACHERS_DESK.get());
@@ -100,7 +100,7 @@ public final class SchoolGameTests {
     }
 
     /** A Teacher beside its desk that has made its decision: it is at work. */
-    private static Settler teacher(GameTestHelper helper, Settlement settlement) {
+    static Settler teacher(GameTestHelper helper, Settlement settlement) {
         Settler teacher = AutoAssignmentGameTests.settler(helper, settlement, "Ada", TEACHER);
         teacher.setNoAi(true);
         teacher.getFood().setLevel(SettlerFood.MAX);
@@ -125,7 +125,7 @@ public final class SchoolGameTests {
     }
 
     /** Runs a test without greetings and conversations, which would take a child away from its way to class by chance. */
-    private static void quietly(GameTestHelper helper, Runnable test) {
+    static void quietly(GameTestHelper helper, Runnable test) {
         boolean was = CivModConfig.SOCIAL_LIFE.get();
         try {
             CivModConfig.SOCIAL_LIFE.set(false);
@@ -145,7 +145,7 @@ public final class SchoolGameTests {
     }
 
     /** A child on a Cushion of its own that sat there for a number of decisions. */
-    private static Settler lessons(GameTestHelper helper, Settlement settlement, String name, int seat, int decisions) {
+    static Settler lessons(GameTestHelper helper, Settlement settlement, String name, int seat, int decisions) {
         Cushion cushion = TavernGameTests.cushion(helper, new BlockPos(seat, 1, 4), 0.0F);
         Settler child = pupil(helper, settlement, name, new BlockPos(seat, 1, 5));
         goToClass(helper, child);
@@ -205,11 +205,11 @@ public final class SchoolGameTests {
             Settler ben = lessons(helper, settlement, "Ben", 6, LONG_ENOUGH);
             helper.assertTrue(skill(teacher).equals(SettlerSkills.Skill.START), "Nothing is paid before the evening");
 
-            helper.assertTrue(kim.getWork().endSchoolDay(level), "A long enough day counts");
+            helper.assertTrue(kim.getWork().endSchoolDay(level, level.getRandom()), "A long enough day counts");
             helper.assertTrue(skill(teacher).equals(taught(40)), "40 EXP for the day: " + skill(teacher));
-            helper.assertFalse(kim.getWork().endSchoolDay(level), "A day is judged once");
-            helper.assertFalse(mia.getWork().endSchoolDay(level), "Less than half of the work day does not count");
-            helper.assertTrue(ben.getWork().endSchoolDay(level), "The day of a second child counts too");
+            helper.assertFalse(kim.getWork().endSchoolDay(level, level.getRandom()), "A day is judged once");
+            helper.assertFalse(mia.getWork().endSchoolDay(level, level.getRandom()), "Less than half of the work day does not count");
+            helper.assertTrue(ben.getWork().endSchoolDay(level, level.getRandom()), "The day of a second child counts too");
             helper.assertTrue(skill(teacher).equals(taught(40)), "The Teacher is paid once a day: " + skill(teacher));
         });
     }
@@ -222,7 +222,7 @@ public final class SchoolGameTests {
             Settler teacher = teacher(helper, settlement);
             Settler kim = lessons(helper, settlement, "Kim", 4, LONG_ENOUGH);
 
-            helper.assertFalse(kim.getWork().endSchoolDay(helper.getLevel()), "No hearth fire, no school day");
+            helper.assertFalse(kim.getWork().endSchoolDay(helper.getLevel(), helper.getLevel().getRandom()), "No hearth fire, no school day");
             helper.assertTrue(skill(teacher).equals(SettlerSkills.Skill.START), "Nothing is paid: " + skill(teacher));
         });
     }
@@ -246,7 +246,7 @@ public final class SchoolGameTests {
             goToClass(helper, kim);
             helper.assertTrue(kim.isSitting(), "With a Teacher it goes to class");
             inClass(helper, kim, LONG_ENOUGH);
-            helper.assertFalse(kim.getWork().endSchoolDay(level), "A Teacher that never came to its desk taught nothing");
+            helper.assertFalse(kim.getWork().endSchoolDay(level, level.getRandom()), "A Teacher that never came to its desk taught nothing");
         });
     }
 
@@ -295,7 +295,7 @@ public final class SchoolGameTests {
         quietly(helper, () -> {
             ChildRules was = ChildRules.get();
             try {
-                ChildRules.use(new ChildRules(was.birthChance(), was.childhoodDays(), 1, 7));
+                ChildRules.use(new ChildRules(was.birthChance(), was.childhoodDays(), 1, 7, was.schoolRoll()));
                 Settlement settlement = classroom(helper);
                 Settler teacher = teacher(helper, settlement);
                 ServerLevel level = helper.getLevel();
@@ -306,7 +306,7 @@ public final class SchoolGameTests {
 
                 helper.assertTrue(mia.getWork().schoolSeat(DayClock.day(level)).isEmpty() || kim.getWork().schoolSeat(DayClock.day(level)).isEmpty(),
                         "One place only");
-                helper.assertTrue(kim.getWork().endSchoolDay(level), "The day counts");
+                helper.assertTrue(kim.getWork().endSchoolDay(level, level.getRandom()), "The day counts");
                 helper.assertTrue(skill(teacher).equals(taught(7)), "The EXP of the file: " + skill(teacher));
             } finally {
                 ChildRules.use(was);
@@ -326,13 +326,13 @@ public final class SchoolGameTests {
             helper.assertTrue(child.getWork().schoolRecord().equals(kim.getWork().schoolRecord()), "The lessons: " + child.getWork().schoolRecord());
             helper.assertTrue(child.getWork().schoolRecord().lesson().isPresent(), "There are lessons");
 
-            kim.getWork().endSchoolDay(level);
+            kim.getWork().endSchoolDay(level, level.getRandom());
             Settler paid = reloaded(helper, teacher);
             helper.assertTrue(paid.getWork().schoolRecord().paidDay() == DayClock.day(level), "Paid today: " + paid.getWork().schoolRecord());
         });
     }
 
-    private static Settler reloaded(GameTestHelper helper, Settler settler) {
+    static Settler reloaded(GameTestHelper helper, Settler settler) {
         ServerLevel level = helper.getLevel();
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         settler.saveWithoutId(output);
@@ -371,7 +371,7 @@ public final class SchoolGameTests {
             helper.assertTrue(skill(teacher).equals(taught(40)), "Judged and paid: " + skill(teacher));
             helper.assertTrue(kim.getWork().schoolSeat(day).isEmpty(), "The seat is free again");
             helper.assertFalse(kim.isSitting(), "Class is over");
-            helper.assertFalse(kim.getWork().endSchoolDay(level), "Judged already");
+            helper.assertFalse(kim.getWork().endSchoolDay(level, level.getRandom()), "Judged already");
         });
     }
 

@@ -518,7 +518,7 @@ public final class ChildGameTests {
         // The ticks before the clock moves let the server note the day of the batch.
         helper.runAfterDelay(2, () -> {
             ChildRules.use(new ChildRules(1.0, ChildRules.FALLBACK.childhoodDays(), ChildRules.FALLBACK.seatsPerTeacher(),
-                    ChildRules.FALLBACK.teacherExp()));
+                    ChildRules.FALLBACK.teacherExp(), ChildRules.FALLBACK.schoolRoll()));
             InnGameTests.setClock(level, today(helper) + 1, 0);
         });
         helper.runAfterDelay(5, () -> {

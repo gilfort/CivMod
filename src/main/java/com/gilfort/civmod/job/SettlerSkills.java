@@ -23,7 +23,7 @@ public final class SettlerSkills {
      *
      * @param level the level (1–100)
      * @param exp   EXP towards the next level
-     * @param carry the fraction of a point that the talent bonus has earned and not yet paid out, in hundredths (0 to 99)
+     * @param carry the fraction of a point that a bonus has earned and not yet paid out, in hundredths (0 to 99)
      */
     public record Skill(int level, int exp, int carry) {
 

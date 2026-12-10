@@ -2,5 +2,7 @@
   "birth_chance": 0.15,
   "childhood_days": 7,
   "seats_per_teacher": 8,
-  "teacher_exp": 40
+  "teacher_exp": 40,
+  "education_percent_per_point": 0.2,
+  "education_min_percent": 5
 }
