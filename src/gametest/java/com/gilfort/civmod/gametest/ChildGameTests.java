@@ -73,6 +73,7 @@ public final class ChildGameTests {
             register(helper, "child_daughter", ChildGameTests::daughter);
             register(helper, "child_birth_roll", ChildGameTests::birthRoll);
             register(helper, "child_bed_at_either_parent", ChildGameTests::bedAtEitherParent);
+            register(helper, "child_birth_once_per_day", ChildGameTests::birthOncePerDay);
             register(helper, "child_needs_missing", ChildGameTests::needsMissing);
             register(helper, "child_parent_away", ChildGameTests::parentAway);
             register(helper, "child_pause", ChildGameTests::pause);
@@ -112,7 +113,7 @@ public final class ChildGameTests {
         return parent;
     }
 
-    private static void claim(GameTestHelper helper, Settlement settlement, Settler settler, BlockPos head) {
+    static void claim(GameTestHelper helper, Settlement settlement, Settler settler, BlockPos head) {
         SettlerBeds.claim(helper.getLevel(), SettlementData.get(helper.getLevel()), settlement, settler.getUUID(), head);
     }
 
@@ -281,6 +282,24 @@ public final class ChildGameTests {
         couple.mother().getFood().endForaging();
         morning(helper, couple.settlement(), 2, MasteryRolls.always());
         assertChildren(helper, couple.settlement(), 1, "She is back");
+        helper.succeed();
+    }
+
+    /** The births of a day are rolled once, also when the time is turned back and the day comes again. */
+    private static void birthOncePerDay(GameTestHelper helper) {
+        Couple couple = couple(helper);
+        VillagerConversionGameTests.bed(helper, FREE_BED);
+        morning(helper, couple.settlement(), 2, MasteryRolls.never());
+        SettlementData saved = SchoolGameTests.savedAndLoaded(helper);
+        helper.assertFalse(saved.claimBirthDay(saved.settlement(couple.settlement().id()).orElseThrow(), today(helper) + 2),
+                "A save keeps the day");
+
+        morning(helper, couple.settlement(), 1, MasteryRolls.always());
+        morning(helper, couple.settlement(), 2, MasteryRolls.always());
+        assertChildren(helper, couple.settlement(), 0, "These days have had their births");
+
+        morning(helper, couple.settlement(), 3, MasteryRolls.always());
+        assertChildren(helper, couple.settlement(), 1, "A later day rolls again");
         helper.succeed();
     }
 

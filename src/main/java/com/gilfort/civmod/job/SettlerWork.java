@@ -2610,7 +2610,7 @@ public final class SettlerWork {
     }
 
     /** {@link SettlerSchool#pay} */
-    void payForTeaching(ServerLevel level, BlockPos desk, long day) {
+    public void payForTeaching(ServerLevel level, BlockPos desk, long day) {
         school.pay(level, desk, day);
     }
 

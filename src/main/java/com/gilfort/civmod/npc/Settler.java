@@ -573,6 +573,8 @@ public class Settler extends PathfinderMob {
             com.gilfort.civmod.settlement.Deliveries.releaseAll(SettlementData.get(server), getUUID());
             // Its load drops with it: the results it carried are lost.
             com.gilfort.civmod.settlement.Deliveries.dropCarried(SettlementData.get(server), getUUID());
+            // Nothing waits for it any more.
+            SettlementData.get(server).dues().take(getUUID());
             // Its work places are free for the other settlers again.
             OccupiedPlaces.releaseAll(SettlementData.get(server), getUUID());
             // It helps nowhere any more.
@@ -945,9 +947,12 @@ public class Settler extends PathfinderMob {
                             .ifPresent(block -> SettlementWorld.catchUpFallBack(level, job.jobBlock(), this));
                 }
             }
-            return;
+        } else {
+            SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE)
+                    .ifPresent(settlement -> joinSettlement(data, settlement));
         }
-        SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE).ifPresent(settlement -> joinSettlement(data, settlement));
+        // After the Jobs are checked: a Teacher is paid for a Job it still holds.
+        SettlerDues.collect(level, this);
     }
 
     /**
@@ -1051,7 +1056,7 @@ public class Settler extends PathfinderMob {
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
         // Only a death leaves this way: a dead child no longer holds its parents back.
-        data.births().setDead(getUUID(), true);
+        data.births().died(getUUID());
         Children.parentDied(level, this);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {

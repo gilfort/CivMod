@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.config.CivModConfig;
@@ -31,10 +32,13 @@ import com.google.gson.JsonParser;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.level.block.Blocks;
@@ -79,6 +83,7 @@ public final class SchoolGameTests {
             register(helper, "school_evening", SchoolGameTests::evening);
             register(helper, "school_tavern_seat", SchoolGameTests::tavernSeat);
             register(helper, "school_visitor_seat", SchoolGameTests::visitorSeat);
+            register(helper, "school_teacher_unloaded", SchoolGameTests::teacherUnloaded);
         });
     }
 
@@ -333,12 +338,65 @@ public final class SchoolGameTests {
     }
 
     static Settler reloaded(GameTestHelper helper, Settler settler) {
-        ServerLevel level = helper.getLevel();
-        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        return loaded(helper, saved(helper, settler));
+    }
+
+    private static CompoundTag saved(GameTestHelper helper, Settler settler) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
         settler.saveWithoutId(output);
+        return output.buildResult();
+    }
+
+    private static Settler loaded(GameTestHelper helper, CompoundTag saved) {
+        ServerLevel level = helper.getLevel();
         Settler copy = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
-        copy.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        copy.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
         return copy;
+    }
+
+    /**
+     * Takes a settler out of the world as a chunk unload does.
+     *
+     * @return what loads it back
+     */
+    static Supplier<Settler> unload(GameTestHelper helper, Settler settler) {
+        CompoundTag saved = saved(helper, settler);
+        settler.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        return () -> {
+            Settler back = loaded(helper, saved);
+            helper.getLevel().addFreshEntity(back);
+            return back;
+        };
+    }
+
+    /** The settlement data as it is after the world was saved and opened again. */
+    static SettlementData savedAndLoaded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        return SettlementData.CODEC.parse(ops, SettlementData.CODEC.encodeStart(ops, SettlementData.get(level)).getOrThrow()).getOrThrow();
+    }
+
+    /** A Teacher that is not loaded when its pupils' day counts is paid once it is loaded again, once for that day. */
+    private static void teacherUnloaded(GameTestHelper helper) {
+        quietly(helper, () -> {
+            Settlement settlement = classroom(helper);
+            Settler teacher = teacher(helper, settlement);
+            ServerLevel level = helper.getLevel();
+            Settler kim = lessons(helper, settlement, "Kim", 4, LONG_ENOUGH);
+            Settler ben = lessons(helper, settlement, "Ben", 6, LONG_ENOUGH);
+            Supplier<Settler> load = unload(helper, teacher);
+
+            helper.assertTrue(kim.getWork().endSchoolDay(level, level.getRandom()), "The day counts without the Teacher");
+            helper.assertTrue(ben.getWork().endSchoolDay(level, level.getRandom()), "And the day of a second child");
+            int kept = savedAndLoaded(helper).dues().take(teacher.getUUID()).taught().size();
+            helper.assertTrue(kept == 1, "One day to be paid survives a save: " + kept);
+            Settler back = load.get();
+            back.checkMembership(level);
+
+            helper.assertTrue(skill(back).equals(taught(40)), "Paid once for the day: " + skill(back));
+            back.checkMembership(level);
+            helper.assertTrue(skill(back).equals(taught(40)), "And not again: " + skill(back));
+        });
     }
 
     /** A missed day holds no school: nothing is counted and the Teacher earns nothing. */

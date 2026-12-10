@@ -77,10 +77,6 @@ public final class CoupleGameTests {
         return settler;
     }
 
-    private static void claim(GameTestHelper helper, Settlement settlement, Settler settler, BlockPos head) {
-        SettlerBeds.claim(helper.getLevel(), SettlementData.get(helper.getLevel()), settlement, settler.getUUID(), head);
-    }
-
     /** The partner the settler window names. */
     private static Optional<String> partner(Settler settler) {
         return SettlerInfo.of(settler).person().partner().map(Component::getString);
@@ -122,9 +118,9 @@ public final class CoupleGameTests {
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
 
-        claim(helper, settlement, adam, bed(helper, LEFT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, LEFT, Direction.NORTH));
         assertSingle(helper, adam, "One bed");
-        claim(helper, settlement, berta, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, berta, bed(helper, MIDDLE, Direction.NORTH));
 
         assertPartner(helper, adam, berta, "Beds side by side");
         assertPartner(helper, berta, adam, "Beds side by side");
@@ -136,7 +132,7 @@ public final class CoupleGameTests {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
 
         assertNoCouple(helper, settlement, berta, new BlockPos(4, 1, 1), Direction.NORTH, "End to end");
         assertNoCouple(helper, settlement, berta, new BlockPos(4, 1, 2), Direction.SOUTH, "Head to head");
@@ -149,7 +145,7 @@ public final class CoupleGameTests {
 
     private static void assertNoCouple(GameTestHelper helper, Settlement settlement, Settler berta, BlockPos at, Direction facing, String when) {
         BlockPos head = bed(helper, at, facing);
-        claim(helper, settlement, berta, head);
+        ChildGameTests.claim(helper, settlement, berta, head);
         helper.assertTrue(settlement.couples().isEmpty(), when + ": " + settlement.couples());
         breakBed(helper, head);
     }
@@ -161,9 +157,9 @@ public final class CoupleGameTests {
         Settler bruno = settler(helper, settlement, "Bruno", Gender.MALE);
         Settler nobody = AutoAssignmentGameTests.settler(helper, settlement, "Nobody", new BlockPos(2, 1, 7));
         nobody.setNoAi(true);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
-        claim(helper, settlement, bruno, bed(helper, LEFT, Direction.NORTH));
-        claim(helper, settlement, nobody, bed(helper, RIGHT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, bruno, bed(helper, LEFT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, nobody, bed(helper, RIGHT, Direction.NORTH));
 
         helper.assertTrue(settlement.couples().isEmpty(), "Two men and a settler without a gender: " + settlement.couples());
         helper.succeed();
@@ -174,9 +170,9 @@ public final class CoupleGameTests {
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
         Settler carla = settler(helper, settlement, "Carla", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
-        claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
-        claim(helper, settlement, carla, bed(helper, RIGHT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, carla, bed(helper, RIGHT, Direction.NORTH));
 
         Couples.update(helper.getLevel(), settlement, OriginRolls.picks(0));
         assertPartner(helper, adam, berta, "A third bed");
@@ -216,10 +212,10 @@ public final class CoupleGameTests {
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
         Settler carla = settler(helper, settlement, "Carla", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
         BlockPos hers = bed(helper, LEFT, Direction.NORTH);
-        claim(helper, settlement, berta, hers);
-        claim(helper, settlement, carla, bed(helper, RIGHT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, berta, hers);
+        ChildGameTests.claim(helper, settlement, carla, bed(helper, RIGHT, Direction.NORTH));
 
         // The Scroll of Assignment on the settler's own bed releases it.
         SettlerBeds.assign(helper.getLevel(), SettlementData.get(helper.getLevel()), Optional.of(settlement), berta.getUUID(), hers);
@@ -233,9 +229,9 @@ public final class CoupleGameTests {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
         BlockPos hers = bed(helper, LEFT, Direction.NORTH);
-        claim(helper, settlement, berta, hers);
+        ChildGameTests.claim(helper, settlement, berta, hers);
 
         breakBed(helper, hers);
         assertSingle(helper, adam, "Read right after the bed broke");
@@ -253,8 +249,8 @@ public final class CoupleGameTests {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
-        claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
 
         berta.kill(helper.getLevel());
 
@@ -267,8 +263,8 @@ public final class CoupleGameTests {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);
         Settler adam = settler(helper, settlement, "Adam", Gender.MALE);
         Settler berta = settler(helper, settlement, "Berta", Gender.FEMALE);
-        claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
-        claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, adam, bed(helper, MIDDLE, Direction.NORTH));
+        ChildGameTests.claim(helper, settlement, berta, bed(helper, LEFT, Direction.NORTH));
 
         Tag saved = Settlement.CODEC.encodeStart(NbtOps.INSTANCE, settlement).getOrThrow();
         Settlement loaded = Settlement.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();

@@ -2,6 +2,8 @@ package com.gilfort.civmod.origin;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -13,7 +15,8 @@ import net.minecraft.resources.Identifier;
 public final class OriginText {
 
     /** The generations with a word of their own; later ones are told by their number. */
-    private static final Set<String> NAMED_GENERATIONS = Set.of("2", "3", "4", "5", "6", "7", "8", "9", "10");
+    private static final Set<String> NAMED_GENERATIONS = IntStream.rangeClosed(2, 10).mapToObj(String::valueOf)
+            .collect(Collectors.toUnmodifiableSet());
     private static final int BORN_PARAMS = 4;
 
     private OriginText() {

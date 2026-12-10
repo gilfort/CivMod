@@ -35,6 +35,13 @@ public final class SettlerPast {
     }
 
     /**
+     * @return the birthplace, parents and generation of a settler born in a settlement, empty for every other
+     */
+    public Optional<Lineage> lineage() {
+        return origin.flatMap(SettlerOrigin::lineage);
+    }
+
+    /**
      * @param origin the settler's origin (set by {@code Origins} when the settler arrives)
      */
     public void setOrigin(SettlerOrigin origin) {

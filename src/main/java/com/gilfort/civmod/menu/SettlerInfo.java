@@ -17,7 +17,6 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.origin.Lineage;
-import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.settlement.Birth;
 import com.gilfort.civmod.settlement.Couples;
@@ -149,7 +148,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
             List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.talentJobs(settler) : List.of();
             Optional<Integer> daysUntilGrown = daysUntilGrown(settler);
             Optional<ParentNames> parents = daysUntilGrown.isPresent()
-                    ? settler.getPast().origin().flatMap(SettlerOrigin::lineage).map(ParentNames::of) : Optional.empty();
+                    ? settler.getPast().lineage().map(ParentNames::of) : Optional.empty();
             return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent,
                     partnerName(settler), daysUntilGrown, parents, settler.isVisitor() ? Optional.empty() : Optional.of(Schooling.of(settler)));
         }
@@ -219,7 +218,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
 
         static Schooling of(Settler settler) {
             return new Schooling(settler.getPast().education(),
-                    settler.getPast().origin().flatMap(SettlerOrigin::lineage).map(Lineage::disposition));
+                    settler.getPast().lineage().map(Lineage::disposition));
         }
     }
 

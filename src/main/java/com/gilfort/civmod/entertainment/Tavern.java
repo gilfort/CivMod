@@ -211,7 +211,7 @@ public final class Tavern {
         int present = 0;
         SettlementData data = SettlementData.get(level);
         for (UUID member : settlement.members()) {
-            if (Participation.TAVERN.includes(data, member)
+            if (Participation.TAVERN.includesMember(data, member)
                     && (!(level.getEntity(member) instanceof Settler settler) || !settler.getWork().isAway() && !Stage.playsBard(settler))) {
                 present++;
             }

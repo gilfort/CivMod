@@ -201,7 +201,7 @@ public final class MobTargetsGameTests {
 
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(zombie.getTarget() == settler, "The zombie goes for the settler, not the child: " + zombie.getTarget()))
                 .thenExecute(() -> {
-                    SettlementData.get(helper.getLevel()).births().setDead(child.getUUID(), true);
+                    SettlementData.get(helper.getLevel()).births().died(child.getUUID());
                     cleanUp(helper, forced, zombie, child, settler);
                 }).thenSucceed();
     }

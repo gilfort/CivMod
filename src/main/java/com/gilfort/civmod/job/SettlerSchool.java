@@ -16,10 +16,13 @@ import com.gilfort.civmod.entertainment.TavernSeats;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerDues;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Births;
+import com.gilfort.civmod.settlement.Dues;
+import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -43,7 +46,7 @@ public final class SettlerSchool {
 
     /** How far from the Teacher's Desk a seat may stand. */
     public static final int SEAT_RADIUS_BLOCKS = 8;
-    private static final double REACH = 2.0;
+    private static final double REACH_BLOCKS = 2.0;
 
     /** A seat booked for a school day. */
     private record Booking(String seat, BlockPos desk, UUID teacher, long day) {
@@ -114,7 +117,7 @@ public final class SettlerSchool {
         if (settler.isSitting()) {
             return BodyStep.STAY;
         }
-        return heldSeat(level).<BodyStep>map(seat -> new BodyStep.Walk(Activity.SCHOOL, seat.walkTo(), REACH)).orElse(BodyStep.STOP);
+        return heldSeat(level).<BodyStep>map(seat -> new BodyStep.Walk(Activity.SCHOOL, seat.walkTo(), REACH_BLOCKS)).orElse(BodyStep.STOP);
     }
 
     /** The child reached its seat: it sits down there, facing the way of the seat. */
@@ -180,8 +183,14 @@ public final class SettlerSchool {
     /** A counted school day: everything it gives happens here, with the Teacher, its level and the desk of the lesson. */
     private void counted(ServerLevel level, SchoolRecord.Lesson lesson, RandomSource random) {
         Education.schoolDay(settler, lesson.teacherLevel(), random);
+        SettlementData data = SettlementData.get(level);
+        // A Teacher that is not loaded takes the day once it is; one that gave up the desk is owed nothing.
+        if (!JobAssignments.isAssignee(data, lesson.desk(), lesson.teacher())) {
+            return;
+        }
+        data.dues().addTaughtDay(lesson.teacher(), new Dues.TaughtDay(lesson.day(), lesson.desk()));
         if (level.getEntity(lesson.teacher()) instanceof Settler teacher) {
-            teacher.getWork().payForTeaching(level, lesson.desk(), lesson.day());
+            SettlerDues.collect(level, teacher);
         }
     }
 
@@ -246,15 +255,13 @@ public final class SettlerSchool {
             return false;
         }
         Births births = SettlementData.get(level).births();
-        Set<String> taken = new HashSet<>();
+        Set<String> taken = MemberSeats.inClassOrTavern(level, settlement, settler, day);
         Map<BlockPos, Integer> pupils = new HashMap<>();
         int olderWaiting = 0;
         for (UUID member : settlement.members()) {
             if (member.equals(settler.getUUID()) || !(level.getEntity(member) instanceof Settler other)) {
                 continue;
             }
-            other.getWork().tavernSeat(day).ifPresent(taken::add);
-            other.getWork().schoolSeat(day).ifPresent(taken::add);
             Optional<BlockPos> desk = other.getWork().schoolDesk(day);
             if (desk.isPresent()) {
                 pupils.merge(desk.get(), 1, Integer::sum);

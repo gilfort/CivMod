@@ -2,8 +2,10 @@ package com.gilfort.civmod.gametest;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
+import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
@@ -36,6 +38,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -71,6 +74,7 @@ public final class FamilyGameTests {
             register(helper, "family_talent", FamilyGameTests::talent);
             register(helper, "family_window", FamilyGameTests::window);
             register(helper, "family_parent_death", FamilyGameTests::parentDeath);
+            register(helper, "family_parent_death_unloaded", FamilyGameTests::parentDeathUnloaded);
         });
     }
 
@@ -300,6 +304,31 @@ public final class FamilyGameTests {
     }
 
     // ---------------------------------------------------------------- a parent dies
+
+    /** A child that is not loaded when a parent dies reads of it once it is loaded again, dated with the day of the death. */
+    private static void parentDeathUnloaded(GameTestHelper helper) {
+        Settlement settlement = VillagerConversionGameTests.settlement(helper);
+        ServerLevel level = helper.getLevel();
+        Settler mother = parent(helper, settlement, "Berta", Gender.FEMALE, SettlerName.Surname.NONE);
+        Settler child = TestChildren.child(helper, settlement, "Kim", Gender.FEMALE, STAND, mother.getUUID(), UUID.randomUUID());
+        Supplier<Settler> load = SchoolGameTests.unload(helper, child);
+        long day = DayClock.day(level);
+
+        mother.kill(level);
+        helper.assertTrue(SchoolGameTests.savedAndLoaded(helper).dues().take(child.getUUID()).diary().size() == 1,
+                "The entry survives a save");
+        InnGameTests.setClock(level, day + 3, 2000);
+        Settler back = load.get();
+        back.checkMembership(level);
+
+        List<Component> expected = List.of(Component.translatable("diary.civmod.mother_died", "Berta"));
+        assertEntries(helper, back, expected);
+        helper.assertTrue(back.getPast().chronicle().entries().getFirst().day() == day,
+                "Dated with the day of the death: " + back.getPast().chronicle().entries());
+        back.checkMembership(level);
+        assertEntries(helper, back, expected);
+        helper.succeed();
+    }
 
     private static void parentDeath(GameTestHelper helper) {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);

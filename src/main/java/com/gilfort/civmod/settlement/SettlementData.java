@@ -43,7 +43,8 @@ public final class SettlementData extends SavedData {
             SettlementBlock.CODEC.listOf().optionalFieldOf("unsettled", List.of()).forGetter(data -> List.copyOf(data.unsettled.values())),
             ExtensionBlock.CODEC.listOf().optionalFieldOf("unsettled_extensions", List.of())
                     .forGetter(data -> List.copyOf(data.unsettledExtensions())),
-            Births.CODEC.optionalFieldOf("births", Map.of()).forGetter(data -> data.births.saved())
+            Births.CODEC.optionalFieldOf("births", Map.of()).forGetter(data -> data.births.saved()),
+            Dues.CODEC.optionalFieldOf("dues", Map.of()).forGetter(data -> data.dues.saved())
     ).apply(instance, SettlementData::new));
 
     /** Saved data type (one file per dimension). */
@@ -65,18 +66,21 @@ public final class SettlementData extends SavedData {
     private final ExtensionIndex extensions = new ExtensionIndex();
     /** The settlers born in the dimension. */
     private final Births births = new Births(this::changed);
+    /** What settlers have not taken yet because they were not loaded. */
+    private final Dues dues = new Dues(this::setDirty);
     private int revision;
 
     /**
      * Creates empty data.
      */
     public SettlementData() {
-        this(1, List.of(), Map.of(), List.of(), List.of(), Map.of());
+        this(1, List.of(), Map.of(), List.of(), List.of(), Map.of(), Map.of());
     }
 
     private SettlementData(int nextId, List<Settlement> settlements, Map<UUID, Long> lastFoundingDay, List<SettlementBlock> unsettled,
-            List<ExtensionBlock> unsettledExtensions, Map<UUID, Birth> births) {
+            List<ExtensionBlock> unsettledExtensions, Map<UUID, Birth> births, Map<UUID, Dues.Due> dues) {
         this.births.load(births);
+        this.dues.load(dues);
         this.nextId = nextId;
         this.lastFoundingDay.putAll(lastFoundingDay);
         for (Settlement settlement : settlements) {
@@ -105,6 +109,29 @@ public final class SettlementData extends SavedData {
      */
     public Births births() {
         return births;
+    }
+
+    /**
+     * @return what settlers of the dimension have not taken yet
+     */
+    public Dues dues() {
+        return dues;
+    }
+
+    /**
+     * The births of a settlement are rolled once a day, also when the time of the world is turned back.
+     *
+     * @param settlement the settlement
+     * @param day        the day of a morning
+     * @return whether its births are still to be rolled: the day is later than every one rolled before. It counts as rolled now
+     */
+    public boolean claimBirthDay(Settlement settlement, long day) {
+        if (day <= settlement.birthDay()) {
+            return false;
+        }
+        settlement.setBirthDay(day);
+        setDirty();
+        return true;
     }
 
     /**
@@ -528,6 +555,7 @@ public final class SettlementData extends SavedData {
         byChunk.clear();
         lastFoundingDay.clear();
         births.clear();
+        dues.clear();
         unsettled.clear();
         hearthOwners.clear();
         extensions.clear();

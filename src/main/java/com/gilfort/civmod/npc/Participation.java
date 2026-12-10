@@ -51,6 +51,18 @@ public enum Participation {
     }
 
     /**
+     * The same answer for a member of a settlement. A visitor is never a member, so no inn has to be searched: this is the one
+     * to ask in a loop over the members.
+     *
+     * @param data   the dimension's settlement data
+     * @param member the UUID of a member of a settlement
+     * @return whether it takes part
+     */
+    public boolean includesMember(SettlementData data, UUID member) {
+        return !memberStanding(data, member).leftOut(this);
+    }
+
+    /**
      * @param settler a settler (server side)
      * @return whether a player can dismiss it now: only a settler without a settlement can be
      */
@@ -67,13 +79,14 @@ public enum Participation {
 
     private static Standing standing(SettlementData data, UUID settler) {
         boolean visits = data.settlements().stream().anyMatch(settlement -> settlement.inn().visit(settler).isPresent());
-        if (visits) {
-            return Standing.VISITOR;
-        }
-        return data.births().isChild(settler) ? Standing.CHILD : Standing.SETTLER;
+        return visits ? Standing.VISITOR : memberStanding(data, settler);
     }
 
-    /** What sets a settler apart. A new kind is a constant here, its parts in {@link #leftOut} and a line in both {@code standing} methods. */
+    private static Standing memberStanding(SettlementData data, UUID member) {
+        return data.births().isChild(member) ? Standing.CHILD : Standing.SETTLER;
+    }
+
+    /** What sets a settler apart. A new kind is a constant here, its parts in {@link #leftOut} and a line in the {@code standing} methods. */
     private enum Standing {
         SETTLER, VISITOR, CHILD;
 

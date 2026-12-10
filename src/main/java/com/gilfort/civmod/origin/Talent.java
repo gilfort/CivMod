@@ -108,9 +108,8 @@ public final class Talent {
     }
 
     private static List<Identifier> talentIds(Settler settler) {
-        Optional<SettlerOrigin> origin = settler.getPast().origin();
-        Optional<Identifier> inherited = origin.flatMap(SettlerOrigin::lineage).flatMap(Lineage::talent);
-        return inherited.map(List::of).orElseGet(() -> origin.flatMap(SettlerOrigin::upbringing)
+        Optional<Identifier> inherited = settler.getPast().lineage().flatMap(Lineage::talent);
+        return inherited.map(List::of).orElseGet(() -> settler.getPast().origin().flatMap(SettlerOrigin::upbringing)
                 .flatMap(id -> OriginData.race(settler.getRace()).flatMap(race -> race.upbringing(id)))
                 .map(OriginEntry::jobs).orElse(List.of()));
     }

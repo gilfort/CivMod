@@ -46,7 +46,7 @@ public final class Education {
             return;
         }
         // A child made without a birth has no disposition: it learns like one with the lowest.
-        int disposition = past.origin().flatMap(SettlerOrigin::lineage).map(Lineage::disposition).orElse(Lineage.MIN_DISPOSITION);
+        int disposition = past.lineage().map(Lineage::disposition).orElse(Lineage.MIN_DISPOSITION);
         if (random.nextDouble() < ChildRules.get().schoolRoll().chance(teacherLevel, disposition)) {
             past.setEducation(past.education() + 1);
         }

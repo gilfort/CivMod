@@ -19,6 +19,10 @@ final class Inheritance {
     private static final int MIDDLE_TIER = 3;
     /** The need tier of the parents from which a child's disposition is at least 3. */
     private static final int HIGH_TIER = 4;
+    /** The lowest disposition of a child of parents at {@link #MIDDLE_TIER}. */
+    private static final int MIDDLE_TIER_DISPOSITION = 2;
+    /** The lowest disposition of a child of parents at {@link #HIGH_TIER}. */
+    private static final int HIGH_TIER_DISPOSITION = 3;
 
     private Inheritance() {
     }
@@ -34,7 +38,8 @@ final class Inheritance {
      */
     static int disposition(int motherTier, int fatherTier, RandomSource random) {
         int tier = (motherTier + fatherTier + 1) / 2;
-        int lowest = tier >= HIGH_TIER ? 3 : tier >= MIDDLE_TIER ? 2 : 1;
+        int lowest = tier >= HIGH_TIER ? HIGH_TIER_DISPOSITION
+                : tier >= MIDDLE_TIER ? MIDDLE_TIER_DISPOSITION : Lineage.MIN_DISPOSITION;
         return lowest + random.nextInt(Lineage.MAX_DISPOSITION - lowest + 1);
     }
 

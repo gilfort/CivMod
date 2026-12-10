@@ -2,6 +2,7 @@ package com.gilfort.civmod.npc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -10,12 +11,10 @@ import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.origin.Origins;
-import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Birth;
-import com.gilfort.civmod.settlement.Births;
 import com.gilfort.civmod.settlement.Couple;
 import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.Settlement;
@@ -58,7 +57,7 @@ public final class Children {
         countChildhood(level, data, settlement, day);
         // Catches what no bed change announces: a broken bed, a partner who was not loaded.
         Couples.update(level, settlement, random);
-        if (CivModConfig.BIRTHS.get()) {
+        if (CivModConfig.BIRTHS.get() && data.claimBirthDay(settlement, day)) {
             births(level, data, settlement, day, random);
         }
     }
@@ -78,21 +77,41 @@ public final class Children {
     }
 
     /**
-     * Writes the death of a parent into the diary of each of its children that has not grown up. A child that is not loaded gets no
-     * entry: a diary is part of the settler.
+     * Writes the death of a parent into the diary of each of its living children that has not grown up. A child that is not loaded
+     * gets the entry once it is loaded again.
      *
      * @param level  the dimension
      * @param parent a settler that has just died
      */
     static void parentDied(ServerLevel level, Settler parent) {
-        Births births = SettlementData.get(level).births();
-        for (UUID member : births.childrenOf(parent.getUUID())) {
-            if (level.getEntity(member) instanceof Settler child && child.isChild() && child.isAlive()) {
-                boolean mother = births.of(member).orElseThrow().mother().equals(parent.getUUID());
-                Diary.add(child, (mother ? ModDiaryEntryTypes.MOTHER_DIED : ModDiaryEntryTypes.FATHER_DIED).get(),
-                        List.of(parent.getName().getString()));
+        SettlementData data = SettlementData.get(level);
+        for (UUID member : data.births().childrenOf(parent.getUUID())) {
+            Birth birth = data.births().of(member).orElseThrow();
+            if (!birth.growing() || birth.dead()) {
+                continue;
+            }
+            boolean mother = birth.mother().equals(parent.getUUID());
+            data.dues().addDiaryEntry(member, Diary.entry(level,
+                    (mother ? ModDiaryEntryTypes.MOTHER_DIED : ModDiaryEntryTypes.FATHER_DIED).get(),
+                    List.of(parent.getName().getString())));
+            if (level.getEntity(member) instanceof Settler child) {
+                SettlerDues.collect(level, child);
             }
         }
+    }
+
+    /**
+     * Vanilla's stroll only keeps to a home it is already near, so a child that walked off, for its food for one, is led back.
+     * The target is the home itself and the path finds the way: a random hop would have to land inside the home and seldom does.
+     *
+     * @param settler a settler
+     * @return its home for a child that is outside of it, else empty
+     */
+    public static Optional<Vec3> homeward(Settler settler) {
+        if (!settler.isChild() || !settler.hasHome() || settler.isWithinHome()) {
+            return Optional.empty();
+        }
+        return Optional.of(Vec3.atBottomCenterOf(settler.getHomePosition()));
     }
 
     private static void countChildhood(ServerLevel level, SettlementData data, Settlement settlement, long day) {
@@ -170,7 +189,7 @@ public final class Children {
         level.addFreshEntity(child);
         SettlerSpawner.puff(level, pos);
         Diary.add(child, ModDiaryEntryTypes.BORN.get(),
-                child.getPast().origin().flatMap(SettlerOrigin::lineage).orElseThrow().params());
+                child.getPast().lineage().orElseThrow().params());
         Diary.add(mother, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));
         Diary.add(father, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));
         SettlerSpawner.announce(level, pos,

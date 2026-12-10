@@ -1,10 +1,8 @@
 package com.gilfort.civmod.job;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +20,6 @@ import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -134,7 +131,7 @@ final class SettlerTavern {
                 continue;
             }
             if (booked == null) {
-                booked = bookedByOthers(level, settlement, day);
+                booked = MemberSeats.inClassOrTavern(level, settlement, settler, day);
             }
             Set<String> taken = booked;
             Optional<TavernSeats.Seat> seat = TavernSeats.around(level, pantry.pos(), rules.tavernRadius()).stream()
@@ -146,20 +143,6 @@ final class SettlerTavern {
             }
         }
         return false;
-    }
-
-    /** The seats the other loaded settlers of the settlement have booked for the evening. */
-    private Set<String> bookedByOthers(ServerLevel level, Settlement settlement, long day) {
-        Set<String> seats = new HashSet<>();
-        for (UUID member : settlement.members()) {
-            Entity entity = level.getEntity(member);
-            if (entity instanceof Settler other && other != settler) {
-                other.getWork().tavernSeat(day).ifPresent(seats::add);
-                // Class and Tavern evening overlap: a school seat is booked until the child's work day is over.
-                other.getWork().schoolSeat(day).ifPresent(seats::add);
-            }
-        }
-        return seats;
     }
 
     /** The booked seat as it is now, empty if there is no booking, the seat is gone or somebody rides it. */

@@ -8,7 +8,6 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.entertainment.Tavern;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.TestReputation;
-import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.NeedsReport;
 import com.gilfort.civmod.job.SettlerWork;
@@ -300,10 +299,10 @@ public final class ChildLifeGameTests {
         helper.assertTrue(child.getHomePosition().equals(bed) && child.getHomeRadius() == SettlerWork.restRadius(),
                 "Home is the bed: " + child.getHomePosition() + " radius " + child.getHomeRadius());
         child.snapTo(Vec3.atBottomCenterOf(bed.south(2)), 0.0F, 0.0F);
-        helper.assertTrue(VisitorStroll.homeward(child).isEmpty(), "Near the bed it strolls as it likes");
+        helper.assertTrue(Children.homeward(child).isEmpty(), "Near the bed it strolls as it likes");
 
         child.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(FAR)), 0.0F, 0.0F);
-        Optional<Vec3> next = VisitorStroll.homeward(child);
+        Optional<Vec3> next = Children.homeward(child);
         helper.assertTrue(next.equals(Optional.of(Vec3.atBottomCenterOf(bed))), "Heads back: " + next);
         helper.succeed();
     }

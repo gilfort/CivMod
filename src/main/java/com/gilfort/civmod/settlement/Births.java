@@ -89,7 +89,7 @@ public final class Births {
      * @param second another settler UUID
      * @return whether both have a mother or a father in common (half siblings are siblings)
      */
-    public boolean siblings(UUID first, UUID second) {
+    private boolean siblings(UUID first, UUID second) {
         Optional<Birth> one = of(first);
         Optional<Birth> other = of(second);
         return one.isPresent() && other.isPresent()
@@ -101,7 +101,7 @@ public final class Births {
      * @param second another settler UUID
      * @return whether they are parent and child, or siblings: such a pair is never a couple
      */
-    public boolean related(UUID first, UUID second) {
+    boolean related(UUID first, UUID second) {
         return of(first).filter(birth -> birth.hasParent(second)).isPresent()
                 || of(second).filter(birth -> birth.hasParent(first)).isPresent()
                 || siblings(first, second);
@@ -126,10 +126,20 @@ public final class Births {
     }
 
     /**
-     * @param child a settler UUID; nothing happens if it was not born here
-     * @param dead  whether it died, or was brought back
+     * @param settler a settler UUID that died; nothing happens if it was not born here
      */
-    public void setDead(UUID child, boolean dead) {
+    public void died(UUID settler) {
+        setDead(settler, true);
+    }
+
+    /**
+     * @param settler a settler UUID that was brought back; nothing happens if it was not born here
+     */
+    public void revived(UUID settler) {
+        setDead(settler, false);
+    }
+
+    private void setDead(UUID child, boolean dead) {
         Birth birth = births.get(child);
         if (birth != null && birth.dead() != dead) {
             births.put(child, birth.withDead(dead));
