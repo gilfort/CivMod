@@ -482,6 +482,7 @@
   "civmod.need.food_variety.detail": "%s / %s different foods in %s days",
   "civmod.need.entertainment": "Entertainment",
   "civmod.need.entertainment.detail": "%s/%s",
+  "civmod.need.entertainment.requirement": "Needs at least %s",
   "civmod.need.entertainment.tooltip": "Today: +%s\nConversations: +%s\nBeer: +%s\nWork speed: +%s%%",
   "civmod.need.entertainment.tooltip.control": "Control: %s (work speed +%s%%)",
   "civmod.need.guarded": "Guarded",

@@ -172,16 +172,24 @@ public record EntertainmentRules(double decay, double tier2Threshold, double tie
     }
 
     /**
+     * @param tier a need tier
+     * @return the value the tier needs at least; 0 for a tier that asks for no Entertainment (all but 2 and 3)
+     */
+    public double threshold(int tier) {
+        return switch (tier) {
+            case 2 -> tier2Threshold;
+            case 3 -> tier3Threshold;
+            default -> 0.0;
+        };
+    }
+
+    /**
      * @param value the value
      * @param tier  a need tier
-     * @return whether the value is enough for that tier; only the tiers 2 and 3 ask for Entertainment
+     * @return whether the value is enough for that tier
      */
     public boolean met(double value, int tier) {
-        return switch (tier) {
-            case 2 -> value >= tier2Threshold;
-            case 3 -> value >= tier3Threshold;
-            default -> true;
-        };
+        return value >= threshold(tier);
     }
 
     /**

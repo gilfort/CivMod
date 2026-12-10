@@ -137,6 +137,7 @@ final class Needs {
             Entertainment entertainment = context.settler().getWork().entertainment();
             EntertainmentRules rules = EntertainmentRules.get();
             Component detail = Component.translatable("civmod.need.entertainment.detail", Entertainment.format(entertainment.value()), Entertainment.format(EntertainmentRules.MAX));
+            Component requirement = Component.translatable("civmod.need.entertainment.requirement", Entertainment.format(rules.threshold(tier)));
             // The marks are written with the calendar day (it changes at 06:00), not with the settler's own day, which a Clerk or
             // Tavern Host starts at its early waking time.
             long today = DayClock.day(context.level());
@@ -146,7 +147,7 @@ final class Needs {
                     Entertainment.format(rules.speedBonus(entertainment.value()) * 100.0))
                     .append("\n").append(Component.translatable("civmod.need.entertainment.tooltip.control", control,
                             Entertainment.format(GuardEffectRules.get().control().speedShare(control) * 100.0)));
-            return new Check(rules.met(entertainment.value(), tier), detail, List.of(), tooltip);
+            return new Check(rules.met(entertainment.value(), tier), detail, requirement, List.of(), tooltip);
         }
     }
 
