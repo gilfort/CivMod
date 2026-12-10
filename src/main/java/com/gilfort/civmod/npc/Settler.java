@@ -441,6 +441,14 @@ public class Settler extends PathfinderMob {
     }
 
     /**
+     * @param jobType a Job
+     * @return the JobBlock of the settler's first job of that Job in priority order, empty if it has none
+     */
+    public Optional<BlockPos> jobBlockOf(Job jobType) {
+        return jobs.stream().filter(job -> job.jobType() == jobType).map(SettlerJob::jobBlock).findFirst();
+    }
+
+    /**
      * Replaces the job list; the work state of JobBlocks no longer in the list is forgotten (a changed Mission Job at the
      * same board keeps it).
      *

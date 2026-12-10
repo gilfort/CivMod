@@ -64,8 +64,7 @@ final class SettlerInteraction {
         if (!held.is(ModItems.DELIVERY_SLIP.get())) {
             return false;
         }
-        Optional<JobBlockSite> post = settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.CLERK.get()).findFirst()
-                .flatMap(job -> JobBlockSite.at(player.level(), job.jobBlock()));
+        Optional<JobBlockSite> post = settler.jobBlockOf(ModJobs.CLERK.get()).flatMap(jobBlock -> JobBlockSite.at(player.level(), jobBlock));
         if (post.isEmpty()) {
             return false;
         }
