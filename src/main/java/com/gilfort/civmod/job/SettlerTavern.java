@@ -155,6 +155,8 @@ final class SettlerTavern {
             Entity entity = level.getEntity(member);
             if (entity instanceof Settler other && other != settler) {
                 other.getWork().tavernSeat(day).ifPresent(seats::add);
+                // Class and Tavern evening overlap: a school seat is booked until the child's work day is over.
+                other.getWork().schoolSeat(day).ifPresent(seats::add);
             }
         }
         return seats;

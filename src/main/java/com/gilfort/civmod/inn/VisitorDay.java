@@ -106,7 +106,7 @@ public final class VisitorDay {
     /**
      * @return the key of the seat the visitor walks to or sits on by day, empty while it strolls
      */
-    Optional<String> heldSeat() {
+    public Optional<String> heldSeat() {
         return sitting.heldSeat();
     }
 

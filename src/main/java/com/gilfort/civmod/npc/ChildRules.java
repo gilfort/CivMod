@@ -27,25 +27,30 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * The numbers of children (vault {@code Systems/Children.md}) from {@code data/<namespace>/civmod_children/rules.json}; files of
  * all packs are merged, later values override, missing values keep the {@link #FALLBACK}.
  *
- * @param birthChance   the chance that a couple that meets every condition has a child on a morning (0.15)
- * @param childhoodDays the mornings a child counts until it has grown up (7)
+ * @param birthChance     the chance that a couple that meets every condition has a child on a morning (0.15)
+ * @param childhoodDays   the mornings a child counts until it has grown up (7)
+ * @param seatsPerTeacher the children one Teacher teaches at most (8)
+ * @param teacherExp      the EXP a Teacher earns per school day with a counted child, times the desk level (40)
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
-public record ChildRules(double birthChance, int childhoodDays) {
+public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeacher, int teacherExp) {
 
     /** Reload listener id. */
     private static final Identifier ID = CivMod.id("children_rules");
     /** Values used when no file is loaded. */
-    public static final ChildRules FALLBACK = new ChildRules(0.15, 7);
+    public static final ChildRules FALLBACK = new ChildRules(0.15, 7, 8, 40);
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_children");
     private static ChildRules current = FALLBACK;
 
-    private record Part(Optional<Double> birthChance, Optional<Integer> childhoodDays) {
+    private record Part(Optional<Double> birthChance, Optional<Integer> childhoodDays, Optional<Integer> seatsPerTeacher,
+            Optional<Integer> teacherExp) {
 
         static final Codec<Part> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.doubleRange(0.0, 1.0).optionalFieldOf("birth_chance").forGetter(Part::birthChance),
-                Codec.intRange(1, 365).optionalFieldOf("childhood_days").forGetter(Part::childhoodDays)
+                Codec.intRange(1, 365).optionalFieldOf("childhood_days").forGetter(Part::childhoodDays),
+                Codec.intRange(0, 64).optionalFieldOf("seats_per_teacher").forGetter(Part::seatsPerTeacher),
+                Codec.intRange(0, 100_000).optionalFieldOf("teacher_exp").forGetter(Part::teacherExp)
         ).apply(instance, Part::new));
     }
 
@@ -75,7 +80,8 @@ public record ChildRules(double birthChance, int childhoodDays) {
         ChildRules merged = FALLBACK;
         for (JsonElement file : files) {
             Part part = Part.CODEC.parse(JsonOps.INSTANCE, file).getOrThrow();
-            merged = new ChildRules(part.birthChance().orElse(merged.birthChance()), part.childhoodDays().orElse(merged.childhoodDays()));
+            merged = new ChildRules(part.birthChance().orElse(merged.birthChance()), part.childhoodDays().orElse(merged.childhoodDays()),
+                    part.seatsPerTeacher().orElse(merged.seatsPerTeacher()), part.teacherExp().orElse(merged.teacherExp()));
         }
         return merged;
     }

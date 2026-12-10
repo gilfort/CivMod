@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.block.BlackboardBlock;
 import com.gilfort.civmod.block.CenterBlock;
 import com.gilfort.civmod.block.GravestoneBlock;
 import com.gilfort.civmod.block.JobBlock;
@@ -73,6 +74,13 @@ public final class ModBlocks {
 
     /** JobBlock offering the Smelter: smelts at furnaces around it. */
     public static final DeferredBlock<JobBlock> SMELTER_BLOCK = jobBlock("smelter_block", ModJobs.SMELTER);
+
+    /** JobBlock offering the Teacher: the desk the children sit near in class. */
+    public static final DeferredBlock<JobBlock> TEACHERS_DESK = jobBlock("teachers_desk", ModJobs.TEACHER);
+
+    /** The Blackboard: decoration that hangs on a wall, no JobBlock. */
+    public static final DeferredBlock<BlackboardBlock> BLACKBOARD = BLOCKS.registerBlock("blackboard", BlackboardBlock::new,
+            properties -> properties.mapColor(MapColor.WOOD).strength(1.0F).sound(SoundType.WOOD).noCollision().noOcclusion().ignitedByLava());
 
     /** The Scarecrow: the Veggy Farmer's work place, two blocks high, may stand on farmland. */
     public static final DeferredBlock<ScarecrowBlock> SCARECROW = BLOCKS.registerBlock("scarecrow", ScarecrowBlock::new,

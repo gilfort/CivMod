@@ -83,7 +83,7 @@ A Pantry whose Tavern Host is on shift (until 20:00), in the evening from 17:30.
 _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 
 **Seat**:
-A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry. A settler books one seat for an evening in its `SettlerTavern` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
+A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
 **Drink**:
@@ -115,6 +115,20 @@ _Avoid_: Baby, vanilla's baby flag (`isBaby`)
 
 **Birth record**:
 Who a child's parents are and how many mornings of childhood are left, kept for every settler ever born, also after it grew up, so parents, siblings (also half) and relatives can be answered while they are unloaded. Code: `SettlementData.births()` (`Births`: `of`, `isChild`, `childrenOf`, `hasGrowingChild`, `siblings`, `related`; the entry is `Birth`).
+
+**School**:
+What a **Child** does in its work hours when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until its work day ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
+_Avoid_: Saving the seat; counting per tick; school in catch-up
+
+**School day**:
+One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the Teacher's work day and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
+
+**Teacher**:
+A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the work day. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
+_Avoid_: Teacher as a Producing or per-act Job; a profile or `civmod_jobs` base EXP for it
+
+**Blackboard**:
+A decoration block that hangs on a wall (`BlackboardBlock`); no JobBlock, nothing reads it.
 
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).

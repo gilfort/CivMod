@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:school_teacher_not_at_work",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

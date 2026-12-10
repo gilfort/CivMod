@@ -1,4 +1,6 @@
 {
   "birth_chance": 0.15,
-  "childhood_days": 7
+  "childhood_days": 7,
+  "seats_per_teacher": 8,
+  "teacher_exp": 40
 }

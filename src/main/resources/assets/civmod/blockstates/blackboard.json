@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "civmod:block/blackboard"
+    },
+    "facing=east": {
+      "model": "civmod:block/blackboard",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civmod:block/blackboard",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civmod:block/blackboard",
+      "y": 270
+    }
+  }
+}

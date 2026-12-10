@@ -1087,6 +1087,7 @@ public class Settler extends PathfinderMob {
         super.addAdditionalSaveData(output);
         setItemSlot(EquipmentSlot.MAINHAND, held);
         output.store("buffers", SettlerWork.BuffersSnapshot.CODEC, work.snapshot());
+        output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
         output.putString("race", race.toString());
         output.putInt("skin", getSkin());
         output.putInt("settlement", settlementId);
@@ -1126,6 +1127,7 @@ public class Settler extends PathfinderMob {
         input.read("skills", com.gilfort.civmod.job.SettlerSkills.CODEC).ifPresent(skills::restore);
         xp.restore(input.getIntOr("xp", 0));
         input.read("needs", com.gilfort.civmod.job.NeedState.CODEC).ifPresent(work::restoreNeeds);
+        input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
         input.read("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC).ifPresent(work::setSpeedBoost);

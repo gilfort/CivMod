@@ -13,6 +13,7 @@ import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.PlayerTalk;
 import com.gilfort.civmod.job.Schedule;
+import com.gilfort.civmod.job.SettlerSchool;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -69,7 +70,8 @@ final class SettlersChapter extends HandbookChapter {
         talent().withLocation(0, -4).withParent(past().withLocation(0, -2).withParent(overview));
         newSettlers().withLocation(0, 2).withParent(overview);
         // Added last, so the sort numbers of the entries above stay.
-        children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
+        BookEntryModel children = children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
+        school().withLocation(12, 0).withParent(children);
     }
 
     private BookEntryModel overview() {
@@ -249,10 +251,27 @@ final class SettlersChapter extends HandbookChapter {
                         It needs food and a hearth, nothing else.
                         """),
                 new HandbookPage.Text("day", "A child's day", """
-                        A child eats and sleeps like a settler and by day stays near its bed.
+                        A child eats and sleeps like a settler. By day it stays near its bed, or goes to school.
 
                         With no food to be had it waits at the Pantry, then at home. Its needs do not count for the
                         visitors of your inn.
+                        """));
+    }
+
+    private BookEntryModel school() {
+        return node("school", "School", ModItems.TEACHERS_DESK.get(),
+                new HandbookPage.Text("class", "In class", text("""
+                        With a Teacher at a Teacher's Desk, children go to class in the work day. They sit on Cushions
+                        within %d blocks of the desk.
+
+                        Until the work day ends, nobody else takes a child's seat.
+                        """,
+                        SettlerSchool.SEAT_RADIUS_BLOCKS)),
+                new HandbookPage.Text("day", "A school day", """
+                        A day counts if the child sat in class, with the Teacher at the desk, for at least half of the work
+                        day, and misses neither food nor a hearth in the evening.
+
+                        There is no school while the settlement is not loaded.
                         """));
     }
 

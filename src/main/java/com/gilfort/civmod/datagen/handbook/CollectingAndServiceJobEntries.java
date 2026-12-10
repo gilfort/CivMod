@@ -27,9 +27,11 @@ import com.gilfort.civmod.job.ServiceRound;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.job.UndertakerNumbers;
 import com.gilfort.civmod.job.UndertakerRules;
+import com.gilfort.civmod.job.SettlerSchool;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.mission.MissionRules;
+import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
@@ -103,6 +105,7 @@ final class CollectingAndServiceJobEntries {
         jobs.node("priest", "Priest", Items.BELL, priest()).withLocation(5, -7).withParent(branch(core));
         jobs.node("administrator", "Administrator", Items.WRITABLE_BOOK, administrator())
                 .withLocation(3, -8).withParent(branch(core));
+        jobs.node("teacher", "Teacher", ModItems.TEACHERS_DESK.get(), teacher()).withLocation(5, -9).withParent(branch(core));
     }
 
     /** The line from the core node to a Base Job: up the middle of the map first, then sideways to the node. */
@@ -392,6 +395,29 @@ final class CollectingAndServiceJobEntries {
                         """,
                         Math.round(((Entertain) round.effects().getFirst()).points()), Math.round(music.points()),
                         Math.round(music.percentPerLevel()), SettlementRules.MAX_SOUND_DISTANCE))
+        };
+    }
+
+    private static HandbookPage[] teacher() {
+        ChildRules rules = ChildRules.merge(List.of(HandbookChapter.shippedData("civmod_children/rules.json")));
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Teacher", """
+                        Teaches the children of the settlement at its desk during the work day. One Teacher per desk.
+
+                        Craft the Teacher's Desk from 4 planks, a barrel and a book.
+                        """),
+                new HandbookPage.Text("class", "The class", HandbookChapter.text("""
+                        Children sit on Cushions within %d blocks of the desk, one per seat. A Teacher has %d places
+                        (default). The oldest children get them first.
+
+                        A Blackboard is decoration for the wall, made of 5 planks and black dye.
+                        """,
+                        SettlerSchool.SEAT_RADIUS_BLOCKS, rules.seatsPerTeacher())),
+                new HandbookPage.Text("pay", "Experience", HandbookChapter.text("""
+                        For each day that counts for at least one child, the Teacher earns %d EXP times the block level
+                        (default).
+                        """,
+                        rules.teacherExp()))
         };
     }
 

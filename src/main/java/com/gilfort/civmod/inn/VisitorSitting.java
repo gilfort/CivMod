@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +13,7 @@ import com.gilfort.civmod.entertainment.TavernSeats;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.Visit;
 
@@ -173,6 +175,13 @@ final class VisitorSitting {
     /** The one seat search of a cycle: the free seat nearest to the visitor within the Tavern radius of its Pantry. */
     private Optional<TavernSeats.Seat> freeSeat(ServerLevel level, Settlement settlement, Visit visit) {
         Set<String> taken = seatsOfOtherVisitors(level, settlement, visit);
+        // A child's seat in class is booked for the school day.
+        long day = DayClock.day(level);
+        for (UUID member : settlement.members()) {
+            if (level.getEntity(member) instanceof Settler pupil) {
+                pupil.getWork().schoolSeat(day).ifPresent(taken::add);
+            }
+        }
         return TavernSeats.around(level, visit.pantry(), EntertainmentRules.get().tavernRadius()).stream()
                 .filter(found -> !taken.contains(found.key()) && !TavernSeats.occupied(level, found))
                 .min(Comparator.comparingDouble(found -> found.position().distanceToSqr(visitor.position())));

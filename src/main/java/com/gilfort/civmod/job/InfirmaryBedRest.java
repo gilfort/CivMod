@@ -316,7 +316,7 @@ final class InfirmaryBedRest {
     private boolean somethingGoesFirst() {
         return settler.getFood().isForaging() || shell.delivering() || switch (shell.activity()) {
             case EATING, FETCH_FOOD, WAIT_FOR_FOOD, FORAGE, DELIVER, TALK -> true;
-            case IDLE, JOB, GO_TO_BED, SLEEP, TAVERN, ORDER_DRINK, PATIENT -> false;
+            case IDLE, JOB, GO_TO_BED, SLEEP, TAVERN, ORDER_DRINK, PATIENT, SCHOOL -> false;
         };
     }
 

@@ -54,6 +54,12 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_children",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_children_hook",
+    "trigger_target": "civmod:settlers/children",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers_hook",
     "trigger_target": "civmod:getting_started/assign_settlers",
