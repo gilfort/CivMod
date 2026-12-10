@@ -13,7 +13,7 @@ import com.gilfort.civmod.job.NeedsReport;
  */
 public final class NeedsLayout {
 
-    /** Height of one line of text: a tier header, a need's name, a need's detail. */
+    /** Height of one line of text: a tier header, a need's name, a line of a need's detail. */
     public static final int LINE = 10;
     /** Size of an item icon in a need's row. */
     public static final int ICON = 16;
@@ -25,10 +25,18 @@ public final class NeedsLayout {
 
     /**
      * @param row a need
-     * @return the height of its row: name, detail and a line of icons if it has any
+     * @return the height of its text: name, detail and the second detail line if it has one; its icons go below
+     */
+    public static int textHeight(NeedsReport.Row row) {
+        return (row.requirement().getString().isEmpty() ? 2 : 3) * LINE;
+    }
+
+    /**
+     * @param row a need
+     * @return the height of its row: its text and a line of icons if it has any
      */
     public static int rowHeight(NeedsReport.Row row) {
-        return 2 * LINE + (row.icons().isEmpty() ? 0 : ICON);
+        return textHeight(row) + (row.icons().isEmpty() ? 0 : ICON);
     }
 
     /**

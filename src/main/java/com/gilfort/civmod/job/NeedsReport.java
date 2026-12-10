@@ -21,16 +21,18 @@ public record NeedsReport(int tier, List<Row> rows) {
     public static final NeedsReport NONE = new NeedsReport(1, List.of());
 
     /**
-     * One need.
+     * One need. A data record with one component per drawn part of the row, hence more than five.
      *
      * @param tier   its tier
      * @param name   its name
      * @param met    whether it is met
      * @param detail the detail text
+     * @param requirement what the need asks for, a second detail line; empty for none
      * @param icons  items shown with the detail, may be empty
      * @param tooltip the tooltip of the row, empty for none
      */
-    public record Row(int tier, Component name, boolean met, Component detail, List<ItemStack> icons, Component tooltip) {
+    public record Row(int tier, Component name, boolean met, Component detail, Component requirement, List<ItemStack> icons,
+            Component tooltip) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
@@ -38,6 +40,7 @@ public record NeedsReport(int tier, List<Row> rows) {
                 ComponentSerialization.STREAM_CODEC, Row::name,
                 ByteBufCodecs.BOOL, Row::met,
                 ComponentSerialization.STREAM_CODEC, Row::detail,
+                ComponentSerialization.STREAM_CODEC, Row::requirement,
                 ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), Row::icons,
                 ComponentSerialization.STREAM_CODEC, Row::tooltip,
                 Row::new);
@@ -47,6 +50,7 @@ public record NeedsReport(int tier, List<Row> rows) {
          * @param name   its name
          * @param met    whether it is met
          * @param detail the detail text
+         * @param requirement what the need asks for, a second detail line; empty for none
          * @param icons  items shown with the detail, may be empty
          * @param tooltip the tooltip of the row, empty for none
          */
@@ -55,7 +59,7 @@ public record NeedsReport(int tier, List<Row> rows) {
         }
 
         /**
-         * A row without a tooltip.
+         * A row with one detail line and without a tooltip.
          *
          * @param tier   its tier
          * @param name   its name
@@ -64,7 +68,7 @@ public record NeedsReport(int tier, List<Row> rows) {
          * @param icons  items shown with the detail, may be empty
          */
         public Row(int tier, Component name, boolean met, Component detail, List<ItemStack> icons) {
-            this(tier, name, met, detail, icons, Component.empty());
+            this(tier, name, met, detail, Component.empty(), icons, Component.empty());
         }
     }
 

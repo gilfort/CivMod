@@ -4,16 +4,25 @@ import java.util.Optional;
 
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.Hiring;
+import com.gilfort.civmod.item.DeliverySlipItem;
 import com.gilfort.civmod.job.PlayerTalk;
+import com.gilfort.civmod.registry.ModItems;
+import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.SlipOrders;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * What a player's right-click with the main hand does to a settler: a healing item heals it ({@link HandHealing}), food in the hand feeds it, a piece of clothing in the hand puts it on,
- * Shift with an empty hand talks to it ({@link PlayerTalk}), anything else opens its window. A visitor of an inn ignores food, is hired with the price stack
- * ({@link Hiring}) and is asked to stay longer in its window.
+ * What a player's right-click with the main hand does to a settler: a healing item heals it ({@link HandHealing}), a Delivery
+ * Slip goes into the post of a Clerk, food in the hand feeds it, a piece of clothing in the hand puts it on, Shift with an
+ * empty hand talks to it ({@link PlayerTalk}), anything else opens its window. A visitor of an inn ignores food, is hired
+ * with the price stack ({@link Hiring}) and is asked to stay longer in its window.
  */
 final class SettlerInteraction {
 
@@ -26,7 +35,7 @@ final class SettlerInteraction {
      * @param held    the stack in the player's main hand
      */
     static void onRightClick(Settler settler, ServerPlayer player, ItemStack held) {
-        if (HandHealing.tryHeal(settler, player, held)) {
+        if (HandHealing.tryHeal(settler, player, held) || handOverSlip(settler, player, held)) {
             return;
         }
         if (settler.isVisitor()) {
@@ -45,6 +54,36 @@ final class SettlerInteraction {
         if (!(player.isShiftKeyDown() && held.isEmpty() && PlayerTalk.talk(settler, player).isPresent())) {
             settler.openWindow(player, Optional.empty());
         }
+    }
+
+    /**
+     * A Delivery Slip in the hand of a player who clicks a Clerk is meant for its post (vault {@code Jobs/Clerk.md}), shift or
+     * not; a slip that cannot go in gets a message. False for any other item or settler.
+     */
+    private static boolean handOverSlip(Settler settler, ServerPlayer player, ItemStack held) {
+        if (!held.is(ModItems.DELIVERY_SLIP.get())) {
+            return false;
+        }
+        Optional<JobBlockSite> post = settler.jobBlockOf(ModJobs.CLERK.get()).flatMap(jobBlock -> JobBlockSite.at(player.level(), jobBlock));
+        if (post.isEmpty()) {
+            return false;
+        }
+        // A creative player keeps the slip, so the post gets a second one.
+        ItemStack handed = player.hasInfiniteMaterials() ? DeliverySlipItem.duplicate(held) : held;
+        switch (SlipOrders.handIn(player.level(), post.get(), handed)) {
+            case TAKEN -> {
+                held.consume(1, player);
+                // The page turn of a Ledger; it is the whole confirmation.
+                player.level().playSound(null, settler.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
+            }
+            case NOT_FILLED -> refuseSlip(player, "civmod.slip.hand_over.not_filled");
+            case NO_FREE_SLOT -> refuseSlip(player, "civmod.slip.hand_over.no_free_slot");
+        }
+        return true;
+    }
+
+    private static void refuseSlip(ServerPlayer player, String reason) {
+        player.sendOverlayMessage(Component.translatable(reason).withStyle(ChatFormatting.RED));
     }
 
     /** A piece of clothing in the hand goes into its slot and the piece worn there goes back to the player. */

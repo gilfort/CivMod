@@ -44,10 +44,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -59,7 +57,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * Screen of a JobBlock: the tab bar of the menu's tabs ({@link JobBlockMenu#tabs()}), each drawn by its view
  * ({@link JobBlockTabView}). The screen only iterates over the tabs: draw and input go to the view of the selected tab.
  */
-public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> {
+public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements GhostSlotScreen {
 
     /** Height of a list row (missions, requests, settlers). */
     static final int ROW_HEIGHT = 23;
@@ -287,21 +285,11 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> {
         return addTabWidget(tab, widget);
     }
 
-    /** Rebuilds the widgets (a view changed which widgets it shows). */
-    void rebuild() {
-        rebuildWidgets();
-    }
-
     /**
      * @param tab the tab to select on client and server
      */
     void select(int tab) {
         selectTab(tab);
-    }
-
-    /** Plays the vanilla button click. */
-    void clickSound() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     /**
@@ -432,26 +420,17 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> {
      *
      * @return target id → absolute area
      */
+    @Override
     public Map<Integer, Rect2i> ghostTargets() {
         return activeView().ghostTargets();
     }
 
-    /**
-     * @param x the mouse x position
-     * @param y the mouse y position
-     * @return the ghost target under the mouse, {@code -1} if none
-     */
+    @Override
     public int ghostTargetAt(double x, double y) {
         return activeView().ghostTargetAt(x, y);
     }
 
-    /**
-     * Puts a dragged item into a ghost target (not consumed).
-     *
-     * @param target the target id from {@link #ghostTargets()}
-     * @param stack  the item
-     * @return whether the target took it
-     */
+    @Override
     public boolean acceptGhost(int target, ItemStack stack) {
         return activeView().acceptGhost(target, stack);
     }

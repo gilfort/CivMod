@@ -116,7 +116,7 @@ final class LogisticsChapter extends HandbookChapter {
                         SettlementRules.MAX_STAND_SPOTS)),
                 new HandbookPage.Text("window", "Your own access", """
                         Right-click your Clerk and open the Storage tab to take and store items from one list, while the
-                        Clerk is on shift.
+                        Clerk is on shift. Its + button orders an item once, like the Stock tab's Once area.
 
                         Stock rules pause while the tab is open, so a wrong click cannot start a big order.
                         """),
@@ -214,14 +214,16 @@ final class LogisticsChapter extends HandbookChapter {
     private BookEntryModel oneTimeOrders() {
         return node("one_time_orders", "One-time orders", Items.WRITABLE_BOOK,
                 new HandbookPage.Text("order", "Order once", text("""
-                        The Stock tab has a Once area. Click its slot with an item (you keep it), type an amount up to %d
-                        and press Order.
+                        Order in the Once area of a Clerk Block's Stock tab, or with + in the Clerk's Storage tab.
+
+                        Click the slot with an item (you keep it), type up to %d and press Order.
 
                         Producers make that many, even if you have some in store.
                         """,
                         OneTimeOrders.MAX_AMOUNT)),
                 new HandbookPage.Text("stays", "How it behaves", """
-                        It uses no rule slot, has no time limit and stays open after the Clerk's shift.
+                        It uses no rule slot, has no time limit and stays open after the Clerk's shift. The Storage tab
+                        takes orders only during that shift.
 
                         Right-click it in the Tasks tab to withdraw it. Work already started is finished.
                         """));
@@ -322,6 +324,11 @@ final class LogisticsChapter extends HandbookChapter {
                         There are %d slots per block level and %d more per Ledger.
                         """,
                         StockRule.RULES_PER_ROW, StockRule.RULES_PER_ROW)),
+                new HandbookPage.Text("hand_over", "Handing it over", """
+                        Right-click a Clerk with a filled slip to put it into the first free slot of its Delivery Orders. This works at any time, and you hear a page turn.
+
+                        Using the slip on the Clerk Block still sets a source or a target.
+                        """),
                 cooldownPage(),
                 new HandbookPage.Text("missing", "Missing containers", """
                         A red slot in the Delivery Orders means a container of that slip is gone.

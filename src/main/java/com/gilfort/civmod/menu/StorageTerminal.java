@@ -13,10 +13,13 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
+import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.OneTimeOrders;
+import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -254,10 +257,12 @@ public final class StorageTerminal {
      * @return the Clerk's whole storage while its Storage tab is open and the Clerk is on shift
      */
     public Optional<Stock> usable(ServerLevel level, long dayTime) {
-        if (viewing == null || !ClerkStorage.working(level, viewing, dayTime)) {
-            return Optional.empty();
-        }
-        return Optional.of(ClerkStorage.stock(level, viewing, true));
+        return open(level, dayTime).map(clerk -> ClerkStorage.stock(level, clerk, true));
+    }
+
+    /** Server: the Clerk JobBlock the viewer may use now: its Storage tab is open and the Clerk is on shift. */
+    private Optional<BlockPos> open(ServerLevel level, long dayTime) {
+        return Optional.ofNullable(viewing).filter(clerk -> ClerkStorage.working(level, clerk, dayTime));
     }
 
     /**
@@ -330,6 +335,20 @@ public final class StorageTerminal {
         return ItemStack.isSameItemSameComponents(carried, icon) && carried.getCount() < carried.getMaxStackSize();
     }
 
+    /**
+     * Server: a one-time order from the Storage tab's order panel, posted to the Clerk whose storage the viewer has open.
+     * Like a click on the grid it needs the open tab and the Clerk on shift.
+     *
+     * @param level   the level
+     * @param dayTime the day time
+     * @param item    the item
+     * @param amount  the amount
+     * @return whether the order was posted
+     */
+    boolean order(ServerLevel level, long dayTime, ItemKey item, int amount) {
+        return open(level, dayTime).flatMap(clerk -> OneTimeOrders.place(SettlementData.get(level), clerk, item, amount)).isPresent();
+    }
+
     // ---------------------------------------------------------------- client
 
     /** Client: applies a sync. */
@@ -391,6 +410,78 @@ public final class StorageTerminal {
             boolean was = menu.terminal().available();
             menu.terminal().apply(this);
             return was != available;
+        }
+    }
+
+    /**
+     * Client → server: a one-time order from the order panel of the Storage tab.
+     *
+     * @param containerId the settler window's container id
+     * @param item        the item
+     * @param amount      the amount
+     */
+    public record Order(int containerId, ItemKey item, int amount) implements CustomPacketPayload {
+
+        /** Payload type. */
+        public static final Type<Order> TYPE = new Type<>(CivMod.id("storage_terminal_order"));
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, Order> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Order::containerId,
+                ItemKey.STREAM_CODEC, Order::item,
+                ByteBufCodecs.VAR_INT, Order::amount,
+                Order::new);
+
+        @Override
+        public Type<Order> type() {
+            return TYPE;
+        }
+
+        /**
+         * Places the order and confirms it to the player; a refused order gets no answer.
+         *
+         * @param player the player
+         */
+        public void handle(ServerPlayer player) {
+            if (place(player)) {
+                PacketDistributor.sendToPlayer(player, new Ordered(containerId, item, amount));
+            }
+        }
+
+        /**
+         * Places the order through the player's open settler window, if that is the window the order names.
+         *
+         * @param player the player
+         * @return whether the order was posted
+         */
+        public boolean place(ServerPlayer player) {
+            return player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
+                    && menu.terminalOrder(player, item, amount);
+        }
+    }
+
+    /**
+     * Server → client: the order of the order panel was posted.
+     *
+     * @param containerId the settler window's container id
+     * @param item        the item
+     * @param amount      the amount
+     */
+    public record Ordered(int containerId, ItemKey item, int amount) implements CustomPacketPayload {
+
+        /** Payload type. */
+        public static final Type<Ordered> TYPE = new Type<>(CivMod.id("storage_terminal_ordered"));
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, Ordered> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Ordered::containerId,
+                ItemKey.STREAM_CODEC, Ordered::item,
+                ByteBufCodecs.VAR_INT, Ordered::amount,
+                Ordered::new);
+
+        @Override
+        public Type<Ordered> type() {
+            return TYPE;
         }
     }
 

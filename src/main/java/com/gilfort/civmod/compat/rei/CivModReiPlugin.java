@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 
 import com.gilfort.civmod.client.ClientInnateRecipes;
 import com.gilfort.civmod.client.ClientJobDrops;
+import com.gilfort.civmod.client.gui.GhostSlotScreen;
 import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -45,9 +46,10 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 /**
  * REI soft compat: items dragged from REI onto the Clerk's rule slots become the rule's item, onto the Producing
- * JobBlocks' pattern slots a pattern's output or input; the transfer button fills a pattern from a recipe of every
- * recipe type a registered Producing Job follows ({@link Patterns#allRecipeTypes()}). REI finds this class by its
- * annotation; without REI it is never loaded.
+ * JobBlocks' pattern slots a pattern's output or input, onto a Delivery Slip's filter slots a filter item, onto the
+ * order slot of the storage terminal (Storage tab of a Clerk's settler window) the item to order. The transfer button
+ * fills a pattern from a recipe of every recipe type a registered Producing Job follows
+ * ({@link Patterns#allRecipeTypes()}). REI finds this class by its annotation; without REI it is never loaded.
  * <p>
  * REI displays name their category and recipe id, not the recipe type: a category counts as a recipe type's if its id
  * is the type's id, {@code <namespace>:plugins/<path>} (REI's vanilla convention) or one of REI's vanilla names that
@@ -82,9 +84,9 @@ public final class CivModReiPlugin implements REIClientPlugin {
     @Override
     public void registerScreens(ScreenRegistry registry) {
         registry.registerDraggableStackVisitor(new GhostSlots());
-        // Keeps REI's overlay off the strip with the Storage tab's sort button.
+        // Keeps REI's overlay off the strip with the Storage tab's sort and order buttons.
         registry.exclusionZones().register(SettlerScreen.class,
-                screen -> screen.sortStrip().map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight())).stream().toList());
+                screen -> screen.buttonStrip().map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight())).stream().toList());
     }
 
     @Override
@@ -102,20 +104,19 @@ public final class CivModReiPlugin implements REIClientPlugin {
         registry.register(new PatternTransfer(Map.copyOf(categories)));
     }
 
-    /** The stock slots of the Stock tab and the pattern slots of the Patterns tab as drop targets. */
-    private static final class GhostSlots implements DraggableStackVisitor<JobBlockScreen> {
+    /** The ghost slots of every {@link GhostSlotScreen} as drop targets. */
+    private static final class GhostSlots implements DraggableStackVisitor<Screen> {
 
         @Override
         public <R extends Screen> boolean isHandingScreen(R screen) {
-            return screen instanceof JobBlockScreen;
+            return screen instanceof GhostSlotScreen;
         }
 
         @Override
-        public DraggedAcceptorResult acceptDraggedStack(DraggingContext<JobBlockScreen> context, DraggableStack stack) {
-            if (!(stack.getStack().getValue() instanceof ItemStack item)) {
+        public DraggedAcceptorResult acceptDraggedStack(DraggingContext<Screen> context, DraggableStack stack) {
+            if (!(context.getScreen() instanceof GhostSlotScreen screen) || !(stack.getStack().getValue() instanceof ItemStack item)) {
                 return DraggedAcceptorResult.PASS;
             }
-            JobBlockScreen screen = context.getScreen();
             Minecraft minecraft = Minecraft.getInstance();
             double x = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
             double y = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
@@ -124,8 +125,11 @@ public final class CivModReiPlugin implements REIClientPlugin {
         }
 
         @Override
-        public Stream<BoundsProvider> getDraggableAcceptingBounds(DraggingContext<JobBlockScreen> context, DraggableStack stack) {
-            return context.getScreen().ghostTargets().values().stream().map(area -> BoundsProvider.ofShape(
+        public Stream<BoundsProvider> getDraggableAcceptingBounds(DraggingContext<Screen> context, DraggableStack stack) {
+            if (!(context.getScreen() instanceof GhostSlotScreen screen)) {
+                return Stream.empty();
+            }
+            return screen.ghostTargets().values().stream().map(area -> BoundsProvider.ofShape(
                     Shapes.box(area.getX(), area.getY(), 0, area.getX() + area.getWidth(), area.getY() + area.getHeight(), 1)));
         }
     }

@@ -19,6 +19,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.SlipPlan;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.menu.DeliveryOrdersTab;
+import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.JobBlockInfo;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.npc.Settler;
@@ -46,7 +47,9 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -81,6 +84,7 @@ public final class DeliverySlipGameTests {
             register(helper, "delivery_slip_no_room", DeliverySlipGameTests::noRoom);
             register(helper, "delivery_slip_orders_tab", DeliverySlipGameTests::ordersTab);
             register(helper, "delivery_slip_pantry", DeliverySlipGameTests::pantry);
+            register(helper, "delivery_slip_filter_drop", DeliverySlipGameTests::filterDrop);
         });
     }
 
@@ -470,6 +474,51 @@ public final class DeliverySlipGameTests {
         slots.get(0).set(ItemStack.EMPTY);
         helper.assertTrue(settlement.deliveries().stream().noneMatch(task -> task.slip().isPresent()), "Taking it out takes the task away");
         helper.succeed();
+    }
+
+    // ---------------------------------------------------------------- the window
+
+    /** An item dragged from JEI or REI onto a filter slot sets it; onto a filled slot it replaces the item. */
+    private static void filterDrop(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, slipItem(DeliverySlip.blank()));
+        DeliverySlipMenu menu = new DeliverySlipMenu(1, player.getInventory(), InteractionHand.MAIN_HAND);
+        ItemKey coal = ItemKey.of(Items.COAL);
+        ItemKey iron = ItemKey.of(Items.IRON_INGOT);
+        ItemKey bread = ItemKey.of(Items.BREAD);
+
+        helper.assertTrue(menu.setFilterSlot(0, coal), "A drop onto an empty slot is taken");
+        helper.assertTrue(filter(menu).equals(List.of(coal)) && menu.slots.get(0).getItem().is(Items.COAL),
+                "Coal in the slip and the first slot: " + filter(menu));
+        menu.setFilterSlot(1, iron);
+        menu.setFilterSlot(0, bread);
+        helper.assertTrue(filter(menu).equals(List.of(bread, iron)), "A drop onto a filled slot replaces its item: " + filter(menu));
+        menu.setFilterSlot(5, iron);
+        helper.assertTrue(filter(menu).equals(List.of(bread, iron)), "An item is listed once, as with a click: " + filter(menu));
+
+        helper.assertTrue(!menu.setFilterSlot(0, ItemKey.EMPTY), "Nothing dragged, nothing changed");
+        helper.assertTrue(!menu.setFilterSlot(-1, coal) && !menu.setFilterSlot(DeliverySlip.FILTER_SLOTS, coal), "Only filter slots take a drop");
+        new DeliverySlipMenu.SetFilter(menu.containerId, 0, coal).handle(player);
+        player.containerMenu = menu;
+        new DeliverySlipMenu.SetFilter(menu.containerId + 1, 0, coal).handle(player);
+        helper.assertTrue(filter(menu).equals(List.of(bread, iron)), "Refused drops and other windows change nothing: " + filter(menu));
+        new DeliverySlipMenu.SetFilter(menu.containerId, 0, coal).handle(player);
+        helper.assertTrue(filter(menu).equals(List.of(coal, iron)), "The client's call reaches the open window: " + filter(menu));
+
+        menu.setCarried(new ItemStack(Items.BREAD, 3));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(filter(menu).equals(List.of(bread, iron)) && menu.getCarried().getCount() == 3, "A click copies the item and keeps the stack: " + filter(menu));
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(filter(menu).equals(List.of(iron)), "A click with an empty hand clears the slot: " + filter(menu));
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.assertTrue(!menu.setFilterSlot(0, bread),"Without the slip in the hand nothing is set");
+        helper.succeed();
+    }
+
+    private static List<ItemKey> filter(DeliverySlipMenu menu) {
+        return menu.slip().orElseThrow().filter();
     }
 
     // ---------------------------------------------------------------- the example

@@ -8,13 +8,9 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.StockTab;
-import com.gilfort.civmod.settlement.OneTimeOrders;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
@@ -24,19 +20,15 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The "Once" area of the Clerk's Stock tab ({@link StockTabView}, grid view): a label, a ghost slot for the item, the amount
- * field and the "Order" button of a one-time order (vault {@code Jobs/Clerk.md}). It keeps the item and the amount the
- * player has typed so far.
+ * field and the "Order" button of a one-time order (vault {@code Jobs/Clerk.md}). Its {@link OrderInput} keeps the item
+ * and the amount the player has filled in so far.
  */
 final class StockOnceArea {
 
     private static final int SLOT_X = 40;
-    private static final int SLOT_SIZE = 18;
     private static final int ITEM_SIZE = 16;
     private static final int AMOUNT_X = 66;
-    private static final int AMOUNT_WIDTH = 36;
     private static final int ORDER_X = 108;
-    private static final int ORDER_WIDTH = 48;
-    private static final int AMOUNT_MAX_LENGTH = 4;
     /** Distance of the label's text from the top of the area, so it sits level with the slot's centre. */
     private static final int LABEL_OFFSET_Y = 4;
 
@@ -45,12 +37,7 @@ final class StockOnceArea {
     private final StockTab stock;
     /** Panel y of the area. */
     private final int top;
-    /** The item in the ghost slot, null while it is empty. */
-    private @Nullable ItemKey item;
-    /** The amount typed into the field, 0 while it is empty or no number. */
-    private int amount = 1;
-    private @Nullable EditBox amountBox;
-    private @Nullable Button orderButton;
+    private final OrderInput input = new OrderInput(() -> true);
 
     /**
      * @param screen the screen showing the tab
@@ -70,43 +57,26 @@ final class StockOnceArea {
 
     /** Drops the widgets (the screen removed them); the item and the amount stay. */
     void forgetWidgets() {
-        amountBox = null;
-        orderButton = null;
+        input.forgetWidgets();
     }
 
     /** Adds the amount field and the "Order" button (called on every widget rebuild of the grid view). */
     void init() {
         int y = screen.top() + top;
-        EditBox box = screen.addWidget(stock.index(),
-                new EditBox(font(), screen.left() + AMOUNT_X, y, AMOUNT_WIDTH, SLOT_SIZE - 2, Component.translatable("civmod.gui.clerk.stock.once.amount")));
-        box.setMaxLength(AMOUNT_MAX_LENGTH);
-        box.setValue(amount > 0 ? Integer.toString(amount) : "");
-        box.setResponder(text -> {
-            amount = StockTabView.parse(text).orElse(0);
-            updateOrderButton();
-        });
-        amountBox = box;
-        orderButton = screen.addWidget(stock.index(), Button.builder(Component.translatable("civmod.gui.clerk.stock.once.order"), button -> placeOrder())
-                .bounds(screen.left() + ORDER_X, y - 1, ORDER_WIDTH, SLOT_SIZE).build());
-        updateOrderButton();
-    }
-
-    /** "Order" works with an item in the slot and an amount the server takes. */
-    private void updateOrderButton() {
-        if (orderButton != null) {
-            orderButton.active = item != null && amount >= 1 && amount <= OneTimeOrders.MAX_AMOUNT;
-        }
+        screen.addWidget(stock.index(), input.createAmountBox(font(), screen.left() + AMOUNT_X, y));
+        screen.addWidget(stock.index(), input.createOrderButton(screen.left() + ORDER_X, y, this::placeOrder));
+        input.refresh();
     }
 
     /** Sends the order, then empties the slot and sets the amount back to 1. */
     private void placeOrder() {
-        if (item == null || orderButton == null || !orderButton.active) {
+        ItemKey item = input.item();
+        if (item == null || !input.isComplete()) {
             return;
         }
-        ClientPacketDistributor.sendToServer(new ClerkTabData.Order(menu.containerId, item, amount));
+        ClientPacketDistributor.sendToServer(new ClerkTabData.Order(menu.containerId, item, input.amount()));
         screen.clickSound();
-        item = null;
-        amount = 1;
+        input.reset();
         screen.rebuild();
     }
 
@@ -117,18 +87,16 @@ final class StockOnceArea {
      * @return whether the slot took it
      */
     boolean setItem(ItemStack stack) {
-        if (stack.isEmpty()) {
+        if (!input.setItem(stack)) {
             return false;
         }
-        item = ItemKey.of(stack);
-        updateOrderButton();
         screen.clickSound();
         return true;
     }
 
     /** @return whether the ghost slot holds no item */
     boolean isEmpty() {
-        return item == null;
+        return input.item() == null;
     }
 
     /** The ghost slot's area, absolute. */
@@ -138,9 +106,7 @@ final class StockOnceArea {
 
     /** A right click on the slot empties it; every click on it is taken. */
     boolean mouseClicked(MouseButtonEvent event) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && item != null) {
-            item = null;
-            updateOrderButton();
+        if (input.clearOn(event)) {
             screen.clickSound();
         }
         return true;
@@ -148,17 +114,14 @@ final class StockOnceArea {
 
     /** Typing into the amount field must not trigger the inventory key or hotbar swaps. */
     boolean keyPressed(KeyEvent event) {
-        if (amountBox != null && amountBox.isFocused() && amountBox.visible && !event.isEscape()) {
-            amountBox.keyPressed(event);
-            return true;
-        }
-        return false;
+        return input.keyPressed(event);
     }
 
     /** Draws the label and the ghost slot; a hovered, filled slot shows the item's name as tooltip (coordinates relative to the panel). */
     void extract(GuiGraphicsExtractor graphics, boolean hovered, int mouseX, int mouseY) {
         graphics.text(font(), Component.translatable("civmod.gui.clerk.stock.once"), CivGui.PADDING, top + LABEL_OFFSET_Y, CivGui.LABEL_COLOR, false);
         CivGui.slot(graphics, SLOT_X, top);
+        ItemKey item = input.item();
         if (item != null) {
             graphics.item(item.toStack(), SLOT_X, top);
         }

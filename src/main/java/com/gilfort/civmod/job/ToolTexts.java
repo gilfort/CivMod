@@ -42,6 +42,6 @@ public final class ToolTexts {
             case WEAK -> Component.translatable("civmod.need.tool.unmet");
             case NONE -> Component.translatable("civmod.need.tool.none");
         };
-        return new NeedsReport.Row(tier, Component.translatable("civmod.need.tool"), view == ToolNeeds.View.HAPPY, detail, List.of(icon), jobName);
+        return new NeedsReport.Row(tier, Component.translatable("civmod.need.tool"), view == ToolNeeds.View.HAPPY, detail, Component.empty(), List.of(icon), jobName);
     }
 }

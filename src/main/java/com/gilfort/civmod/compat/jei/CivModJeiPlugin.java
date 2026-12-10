@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.client.ClientInnateRecipes;
 import com.gilfort.civmod.client.ClientJobDrops;
+import com.gilfort.civmod.client.gui.DeliverySlipScreen;
+import com.gilfort.civmod.client.gui.GhostSlotScreen;
 import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -38,6 +40,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,9 +53,11 @@ import net.minecraft.world.item.crafting.RecipeType;
 
 /**
  * JEI soft compat: items dragged from JEI onto the Clerk's rule slots become the rule's item, onto the Producing
- * JobBlocks' pattern slots a pattern's output or input; the recipe transfer button fills a pattern from a recipe of
- * every recipe type a registered Producing Job follows ({@link Patterns#allRecipeTypes()}: crafting, stonecutting, an
- * addon's modded type, …). The innate recipes ({@code civmod:job_crafting}) get the display-only "Job Recipes"
+ * JobBlocks' pattern slots a pattern's output or input, onto a Delivery Slip's filter slots a filter item, onto the
+ * order slot of the storage terminal (Storage tab of a Clerk's settler window) the item to order. The recipe transfer
+ * button fills a pattern from a recipe of every recipe type a registered Producing Job follows
+ * ({@link Patterns#allRecipeTypes()}: crafting, stonecutting, an addon's modded type, …). The innate recipes
+ * ({@code civmod:job_crafting}) get the display-only "Job Recipes"
  * category ({@link InnateRecipeCategory}) with the Jobs that know them as catalysts; the NPC drop pool entries the
  * display-only "Settler Gathering" category ({@link GatheringCategory}) with their Jobs as catalysts. JEI finds this
  * class by its annotation; without JEI it is never loaded.
@@ -85,16 +90,18 @@ public final class CivModJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        registration.addGhostIngredientHandler(JobBlockScreen.class, new GhostSlots());
-        registration.addGuiContainerHandler(SettlerScreen.class, new SortStrip());
+        registration.addGhostIngredientHandler(JobBlockScreen.class, new GhostSlots<>());
+        registration.addGhostIngredientHandler(DeliverySlipScreen.class, new GhostSlots<>());
+        registration.addGhostIngredientHandler(SettlerScreen.class, new GhostSlots<>());
+        registration.addGuiContainerHandler(SettlerScreen.class, new ButtonStrip());
     }
 
-    /** Keeps JEI's overlays off the strip with the Storage tab's sort button. */
-    private static final class SortStrip implements IGuiContainerHandler<SettlerScreen> {
+    /** Keeps JEI's overlays off the strip with the Storage tab's sort and order buttons. */
+    private static final class ButtonStrip implements IGuiContainerHandler<SettlerScreen> {
 
         @Override
         public List<Rect2i> getGuiExtraAreas(SettlerScreen screen) {
-            return screen.sortStrip().stream().toList();
+            return screen.buttonStrip().stream().toList();
         }
     }
 
@@ -112,11 +119,11 @@ public final class CivModJeiPlugin implements IModPlugin {
         registration.addRecipeTransferHandler(new PatternTransfer<>(registration.getTransferHelper(), jeiType), jeiType);
     }
 
-    /** The stock slots of the Stock tab and the pattern slots of the Patterns tab as ghost targets. */
-    private static final class GhostSlots implements IGhostIngredientHandler<JobBlockScreen> {
+    /** The ghost slots of a screen as ghost targets. */
+    private static final class GhostSlots<S extends Screen & GhostSlotScreen> implements IGhostIngredientHandler<S> {
 
         @Override
-        public <I> List<Target<I>> getTargetsTyped(JobBlockScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+        public <I> List<Target<I>> getTargetsTyped(S screen, ITypedIngredient<I> ingredient, boolean doStart) {
             Optional<ItemStack> stack = ingredient.getItemStack();
             List<Target<I>> targets = new ArrayList<>();
             if (stack.isEmpty()) {
