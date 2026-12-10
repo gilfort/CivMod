@@ -80,16 +80,16 @@ public final class VisitorStroll extends WaterAvoidingRandomStrollGoal {
 
     /**
      * Vanilla's stroll only keeps to a home it is already near, so a child that walked off, for its food for one, is led back.
+     * The target is the home itself and the path finds the way: a random hop would have to land inside the home and seldom does.
      *
      * @param settler a settler
-     * @return one hop towards home for a child that is outside of it, else empty
+     * @return its home for a child that is outside of it, else empty
      */
     public static Optional<Vec3> homeward(Settler settler) {
         if (!settler.isChild() || !settler.hasHome() || settler.isWithinHome()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(LandRandomPos.getPosTowards(settler, HORIZONTAL_DISTANCE, VERTICAL_DISTANCE,
-                Vec3.atBottomCenterOf(settler.getHomePosition())));
+        return Optional.of(Vec3.atBottomCenterOf(settler.getHomePosition()));
     }
 
     /**

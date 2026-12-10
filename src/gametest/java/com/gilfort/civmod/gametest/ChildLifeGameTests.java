@@ -303,14 +303,8 @@ public final class ChildLifeGameTests {
         helper.assertTrue(VisitorStroll.homeward(child).isEmpty(), "Near the bed it strolls as it likes");
 
         child.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(FAR)), 0.0F, 0.0F);
-        child.setOnGround(true);
-        Vec3 home = Vec3.atBottomCenterOf(bed);
-        double away = child.position().distanceTo(home);
-        Optional<Vec3> hop = Optional.empty();
-        for (int attempt = 0; attempt < 20 && hop.isEmpty(); attempt++) {
-            hop = VisitorStroll.homeward(child);
-        }
-        helper.assertTrue(hop.isPresent() && hop.get().distanceTo(home) < away, "Heads back: " + hop);
+        Optional<Vec3> next = VisitorStroll.homeward(child);
+        helper.assertTrue(next.equals(Optional.of(Vec3.atBottomCenterOf(bed))), "Heads back: " + next);
         helper.succeed();
     }
 }
