@@ -392,7 +392,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
      * @return the strip with the sort and the order button outside the panel's left edge (absolute), empty while another
      *         tab is shown; the recipe viewers keep their overlays off it
      */
-    public Optional<Rect2i> sortStrip() {
+    public Optional<Rect2i> buttonStrip() {
         return onStorageTab() ? Optional.of(storage.strip()) : Optional.empty();
     }
 

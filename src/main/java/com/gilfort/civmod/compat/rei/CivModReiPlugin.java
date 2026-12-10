@@ -83,9 +83,9 @@ public final class CivModReiPlugin implements REIClientPlugin {
     @Override
     public void registerScreens(ScreenRegistry registry) {
         registry.registerDraggableStackVisitor(new GhostSlots());
-        // Keeps REI's overlay off the strip with the Storage tab's sort button.
+        // Keeps REI's overlay off the strip with the Storage tab's sort and order buttons.
         registry.exclusionZones().register(SettlerScreen.class,
-                screen -> screen.sortStrip().map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight())).stream().toList());
+                screen -> screen.buttonStrip().map(area -> new Rectangle(area.getX(), area.getY(), area.getWidth(), area.getHeight())).stream().toList());
     }
 
     @Override
