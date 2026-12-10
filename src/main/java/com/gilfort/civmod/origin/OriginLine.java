@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
 import com.mojang.serialization.Codec;
@@ -50,6 +51,9 @@ public final class OriginLine {
     /** The trade surname comes from another trade than the Jobs the upbringing favours. */
     private static final String DIFFERENT = "different";
 
+    /** The mark of a place line that tells of a birth in a settlement: its parameters are those of {@link OriginText#born}. */
+    private static final String BORN = "born";
+
     private static final String JOB_SEPARATOR = ",";
     private static final int PLACE_PARAMS = 5;
     private static final int UPBRINGING_PARAMS = 6;
@@ -82,7 +86,7 @@ public final class OriginLine {
      */
     public static List<String> params(Slot slot, SettlerOrigin origin, Optional<RaceDefinition> race) {
         return switch (slot) {
-            case PLACE -> placeParams(origin.place());
+            case PLACE -> origin.lineage().map(OriginLine::bornParams).orElseGet(() -> placeParams(origin.place()));
             case UPBRINGING -> upbringingParams(origin, race);
             case TURNING_POINT -> List.of(slot.getSerializedName(), origin.turningPoint().orElseThrow().toString());
         };
@@ -99,6 +103,9 @@ public final class OriginLine {
             return Component.empty();
         }
         String slot = params.get(0);
+        if (slot.equals(Slot.PLACE.getSerializedName()) && params.size() > 1 && params.get(1).equals(BORN)) {
+            return OriginText.born(params.subList(2, params.size()));
+        }
         if (slot.equals(Slot.PLACE.getSerializedName()) && params.size() == PLACE_PARAMS) {
             return Component.translatable("origin.told.place", OriginText.place(placeOf(params)));
         }
@@ -109,6 +116,10 @@ public final class OriginLine {
             return OriginText.idKey("turning_point", params.get(1));
         }
         return Component.empty();
+    }
+
+    private static List<String> bornParams(Lineage lineage) {
+        return Stream.concat(Stream.of(Slot.PLACE.getSerializedName(), BORN), lineage.params().stream()).toList();
     }
 
     private static List<String> placeParams(Place place) {

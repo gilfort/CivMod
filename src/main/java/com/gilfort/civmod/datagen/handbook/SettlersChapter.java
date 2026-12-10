@@ -13,9 +13,14 @@ import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.PlayerTalk;
 import com.gilfort.civmod.job.Schedule;
+import com.gilfort.civmod.job.SettlerSchool;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.npc.ChildRules;
+import com.gilfort.civmod.npc.Children;
+import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModItems;
@@ -60,12 +65,16 @@ final class SettlersChapter extends HandbookChapter {
         BookEntryModel overview = overview().withLocation(0, 0);
         BookEntryModel needs = needs().withLocation(4, 0).withParent(day().withLocation(2, 0).withParent(overview));
         food().withLocation(6, -2).withParent(needs);
-        home().withLocation(6, 0).withParent(needs);
+        BookEntryModel home = home().withLocation(6, 0).withParent(needs);
         clothing().withLocation(6, 2).withParent(needs);
         tools().withLocation(4, 2).withParent(needs);
         tavern().withLocation(4, -4).withParent(entertainment().withLocation(4, -2).withParent(needs));
         talent().withLocation(0, -4).withParent(past().withLocation(0, -2).withParent(overview));
         newSettlers().withLocation(0, 2).withParent(overview);
+        // Added last, so the sort numbers of the entries above stay.
+        BookEntryModel children = children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
+        BookEntryModel school = school().withLocation(12, 0).withParent(children);
+        education().withLocation(14, 0).withParent(school);
     }
 
     private BookEntryModel overview() {
@@ -200,6 +209,124 @@ final class SettlersChapter extends HandbookChapter {
                         """));
     }
 
+    private BookEntryModel couples() {
+        return node("couples", "Couples", Items.POPPY,
+                new HandbookPage.Text("beds", "Side by side", """
+                        Put the beds of a man and a woman next to each other, long sides touching and heads pointing the
+                        same way. The two become a couple.
+
+                        Beds end to end or at an angle do not count.
+                        """),
+                new HandbookPage.Text("partner", "One partner", """
+                        A settler has one partner at most, so a third bed in the row changes nothing. Where several
+                        pairs could form at once, chance picks.
+
+                        The couple lasts while the beds stay side by side. The Overview tab names the partner.
+                        """));
+    }
+
+    private BookEntryModel children() {
+        ChildRules rules = childRules();
+        return node("children", "Children", Items.CAKE,
+                new HandbookPage.Text("birth", "Birth", text("""
+                        At 06:00 a couple has a child with a %s %% chance (default) if both are in the settlement and miss
+                        no need, tools aside, and there is a free bed within %d blocks of either one's bed.
+
+                        The child takes the free bed nearest its mother's.
+                        """,
+                        number(Math.round(rules.birthChance() * 100.0)), Children.BIRTH_BED_RADIUS_BLOCKS)),
+                new HandbookPage.Text("waits", "One at a time", """
+                        A parent has no further child, with anyone, until the last one has grown up.
+
+                        A full town has no births. A server can switch them off.
+                        """),
+                new HandbookPage.Text("childhood", "Childhood", text("""
+                        A child grows up after %d mornings (default). A morning counts if the child lives in a settlement
+                        and is loaded at 06:00.
+
+                        It takes no Job and never works as a Laborer. When grown, it is a settler like any other.
+                        """,
+                        rules.childhoodDays())),
+                new HandbookPage.Text("safe", "Safe at home", """
+                        A child cannot be harmed, dismissed or dressed. It does not forage or spend the evening at
+                        the Tavern.
+
+                        It needs food and a hearth, nothing else.
+                        """),
+                new HandbookPage.Text("day", "A child's day", text("""
+                        A child eats and sleeps like a settler. By day it stays near its bed, or goes to school.
+
+                        With no food to be had it waits at the Pantry up to %d hours. Then it goes on to school or its
+                        bed; starving, it skips school.
+
+                        Its needs do not count for the visitors of your inn.
+                        """,
+                        Schedule.FOOD_WAIT_TICKS / DayClock.HOUR_TICKS)),
+                new HandbookPage.Text("family", "Family", """
+                        A son takes his father's surname, a daughter her mother's. If that parent has none, the other's
+                        counts.
+
+                        In a talk it tells where it was born, to whom and in which generation. If a parent dies, its
+                        diary says so.
+                        """),
+                new HandbookPage.Text("trade", "Family trade", text("""
+                        A child inherits one talent: %d %% more EXP (default) in the Job that one parent, picked at
+                        random, has trained highest.
+
+                        Jobs the parent has given up count too.
+                        """,
+                        skillRules().talentBonusPercent())));
+    }
+
+    private BookEntryModel school() {
+        return node("school", "School", ModItems.TEACHERS_DESK.get(),
+                new HandbookPage.Text("class", "In class", text("""
+                        With a Teacher at a Teacher's Desk, children go to class in the work day. They sit on Cushions
+                        within %d blocks of the desk.
+
+                        Until the work day ends, settlers and visitors leave a child's seat alone. If you sit on it, the
+                        child looks for another.
+                        """,
+                        SettlerSchool.SEAT_RADIUS_BLOCKS)),
+                new HandbookPage.Text("day", "A school day", """
+                        A day counts if the child sat in class, with the Teacher at the desk, for at least half of the work
+                        day, and misses neither food nor a hearth in the evening.
+
+                        There is no school while the settlement is not loaded.
+                        """));
+    }
+
+    private BookEntryModel education() {
+        ChildRules.SchoolRoll roll = childRules().schoolRoll();
+        return node("education", "Education", Items.BOOK,
+                new HandbookPage.Text("levels", "Education", text("""
+                        A settler has an education level from 0 to %d, kept for life. Each level gives %d %% more EXP in
+                        every Job, so at most %d %%, on top of a talent.
+
+                        The Overview tab shows the level.
+                        """,
+                        Education.MAX_LEVEL, Education.EXP_PERCENT_PER_LEVEL, Education.MAX_LEVEL * Education.EXP_PERCENT_PER_LEVEL)),
+                new HandbookPage.Text("learning", "Learning", text("""
+                        After a school day that counts, a child may gain one level.
+
+                        The chance is the Teacher's level x the child's disposition x %s %%, and at least %s %% (default).
+                        """,
+                        number(roll.percentPerPoint()), number(roll.minPercent()))),
+                new HandbookPage.Text("disposition", "Disposition", text("""
+                        A child born here has a natural disposition from %d to %d. Parents of a higher need tier tend to
+                        have more gifted children.
+
+                        Hold the mouse over the education level to see it.
+                        """,
+                        Lineage.MIN_DISPOSITION, Lineage.MAX_DISPOSITION)),
+                new HandbookPage.Text("recruits", "Recruits", text("""
+                        A pilgrim, a converted Villager and a hired visitor arrive with a level from 0 to %d.
+
+                        Your first settlers and those from a spawn egg start at 0.
+                        """,
+                        Education.MAX_ARRIVAL_LEVEL)));
+    }
+
     private BookEntryModel clothing() {
         return node("clothing", "Clothing", ClothingRules.clothOf(1, EquipmentSlot.CHEST),
                 new HandbookPage.Text("cloth", "Cloth", """
@@ -323,7 +450,7 @@ final class SettlersChapter extends HandbookChapter {
         return node("talent", "Talent and diary", Items.EXPERIENCE_BOTTLE,
                 new HandbookPage.Text("talent", "Talent", text("""
                         Its upbringing gives a settler a talent for one or two Jobs and their Specializations: %d %%
-                        more EXP there (default).
+                        more EXP there (default). A child born here inherits one instead.
 
                         The window names it after the first level-up in such a Job. Until then, its stories can hint
                         at it.
@@ -356,6 +483,7 @@ final class SettlersChapter extends HandbookChapter {
                 - by a Priest's prayer
                 - as a converted Villager
                 - as a hired inn visitor
+                - as the child of a couple
 
                 Each of these needs a free bed. By default your town has no size limit.
                 """);

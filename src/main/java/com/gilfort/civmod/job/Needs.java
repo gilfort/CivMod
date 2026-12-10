@@ -198,6 +198,10 @@ final class Needs {
      *         it does without
      */
     static List<Need> rowsFor(Settler settler) {
+        if (settler.isChild()) {
+            // A child is of tier 1 and stays there: food and a hearth fire are all it ever needs.
+            return ALL.stream().filter(need -> need.tier() == 1).toList();
+        }
         if (!GuardDuty.holdsGuardJob(settler)) {
             return ALL;
         }

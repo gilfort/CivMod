@@ -9,6 +9,8 @@
     "civmod:craftsperson_block",
     "civmod:smelter_block",
     "civmod:stage_block",
+    "civmod:teachers_desk",
+    "civmod:blackboard",
     "civmod:guard_post",
     "civmod:infirmary",
     "civmod:mortuary",

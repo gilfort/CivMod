@@ -42,6 +42,30 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_couples",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_couples_hook",
+    "trigger_target": "civmod:settlers/couples",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_home",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_home_hook",
+    "trigger_target": "civmod:settlers/home",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_children",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_children_hook",
+    "trigger_target": "civmod:settlers/children",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_school",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_school_hook",
+    "trigger_target": "civmod:settlers/school",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers_hook",
     "trigger_target": "civmod:getting_started/assign_settlers",

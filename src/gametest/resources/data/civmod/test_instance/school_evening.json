@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:school_evening",
+  "function": "civmod:school_evening",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

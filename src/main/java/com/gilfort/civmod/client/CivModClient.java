@@ -109,6 +109,16 @@ public final class CivModClient {
     }
 
     /**
+     * Registers the model layers of this mod.
+     *
+     * @param event the layer definition registration event
+     */
+    @SubscribeEvent
+    static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        SettlerRenderer.registerChildLayers(event);
+    }
+
+    /**
      * A converting Villager shakes like a zombie villager being cured (vault {@code Systems/NPC Population.md}).
      *
      * @param event the render state modifier registration event

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:barrel",
+    "K": "minecraft:book",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "PKP",
+    "PBP"
+  ],
+  "result": {
+    "id": "civmod:teachers_desk"
+  }
+}

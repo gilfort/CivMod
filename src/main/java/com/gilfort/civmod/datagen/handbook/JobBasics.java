@@ -9,6 +9,7 @@ import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
 
@@ -73,9 +74,10 @@ final class JobBasics {
                         A settler has its own skill level in every Job, from 1 to %d.
 
                         Work earns EXP, more at a higher JobBlock. Level 2 takes %d EXP and each level after it %d more
-                        (default). A talent for the Job adds %d %% EXP (default).
+                        (default). A talent for the Job adds %d %% EXP (default), each education level %d %%.
                         """,
-                        SkillRules.MAX_LEVEL, rules.expToNext(1), rules.perLevel(), rules.talentBonusPercent())),
+                        SkillRules.MAX_LEVEL, rules.expToNext(1), rules.perLevel(), rules.talentBonusPercent(),
+                        Education.EXP_PERCENT_PER_LEVEL)),
                 new HandbookPage.Text("cap", "Skill cap", HandbookChapter.text("""
                         A JobBlock allows %d skill levels per block level, so %d at a new block and %d at level %d. At
                         that cap, further EXP is lost.

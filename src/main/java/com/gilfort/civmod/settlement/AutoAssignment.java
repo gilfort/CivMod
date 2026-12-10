@@ -11,6 +11,8 @@ import java.util.function.BiPredicate;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.npc.Children;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
@@ -116,7 +118,8 @@ public final class AutoAssignment {
     }
 
     private static boolean jobless(Settler settler, int settlementId) {
-        return settler.isAlive() && !settler.isRemoved() && settler.getSettlementId() == settlementId && settler.getJobs().isEmpty();
+        return settler.isAlive() && !settler.isRemoved() && settler.getSettlementId() == settlementId && settler.getJobs().isEmpty()
+                && Participation.JOBS.includes(settler);
     }
 
     /**
@@ -179,6 +182,8 @@ public final class AutoAssignment {
             }
             if (last != null && day > last) {
                 for (Settlement settlement : List.copyOf(SettlementData.get(level).settlements())) {
+                    // Growing up first: a settler that grew up this morning takes a Job with the others.
+                    Children.morning(level, settlement, day, level.getRandom());
                     morning(level, settlement);
                 }
             }

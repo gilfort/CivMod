@@ -27,6 +27,11 @@ public final class CivModConfig {
                     "Every Settler costs server tick time.")
             .defineInRange("maxSettlersPerSettlement", 0, 0, 1024);
 
+    /** Switches births off; a child already born grows up as before. */
+    public static final ModConfigSpec.BooleanValue BIRTHS = BUILDER
+            .comment("If false, couples have no children. Children that are already born grow up as usual.")
+            .define("births", true);
+
     /** Most Pantries with guest beds that count as an inn in one settlement. */
     public static final ModConfigSpec.IntValue MAX_INNS_PER_SETTLEMENT = BUILDER
             .comment("Most Pantries with guest beds that count as an inn in one settlement; further ones draw no visitors.",

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.npc.Children;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
@@ -19,9 +20,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The stroll of a settler on its feet (vault {@code Systems/NPC Population.md}): vanilla's water-avoiding stroll, which a settler that
- * is no visitor keeps. A visitor strolls through the whole settlement inside the border, hop by hop like a homeless settler, and
- * with a light pull to the Pantry: a share of its hops ({@link #PULL_CHANCE}) heads for the Pantry, the others go anywhere. A hop
- * that would end outside the border is dropped. In the evening, and while the visitor walks to a seat, its meal or its bed, or sits
+ * is no visitor keeps; a child that is farther from its home than it strolls heads back first ({@link Children#homeward}). A visitor strolls through the whole
+ * settlement inside the border, hop by hop like a homeless settler, and with a light pull to the Pantry: a share of its hops
+ * ({@link #PULL_CHANCE}) heads for the Pantry, the others go anywhere. A hop that would end outside the border is dropped. In the evening, and while the visitor walks to a seat, its meal or its bed, or sits
  * or sleeps, the stroll gives way ({@link VisitorDay}); the evening stroll is vanilla's, held around the Pantry by the visitor's home.
  */
 public final class VisitorStroll extends WaterAvoidingRandomStrollGoal {
@@ -69,7 +70,10 @@ public final class VisitorStroll extends WaterAvoidingRandomStrollGoal {
 
     @Override
     protected @Nullable Vec3 getPosition() {
-        if (!settler.isVisitor() || settler.visitorDay().isEvening()) {
+        if (!settler.isVisitor()) {
+            return Children.homeward(settler).orElseGet(super::getPosition);
+        }
+        if (settler.visitorDay().isEvening()) {
             return super.getPosition();
         }
         return hop(settler).orElse(null);

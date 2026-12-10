@@ -326,7 +326,7 @@ public final class ClerkGameTests {
     private static Schedule.Snapshot snapshot(long dayTime, long workEnd) {
         return new Schedule.Snapshot(3L, dayTime, 20, 10, 6, true, () -> true, () -> true, false, false, SettlerFood.NO_DAY, false,
                 Schedule.Activity.IDLE, () -> false, true, false, Schedule.NOT_WAITING, false, () -> false,
-                new Schedule.DayTimes(0L, workEnd, SettlerWork.SLEEP_TIME), false);
+                new Schedule.DayTimes(0L, workEnd, SettlerWork.SLEEP_TIME), false, true);
     }
 
     static Settler settler(GameTestHelper helper, BlockPos relative, SettlementData data, Settlement settlement) {

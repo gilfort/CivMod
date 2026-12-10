@@ -14,7 +14,7 @@ import net.minecraft.util.StringRepresentable;
  * Where a settler comes from. Only the ids and the journey are saved; the text is built from language keys.
  *
  * @param kind      what kind of place it is
- * @param id        the biome type, the mission's place, or {@link #VILLAGE_ID} / {@link #FAR_AWAY_ID}
+ * @param id        the biome type, the mission's place, or {@link #VILLAGE_ID} / {@link #FAR_AWAY_ID} / {@link #BORN_ID}
  * @param direction the compass direction, empty without a real place to look for
  * @param days      the days of walking, 0 without a direction
  */
@@ -24,6 +24,9 @@ public record Place(Kind kind, Identifier id, Optional<Compass> direction, int d
     public static final Identifier VILLAGE_ID = CivMod.id("village");
     /** The id of "from far away". */
     public static final Identifier FAR_AWAY_ID = CivMod.id("far_away");
+
+    /** The id of the place of a settler born in a settlement. */
+    public static final Identifier BORN_ID = CivMod.id("born");
 
     /** Save codec. */
     public static final Codec<Place> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -42,7 +45,9 @@ public record Place(Kind kind, Identifier id, Optional<Compass> direction, int d
         /** No real place was found. */
         FAR_AWAY("far_away"),
         /** The place a mission names. */
-        MISSION("mission");
+        MISSION("mission"),
+        /** The settlement a settler was born in. */
+        BORN("born");
 
         /** Save codec. */
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
@@ -96,6 +101,13 @@ public record Place(Kind kind, Identifier id, Optional<Compass> direction, int d
      */
     public static Place mission(Identifier place) {
         return new Place(Kind.MISSION, place, Optional.empty(), 0);
+    }
+
+    /**
+     * @return the settlement a settler was born in; the origin's {@link Lineage} names it
+     */
+    public static Place born() {
+        return new Place(Kind.BORN, BORN_ID, Optional.empty(), 0);
     }
 
     /**

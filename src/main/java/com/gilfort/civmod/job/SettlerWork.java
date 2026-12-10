@@ -36,6 +36,7 @@ import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Pickups;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -136,6 +137,7 @@ public final class SettlerWork {
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
+    private final TeacherLoop teachers;
     private final DoctorLoop doctors;
     private final UndertakerLoop undertakers;
     /** The visit of a hurt settler to an Infirmary. */
@@ -168,6 +170,7 @@ public final class SettlerWork {
     /** Tavern: books a seat in the evening and sits there. */
     private final SettlerDrinks drinks;
     private final SettlerTavern tavern;
+    private final SettlerSchool school;
     /** Needs: the need tier and the limit it puts on the level the settler works at. */
     private final SettlerNeeds needs;
     /** Social life: the meeting check, the greetings and the conversations it leads to. */
@@ -211,6 +214,7 @@ public final class SettlerWork {
         loops.put(JobCategory.PRODUCING, producing);
         deliverymen = new DeliverymanLoop(this);
         priests = new PriestLoop(this);
+        teachers = new TeacherLoop(this);
         doctors = new DoctorLoop(this);
         undertakers = new UndertakerLoop(this);
         services = new ServiceLoop(this);
@@ -225,6 +229,7 @@ public final class SettlerWork {
         bedRest = new InfirmaryBedRest(this);
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
+        school = new SettlerSchool(this);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
         healing = new SettlerHealing(settler, meals, resting, bedRest);
@@ -238,6 +243,7 @@ public final class SettlerWork {
         List<CategoryLoop> all = new ArrayList<>(loops.values());
         all.add(deliverymen);
         all.add(priests);
+        all.add(teachers);
         all.add(doctors);
         all.add(undertakers);
         return all;
@@ -436,13 +442,17 @@ public final class SettlerWork {
             return deliverymen;
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Doctor stays at its Infirmary; the Undertaker fetches
-            // and buries the dead; any other Service Job plays the acts of its profile; the Administrator has none and no work.
+            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk; the Doctor stays at its
+            // Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the acts of its profile; the
+            // Administrator has none and no work.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
             if (job.jobType() == ModJobs.PRIEST.get()) {
                 return priests;
+            }
+            if (job.jobType() == ModJobs.TEACHER.get()) {
+                return teachers;
             }
             if (job.jobType() == ModJobs.DOCTOR.get()) {
                 return doctors;
@@ -925,7 +935,7 @@ public final class SettlerWork {
      */
     void endDecision() {
         if (!breakApplied) {
-            if (!tavern.sitsAtSeat(activity)) {
+            if (!tavern.sitsAtSeat(activity) && !school.sitsAtSeat(activity)) {
                 endBreak();
             }
         } else if (!breakStarted) {
@@ -952,6 +962,7 @@ public final class SettlerWork {
         boolean jumped = !GuardDuty.holdsGuardJob(settler) && SettlerBeds.nightSkipped(lastClock, clock, DECISION_INTERVAL, WORK_END);
         lastClock = clock;
         healing.step(level, clock, dayTime);
+        school.observe(level, day, dayTime, activity);
         if (missions.departed() && (window.pending() || !missions.returnIfDue(level, clock))) {
             if (missions.isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
@@ -1124,9 +1135,10 @@ public final class SettlerWork {
      * @return whether the meeting check may run for this settler
      */
     boolean interruptible(ServerLevel level) {
-        // A conversation would break off a treatment, and a waiting patient would lose its place.
+        // A conversation would break off a treatment, a waiting patient would lose its place and a pupil would leave its class.
         boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
-                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && isAtTarget();
+                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && isAtTarget()
+                || school.sitsAtSeat(activity);
         return SocialRules.interruptible(new SocialRules.Situation(asleep(), unseen(), missions.departed(), missions.leading(), serving,
                 activity == Activity.EATING, playing(), social.inConversation(), threatened()));
     }
@@ -1397,7 +1409,8 @@ public final class SettlerWork {
                 () -> !noFood && foodLookup.get().isPresent(), () -> meals.pantryToWaitAt(level).isPresent(), settler.isHomeless(),
                 facts.sleeping(), food.forageDay(), facts.nightSkipped(), facts.activity(), facts.jobStepHolds(),
                 food.morningDay() == day, food.eatenDay() == day, meals.waitStart(day), facts.deliveryPending(), facts.tavern(),
-                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()));
+                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()),
+                Participation.FORAGING.includes(settler));
     }
 
     private boolean jobStepHolds(ServerLevel level) {
@@ -1722,6 +1735,11 @@ public final class SettlerWork {
 
     /** Works the first job of the priority list that can work; lower jobs are told they were outranked. */
     private void work(ServerLevel level, long day, long dayTime) {
+        if (school.attends(level, day)) {
+            // A child holds no Job: school is its work.
+            go(level, school.lesson(level));
+            return;
+        }
         List<SettlerJob> jobs = settler.getJobs();
         for (int i = 0; i < jobs.size(); i++) {
             SettlerJob job = jobs.get(i);
@@ -2542,6 +2560,61 @@ public final class SettlerWork {
     }
 
     /**
+     * @param day a day
+     * @return the key of the seat this child has booked in class that day ({@link com.gilfort.civmod.entertainment.TavernSeats})
+     */
+    public Optional<String> schoolSeat(long day) {
+        return school.bookedSeat(day);
+    }
+
+    /** The Teacher's Desk of the class this child has a seat in that day. */
+    Optional<BlockPos> schoolDesk(long day) {
+        return school.bookedDesk(day);
+    }
+
+    /**
+     * Judges the school day of a child now, as its evening does: it counts if the child sat in class with its Teacher for at
+     * least half of the Teacher's work day and misses nothing. A day is judged once.
+     *
+     * @param level  the level
+     * @param random the random source of what a counted day gives
+     * @return whether the day counts now
+     */
+    public boolean endSchoolDay(ServerLevel level, RandomSource random) {
+        return school.endDay(level, moment(level.getOverworldClockTime()).day(), random);
+    }
+
+    /**
+     * @return what to save of school
+     */
+    public SchoolRecord schoolRecord() {
+        return school.record();
+    }
+
+    /**
+     * @param saved the saved school record
+     */
+    public void setSchoolRecord(SchoolRecord saved) {
+        school.restore(saved);
+    }
+
+    /**
+     * The level this settler teaches at now, empty while it does not teach there: it is at work as the Teacher of that desk and
+     * has reached it.
+     */
+    Optional<Integer> teachingLevel(BlockPos desk) {
+        SettlerJob job = activeJob;
+        boolean teaching = activity == Activity.JOB && job != null && job.jobType() == ModJobs.TEACHER.get() && job.jobBlock().equals(desk)
+                && isAtTarget();
+        return teaching ? Optional.of(effectiveLevel(job)) : Optional.empty();
+    }
+
+    /** {@link SettlerSchool#pay} */
+    public void payForTeaching(ServerLevel level, BlockPos desk, long day) {
+        school.pay(level, desk, day);
+    }
+
+    /**
      * @param day the day of an evening
      * @return the key of the Tavern seat this settler has booked that evening ({@link com.gilfort.civmod.entertainment.TavernSeats})
      */
@@ -2935,6 +3008,16 @@ public final class SettlerWork {
 
     /**
      * @param level the level
+     * @return whether a need of the settler's tier or below is unmet now, tool needs aside
+     */
+    public boolean missesNeed(ServerLevel level) {
+        Schedule.Moment moment = moment(level.getOverworldClockTime());
+        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
+        return needs.missesNeed(level, moment.day(), foodLookup::hasFood);
+    }
+
+    /**
+     * @param level the level
      * @return whether the settler sleeps in its own real bed, not at the camp
      */
     public boolean sleepsInOwnBed(ServerLevel level) {
@@ -3104,6 +3187,10 @@ public final class SettlerWork {
         }
         if (activity == Activity.TAVERN) {
             go(level, tavern.arrived(level));
+            return;
+        }
+        if (activity == Activity.SCHOOL) {
+            go(level, school.arrived(level));
             return;
         }
         if (activity == Activity.ORDER_DRINK) {

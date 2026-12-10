@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
@@ -53,7 +54,7 @@ public final class GuardDuty {
      *         away
      */
     public static boolean isCivilian(Settler settler) {
-        return settler.isAlive() && !settler.isVisitor() && !settler.isAway() && !holdsGuardJob(settler);
+        return settler.isAlive() && Participation.TARGETING.includes(settler) && !settler.isAway() && !holdsGuardJob(settler);
     }
 
     /**
@@ -69,7 +70,7 @@ public final class GuardDuty {
         double rangeSquared = rangeBlocks * rangeBlocks;
         return level.getEntitiesOfClass(Settler.class, settler.getBoundingBox().inflate(rangeBlocks),
                 other -> other != settler && other.isAlive() && other.getSettlementId() == settler.getSettlementId()
-                        && settler.distanceToSqr(other) <= rangeSquared && !other.isVisitor() && !other.isAway() && holdsGuardJob(other));
+                        && settler.distanceToSqr(other) <= rangeSquared && Participation.JOBS.includes(other) && !other.isAway() && holdsGuardJob(other));
     }
 
     /**

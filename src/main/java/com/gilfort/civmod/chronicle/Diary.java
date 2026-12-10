@@ -54,15 +54,33 @@ public final class Diary {
      * @return whether the entry was written: not on the client, and not when the diary is full of permanent entries
      */
     public static boolean add(Settler settler, DiaryEntryType type, List<String> params) {
-        if (!(settler.level() instanceof ServerLevel level)) {
-            return false;
-        }
+        return settler.level() instanceof ServerLevel level && write(settler, entry(level, type, params));
+    }
+
+    /**
+     * @param level  the dimension
+     * @param type   the type of the entry, registered in the {@code civmod:diary_entry_type} registry
+     * @param params the text parameters of the type
+     * @return an entry dated with the settler day of now
+     */
+    public static DiaryEntry entry(ServerLevel level, DiaryEntryType type, List<String> params) {
         Identifier id = ModDiaryEntryTypes.REGISTRY.getKey(type);
         if (id == null) {
             throw new IllegalArgumentException("A diary entry type must be registered before it is used: " + type);
         }
+        return new DiaryEntry(id, params, DayClock.day(level));
+    }
+
+    /**
+     * Writes an entry that was made by {@link #entry}, with the day it was made on.
+     *
+     * @param settler a settler (server side)
+     * @param entry   the entry
+     * @return whether the entry was written: not when the diary is full of permanent entries
+     */
+    public static boolean write(Settler settler, DiaryEntry entry) {
         Chronicle before = settler.getPast().chronicle();
-        Chronicle after = before.with(new DiaryEntry(id, params, DayClock.day(level)), Diary::isPermanent);
+        Chronicle after = before.with(entry, Diary::isPermanent);
         settler.getPast().setChronicle(after);
         return after != before;
     }

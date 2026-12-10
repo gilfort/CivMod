@@ -181,9 +181,10 @@ public final class Schedule {
     /**
      * What a settler is doing right now. {@code JOB} is a step of the active job's category loop; {@code TALK} is a
      * conversation (it holds the decisions, see {@link SettlerSocial}); {@code PATIENT} is a visit to an Infirmary, the walk
-     * there and the wait for the Doctor ({@link SettlerPatient}).
+     * there and the wait for the Doctor ({@link SettlerPatient}); {@code SCHOOL} is a child on its way to its seat in class or on it
+     * ({@link SettlerSchool}).
      */
-    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK, PATIENT }
+    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK, PATIENT, SCHOOL }
 
     /** Why a settler walks to a food point. */
     public enum MealPurpose { MORNING, HUNGRY, EVENING }
@@ -268,12 +269,13 @@ public final class Schedule {
      * @param times            the settler's waking, end of work and bed times today ({@link #dayTimes})
      * @param threatened       whether a mob went for the settler less than 10 seconds ago, or still does: it does not go to
      *                         bed yet ({@code ThreatRules})
+     * @param forages          whether the settler leaves to forage when there is no food; one that does not (a child) waits
      */
     public record Snapshot(long day, long dayTime, int food, int provisions, int provisionsWanted, boolean pocketMeal,
             BooleanSupplier foodPoint, BooleanSupplier waitPoint, boolean homeless, boolean sleeping, long forageDay,
             boolean nightSkipped, Activity activity, BooleanSupplier jobStepHolds, boolean morningHandled,
             boolean eveningMealEaten, long waitStart, boolean deliveryPending, BooleanSupplier tavern, DayTimes times,
-            boolean threatened) {
+            boolean threatened, boolean forages) {
 
         /**
          * @return whether the settler is foraging (today, or still from an earlier day)
@@ -374,11 +376,12 @@ public final class Schedule {
     /**
      * Hungry with no food anywhere in the morning: with a Clerk JobBlock in the settlement the settler first waits at its
      * queue for {@link #FOOD_WAIT_TICKS} (the morning stays open, so food that arrives is fetched as usual), then it
-     * forages; without one it forages right away.
+     * forages; without one it forages right away. One that does not forage (a child) stays at home instead and fetches food
+     * as soon as there is some.
      */
     private static Decision forageOrWait(Snapshot snapshot) {
         if (!snapshot.waitPoint().getAsBoolean()) {
-            return day(Intent.START_FORAGING, null, false, true);
+            return forageOrStay(snapshot);
         }
         if (snapshot.waitStart() == NOT_WAITING) {
             return new Decision(Intent.WAIT_FOR_FOOD, null, false, false, false, false, true);
@@ -386,7 +389,11 @@ public final class Schedule {
         if (snapshot.dayTime() < snapshot.waitStart() + FOOD_WAIT_TICKS) {
             return day(Intent.WAIT_FOR_FOOD, null, false, false);
         }
-        return day(Intent.START_FORAGING, null, false, true);
+        return forageOrStay(snapshot);
+    }
+
+    private static Decision forageOrStay(Snapshot snapshot) {
+        return snapshot.forages() ? day(Intent.START_FORAGING, null, false, true) : day(Intent.IDLE, null, true, true);
     }
 
     /**

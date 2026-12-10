@@ -5,9 +5,11 @@ import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.DiaryEntryType;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.origin.OriginLine;
+import com.gilfort.civmod.origin.OriginText;
 import com.gilfort.civmod.origin.Talent;
 
 import net.minecraft.core.Registry;
+
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -55,6 +57,30 @@ public final class ModDiaryEntryTypes {
     /** The settler showed its favourite meal: it told it in a talk or ate it for the first time. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> FAVOURITE_MEAL = TYPES.register("favourite_meal",
             () -> new DiaryEntryType(Diary::favouriteMealText, false, false));
+
+    /** A settler was born here: the entry of the child, with its settlement, parents and generation. It never drops out. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> BORN = TYPES.register("born",
+            () -> new DiaryEntryType(OriginText::born, false, true));
+
+    /** The entry of a child whose mother has died, with her name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> MOTHER_DIED = TYPES.register("mother_died",
+            () -> DiaryEntryType.of("diary.civmod.mother_died"));
+
+    /** The entry of a child whose father has died, with his name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> FATHER_DIED = TYPES.register("father_died",
+            () -> DiaryEntryType.of("diary.civmod.father_died"));
+
+    /** The entry of a parent whose child was born, with the child's name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> CHILD_BORN = TYPES.register("child_born",
+            () -> DiaryEntryType.of("diary.civmod.child_born"));
+
+    /** A child has grown up: its own entry. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> GROWN_UP = TYPES.register("grown_up",
+            () -> DiaryEntryType.of("diary.civmod.grown_up"));
+
+    /** The entry of a parent whose child has grown up, with the child's name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> CHILD_GROWN_UP = TYPES.register("child_grown_up",
+            () -> DiaryEntryType.of("diary.civmod.child_grown_up"));
 
     private ModDiaryEntryTypes() {
     }

@@ -1,5 +1,10 @@
 package com.gilfort.civmod.origin;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -9,7 +14,33 @@ import net.minecraft.resources.Identifier;
  */
 public final class OriginText {
 
+    /** The generations with a word of their own; later ones are told by their number. */
+    private static final Set<String> NAMED_GENERATIONS = IntStream.rangeClosed(2, 10).mapToObj(String::valueOf)
+            .collect(Collectors.toUnmodifiableSet());
+    private static final int BORN_PARAMS = 4;
+
     private OriginText() {
+    }
+
+    /**
+     * The words of the origin of a settler born in a settlement: where, to whom and of which generation.
+     *
+     * @param params the parameters from {@link Lineage#params}
+     * @return the text; empty for parameters that no line of this version produced
+     */
+    public static Component born(List<String> params) {
+        if (params.size() != BORN_PARAMS) {
+            return Component.empty();
+        }
+        String mother = params.get(0);
+        String father = params.get(1);
+        String settlement = params.get(2);
+        String generation = params.get(3);
+        if (NAMED_GENERATIONS.contains(generation)) {
+            return Component.translatable("origin.born", settlement, mother, father,
+                    Component.translatable("origin.generation." + generation));
+        }
+        return Component.translatable("origin.born.numbered", settlement, mother, father, generation);
     }
 
     /**

@@ -95,6 +95,21 @@ public final class ScheduleRulesGameTests {
         helper.assertTrue(decision.purpose() == MealPurpose.MORNING && Schedule.eatsAtFoodPoint(decision.purpose(), arrived.food),
                 "Eats there as usual: " + decision);
 
+        Situation child = hungryWithoutFood();
+        child.forages = false;
+        child.waitPoint = true;
+        expect(helper, child.next(), Intent.WAIT_FOR_FOOD, "A settler that does not forage waits at the queue like anyone");
+        child.waitStart = 1000L;
+        child.activity = Activity.WAIT_FOR_FOOD;
+        child.dayTime = 3000L;
+        decision = child.next();
+        expect(helper, decision, Intent.IDLE, "After 2 hours it gives up the queue and stays at home");
+        helper.assertTrue(decision.morningHandled() && decision.complain(), "The morning is over and it shows it is hungry: " + decision);
+        child.waitPoint = false;
+        child.waitStart = Schedule.NOT_WAITING;
+        child.activity = Activity.IDLE;
+        expect(helper, child.next(), Intent.IDLE, "No Clerk JobBlock: stays at home right away");
+
         Situation noClerk = hungryWithoutFood();
         expect(helper, noClerk.next(), Intent.START_FORAGING, "No Clerk JobBlock: forages right away");
 
@@ -347,6 +362,8 @@ public final class ScheduleRulesGameTests {
         boolean deliveryPending;
         /** Whether a mob went for the settler lately: it stays up. */
         boolean threatened;
+        /** Whether the settler leaves to forage; a child does not. */
+        boolean forages = true;
         /** Whether the settler goes to the Tavern this evening; asked only when a rule needs it. */
         boolean tavern;
         int tavernAsked;
@@ -365,7 +382,7 @@ public final class ScheduleRulesGameTests {
                     waitStart, deliveryPending, () -> {
                         tavernAsked++;
                         return tavern;
-                    }, times, threatened);
+                    }, times, threatened, forages);
         }
 
         Optional<Intent> wakeUp() {

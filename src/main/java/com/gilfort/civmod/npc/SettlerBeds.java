@@ -1,6 +1,7 @@
 package com.gilfort.civmod.npc;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,8 +9,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -124,8 +127,7 @@ public final class SettlerBeds {
             if (head(level, current.get()).filter(current.get()::equals).isPresent() && !spawnBeds.contains(current.get())) {
                 return current;
             }
-            data.releaseBed(settlement, current.get());
-            releasePoi(level, current.get());
+            release(level, data, settlement, current.get());
         }
         Optional<BlockPos> claimed = freeBeds(level, settlement, from).stream().findFirst();
         claimed.ifPresent(bed -> claim(level, data, settlement, settler, bed));
@@ -161,6 +163,21 @@ public final class SettlerBeds {
                 .mapToInt(block -> (int) Math.ceil(SettlementRules.horizontalDistance(from, block.pos())) + SettlementRules.joinRadius(block)).max()
                 .orElse(0);
         return freeBeds(level, settlement, from, Math.max(POI_RADIUS, reach));
+    }
+
+    /**
+     * A free bed (see {@link #freeBeds}) within reach of either of two beds: the one nearest the first.
+     *
+     * @param level      the level
+     * @param settlement the settlement
+     * @param first      the head of the bed the result is nearest to
+     * @param second     the head of the other bed
+     * @param radius     the reach from each of them, in blocks
+     * @return the head position of the free bed
+     */
+    static Optional<BlockPos> freeBedNear(ServerLevel level, Settlement settlement, BlockPos first, BlockPos second, int radius) {
+        return Stream.concat(freeBeds(level, settlement, first, radius).stream(), freeBeds(level, settlement, second, radius).stream())
+                .min(Comparator.comparingDouble((BlockPos bed) -> bed.distSqr(first)));
     }
 
     private static List<BlockPos> freeBeds(ServerLevel level, Settlement settlement, BlockPos from, int radius) {
@@ -208,6 +225,21 @@ public final class SettlerBeds {
         settlement.bedOf(settler).ifPresent(previous -> releasePoi(level, previous));
         data.assignBed(settlement, bed, settler);
         takePoi(level, bed);
+        Couples.update(level, settlement, level.getRandom());
+    }
+
+    /**
+     * Takes a bed from its owner and gives back its POI ticket.
+     *
+     * @param level      the level
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param head       the bed head position
+     */
+    static void release(ServerLevel level, SettlementData data, Settlement settlement, BlockPos head) {
+        data.releaseBed(settlement, head);
+        releasePoi(level, head);
+        Couples.update(level, settlement, level.getRandom());
     }
 
     /**
@@ -284,8 +316,7 @@ public final class SettlerBeds {
         }
         Optional<UUID> current = Optional.ofNullable(owner.beds().get(head.get()));
         if (current.filter(settler::equals).isPresent()) {
-            data.releaseBed(owner, head.get());
-            releasePoi(level, head.get());
+            release(level, data, owner, head.get());
             return AssignResult.RELEASED;
         }
         claim(level, data, owner, settler, head.get());

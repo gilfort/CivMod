@@ -83,7 +83,7 @@ A Pantry whose Tavern Host is on shift (until 20:00), in the evening from 17:30.
 _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 
 **Seat**:
-A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry. A settler books one seat for an evening in its `SettlerTavern` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
+A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
 **Drink**:
@@ -104,6 +104,47 @@ _Avoid_: "Assigned bed" as "sleeps in a real bed" (`Settlement.bedOf` also holds
 **Homeless / bedless**:
 Homeless: no settlement (`Settler.isHomeless`); needs are not checked. Bedless: in a settlement without a real bed; sleeps at the camp and takes every check.
 _Avoid_: "Homeless" for a settler without a bed
+
+**Couple**:
+A man and a woman of one settlement whose own beds stand side by side: long sides touching, heads in the same direction. A settler is in at most one. A standing couple is kept before new ones form; where several could form at once, chance decides; a new one needs both settlers loaded and with a gender (an origin). Saved with the settlement, worked out again when a bed gets or loses its owner and at 06:00, and checked against the blocks when read. A **Child** is never part of one, and relatives never pair. Code: `Couple`, `Couples` (`update`, `partnerOf`), `Settlement.couples()`.
+_Avoid_: Marriage; a per-tick scan for neighbouring beds; reading `Settlement.couples()` for the partner (`Couples.partnerOf` checks the blocks)
+
+**Child**:
+A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day; a settlement's births are rolled once per day too (`SettlementData.claimBirthDay`). A parent with a growing child has no further one; a dead child does not hold its parents back. It needs food and a hearth only, when not in class keeps within 5 blocks of its bed by day, never forages and cannot be dressed. It is drawn in vanilla's baby proportions with its own skin, and its hitbox is `Settler.CHILD_SCALE` of an adult's (**Child model**: `SettlerRenderer` swaps it into the vanilla player renderer for one render). Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days` and the school numbers), server config `births`.
+_Avoid_: Baby, vanilla's baby flag (`isBaby`)
+
+**Birth record**:
+Who a child's parents are and how many mornings of childhood are left, kept for every settler ever born, also after it grew up, so parents, siblings (also half) and relatives can be answered while they are unloaded. Code: `SettlementData.births()` (`Births`: `of`, `isChild`, `childrenOf`, `hasGrowingChild`, `died`, `revived`; the entry is `Birth`).
+
+**Dues**:
+What came to a settler while it was not loaded, saved with the dimension by its UUID: diary entries (a parent's death, for a **Child**) and, for a **Teacher**, school days it has not been paid for. A loaded settler takes its own in its membership check (every 10 seconds); a dead or dismissed one is owed nothing. Code: `SettlementData.dues()` (`Dues`), `SettlerDues.collect`.
+_Avoid_: Writing to an unloaded settler's save; a per-tick look for dues
+
+**School**:
+What a **Child** does in its work hours when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until its work day ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
+_Avoid_: Saving the seat; counting per tick; school in catch-up
+
+**School day**:
+One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the Teacher's work day and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
+
+**Teacher**:
+A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the work day. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
+_Avoid_: Teacher as a Producing or per-act Job; a profile or `civmod_jobs` base EXP for it
+
+**Blackboard**:
+A decoration block that hangs on a wall (`BlackboardBlock`); no JobBlock, nothing reads it.
+
+**Lineage**:
+What a settler born in a settlement has from its birth, kept in its origin: the settlement's and the parents' names as they were then, the generation (1 for a settler from outside, a child one above the higher of its parents), the natural disposition and the inherited talent. Code: `SettlerOrigin.lineage()` and `generation()`, the record `Lineage`; decided at the birth by `Inheritance` (`Origins.assignBorn`).
+_Avoid_: Reading parents' names from the **Birth record** (it holds UUIDs); family tree
+
+**Natural disposition**:
+A number from 1 to 5 a born settler is given at birth, better the higher its parents' need tiers. Code: `Lineage.disposition()`; a settler from outside has none.
+_Avoid_: Talent, aptitude
+
+**Education level**:
+A number from 0 to 5 every settler has, kept for good and saved with its past. A recruit (hired visitor, pilgrim, converted Villager) arrives with 0 to 2, starting settlers and spawn eggs with 0, and a counted **School day** may raise a child's by 1 (chance from the Teacher's level and the child's **Natural disposition**; a child without one counts as 1). Each level adds 10 % skill EXP, on top of the **Talent**. Code: `Education` (`schoolDay`, `arrive`), `SettlerPast.education`, the bonus in `Talent.gainExp`; the numbers of the roll are `ChildRules.SchoolRoll` (`civmod_children/rules.json`: `education_percent_per_point`, `education_min_percent`).
+_Avoid_: School level, intelligence; adding the bonus outside `Talent.gainExp`
 
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
@@ -533,6 +574,9 @@ A bed bound to a Pantry with the Scroll of Assignment, within the Tavern radius,
 A Settler in a visitor state (`Settler.isVisitor`) who stays at an inn for 2 to 4 days; it is no member of a settlement and not homeless. The settlement keeps the record of its stay as a `Visit`; the entity is its body. It strolls by day, eats once at the Pantry in the evening and fetches up to three beers at its counter (standing, for free, no points), and sleeps in its guest bed at night, and takes part in the meeting check; it ticks no needs and no Job. Code: `Visit`, `Visitors`, `VisitorDay` (its day), `VisitorDrinks` (its beer), `VisitorStroll`, `SettlerSpawner.visitor`, origin channel `Channel.VISITOR`.
 _Avoid_: Guest (a settler who sits in the Tavern evening), traveller
 
+**Participation**:
+The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, counting towards the **Reputation**, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor), a **Child** in the needs only. The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
+
 **Visitor marker**:
 The small compass above the name tag of every visitor of an inn, so the player tells visitors from settlers. A synced flag of the settler (`Settler.hasVisitorMarker`) says who gets it: it is set when the settler becomes a visitor and cleared when it is hired. Unlike a thought bubble it shows within 16 blocks also while the visitor sleeps, and the client option "Show thought bubbles" does not hide it. Code: `Settler.VISITOR_MARKER`, `VisitorMarkerRenderer`.
 
@@ -546,7 +590,7 @@ What a visitor asks to join the settlement: an item and an amount that follow it
 One of the three checks a day of an inn, numbered on the day clock (`InnSlots`); the length of a visit and every departure are counted in slots. `Inns.run` plays every slot that is due, live and as catch-up.
 
 **Reputation**:
-The share of met needs (bed, fire, food variety, favourite meal, Entertainment, Guarded, clothing, tools) over all settlers of a settlement (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
+The share of met needs (bed, fire, food variety, favourite meal, Entertainment, Guarded, clothing, tools) over all settlers of a settlement, children left out (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
 
 **Food point**:
 Every Pantry; settlers take food from the nearest one that has food (a Tavern Host from its own Pantry first). Code: `ClerkStorage.nearestFood` → `ClerkStorage.FoodPoint`.
@@ -681,7 +725,7 @@ The past of a settler: gender, rolled name (first name and surname), the place i
 _Avoid_: Backstory, background
 
 **Arrival channel**:
-One way a settler comes in: starting settlers, the Priest's pilgrims, a converted Villager, a Villager a mission brought, a spawn egg. It decides where the place comes from, which reasons fit and whether the founder took the settler in. Code: `Channel` (a key that the reason entries of a race name, plus a place rule).
+One way a settler comes in: starting settlers, the Priest's pilgrims, a converted Villager, a Villager a mission brought, a spawn egg (a born child has no channel: `Origins.assignBorn`). It decides where the place comes from, which reasons fit and whether the founder took the settler in. Code: `Channel` (a key that the reason entries of a race name, plus a place rule).
 _Avoid_: Source, spawn type
 
 **Origin place**:
@@ -699,7 +743,7 @@ _Avoid_: Journal, log
 The story of a settler: its diary plus the marks that must outlive the entries, which origin lines it has told, whether its talent is confirmed and the last day its story chance was used up. Saved with the settler as one `Chronicle` value, so it can move to another settler as a whole. Shown in the Chronicle tab of the settler window (`ChronicleTabView`, `SettlerInfo.Person`). The settlement record at the Administrator is a different, later thing.
 
 **Talent**:
-The Jobs a settler's upbringing favours: the upbringing's one or two Base Jobs and every Job under them through `parent`. A favoured Job gives extra EXP (`talent_bonus_percent` in `civmod_skill/levels.json`, default 25), the same live and in catch-up. The first level-up in a favoured Job confirms the talent: the flag in the `Chronicle`, a diary entry, a thought bubble; until then the window shows nothing. A disliked Job is text only. Every skill EXP goes through `Talent.gainExp`; the fraction the bonus leaves is kept per skill (`SettlerSkills.Skill.carry`). Automatic assignment prefers a talented settler among equal skill levels. Code: `Talent`.
+The Jobs a settler's upbringing favours: the upbringing's one or two Base Jobs, or for a settler born here the one Job inherited from a parent, and every Job under them through `parent`. A favoured Job gives extra EXP (`talent_bonus_percent` in `civmod_skill/levels.json`, default 25), the same live and in catch-up. The first level-up in a favoured Job confirms the talent: the flag in the `Chronicle`, a diary entry, a thought bubble; until then the window shows nothing. A disliked Job is text only. Every skill EXP goes through `Talent.gainExp`, which also adds the bonus of the **Education level**; the fraction a bonus leaves is kept per skill (`SettlerSkills.Skill.carry`). Automatic assignment prefers a talented settler among equal skill levels. Code: `Talent`.
 _Avoid_: Gift, aptitude
 
 **Talk**:

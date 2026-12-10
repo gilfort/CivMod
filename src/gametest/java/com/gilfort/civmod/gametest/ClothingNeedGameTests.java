@@ -112,7 +112,7 @@ public final class ClothingNeedGameTests {
     // ---------------------------------------------------------------- pieces and settlers
 
     /** A cloth piece with the test durability, {@code damage} points used. */
-    private static ItemStack piece(ClothSet set, ArmorType type, int damage) {
+    static ItemStack piece(ClothSet set, ArmorType type, int damage) {
         ItemStack stack = new ItemStack(ModClothing.piece(set, type).get());
         stack.set(DataComponents.MAX_DAMAGE, MAX_DAMAGE);
         stack.setDamageValue(damage);

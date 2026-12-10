@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:participation_visitor_on_record_takes_no_job",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -88,6 +88,7 @@ public final class SettlerRevival {
     /** The settler stands up at a place, joins its settlement again and tells who brought it back. */
     private static Settler bringBack(ServerLevel level, FallenSettler fallen, Vec3 at, Component reviver) {
         Settler settler = standUp(level, fallen, at);
+        SettlementData.get(level).births().revived(settler.getUUID());
         Optional<Settlement> settlement = fallen.settlement(level);
         // The saved settler still has the home of the old settlement; without it, it gets the homeless one.
         settlement.ifPresentOrElse(home -> takeBack(level, settler, home, fallen), settler::becomeHomeless);

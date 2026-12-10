@@ -106,6 +106,8 @@ public class Settler extends PathfinderMob {
     public static final double HOMELESS_JOIN_DISTANCE = 32.0;
     /** Stroll radius around the last position while homeless. */
     public static final int HOMELESS_RADIUS = 8;
+    /** How tall a child is next to an adult: its model is 18 px high, the adult one 32 px. */
+    public static final float CHILD_SCALE = 18.0F / 32.0F;
 
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     /** Sleeping without bed: -1 = no, 0–3 = straw bed facing (2D value), 4–7 = bare ground facing. */
@@ -119,6 +121,8 @@ public class Settler extends PathfinderMob {
     /** Whether the settler takes a sip of its drink now. Synched so the clients raise the arm to the mouth. */
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
+    /** Whether the settler is a child. Synched for the clients; the server takes it from {@code Births}. */
+    private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Entity event: a fish bites, the client dips the bobber and reels in the line. */
     private static final byte FISH_CAUGHT_EVENT = 100;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
@@ -198,6 +202,23 @@ public class Settler extends PathfinderMob {
         builder.define(VISITOR_MARKER, false);
         builder.define(SIPPING, false);
         builder.define(SHOWS_CLOTHES, true);
+        builder.define(CHILD, false);
+    }
+
+    /**
+     * @return whether the settler was born here and has not grown up yet (synched)
+     */
+    public boolean isChild() {
+        return entityData.get(CHILD);
+    }
+
+    /**
+     * Server: {@link Children} keeps it in step with the birth record.
+     *
+     * @param child whether the settler is a child
+     */
+    void setChild(boolean child) {
+        entityData.set(CHILD, child);
     }
 
     /**
@@ -255,6 +276,9 @@ public class Settler extends PathfinderMob {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
+        if (CHILD.equals(accessor)) {
+            refreshDimensions();
+        }
         if (!level().isClientSide()) {
             return;
         }
@@ -549,6 +573,8 @@ public class Settler extends PathfinderMob {
             com.gilfort.civmod.settlement.Deliveries.releaseAll(SettlementData.get(server), getUUID());
             // Its load drops with it: the results it carried are lost.
             com.gilfort.civmod.settlement.Deliveries.dropCarried(SettlementData.get(server), getUUID());
+            // Nothing waits for it any more.
+            SettlementData.get(server).dues().take(getUUID());
             // Its work places are free for the other settlers again.
             OccupiedPlaces.releaseAll(SettlementData.get(server), getUUID());
             // It helps nowhere any more.
@@ -747,7 +773,8 @@ public class Settler extends PathfinderMob {
 
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return pose == Pose.SITTING ? SITTING_DIMENSIONS : super.getDefaultDimensions(pose);
+        EntityDimensions adult = pose == Pose.SITTING ? SITTING_DIMENSIONS : super.getDefaultDimensions(pose);
+        return isChild() ? adult.scale(CHILD_SCALE) : adult;
     }
 
     /** Sitting keeps the body in the direction it sat down in; the head turns within its usual range. */
@@ -835,7 +862,8 @@ public class Settler extends PathfinderMob {
     }
 
     private void updateHome(Settlement settlement) {
-        Optional<BlockPos> rest = work.restArea();
+        // A child keeps to its bed by day too.
+        Optional<BlockPos> rest = work.restArea().or(() -> isChild() ? settlement.bedOf(getUUID()) : Optional.empty());
         if (rest.isPresent()) {
             setHomeTo(rest.get(), SettlerWork.restRadius());
             return;
@@ -919,9 +947,12 @@ public class Settler extends PathfinderMob {
                             .ifPresent(block -> SettlementWorld.catchUpFallBack(level, job.jobBlock(), this));
                 }
             }
-            return;
+        } else {
+            SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE)
+                    .ifPresent(settlement -> joinSettlement(data, settlement));
         }
-        SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE).ifPresent(settlement -> joinSettlement(data, settlement));
+        // After the Jobs are checked: a Teacher is paid for a Job it still holds.
+        SettlerDues.collect(level, this);
     }
 
     /**
@@ -992,7 +1023,7 @@ public class Settler extends PathfinderMob {
      * Dismisses a homeless settler: drops its inventory and removes it.
      */
     public void dismiss() {
-        if (level() instanceof ServerLevel && isHomeless()) {
+        if (level() instanceof ServerLevel && Participation.canBeDismissed(this)) {
             Containers.dropContents(level(), this, inventory);
             discard();
         }
@@ -1024,13 +1055,13 @@ public class Settler extends PathfinderMob {
     /** Frees what the settler held in its settlement: job slots, bed, Infirmary bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
+        // Only a death leaves this way: a dead child no longer holds its parents back.
+        data.births().died(getUUID());
+        Children.parentDied(level, this);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             InfirmaryBeds.release(level, settlement, getUUID());
-            settlement.bedOf(getUUID()).ifPresent(bed -> {
-                data.releaseBed(settlement, bed);
-                SettlerBeds.releasePoi(level, bed);
-            });
+            settlement.bedOf(getUUID()).ifPresent(bed -> SettlerBeds.release(level, data, settlement, bed));
             data.removeMember(settlement, getUUID());
         });
         SettlerBeds.releaseStrawSpot(getUUID());
@@ -1062,6 +1093,7 @@ public class Settler extends PathfinderMob {
         super.addAdditionalSaveData(output);
         setItemSlot(EquipmentSlot.MAINHAND, held);
         output.store("buffers", SettlerWork.BuffersSnapshot.CODEC, work.snapshot());
+        output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
         output.putString("race", race.toString());
         output.putInt("skin", getSkin());
         output.putInt("settlement", settlementId);
@@ -1101,12 +1133,16 @@ public class Settler extends PathfinderMob {
         input.read("skills", com.gilfort.civmod.job.SettlerSkills.CODEC).ifPresent(skills::restore);
         xp.restore(input.getIntOr("xp", 0));
         input.read("needs", com.gilfort.civmod.job.NeedState.CODEC).ifPresent(work::restoreNeeds);
+        input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
         input.read("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC).ifPresent(work::setSpeedBoost);
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
         past.load(input);
+        if (level() instanceof ServerLevel server) {
+            setChild(SettlementData.get(server).births().isChild(getUUID()));
+        }
         // A settler from before the favourite meal rolls one now, like the appetite on its first use.
         food.rollFavourite(race, getRandom());
         setInvisible(isAway());

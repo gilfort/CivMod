@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:settlers",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_home",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.settlers.home.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:poppy"
+  },
+  "id": "civmod:settlers/couples",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.settlers.couples.name",
+  "parents": [
+    {
+      "entry": "civmod:settlers/home"
+    }
+  ],
+  "sort_number": 13,
+  "x": 8,
+  "y": 0
+}

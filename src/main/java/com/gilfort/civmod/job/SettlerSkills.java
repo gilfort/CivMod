@@ -1,6 +1,8 @@
 package com.gilfort.civmod.job;
 
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.gilfort.civmod.api.Job;
@@ -21,7 +23,7 @@ public final class SettlerSkills {
      *
      * @param level the level (1–100)
      * @param exp   EXP towards the next level
-     * @param carry the fraction of a point that the talent bonus has earned and not yet paid out, in hundredths (0 to 99)
+     * @param carry the fraction of a point that a bonus has earned and not yet paid out, in hundredths (0 to 99)
      */
     public record Skill(int level, int exp, int carry) {
 
@@ -42,6 +44,11 @@ public final class SettlerSkills {
 
         /** Starting skill. */
         public static final Skill START = new Skill(1, 0);
+
+        /** Whether any EXP was ever earned: a skill entry alone is no training, a newborn has one for every Job. */
+        boolean trained() {
+            return level > 1 || exp > 0 || carry > 0;
+        }
     }
 
     /** Save codec. */
@@ -133,6 +140,19 @@ public final class SettlerSkills {
      */
     public int bestLevel() {
         return skills.values().stream().mapToInt(Skill::level).max().orElse(0);
+    }
+
+    /**
+     * @return the Jobs this settler has trained to its highest level, whether it holds them or not, ordered by id; empty if it
+     *         has never trained one
+     */
+    public List<Job> highestTrained() {
+        int highest = skills.values().stream().filter(Skill::trained).mapToInt(Skill::level).max().orElse(0);
+        return skills.entrySet().stream()
+                .filter(entry -> entry.getValue().trained() && entry.getValue().level() == highest)
+                .map(Map.Entry::getKey)
+                .sorted(Comparator.comparing(Job::id))
+                .toList();
     }
 
     /**

@@ -11,10 +11,15 @@ import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.NeedsReport;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.settlement.Birth;
+import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -34,7 +39,7 @@ import net.minecraft.world.item.ItemStack;
  *
  * @param person         the settler as a person: its name and its diary
  * @param status         the status text
- * @param homeless       whether the settler belongs to no settlement
+ * @param belonging      whether the settler is homeless and can be dismissed
  * @param settlementName the settlement name (empty if homeless)
  * @param jobs           the assigned jobs in priority order (Laborer excluded)
  * @param jobStates      status and buffer per job, aligned with {@code jobs}
@@ -47,7 +52,7 @@ import net.minecraft.world.item.ItemStack;
  * @param helping        the Job the settler helps with as a Laborer now (empty if it does not)
  * @param visiting       whether the settler visits an inn, and if so whether it can still be asked to stay longer
  */
-public record SettlerInfo(Person person, Component status, boolean homeless, Component settlementName, List<SettlerJob> jobs,
+public record SettlerInfo(Person person, Component status, Belonging belonging, Component settlementName, List<SettlerJob> jobs,
         List<JobState> jobStates, Component bed, FoodInfo food, HealthInfo health, Component mission, NeedsReport needs, int xp,
         Optional<Job> helping, Visiting visiting) {
 
@@ -64,6 +69,34 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         public static final StreamCodec<ByteBuf, Visiting> STREAM_CODEC = ByteBufCodecs.idMapper(id -> values()[id], Visiting::ordinal);
     }
 
+    /**
+     * Where the settler belongs.
+     *
+     * @param homeless    whether it belongs to no settlement
+     * @param dismissable whether the player can dismiss it
+     */
+    public record Belonging(boolean homeless, boolean dismissable) {
+
+        /** Network codec. */
+        public static final StreamCodec<ByteBuf, Belonging> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Belonging::homeless,
+                ByteBufCodecs.BOOL, Belonging::dismissable,
+                Belonging::new);
+    }
+
+    /**
+     * @return whether the settler belongs to no settlement
+     */
+    public boolean homeless() {
+        return belonging.homeless();
+    }
+
+    /**
+     * @return whether the player can dismiss the settler
+     */
+    public boolean dismissable() {
+        return belonging.dismissable();
+    }
 
     /**
      * Who the settler is: the name the window shows, the diary the Chronicle tab lists and the talent once it is confirmed.
@@ -71,9 +104,14 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
      * @param name      the settler name
      * @param diary     the diary entries, oldest first
      * @param hasOrigin whether the settler has an origin; one that arrived before the origins existed has none, and its tab says so
-     * @param talent    the Base Jobs of the settler's upbringing, empty until the talent is confirmed (it stays hidden until then)
+     * @param talent    the Jobs of the settler's talent, empty until it is confirmed (it stays hidden until then)
+     * @param partner   the name of the settler this one forms a couple with, empty without a partner
+     * @param daysUntilGrown the mornings a child still has to count, empty for an adult
+     * @param parents   the names of a child's parents, empty for an adult
+     * @param schooling education level and natural disposition, empty for a visitor
      */
-    public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent) {
+    public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent, Optional<Component> partner,
+            Optional<Integer> daysUntilGrown, Optional<ParentNames> parents, Optional<Schooling> schooling) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Person> STREAM_CODEC = StreamCodec.composite(
@@ -81,13 +119,21 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
                 DiaryEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), Person::diary,
                 ByteBufCodecs.BOOL, Person::hasOrigin,
                 Job.STREAM_CODEC.apply(ByteBufCodecs.list()), Person::talent,
+                ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC), Person::partner,
+                ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Person::daysUntilGrown,
+                ByteBufCodecs.optional(ParentNames.STREAM_CODEC), Person::parents,
+                ByteBufCodecs.optional(Schooling.STREAM_CODEC), Person::schooling,
                 Person::new);
 
         /**
          * @param name      the settler name
          * @param diary     the diary entries
          * @param hasOrigin whether the settler has an origin
-         * @param talent    the confirmed talent's Base Jobs
+         * @param talent    the confirmed talent's Jobs
+         * @param partner   the partner's name
+         * @param daysUntilGrown the days of childhood left
+         * @param parents   the names of a child's parents
+         * @param schooling education level and natural disposition
          */
         public Person {
             diary = List.copyOf(diary);
@@ -99,8 +145,99 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
          * @return its name, diary and, once confirmed, its talent now
          */
         static Person of(Settler settler) {
-            List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.baseJobs(settler) : List.of();
-            return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent);
+            List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.talentJobs(settler) : List.of();
+            Optional<Integer> daysUntilGrown = daysUntilGrown(settler);
+            Optional<ParentNames> parents = daysUntilGrown.isPresent()
+                    ? settler.getPast().lineage().map(ParentNames::of) : Optional.empty();
+            return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent,
+                    partnerName(settler), daysUntilGrown, parents, settler.isVisitor() ? Optional.empty() : Optional.of(Schooling.of(settler)));
+        }
+
+        /**
+         * @return the line of the Overview tab with the education level; empty for a visitor
+         */
+        public Optional<Component> educationLine() {
+            return schooling.map(school -> Component.translatable("civmod.gui.settler.education", school.level(), Education.MAX_LEVEL));
+        }
+
+        /**
+         * @return what a mouse-over on {@link #educationLine} shows: the natural disposition of a settler born here, else nothing
+         */
+        public Optional<Component> dispositionTooltip() {
+            return schooling.flatMap(Schooling::disposition)
+                    .map(points -> Component.translatable("civmod.gui.settler.disposition", points, Lineage.MAX_DISPOSITION));
+        }
+
+        /**
+         * @return the lines of a child's Overview tab that name its mother and father; none for an adult
+         */
+        public List<Component> parentLines() {
+            return parents.map(names -> List.<Component>of(Component.translatable("civmod.gui.settler.mother", names.mother()),
+                    Component.translatable("civmod.gui.settler.father", names.father()))).orElse(List.of());
+        }
+
+        /**
+         * @return the line a child's Overview tab shows, "7 days until Kim grows up"; empty for an adult
+         */
+        public Optional<Component> growingUp() {
+            return daysUntilGrown.map(days -> Component.translatable(
+                    days == 1 ? "civmod.gui.settler.grows_up.one" : "civmod.gui.settler.grows_up", days, name));
+        }
+
+        private static Optional<Integer> daysUntilGrown(Settler settler) {
+            if (!(settler.level() instanceof ServerLevel level)) {
+                return Optional.empty();
+            }
+            return SettlementData.get(level).births().of(settler.getUUID()).filter(Birth::growing).map(Birth::daysLeft);
+        }
+
+        private static Optional<Component> partnerName(Settler settler) {
+            if (!(settler.level() instanceof ServerLevel level)) {
+                return Optional.empty();
+            }
+            return SettlementData.get(level).settlement(settler.getSettlementId())
+                    .flatMap(settlement -> Couples.partnerOf(level, settlement, settler.getUUID()))
+                    .map(partner -> level.getEntity(partner) instanceof Settler found ? found.getName()
+                            : Component.translatable("civmod.gui.settler.partner.away"));
+        }
+    }
+
+    /**
+     * What a settler brings to learning.
+     *
+     * @param level       the education level
+     * @param disposition the natural disposition, empty for a settler that was not born here
+     */
+    public record Schooling(int level, Optional<Integer> disposition) {
+
+        /** Network codec. */
+        public static final StreamCodec<ByteBuf, Schooling> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Schooling::level,
+                ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), Schooling::disposition,
+                Schooling::new);
+
+        static Schooling of(Settler settler) {
+            return new Schooling(settler.getPast().education(),
+                    settler.getPast().lineage().map(Lineage::disposition));
+        }
+    }
+
+    /**
+     * The parents of a child, by the names they had at its birth.
+     *
+     * @param mother the mother's name
+     * @param father the father's name
+     */
+    public record ParentNames(Component mother, Component father) {
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, ParentNames> STREAM_CODEC = StreamCodec.composite(
+                ComponentSerialization.STREAM_CODEC, ParentNames::mother,
+                ComponentSerialization.STREAM_CODEC, ParentNames::father,
+                ParentNames::new);
+
+        static ParentNames of(Lineage lineage) {
+            return new ParentNames(lineage.mother(), lineage.father());
         }
     }
 
@@ -242,7 +379,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
     public static final StreamCodec<RegistryFriendlyByteBuf, SettlerInfo> STREAM_CODEC = StreamCodec.composite(
             Person.STREAM_CODEC, SettlerInfo::person,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::status,
-            ByteBufCodecs.BOOL, SettlerInfo::homeless,
+            Belonging.STREAM_CODEC, SettlerInfo::belonging,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::settlementName,
             SettlerJob.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlerInfo::jobs,
             JobState.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlerInfo::jobStates,
@@ -284,11 +421,23 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         com.gilfort.civmod.food.SettlerFood food = settler.getFood();
         float appetite = food.appetite(settler.getRandom(), com.gilfort.civmod.config.CivModConfig.APPETITE_MIN.get(),
                 com.gilfort.civmod.config.CivModConfig.APPETITE_MAX.get());
-        return new SettlerInfo(Person.of(settler), settler.statusText(), settler.isHomeless(), settlementName, settler.getJobs(), states, bed,
+        return new SettlerInfo(Person.of(settler), settler.statusText(),
+                new Belonging(settler.isHomeless(), Participation.canBeDismissed(settler)), settlementName, settler.getJobs(), states, bed,
                 new FoodInfo(food.level(), food.saturation(), appetite), new HealthInfo(settler.getHealth(), settler.getMaxHealth()),
                 settler.getWork().missionStatus().orElse(Component.empty()),
                 settler.level() instanceof ServerLevel level ? settler.getWork().needsReport(level) : NeedsReport.NONE, settler.getXp().points(),
                 settler.getWork().helping().map(SettlerJob::jobType), visiting(settler));
+    }
+
+    /**
+     * @return the line below the job list of the Jobs tab: whom the settler helps as a Laborer, or that a child has no job
+     */
+    public Component jobsFooter() {
+        if (person.daysUntilGrown().isPresent()) {
+            return Component.translatable("civmod.gui.settler.jobs.child");
+        }
+        return helping.map(job -> Component.translatable("civmod.gui.settler.laborer.helping", job.displayName()))
+                .orElseGet(() -> Component.translatable("civmod.gui.settler.laborer"));
     }
 
     private static Visiting visiting(Settler settler) {
@@ -303,7 +452,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
      * @return a copy with that state (the client marks the ask as used before the server confirms)
      */
     public SettlerInfo withVisiting(Visiting visiting) {
-        return new SettlerInfo(person, status, homeless, settlementName, jobs, jobStates, bed, food, health, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, belonging, settlementName, jobs, jobStates, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -329,7 +478,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
             return index >= 0 && index < jobStates.size() ? jobStates.get(index) : new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(),
                     SkillInfo.NONE, List.of(), 0);
         }).toList();
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -345,7 +494,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         if (index < states.size()) {
             states.set(index, states.get(index).switched(job, old.jobType()));
         }
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, health, mission, needs, xp, helping,
+        return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, health, mission, needs, xp, helping,
                 visiting);
     }
 }

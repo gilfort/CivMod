@@ -16,12 +16,13 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The talent of a settler (vault {@code Systems/Settler Origin.md}): the upbringing favours one or two Base Jobs, and the
- * Specializations of those. A favoured Job gives extra EXP, and the first level-up in one confirms the talent to the player. The
- * talent is a property of the upbringing; whether the player may see it is the {@link com.gilfort.civmod.chronicle.Chronicle}'s flag.
+ * Specializations of those. A settler born in a settlement has no upbringing; it favours the one Job it inherited from a parent
+ * ({@link Lineage#talent}), and the Specializations of that. A favoured Job gives extra EXP, and the first level-up in one
+ * confirms the talent to the player. Whether the player may see it is the {@link com.gilfort.civmod.chronicle.Chronicle}'s flag.
  * A settler without an origin has no talent.
  * <p>
- * {@link #gainExp} is the one place where a settler gains skill EXP, so the bonus and the confirmation apply to every EXP path, live
- * and caught up.
+ * {@link #gainExp} is the one place where a settler gains skill EXP, so the talent bonus, the {@link Education} bonus and the
+ * confirmation apply to every EXP path, live and caught up.
  */
 public final class Talent {
 
@@ -29,7 +30,7 @@ public final class Talent {
      * What an EXP gain did.
      *
      * @param levels    the levels gained
-     * @param exp       the whole EXP points granted: the amount with the bonus and the carried fraction
+     * @param exp       the whole EXP points granted: the amount with the bonuses and the carried fraction
      * @param confirmed whether this gain confirmed the talent for the first time (the caller shows the thought bubble)
      */
     public record Gain(int levels, int exp, boolean confirmed) {
@@ -40,19 +41,19 @@ public final class Talent {
 
     /**
      * @param settler a settler
-     * @return the Base Jobs of its upbringing, empty if it has none
+     * @return the Jobs of its talent (the Base Jobs of its upbringing, or the inherited Job), empty if it has none
      */
-    public static List<Job> baseJobs(Settler settler) {
-        return upbringingJobs(settler).stream().flatMap(id -> ModJobs.REGISTRY.getOptional(id).stream()).toList();
+    public static List<Job> talentJobs(Settler settler) {
+        return talentIds(settler).stream().flatMap(id -> ModJobs.REGISTRY.getOptional(id).stream()).toList();
     }
 
     /**
      * @param settler a settler
      * @param job     a Job
-     * @return whether the Job is one of the upbringing's Base Jobs or a Specialization of one
+     * @return whether the Job is one of the talent's Jobs or a Specialization of one
      */
     public static boolean favours(Settler settler, Job job) {
-        List<Identifier> favoured = upbringingJobs(settler);
+        List<Identifier> favoured = talentIds(settler);
         if (favoured.isEmpty()) {
             return false;
         }
@@ -67,19 +68,20 @@ public final class Talent {
     }
 
     /**
-     * Gives a settler skill EXP: the bonus of a favoured Job is added, and the first level-up in one confirms the talent with a diary
-     * entry. The confirmation does not depend on whether anybody watches; the caller shows the thought bubble.
+     * Gives a settler skill EXP: the bonus of a favoured Job and the one of its education level are added up, and the first level-up
+     * in a favoured Job confirms the talent with a diary entry. The confirmation does not depend on whether anybody watches; the caller shows the thought bubble.
      *
      * @param settler the settler
      * @param job     the Job the EXP is for
-     * @param amount  the EXP of the action, without the bonus
+     * @param amount  the EXP of the action, without bonuses
      * @param cap     the skill cap of the Job's JobBlock
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainExp(Settler settler, Job job, int amount, int cap) {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
-        SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, favoured ? rules.talentBonusPercent() : 0);
+        int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+        SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         return new Gain(added.levels(), added.exp(), added.levels() > 0 && favoured && confirm(settler, job));
     }
 
@@ -105,9 +107,10 @@ public final class Talent {
         return true;
     }
 
-    private static List<Identifier> upbringingJobs(Settler settler) {
-        return settler.getPast().origin().flatMap(SettlerOrigin::upbringing)
+    private static List<Identifier> talentIds(Settler settler) {
+        Optional<Identifier> inherited = settler.getPast().lineage().flatMap(Lineage::talent);
+        return inherited.map(List::of).orElseGet(() -> settler.getPast().origin().flatMap(SettlerOrigin::upbringing)
                 .flatMap(id -> OriginData.race(settler.getRace()).flatMap(race -> race.upbringing(id)))
-                .map(OriginEntry::jobs).orElse(List.of());
+                .map(OriginEntry::jobs).orElse(List.of()));
     }
 }

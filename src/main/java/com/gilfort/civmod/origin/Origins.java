@@ -8,8 +8,10 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.npc.RaceNames;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.settlement.Settlement;
@@ -80,6 +82,62 @@ public final class Origins {
             settler.setCustomName(villager.getCustomName());
         }
         apply(settler, arrival(level, settlement, channel, missionPlace, keepName), Optional.of(settlement), random(level.getRandom()));
+    }
+
+    /**
+     * The mother and father of a newborn.
+     *
+     * @param mother the mother
+     * @param father the father
+     */
+    public record Parents(Settler mother, Settler father) {
+    }
+
+    /**
+     * Gives a child born in a settlement its origin: a son or a daughter from here, with a first name of its race and what it
+     * takes from its parents ({@link Inheritance}: surname, disposition, talent). It writes no arrival entry and nobody took it
+     * in.
+     *
+     * @param level      the dimension
+     * @param child      the newborn, race already set
+     * @param settlement the settlement it is born in
+     * @param parents    its parents
+     * @param random     the random source of the birth
+     */
+    public static void assignBorn(ServerLevel level, Settler child, Settlement settlement, Parents parents, RandomSource random) {
+        Gender gender = Gender.values()[random.nextInt(Gender.values().length)];
+        SettlerName name = bornName(level, child, settlement, parents, gender, random);
+        child.getFood().rollFavourite(child.getRace(), child.getRandom());
+        Lineage lineage = lineage(settlement, parents, random);
+        child.getPast().setOrigin(new SettlerOrigin(gender, Optional.of(name), Place.born(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.of(lineage)));
+        child.setCustomName(OriginText.name(name));
+    }
+
+    private static Lineage lineage(Settlement settlement, Parents parents, RandomSource random) {
+        Settler mother = parents.mother();
+        Settler father = parents.father();
+        int generation = 1 + Math.max(generation(mother), generation(father));
+        int disposition = Inheritance.disposition(mother.getWork().needTier(), father.getWork().needTier(), random);
+        Optional<Identifier> talent = Inheritance.talent(mother.getSkills(), father.getSkills(), random).map(Job::id);
+        return new Lineage(settlement.displayName().plainCopy(), mother.getName(), father.getName(), generation, disposition, talent);
+    }
+
+    private static int generation(Settler settler) {
+        return settler.getPast().origin().map(SettlerOrigin::generation).orElse(1);
+    }
+
+    private static SettlerName bornName(ServerLevel level, Settler child, Settlement settlement, Parents parents, Gender gender,
+            RandomSource random) {
+        Optional<RaceDefinition> definition = OriginData.race(child.getRace());
+        if (definition.isEmpty()) {
+            return new SettlerName(OriginRoller.FALLBACK_NAME, SettlerName.Surname.NONE);
+        }
+        RaceDefinition race = definition.get();
+        RaceDefinition.NameList names = OriginData.firstNames(race, CivModConfig.SETTLER_NAME_CULTURE.get());
+        String first = RaceNames.pick(names.pool(gender), usedFirstNames(level, settlement), random).orElse(OriginRoller.FALLBACK_NAME);
+        return new SettlerName(first, Inheritance.surname(gender, parents.mother().getPast().origin(),
+                parents.father().getPast().origin(), race, names, random));
     }
 
     /**

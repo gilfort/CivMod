@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.google.common.base.Suppliers;
@@ -62,7 +63,7 @@ final class SettlerNeeds {
      * @param foodPoint whether a food point has food for the settler now
      */
     void step(ServerLevel level, long day, long dayTime, BooleanSupplier foodPoint) {
-        if (settler.isHomeless()) {
+        if (settler.isHomeless() || !Participation.NEEDS.includes(settler)) {
             return;
         }
         entertainment = entertainment.decayed(day, EntertainmentRules.get());
@@ -161,6 +162,19 @@ final class SettlerNeeds {
             }
         }
         return new NeedTally(met, total);
+    }
+
+    /**
+     * @param level     the level
+     * @param day       the day
+     * @param foodPoint whether a food point has food for the settler now
+     * @return whether a need of its tier or below is unmet now. Tool needs do not count: they are a matter of work. A grace day
+     *         does not count as met
+     */
+    boolean missesNeed(ServerLevel level, long day, BooleanSupplier foodPoint) {
+        int tier = tier();
+        Need.Context context = context(level, day, foodPoint);
+        return Needs.ALL.stream().anyMatch(need -> need.tier() <= tier && !Needs.check(need, context).met());
     }
 
     private Need.Context context(ServerLevel level, long day, BooleanSupplier foodPoint) {

@@ -1,5 +1,6 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,6 +62,10 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private static final int HEALTH_Y = 96;
     /** Distance of the severe injury line from the health row: under the bar. */
     private static final int SEVERE_LINE_OFFSET = 12;
+    /** Y of the first family row (partner, or when a child grows up): under the severe injury line. */
+    private static final int FAMILY_Y = 122;
+    /** Distance between the family rows; the education level follows them. */
+    private static final int FAMILY_LINE_HEIGHT = 12;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -123,7 +128,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
     }
 
-    /** The full-width button at the bottom of the Overview tab (dismiss a homeless settler, ask a visitor to stay longer). */
+    /** The full-width button at the bottom of the Overview tab (dismiss a settler, ask a visitor to stay longer). */
     private Button bottomButton(String labelKey, Button.OnPress onPress) {
         return Button.builder(Component.translatable(labelKey), onPress)
                 .bounds(leftPos + CivGui.PADDING, topPos + imageHeight - BOTTOM_BUTTON_OFFSET, imageWidth - 2 * CivGui.PADDING, BOTTOM_BUTTON_HEIGHT).build();
@@ -135,7 +140,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         chronicle.init(imageWidth, imageHeight);
         needs.init(imageWidth, imageHeight);
         SettlerInfo info = menu.getInfo();
-        if (info.homeless()) {
+        if (info.dismissable()) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
         }
         if (info.visiting() == SettlerInfo.Visiting.CAN_ASK) {
@@ -289,6 +294,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.xp.tooltip"), mouseX, mouseY);
                 }
                 extractHealthLabels(graphics, info.health(), mouseX, mouseY);
+                extractFamilyLabels(graphics, info.person(), mouseX, mouseY);
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {
@@ -325,9 +331,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     });
                     y += rowHeight(info, i);
                 }
-                Component laborer = info.helping().map(job -> Component.translatable("civmod.gui.settler.laborer.helping", job.displayName()))
-                        .orElseGet(() -> Component.translatable("civmod.gui.settler.laborer"));
-                graphics.text(font, CivGui.fit(font, laborer, imageWidth - 2 * CivGui.PADDING), CivGui.PADDING, y, CivGui.HINT_COLOR, false);
+                graphics.text(font, CivGui.fit(font, info.jobsFooter(), imageWidth - 2 * CivGui.PADDING), CivGui.PADDING, y, CivGui.HINT_COLOR,
+                        false);
             }
             case SettlerMenu.TAB_INVENTORY -> {
                 graphics.text(font, Component.translatable("civmod.gui.settler.tools"), CivGui.PADDING, SettlerMenu.BELT_Y - 10, CivGui.LABEL_COLOR, false);
@@ -489,6 +494,32 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     protected List<TabBar.Tab> bottomTabs() {
         return menu.getInfo().jobs().stream().limit(SettlerMenu.MAX_JOB_TABS)
                 .map(job -> new TabBar.Tab(job.jobType().displayName(), job.jobType().icon())).toList();
+    }
+
+    /**
+     * The rows under the health bar: partner or the days until a child grows up, a child's parents, then the education level
+     * with the natural disposition as its mouse-over.
+     */
+    private void extractFamilyLabels(GuiGraphicsExtractor graphics, SettlerInfo.Person person, int mouseX, int mouseY) {
+        List<Component> lines = new ArrayList<>();
+        // A child has no partner: both lines use the same place.
+        person.growingUp()
+                .or(() -> person.partner().<Component>map(partner -> Component.translatable("civmod.gui.settler.partner", partner)))
+                .ifPresent(lines::add);
+        lines.addAll(person.parentLines());
+        person.educationLine().ifPresent(lines::add);
+        int width = imageWidth - 2 * CivGui.PADDING;
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, CivGui.fit(font, lines.get(i), width), CivGui.PADDING, FAMILY_Y + i * FAMILY_LINE_HEIGHT,
+                    CivGui.LABEL_COLOR, false);
+        }
+        int educationY = topPos + FAMILY_Y + (lines.size() - 1) * FAMILY_LINE_HEIGHT;
+        int left = leftPos + CivGui.PADDING;
+        boolean overEducation = person.educationLine().map(line -> mouseX >= left && mouseX < left + Math.min(width, font.width(line))
+                && mouseY >= educationY && mouseY < educationY + font.lineHeight).orElse(false);
+        if (overEducation) {
+            person.dispositionTooltip().ifPresent(tooltip -> graphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY));
+        }
     }
 
     /** The label of the health row; its bar and a tooltip with the exact numbers follow it. */

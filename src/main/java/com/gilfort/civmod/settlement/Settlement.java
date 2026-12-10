@@ -43,6 +43,9 @@ public final class Settlement {
     /** Value of {@link #hearthBorderHash()} before the first look at the hearths. */
     private static final int NO_BORDER = 0;
 
+    /** Value of {@link #birthDay()} before the first births. */
+    private static final long NO_BIRTH_DAY = Long.MIN_VALUE;
+
     /** Save codec. */
     public static final Codec<Settlement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Settlement::id),
@@ -55,7 +58,12 @@ public final class Settlement {
             Codec.mapPair(SettlementBlock.CODEC.listOf().fieldOf("blocks"), ExtensionBlock.CODEC.listOf().optionalFieldOf("extensions", List.of()))
                     .forGetter(settlement -> Pair.of(List.copyOf(settlement.blocks.values()), List.copyOf(settlement.extensions.values()))),
             // Saves from before the Clerk may hold "pantries"; they are ignored (vault Systems/Settlement.md, 2026-10-16).
-            Codec.unboundedMap(Codec.STRING, UUIDUtil.CODEC).optionalFieldOf("beds", Map.of()).forGetter(Settlement::bedsForCodec),
+            // A pair field, to stay under the 16 fields: the couples next to the beds they come from, and the day of their births.
+            Codec.mapPair(Codec.unboundedMap(Codec.STRING, UUIDUtil.CODEC).optionalFieldOf("beds", Map.of()),
+                    Codec.mapPair(Couple.CODEC.listOf().optionalFieldOf("couples", List.of()),
+                            Codec.LONG.optionalFieldOf("birth_day", NO_BIRTH_DAY)))
+                    .forGetter(settlement -> Pair.of(settlement.bedsForCodec(),
+                            Pair.of(List.copyOf(settlement.couples), settlement.birthDay))),
             Request.CODEC.listOf().optionalFieldOf("requests", List.of()).forGetter(Settlement::requests),
             DeliveryTask.CODEC.listOf().optionalFieldOf("deliveries", List.of()).forGetter(Settlement::deliveries),
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, BlockPos.CODEC).optionalFieldOf("bed_reservations", Map.of())
@@ -96,6 +104,9 @@ public final class Settlement {
     private final Map<BlockPos, SettlementBlock> blocks = new LinkedHashMap<>();
     private final Map<BlockPos, ExtensionBlock> extensions = new LinkedHashMap<>();
     private final Map<BlockPos, UUID> beds = new LinkedHashMap<>();
+    private final List<Couple> couples = new ArrayList<>();
+    /** The last day whose births were rolled. */
+    private long birthDay = NO_BIRTH_DAY;
     private final List<Request> requests = new ArrayList<>();
     private final List<DeliveryTask> deliveries = new ArrayList<>();
     /** Converting Villager → the bed reserved for it (vault {@code Systems/NPC Population.md}). */
@@ -144,12 +155,15 @@ public final class Settlement {
      */
     public Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             List<SettlementBlock> blocks) {
-        this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()), Map.of(), List.of(), List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
+        this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()),
+                Pair.of(Map.of(), Pair.of(List.of(), NO_BIRTH_DAY)), List.of(),
+                List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
                 Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE), DeadRecord.NONE));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
-            Pair<List<SettlementBlock>, List<ExtensionBlock>> blocks, Map<String, UUID> beds, List<Request> requests, List<DeliveryTask> deliveries,
+            Pair<List<SettlementBlock>, List<ExtensionBlock>> blocks, Pair<Map<String, UUID>, Pair<List<Couple>, Long>> bedsAndCouples,
+            List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
             Pair<Shrine.State, Bonuses> shrineAndBonuses, Pair<Pair<SettlementOrigins, InnState>, DeadRecord> originsInnAndDead) {
         this.bonuses = shrineAndBonuses.getSecond();
@@ -163,7 +177,9 @@ public final class Settlement {
         this.hearthBorderHash = hearthBorderHash;
         this.requests.addAll(requests);
         this.deliveries.addAll(deliveries);
-        beds.forEach((key, owner) -> this.beds.put(BlockPos.of(Long.parseLong(key)), owner));
+        bedsAndCouples.getFirst().forEach((key, owner) -> this.beds.put(BlockPos.of(Long.parseLong(key)), owner));
+        this.couples.addAll(bedsAndCouples.getSecond().getFirst());
+        this.birthDay = bedsAndCouples.getSecond().getSecond();
         this.id = id;
         this.name = name;
         this.foundedAt = foundedAt;
@@ -421,6 +437,26 @@ public final class Settlement {
         return beds.entrySet().stream().filter(entry -> entry.getValue().equals(settler)).map(Map.Entry::getKey).findFirst();
     }
 
+    /**
+     * @return the couples (read-only; {@link Couples} keeps them up to date)
+     */
+    public List<Couple> couples() {
+        return Collections.unmodifiableList(couples);
+    }
+
+    long birthDay() {
+        return birthDay;
+    }
+
+    void setBirthDay(long day) {
+        birthDay = day;
+    }
+
+    void setCouples(List<Couple> couples) {
+        this.couples.clear();
+        this.couples.addAll(couples);
+    }
+
     private Map<String, UUID> bedsForCodec() {
         Map<String, UUID> result = new LinkedHashMap<>();
         beds.forEach((pos, owner) -> result.put(Long.toString(pos.asLong()), owner));
@@ -566,6 +602,7 @@ public final class Settlement {
     }
 
     boolean removeMember(UUID member) {
+        couples.removeIf(couple -> couple.has(member));
         return members.remove(member);
     }
 

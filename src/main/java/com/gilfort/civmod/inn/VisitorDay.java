@@ -11,6 +11,7 @@ import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.StandingSpots;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.InnSlots;
 import com.gilfort.civmod.settlement.Settlement;
@@ -97,16 +98,18 @@ public final class VisitorDay {
     }
 
     /**
-     * The visitor is hired and is a settler from now on: a beer it holds is put back.
+     * The visitor is hired and is a settler from now on: a beer it holds is put back, and like every recruit it brings a
+     * little education.
      */
     public void hired() {
         drinks.drop();
+        Education.arrive(visitor, visitor.getRandom());
     }
 
     /**
      * @return the key of the seat the visitor walks to or sits on by day, empty while it strolls
      */
-    Optional<String> heldSeat() {
+    public Optional<String> heldSeat() {
         return sitting.heldSeat();
     }
 

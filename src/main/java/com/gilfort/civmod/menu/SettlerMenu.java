@@ -11,6 +11,7 @@ import com.gilfort.civmod.inn.Visitors;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.mission.Missions;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 
 import com.gilfort.civmod.npc.SettlerJobs;
@@ -243,7 +244,7 @@ public class SettlerMenu extends CivMenu {
             return true;
         }
         if (buttonId == BUTTON_DISMISS) {
-            if (settler != null && settler.isHomeless() && player instanceof ServerPlayer serverPlayer) {
+            if (settler != null && Participation.canBeDismissed(settler) && player instanceof ServerPlayer serverPlayer) {
                 settler.dismiss();
                 serverPlayer.closeContainer();
             }

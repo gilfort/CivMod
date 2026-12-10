@@ -2,13 +2,16 @@ package com.gilfort.civmod.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.npc.Children;
 import com.gilfort.civmod.npc.MobTargetsSettlerEvent;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerTargetGoal;
 import com.gilfort.civmod.npc.ThreatRules;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -37,7 +40,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests of the mobs that go for settlers (vault {@code Systems/Health.md}, spec #357, ticket #361): a hostile mob that
  * joins the world within 64 blocks of a settlement border gets the target goal for settlers, one beyond that does not, a
- * visitor is no target, the event of a pick is posted and a mob that joins again keeps one goal.
+ * visitor and a child are no targets, the event of a pick is posted and a mob that joins again keeps one goal.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MobTargetsGameTests {
@@ -69,6 +72,7 @@ public final class MobTargetsGameTests {
             register(helper, "mob_targets_settler_near_settlement", MobTargetsGameTests::goesForSettlerNear);
             register(helper, "mob_ignores_settler_far_from_settlement", MobTargetsGameTests::ignoresSettlerFar);
             register(helper, "mob_skips_visitor_as_target", MobTargetsGameTests::skipsVisitor);
+            register(helper, "mob_skips_child_as_target", MobTargetsGameTests::skipsChild);
             register(helper, "mob_target_posts_event", MobTargetsGameTests::postsEvent);
             register(helper, "mob_target_goal_not_doubled_on_rejoin", MobTargetsGameTests::goalNotDoubled);
         });
@@ -183,6 +187,22 @@ public final class MobTargetsGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(zombie.getTarget() != visitor, "The visitor is no target");
                     cleanUp(helper, forced, zombie, visitor, settler);
+                }).thenSucceed();
+    }
+
+    /** With a child nearer to the zombie than the settler, the zombie still goes for the settler. */
+    private static void skipsChild(GameTestHelper helper) {
+        List<long[]> forced = settlement(helper);
+        BlockPos spot = new BlockPos(3, 1, 2);
+        Zombie zombie = zombieAt(helper, spot);
+        Settler child = settlerAt(helper, spot.south(2));
+        Children.makeChild(helper.getLevel(), child, UUID.randomUUID(), UUID.randomUUID(), DayClock.day(helper.getLevel()));
+        Settler settler = settlerAt(helper, spot.south(MOB_DISTANCE_BLOCKS));
+
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(zombie.getTarget() == settler, "The zombie goes for the settler, not the child: " + zombie.getTarget()))
+                .thenExecute(() -> {
+                    SettlementData.get(helper.getLevel()).births().died(child.getUUID());
+                    cleanUp(helper, forced, zombie, child, settler);
                 }).thenSucceed();
     }
 
