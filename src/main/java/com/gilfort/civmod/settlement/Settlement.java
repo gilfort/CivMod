@@ -148,7 +148,8 @@ public final class Settlement {
      */
     public Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             List<SettlementBlock> blocks) {
-        this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()), Pair.of(Map.of(), List.of()), List.of(), List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
+        this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()), Pair.of(Map.of(), List.of()), List.of(),
+                List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
                 Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE), DeadRecord.NONE));
     }
 
