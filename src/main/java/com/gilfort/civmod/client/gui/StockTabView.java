@@ -447,9 +447,7 @@ final class StockTabView implements JobBlockTabView {
     @Override
     public boolean keyPressed(KeyEvent event) {
         for (FieldWidgets widgets : fields) {
-            EditBox box = widgets.box();
-            if (box.isFocused() && box.visible && !event.isEscape()) {
-                box.keyPressed(event);
+            if (CivGui.typeInto(widgets.box(), event)) {
                 return true;
             }
         }

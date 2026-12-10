@@ -243,11 +243,7 @@ final class TerminalOrderPanel {
 
     /** Typing into the amount field must not trigger the inventory key or hotbar swaps. */
     boolean keyPressed(KeyEvent event) {
-        if (amountBox != null && amountBox.isFocused() && amountBox.visible && !event.isEscape()) {
-            amountBox.keyPressed(event);
-            return true;
-        }
-        return false;
+        return CivGui.typeInto(amountBox, event);
     }
 
     /** Draws the panel and its ghost slot behind the widgets (absolute coordinates). */

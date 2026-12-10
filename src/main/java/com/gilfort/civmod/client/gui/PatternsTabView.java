@@ -243,11 +243,7 @@ final class PatternsTabView implements JobBlockTabView {
     /** Typing into the amount must not trigger the inventory key or hotbar swaps. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (atOnceBox != null && atOnceBox.isFocused() && !event.isEscape()) {
-            atOnceBox.keyPressed(event);
-            return true;
-        }
-        return false;
+        return CivGui.typeInto(atOnceBox, event);
     }
 
     private void showEditor(int slot) {

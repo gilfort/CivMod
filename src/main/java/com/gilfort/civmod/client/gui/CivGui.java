@@ -4,10 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.CivMod;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -425,5 +429,21 @@ public final class CivGui {
             return text;
         }
         return Component.literal(font.plainSubstrByWidth(text.getString(), width - font.width("…")) + "…");
+    }
+
+    /**
+     * Hands a key press to a text field in use. The field takes every key but Escape, so typing triggers neither the
+     * inventory key nor a hotbar swap.
+     *
+     * @param box   the field, null while the screen has none
+     * @param event the key press
+     * @return whether the field took the key
+     */
+    static boolean typeInto(@Nullable EditBox box, KeyEvent event) {
+        if (box == null || !box.isFocused() || !box.visible || event.isEscape()) {
+            return false;
+        }
+        box.keyPressed(event);
+        return true;
     }
 }

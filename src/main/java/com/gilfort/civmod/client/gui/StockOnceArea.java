@@ -148,11 +148,7 @@ final class StockOnceArea {
 
     /** Typing into the amount field must not trigger the inventory key or hotbar swaps. */
     boolean keyPressed(KeyEvent event) {
-        if (amountBox != null && amountBox.isFocused() && amountBox.visible && !event.isEscape()) {
-            amountBox.keyPressed(event);
-            return true;
-        }
-        return false;
+        return CivGui.typeInto(amountBox, event);
     }
 
     /** Draws the label and the ghost slot; a hovered, filled slot shows the item's name as tooltip (coordinates relative to the panel). */

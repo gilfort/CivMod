@@ -318,14 +318,7 @@ final class StorageTabView {
 
     /** Typing into the search or the amount field must not trigger the inventory key or hotbar swaps. */
     boolean keyPressed(KeyEvent event) {
-        if (orders.keyPressed(event)) {
-            return true;
-        }
-        if (search != null && search.isFocused() && search.visible && !event.isEscape()) {
-            search.keyPressed(event);
-            return true;
-        }
-        return false;
+        return orders.keyPressed(event) || CivGui.typeInto(search, event);
     }
 
     /** Closes the order panel (the player left the Storage tab). */
