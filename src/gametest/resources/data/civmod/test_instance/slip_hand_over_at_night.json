@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:slip_hand_over_at_night",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

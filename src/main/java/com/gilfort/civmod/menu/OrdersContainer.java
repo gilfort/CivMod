@@ -5,7 +5,6 @@ import java.util.stream.IntStream;
 
 import com.gilfort.civmod.settlement.DeliveryOrders;
 import com.gilfort.civmod.settlement.JobBlockSite;
-import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SlipOrders;
 
 import net.minecraft.core.BlockPos;
@@ -17,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The slots of the Delivery Orders tab on the server: a view of the {@link DeliveryOrders} of a Clerk JobBlock, so the
  * slips live in the settlement data and not in the block entity. Only filled slips go in, one per slot; every change
- * brings the slip tasks of the Clerk up to date ({@link SlipOrders#sync}).
+ * brings the slip tasks of the Clerk up to date ({@link SlipOrders#changed}).
  */
 final class OrdersContainer implements Container {
 
@@ -88,11 +87,7 @@ final class OrdersContainer implements Container {
 
     @Override
     public void setChanged() {
-        site().ifPresent(found -> {
-            SettlementData data = SettlementData.get(level);
-            SlipOrders.sync(data, found.settlement(), found.block(), level.getGameTime(), SlipOrders.World.of(level));
-            data.setDirty();
-        });
+        site().ifPresent(found -> SlipOrders.changed(level, found));
     }
 
     @Override

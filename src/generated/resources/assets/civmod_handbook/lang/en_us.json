@@ -435,6 +435,8 @@
   "book.civmod.handbook.logistics.delivery_slips.description": "",
   "book.civmod.handbook.logistics.delivery_slips.filter.text": "The filter lists up to 9 items. Whitelist carries only those, Blacklist everything else. A new\nslip has an empty whitelist and carries nothing.\n\n\"Fill target up to\" and \"Keep at the source\" go to 4096. 0 is off.\n",
   "book.civmod.handbook.logistics.delivery_slips.filter.title": "Filter and limits",
+  "book.civmod.handbook.logistics.delivery_slips.hand_over.text": "Right-click a Clerk with a filled slip to put it into the first free slot of its Delivery Orders. This works at any time, and you hear a page turn.\n\nUsing the slip on the Clerk Block still sets a source or a target.\n",
+  "book.civmod.handbook.logistics.delivery_slips.hand_over.title": "Handing it over",
   "book.civmod.handbook.logistics.delivery_slips.missing.text": "A red slot in the Delivery Orders means a container of that slip is gone.\n\nWithout its source the slip stops. Without one target it still serves the others.\n",
   "book.civmod.handbook.logistics.delivery_slips.missing.title": "Missing containers",
   "book.civmod.handbook.logistics.delivery_slips.name": "Delivery Slips",

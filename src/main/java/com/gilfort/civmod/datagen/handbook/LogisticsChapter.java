@@ -322,6 +322,11 @@ final class LogisticsChapter extends HandbookChapter {
                         There are %d slots per block level and %d more per Ledger.
                         """,
                         StockRule.RULES_PER_ROW, StockRule.RULES_PER_ROW)),
+                new HandbookPage.Text("hand_over", "Handing it over", """
+                        Right-click a Clerk with a filled slip to put it into the first free slot of its Delivery Orders. This works at any time, and you hear a page turn.
+
+                        Using the slip on the Clerk Block still sets a source or a target.
+                        """),
                 cooldownPage(),
                 new HandbookPage.Text("missing", "Missing containers", """
                         A red slot in the Delivery Orders means a container of that slip is gone.
