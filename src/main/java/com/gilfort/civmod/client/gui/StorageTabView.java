@@ -105,8 +105,13 @@ final class StorageTabView {
         order = screen.addTabWidget(SettlerMenu.TAB_STORAGE, Button.builder(Component.literal("+"), button -> orders.toggle())
                 .bounds(buttonX, screen.top() + ORDER_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE).build());
         order.setTooltip(Tooltip.create(Component.translatable("civmod.gui.storage.order")));
-        order.active = menu.terminal().onShift();
         orders.init();
+        updateOrderButton();
+    }
+
+    /** The order button opens the panel during the shift only; it can always close an open one. */
+    private void updateOrderButton() {
+        order.active = orders.isOpen() || menu.terminal().onShift();
     }
 
     /**
@@ -351,12 +356,12 @@ final class StorageTabView {
 
     /**
      * The list or the shift changed: the first rows are shown again if the list got shorter than the offset, and the
-     * order button and panel are greyed or not.
+     * order panel and the button that opens it are greyed or not.
      */
     void dataChanged() {
         scroller.offset(maxOffset());
         if (order != null) {
-            order.active = menu.terminal().onShift();
+            updateOrderButton();
         }
         orders.update();
     }
