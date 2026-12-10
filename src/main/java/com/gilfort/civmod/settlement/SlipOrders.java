@@ -94,6 +94,18 @@ public final class SlipOrders {
     }
 
     /**
+     * After a change of the slips in a Clerk's Delivery Orders: brings their tasks up to date and has the data saved.
+     *
+     * @param level the level
+     * @param post  the Clerk JobBlock
+     */
+    public static void changed(ServerLevel level, JobBlockSite post) {
+        SettlementData data = SettlementData.get(level);
+        sync(data, post.settlement(), post.block(), level.getGameTime(), World.of(level));
+        data.setDirty();
+    }
+
+    /**
      * Sets the cooldown of a slip after a visit: the base value, doubled after three empty visits in a row and doubled
      * again after three more; a visit that moved items starts over.
      *
