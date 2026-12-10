@@ -302,6 +302,13 @@ final class StorageTabView {
         return false;
     }
 
+    /** @return the tips of the Storage tab for the help icon */
+    List<Component> helpLines() {
+        return List.of(Component.translatable("civmod.gui.storage.help.take"), Component.translatable("civmod.gui.storage.help.take_half"),
+                Component.translatable("civmod.gui.storage.help.take_one"), Component.translatable("civmod.gui.storage.help.store"),
+                Component.translatable("civmod.gui.storage.help.store_one"), Component.translatable("civmod.gui.storage.help.shift"));
+    }
+
     /** The list changed: the first rows are shown again if the list got shorter than the offset. */
     void dataChanged() {
         scroller.offset(maxOffset());
