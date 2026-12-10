@@ -332,9 +332,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     });
                     y += rowHeight(info, i);
                 }
-                Component laborer = info.helping().map(job -> Component.translatable("civmod.gui.settler.laborer.helping", job.displayName()))
-                        .orElseGet(() -> Component.translatable("civmod.gui.settler.laborer"));
-                graphics.text(font, CivGui.fit(font, laborer, imageWidth - 2 * CivGui.PADDING), CivGui.PADDING, y, CivGui.HINT_COLOR, false);
+                graphics.text(font, CivGui.fit(font, info.jobsFooter(), imageWidth - 2 * CivGui.PADDING), CivGui.PADDING, y, CivGui.HINT_COLOR,
+                        false);
             }
             case SettlerMenu.TAB_INVENTORY -> {
                 graphics.text(font, Component.translatable("civmod.gui.settler.tools"), CivGui.PADDING, SettlerMenu.BELT_Y - 10, CivGui.LABEL_COLOR, false);

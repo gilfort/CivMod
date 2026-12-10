@@ -18,6 +18,8 @@ public enum Participation {
     JOBS,
     /** The Need tiers. */
     NEEDS,
+    /** Having its needs counted for the settlement's reputation, which draws visitors to its inns. */
+    REPUTATION,
     /** The Tavern evening: a seat, its points, a place in the crowd as a member. */
     TAVERN,
     /** Leaving the settlement to forage. */

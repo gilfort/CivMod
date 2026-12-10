@@ -356,6 +356,17 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 settler.getWork().helping().map(SettlerJob::jobType), visiting(settler));
     }
 
+    /**
+     * @return the line below the job list of the Jobs tab: whom the settler helps as a Laborer, or that a child has no job
+     */
+    public Component jobsFooter() {
+        if (person.daysUntilGrown().isPresent()) {
+            return Component.translatable("civmod.gui.settler.jobs.child");
+        }
+        return helping.map(job -> Component.translatable("civmod.gui.settler.laborer.helping", job.displayName()))
+                .orElseGet(() -> Component.translatable("civmod.gui.settler.laborer"));
+    }
+
     private static Visiting visiting(Settler settler) {
         if (!settler.isVisitor()) {
             return Visiting.NO;

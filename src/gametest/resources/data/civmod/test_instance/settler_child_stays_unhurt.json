@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:settler_child_stays_unhurt",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

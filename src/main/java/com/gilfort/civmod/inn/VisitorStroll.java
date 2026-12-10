@@ -19,9 +19,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The stroll of a settler on its feet (vault {@code Systems/NPC Population.md}): vanilla's water-avoiding stroll, which a settler that
- * is no visitor keeps. A visitor strolls through the whole settlement inside the border, hop by hop like a homeless settler, and
- * with a light pull to the Pantry: a share of its hops ({@link #PULL_CHANCE}) heads for the Pantry, the others go anywhere. A hop
- * that would end outside the border is dropped. In the evening, and while the visitor walks to a seat, its meal or its bed, or sits
+ * is no visitor keeps; a child that is farther from its home than it strolls heads back first. A visitor strolls through the whole
+ * settlement inside the border, hop by hop like a homeless settler, and with a light pull to the Pantry: a share of its hops
+ * ({@link #PULL_CHANCE}) heads for the Pantry, the others go anywhere. A hop that would end outside the border is dropped. In the evening, and while the visitor walks to a seat, its meal or its bed, or sits
  * or sleeps, the stroll gives way ({@link VisitorDay}); the evening stroll is vanilla's, held around the Pantry by the visitor's home.
  */
 public final class VisitorStroll extends WaterAvoidingRandomStrollGoal {
@@ -69,10 +69,27 @@ public final class VisitorStroll extends WaterAvoidingRandomStrollGoal {
 
     @Override
     protected @Nullable Vec3 getPosition() {
-        if (!settler.isVisitor() || settler.visitorDay().isEvening()) {
+        if (!settler.isVisitor()) {
+            return homeward(settler).orElseGet(super::getPosition);
+        }
+        if (settler.visitorDay().isEvening()) {
             return super.getPosition();
         }
         return hop(settler).orElse(null);
+    }
+
+    /**
+     * Vanilla's stroll only keeps to a home it is already near, so a child that walked off, for its food for one, is led back.
+     *
+     * @param settler a settler
+     * @return one hop towards home for a child that is outside of it, else empty
+     */
+    public static Optional<Vec3> homeward(Settler settler) {
+        if (!settler.isChild() || !settler.hasHome() || settler.isWithinHome()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(LandRandomPos.getPosTowards(settler, HORIZONTAL_DISTANCE, VERTICAL_DISTANCE,
+                Vec3.atBottomCenterOf(settler.getHomePosition())));
     }
 
     /**

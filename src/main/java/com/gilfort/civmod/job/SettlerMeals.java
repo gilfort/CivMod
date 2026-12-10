@@ -16,7 +16,6 @@ import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.job.Schedule.MealPurpose;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
-import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
@@ -461,24 +460,20 @@ final class SettlerMeals {
      *
      * @param level the level
      * @param day   the day
-     * @return walk out of the settlement, or stand still if the settler does not forage
+     * @return walk out of the settlement
      */
     BodyStep startForaging(ServerLevel level, long day) {
-        return startForagingNow(day) ? walkOut(level) : BodyStep.STOP;
+        startForagingNow(day);
+        return walkOut(level);
     }
 
     /**
      * Starts foraging for the rest of the day on the spot (catch-up: the settler is away at once).
      *
      * @param day the day
-     * @return whether the settler forages
      */
-    boolean startForagingNow(long day) {
-        if (!Participation.FORAGING.includes(settler)) {
-            return false;
-        }
+    void startForagingNow(long day) {
         settler.getFood().startForaging(day);
-        return true;
     }
 
     /**

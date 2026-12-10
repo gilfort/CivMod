@@ -36,6 +36,7 @@ import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Pickups;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -1397,7 +1398,8 @@ public final class SettlerWork {
                 () -> !noFood && foodLookup.get().isPresent(), () -> meals.pantryToWaitAt(level).isPresent(), settler.isHomeless(),
                 facts.sleeping(), food.forageDay(), facts.nightSkipped(), facts.activity(), facts.jobStepHolds(),
                 food.morningDay() == day, food.eatenDay() == day, meals.waitStart(day), facts.deliveryPending(), facts.tavern(),
-                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()));
+                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()),
+                Participation.FORAGING.includes(settler));
     }
 
     private boolean jobStepHolds(ServerLevel level) {
@@ -2337,7 +2339,8 @@ public final class SettlerWork {
                     }
                     case FETCH_FOOD -> meals.visitFoodPointNow(level, foodLookup.get().orElseThrow(), decision.purpose(), day, dayTime);
                     case START_FORAGING -> {
-                        return meals.startForagingNow(day) ? Intent.FORAGE : Intent.IDLE;
+                        meals.startForagingNow(day);
+                        return Intent.FORAGE;
                     }
                     case WAIT_FOR_FOOD -> {
                         // Waiting at a Pantry's queue: no work this hour (a Tavern Host waits at its own counter, at work);

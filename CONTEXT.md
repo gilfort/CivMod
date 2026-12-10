@@ -110,7 +110,7 @@ A man and a woman of one settlement whose own beds stand side by side: long side
 _Avoid_: Marriage; a per-tick scan for neighbouring beds; reading `Settlement.couples()` for the partner (`Couples.partnerOf` checks the blocks)
 
 **Child**:
-A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day. A parent with a growing child has no further one; a dead child does not hold its parents back. Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days`), server config `births`.
+A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day. A parent with a growing child has no further one; a dead child does not hold its parents back. It needs food and a hearth only, keeps within 5 blocks of its bed by day, waits at home instead of foraging and cannot be dressed. Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days`), server config `births`.
 _Avoid_: Baby, vanilla's baby flag (`isBaby`)
 
 **Birth record**:
@@ -545,7 +545,7 @@ A Settler in a visitor state (`Settler.isVisitor`) who stays at an inn for 2 to 
 _Avoid_: Guest (a settler who sits in the Tavern evening), traveller
 
 **Participation**:
-The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor), a **Child** in the needs only. The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
+The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, counting towards the **Reputation**, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor), a **Child** in the needs only. The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
 
 **Visitor marker**:
 The small compass above the name tag of every visitor of an inn, so the player tells visitors from settlers. A synced flag of the settler (`Settler.hasVisitorMarker`) says who gets it: it is set when the settler becomes a visitor and cleared when it is hired. Unlike a thought bubble it shows within 16 blocks also while the visitor sleeps, and the client option "Show thought bubbles" does not hide it. Code: `Settler.VISITOR_MARKER`, `VisitorMarkerRenderer`.
@@ -560,7 +560,7 @@ What a visitor asks to join the settlement: an item and an amount that follow it
 One of the three checks a day of an inn, numbered on the day clock (`InnSlots`); the length of a visit and every departure are counted in slots. `Inns.run` plays every slot that is due, live and as catch-up.
 
 **Reputation**:
-The share of met needs (bed, fire, food variety, favourite meal, Entertainment, Guarded, clothing, tools) over all settlers of a settlement (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
+The share of met needs (bed, fire, food variety, favourite meal, Entertainment, Guarded, clothing, tools) over all settlers of a settlement, children left out (the checks wait until all are loaded); never shown, it only scales the arrivals of an inn. Code: `Reputation`, `NeedTally`.
 
 **Food point**:
 Every Pantry; settlers take food from the nearest one that has food (a Tavern Host from its own Pantry first). Code: `ClerkStorage.nearestFood` → `ClerkStorage.FoodPoint`.

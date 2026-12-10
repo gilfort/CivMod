@@ -239,13 +239,20 @@ final class SettlersChapter extends HandbookChapter {
                         A child grows up after %d mornings (default). A morning counts if the child lives in a settlement
                         and is loaded at 06:00.
 
-                        It takes no Job. When grown, it is a settler like any other.
+                        It takes no Job and never works as a Laborer. When grown, it is a settler like any other.
                         """,
                         rules.childhoodDays())),
                 new HandbookPage.Text("safe", "Safe at home", """
-                        A child cannot be harmed or dismissed. It does not forage or spend the evening at the Tavern.
+                        A child cannot be harmed, dismissed or dressed. It does not forage or spend the evening at
+                        the Tavern.
 
-                        It still needs food and a hearth.
+                        It needs food and a hearth, nothing else.
+                        """),
+                new HandbookPage.Text("day", "A child's day", """
+                        A child eats and sleeps like a settler and by day stays near its bed.
+
+                        With no food to be had it waits at the Pantry, then at home. Its needs do not count for the
+                        visitors of your inn.
                         """));
     }
 

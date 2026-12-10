@@ -854,7 +854,8 @@ public class Settler extends PathfinderMob {
     }
 
     private void updateHome(Settlement settlement) {
-        Optional<BlockPos> rest = work.restArea();
+        // A child keeps to its bed by day too.
+        Optional<BlockPos> rest = work.restArea().or(() -> isChild() ? settlement.bedOf(getUUID()) : Optional.empty());
         if (rest.isPresent()) {
             setHomeTo(rest.get(), SettlerWork.restRadius());
             return;

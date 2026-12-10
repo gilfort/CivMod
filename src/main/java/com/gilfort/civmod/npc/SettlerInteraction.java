@@ -47,7 +47,8 @@ final class SettlerInteraction {
             feed(settler, player, held);
             return;
         }
-        if (dress(settler, player, held)) {
+        // There is no clothing in a child's size: the click opens its window.
+        if (!settler.isChild() && dress(settler, player, held)) {
             return;
         }
         // A settler that does not talk (asleep) opens its window like on a plain right-click.
