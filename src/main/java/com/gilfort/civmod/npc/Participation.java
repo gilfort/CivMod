@@ -6,8 +6,8 @@ import com.gilfort.civmod.settlement.SettlementData;
 
 /**
  * The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part. It is
- * asked per part, because a settler can be left out of one and not of another; today only a visitor of an inn is left out,
- * and of every part.
+ * asked per part, because a settler can be left out of one and not of another: a visitor of an inn is left out of every
+ * part, a child of every part but the needs.
  * <p>
  * Features of the visit itself (hiring, the visitor's own day, its beer) ask {@link Settler#isVisitor()}. Whether a settler
  * is away or homeless is a question of its own: a caller that cares asks it besides this one.
@@ -57,22 +57,29 @@ public enum Participation {
     }
 
     private static Standing standing(Settler settler) {
-        return settler.isVisitor() ? Standing.VISITOR : Standing.SETTLER;
+        if (settler.isVisitor()) {
+            return Standing.VISITOR;
+        }
+        return settler.isChild() ? Standing.CHILD : Standing.SETTLER;
     }
 
     private static Standing standing(SettlementData data, UUID settler) {
         boolean visits = data.settlements().stream().anyMatch(settlement -> settlement.inn().visit(settler).isPresent());
-        return visits ? Standing.VISITOR : Standing.SETTLER;
+        if (visits) {
+            return Standing.VISITOR;
+        }
+        return data.births().isChild(settler) ? Standing.CHILD : Standing.SETTLER;
     }
 
     /** What sets a settler apart. A new kind is a constant here, its parts in {@link #leftOut} and a line in both {@code standing} methods. */
     private enum Standing {
-        SETTLER, VISITOR;
+        SETTLER, VISITOR, CHILD;
 
         boolean leftOut(Participation part) {
             return switch (this) {
                 case SETTLER -> false;
                 case VISITOR -> true;
+                case CHILD -> part != NEEDS;
             };
         }
     }

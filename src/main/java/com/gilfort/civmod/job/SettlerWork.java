@@ -2934,6 +2934,16 @@ public final class SettlerWork {
 
     /**
      * @param level the level
+     * @return whether a need of the settler's tier or below is unmet now, tool needs aside
+     */
+    public boolean missesNeed(ServerLevel level) {
+        Schedule.Moment moment = moment(level.getOverworldClockTime());
+        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
+        return needs.missesNeed(level, moment.day(), foodLookup::hasFood);
+    }
+
+    /**
+     * @param level the level
      * @return whether the settler sleeps in its own real bed, not at the camp
      */
     public boolean sleepsInOwnBed(ServerLevel level) {

@@ -291,9 +291,11 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.xp.tooltip"), mouseX, mouseY);
                 }
                 extractHealthLabels(graphics, info.health(), mouseX, mouseY);
-                info.person().partner().ifPresent(partner -> graphics.text(font,
-                        CivGui.fit(font, Component.translatable("civmod.gui.settler.partner", partner), imageWidth - 2 * CivGui.PADDING),
-                        CivGui.PADDING, PARTNER_Y, CivGui.LABEL_COLOR, false));
+                // A child has no partner: both lines use the same place.
+                info.person().growingUp()
+                        .or(() -> info.person().partner().<Component>map(partner -> Component.translatable("civmod.gui.settler.partner", partner)))
+                        .ifPresent(line -> graphics.text(font, CivGui.fit(font, line, imageWidth - 2 * CivGui.PADDING), CivGui.PADDING,
+                                PARTNER_Y, CivGui.LABEL_COLOR, false));
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {

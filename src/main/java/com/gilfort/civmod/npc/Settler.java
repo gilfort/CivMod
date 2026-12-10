@@ -119,6 +119,8 @@ public class Settler extends PathfinderMob {
     /** Whether the settler takes a sip of its drink now. Synched so the clients raise the arm to the mouth. */
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
+    /** Whether the settler is a child. Synched for the clients; the server takes it from {@code Births}. */
+    private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Entity event: a fish bites, the client dips the bobber and reels in the line. */
     private static final byte FISH_CAUGHT_EVENT = 100;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
@@ -198,6 +200,23 @@ public class Settler extends PathfinderMob {
         builder.define(VISITOR_MARKER, false);
         builder.define(SIPPING, false);
         builder.define(SHOWS_CLOTHES, true);
+        builder.define(CHILD, false);
+    }
+
+    /**
+     * @return whether the settler was born here and has not grown up yet (synched)
+     */
+    public boolean isChild() {
+        return entityData.get(CHILD);
+    }
+
+    /**
+     * Server: {@link Children} keeps it in step with the birth record.
+     *
+     * @param child whether the settler is a child
+     */
+    void setChild(boolean child) {
+        entityData.set(CHILD, child);
     }
 
     /**
@@ -1024,6 +1043,8 @@ public class Settler extends PathfinderMob {
     /** Frees what the settler held in its settlement: job slots, bed, Infirmary bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
+        // Only a death leaves this way: a dead child no longer holds its parents back.
+        data.births().setDead(getUUID(), true);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             InfirmaryBeds.release(level, settlement, getUUID());
@@ -1104,6 +1125,9 @@ public class Settler extends PathfinderMob {
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
         past.load(input);
+        if (level() instanceof ServerLevel server) {
+            setChild(SettlementData.get(server).births().isChild(getUUID()));
+        }
         // A settler from before the favourite meal rolls one now, like the appetite on its first use.
         food.rollFavourite(race, getRandom());
         setInvisible(isAway());

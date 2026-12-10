@@ -164,6 +164,19 @@ final class SettlerNeeds {
         return new NeedTally(met, total);
     }
 
+    /**
+     * @param level     the level
+     * @param day       the day
+     * @param foodPoint whether a food point has food for the settler now
+     * @return whether a need of its tier or below is unmet now. Tool needs do not count: they are a matter of work. A grace day
+     *         does not count as met
+     */
+    boolean missesNeed(ServerLevel level, long day, BooleanSupplier foodPoint) {
+        int tier = tier();
+        Need.Context context = context(level, day, foodPoint);
+        return Needs.ALL.stream().anyMatch(need -> need.tier() <= tier && !Needs.check(need, context).met());
+    }
+
     private Need.Context context(ServerLevel level, long day, BooleanSupplier foodPoint) {
         return new Need.Context(level, day, settler, shell.meals(), shell.rest(), foodPoint,
                 Suppliers.memoize(() -> Guarded.of(level, settler, shell.rest())));

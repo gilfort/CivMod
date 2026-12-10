@@ -16,6 +16,8 @@ import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.npc.ChildRules;
+import com.gilfort.civmod.npc.Children;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModItems;
@@ -67,7 +69,7 @@ final class SettlersChapter extends HandbookChapter {
         talent().withLocation(0, -4).withParent(past().withLocation(0, -2).withParent(overview));
         newSettlers().withLocation(0, 2).withParent(overview);
         // Added last, so the sort numbers of the entries above stay.
-        couples().withLocation(8, 0).withParent(home);
+        children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
     }
 
     private BookEntryModel overview() {
@@ -215,6 +217,35 @@ final class SettlersChapter extends HandbookChapter {
                         pairs could form at once, chance picks.
 
                         The couple lasts while the beds stay side by side. The Overview tab names the partner.
+                        """));
+    }
+
+    private BookEntryModel children() {
+        ChildRules rules = childRules();
+        return node("children", "Children", Items.CAKE,
+                new HandbookPage.Text("birth", "Birth", text("""
+                        At 06:00 a couple has a child with a %s %% chance (default) if both are in the settlement and miss
+                        no need, tools aside, and there is a free bed within %d blocks of either one's bed.
+
+                        The child takes the free bed nearest its mother's.
+                        """,
+                        number(Math.round(rules.birthChance() * 100.0)), Children.BIRTH_BED_RADIUS_BLOCKS)),
+                new HandbookPage.Text("waits", "One at a time", """
+                        A parent has no further child, with anyone, until the last one has grown up.
+
+                        A full town has no births. A server can switch them off.
+                        """),
+                new HandbookPage.Text("childhood", "Childhood", text("""
+                        A child grows up after %d mornings (default). A morning counts if the child lives in a settlement
+                        and is loaded at 06:00.
+
+                        It takes no Job. When grown, it is a settler like any other.
+                        """,
+                        rules.childhoodDays())),
+                new HandbookPage.Text("safe", "Safe at home", """
+                        A child cannot be harmed or dismissed. It does not forage or spend the evening at the Tavern.
+
+                        It still needs food and a hearth.
                         """));
     }
 
@@ -374,6 +405,7 @@ final class SettlersChapter extends HandbookChapter {
                 - by a Priest's prayer
                 - as a converted Villager
                 - as a hired inn visitor
+                - as the child of a couple
 
                 Each of these needs a free bed. By default your town has no size limit.
                 """);

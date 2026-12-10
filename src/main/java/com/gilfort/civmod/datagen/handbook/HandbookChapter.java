@@ -15,6 +15,7 @@ import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.inn.InnRules;
 import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.SkillRules;
+import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -162,6 +163,13 @@ abstract class HandbookChapter extends CategoryProvider {
      */
     static InnRules innRules() {
         return InnRules.merge(List.of(shippedData("civmod_inn/rules.json")));
+    }
+
+    /**
+     * @return the children rules CivMod ships
+     */
+    static ChildRules childRules() {
+        return ChildRules.merge(List.of(shippedData("civmod_children/rules.json")));
     }
 
     /**

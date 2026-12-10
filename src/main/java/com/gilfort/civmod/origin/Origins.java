@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.npc.RaceNames;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.settlement.Settlement;
@@ -80,6 +81,28 @@ public final class Origins {
             settler.setCustomName(villager.getCustomName());
         }
         apply(settler, arrival(level, settlement, channel, missionPlace, keepName), Optional.of(settlement), random(level.getRandom()));
+    }
+
+    /**
+     * Gives a child born in a settlement its origin: a son or a daughter from here, with a first name of its race and no surname.
+     * It writes no arrival entry and nobody took it in.
+     *
+     * @param level      the dimension
+     * @param child      the newborn, race already set
+     * @param settlement the settlement it is born in
+     * @param random     the random source of the birth
+     */
+    public static void assignBorn(ServerLevel level, Settler child, Settlement settlement, RandomSource random) {
+        Gender gender = Gender.values()[random.nextInt(Gender.values().length)];
+        String first = OriginData.race(child.getRace())
+                .flatMap(race -> RaceNames.pick(OriginData.firstNames(race, CivModConfig.SETTLER_NAME_CULTURE.get()).pool(gender),
+                        usedFirstNames(level, settlement), random))
+                .orElse(OriginRoller.FALLBACK_NAME);
+        child.getFood().rollFavourite(child.getRace(), child.getRandom());
+        SettlerName name = new SettlerName(first, SettlerName.Surname.NONE);
+        child.getPast().setOrigin(new SettlerOrigin(gender, Optional.of(name), Place.born(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        child.setCustomName(OriginText.name(name));
     }
 
     /**

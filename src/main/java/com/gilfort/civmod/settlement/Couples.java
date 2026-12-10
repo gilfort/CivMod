@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 
 /**
  * Who forms a couple (vault {@code Systems/Children.md}): a man and a woman whose beds touch on their long sides with the
- * heads in the same direction. Nothing scans for it per tick: the couples are worked out again when a bed changes its
+ * heads in the same direction. A child is never one of them, and relatives never pair. Nothing scans for it per tick: the couples are worked out again when a bed changes its
  * owner and at 06:00, and a read checks the blocks.
  */
 public final class Couples {
@@ -75,6 +75,7 @@ public final class Couples {
     /** The pairs of loaded settlers without a partner whose beds stand side by side. */
     private static List<Couple> possible(ServerLevel level, Settlement settlement, Set<UUID> taken) {
         List<Couple> result = new ArrayList<>();
+        Births births = SettlementData.get(level).births();
         settlement.beds().forEach((head, owner) -> {
             Optional<Settler> man = candidate(level, owner, taken, Gender.MALE);
             if (man.isEmpty()) {
@@ -84,7 +85,7 @@ public final class Couples {
                 BlockPos neighbour = head.relative(direction);
                 UUID other = settlement.beds().get(neighbour);
                 if (other != null && level.isLoaded(head) && level.isLoaded(neighbour) && sideBySide(level, head, neighbour)) {
-                    candidate(level, other, taken, Gender.FEMALE).filter(woman -> !related(man.get(), woman))
+                    candidate(level, other, taken, Gender.FEMALE).filter(woman -> !births.related(owner, other))
                             .ifPresent(woman -> result.add(new Couple(owner, other)));
                 }
             }
@@ -94,20 +95,10 @@ public final class Couples {
 
     /** The settler, if it is loaded, has that gender and is free to pair. A settler without an origin has no gender. */
     private static Optional<Settler> candidate(ServerLevel level, UUID id, Set<UUID> taken, Gender gender) {
-        if (taken.contains(id) || !(level.getEntity(id) instanceof Settler settler) || isChild(settler)) {
+        if (taken.contains(id) || !(level.getEntity(id) instanceof Settler settler) || settler.isChild()) {
             return Optional.empty();
         }
         return settler.getPast().origin().map(SettlerOrigin::gender).filter(gender::equals).map(found -> settler);
-    }
-
-    /** A child is never part of a couple. There are no children yet (#464). */
-    static boolean isChild(Settler settler) {
-        return false;
-    }
-
-    /** Parent and child, and siblings, never pair. There are no families yet (#464). */
-    static boolean related(Settler man, Settler woman) {
-        return false;
     }
 
     /** Whether both are still members with beds side by side. Beds in unloaded chunks count as unchanged. */

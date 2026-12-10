@@ -8,6 +8,7 @@ import com.gilfort.civmod.origin.OriginLine;
 import com.gilfort.civmod.origin.Talent;
 
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -55,6 +56,22 @@ public final class ModDiaryEntryTypes {
     /** The settler showed its favourite meal: it told it in a talk or ate it for the first time. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> FAVOURITE_MEAL = TYPES.register("favourite_meal",
             () -> new DiaryEntryType(Diary::favouriteMealText, false, false));
+
+    /** A settler was born here: the entry of the child, with the names of its mother and father. It never drops out. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> BORN = TYPES.register("born",
+            () -> new DiaryEntryType(params -> Component.translatable("diary.civmod.born", params.toArray()), false, true));
+
+    /** The entry of a parent whose child was born, with the child's name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> CHILD_BORN = TYPES.register("child_born",
+            () -> DiaryEntryType.of("diary.civmod.child_born"));
+
+    /** A child has grown up: its own entry. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> GROWN_UP = TYPES.register("grown_up",
+            () -> DiaryEntryType.of("diary.civmod.grown_up"));
+
+    /** The entry of a parent whose child has grown up, with the child's name. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> CHILD_GROWN_UP = TYPES.register("child_grown_up",
+            () -> DiaryEntryType.of("diary.civmod.child_grown_up"));
 
     private ModDiaryEntryTypes() {
     }

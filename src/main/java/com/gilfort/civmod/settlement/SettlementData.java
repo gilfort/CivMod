@@ -42,7 +42,8 @@ public final class SettlementData extends SavedData {
                     .forGetter(data -> Map.copyOf(data.lastFoundingDay)),
             SettlementBlock.CODEC.listOf().optionalFieldOf("unsettled", List.of()).forGetter(data -> List.copyOf(data.unsettled.values())),
             ExtensionBlock.CODEC.listOf().optionalFieldOf("unsettled_extensions", List.of())
-                    .forGetter(data -> List.copyOf(data.unsettledExtensions()))
+                    .forGetter(data -> List.copyOf(data.unsettledExtensions())),
+            Births.CODEC.optionalFieldOf("births", Map.of()).forGetter(data -> data.births.saved())
     ).apply(instance, SettlementData::new));
 
     /** Saved data type (one file per dimension). */
@@ -62,17 +63,20 @@ public final class SettlementData extends SavedData {
     private final Map<BlockPos, Set<Integer>> hearthOwners = new HashMap<>();
     /** The Extension Blocks of the dimension, with and without a settlement. */
     private final ExtensionIndex extensions = new ExtensionIndex();
+    /** The settlers born in the dimension. */
+    private final Births births = new Births(this::changed);
     private int revision;
 
     /**
      * Creates empty data.
      */
     public SettlementData() {
-        this(1, List.of(), Map.of(), List.of(), List.of());
+        this(1, List.of(), Map.of(), List.of(), List.of(), Map.of());
     }
 
     private SettlementData(int nextId, List<Settlement> settlements, Map<UUID, Long> lastFoundingDay, List<SettlementBlock> unsettled,
-            List<ExtensionBlock> unsettledExtensions) {
+            List<ExtensionBlock> unsettledExtensions, Map<UUID, Birth> births) {
+        this.births.load(births);
         this.nextId = nextId;
         this.lastFoundingDay.putAll(lastFoundingDay);
         for (Settlement settlement : settlements) {
@@ -94,6 +98,13 @@ public final class SettlementData extends SavedData {
      */
     public static SettlementData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(TYPE);
+    }
+
+    /**
+     * @return the settlers born in the dimension
+     */
+    public Births births() {
+        return births;
     }
 
     /**
@@ -516,6 +527,7 @@ public final class SettlementData extends SavedData {
         byPos.clear();
         byChunk.clear();
         lastFoundingDay.clear();
+        births.clear();
         unsettled.clear();
         hearthOwners.clear();
         extensions.clear();

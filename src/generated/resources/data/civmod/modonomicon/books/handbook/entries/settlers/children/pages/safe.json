@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "safe",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.settlers.children.safe.text",
+  "title": "book.civmod.handbook.settlers.children.safe.title"
+}

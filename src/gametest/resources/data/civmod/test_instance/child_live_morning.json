@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:children_morning",
+  "function": "civmod:child_live_morning",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -106,8 +106,15 @@ Homeless: no settlement (`Settler.isHomeless`); needs are not checked. Bedless: 
 _Avoid_: "Homeless" for a settler without a bed
 
 **Couple**:
-A man and a woman of one settlement whose own beds stand side by side: long sides touching, heads in the same direction. A settler is in at most one. A standing couple is kept before new ones form; where several could form at once, chance decides; a new one needs both settlers loaded and with a gender (an origin). Saved with the settlement, worked out again when a bed gets or loses its owner and at 06:00, and checked against the blocks when read. Code: `Couple`, `Couples` (`update`, `partnerOf`; `isChild` and `related` are the checks children and families fill in), `Settlement.couples()`.
+A man and a woman of one settlement whose own beds stand side by side: long sides touching, heads in the same direction. A settler is in at most one. A standing couple is kept before new ones form; where several could form at once, chance decides; a new one needs both settlers loaded and with a gender (an origin). Saved with the settlement, worked out again when a bed gets or loses its owner and at 06:00, and checked against the blocks when read. A **Child** is never part of one, and relatives never pair. Code: `Couple`, `Couples` (`update`, `partnerOf`), `Settlement.couples()`.
 _Avoid_: Marriage; a per-tick scan for neighbouring beds; reading `Settlement.couples()` for the partner (`Couples.partnerOf` checks the blocks)
+
+**Child**:
+A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day. A parent with a growing child has no further one; a dead child does not hold its parents back. Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days`), server config `births`.
+_Avoid_: Baby, vanilla's baby flag (`isBaby`)
+
+**Birth record**:
+Who a child's parents are and how many mornings of childhood are left, kept for every settler ever born, also after it grew up, so parents, siblings (also half) and relatives can be answered while they are unloaded. Code: `SettlementData.births()` (`Births`: `of`, `isChild`, `childrenOf`, `hasGrowingChild`, `siblings`, `related`; the entry is `Birth`).
 
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
@@ -538,7 +545,7 @@ A Settler in a visitor state (`Settler.isVisitor`) who stays at an inn for 2 to 
 _Avoid_: Guest (a settler who sits in the Tavern evening), traveller
 
 **Participation**:
-The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; today a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor). The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
+The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor), a **Child** in the needs only. The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
 
 **Visitor marker**:
 The small compass above the name tag of every visitor of an inn, so the player tells visitors from settlers. A synced flag of the settler (`Settler.hasVisitorMarker`) says who gets it: it is set when the settler becomes a visitor and cleared when it is hired. Unlike a thought bubble it shows within 16 blocks also while the visitor sleeps, and the client option "Show thought bubbles" does not hide it. Code: `Settler.VISITOR_MARKER`, `VisitorMarkerRenderer`.
@@ -688,7 +695,7 @@ The past of a settler: gender, rolled name (first name and surname), the place i
 _Avoid_: Backstory, background
 
 **Arrival channel**:
-One way a settler comes in: starting settlers, the Priest's pilgrims, a converted Villager, a Villager a mission brought, a spawn egg. It decides where the place comes from, which reasons fit and whether the founder took the settler in. Code: `Channel` (a key that the reason entries of a race name, plus a place rule).
+One way a settler comes in: starting settlers, the Priest's pilgrims, a converted Villager, a Villager a mission brought, a spawn egg (a born child has no channel: `Origins.assignBorn`). It decides where the place comes from, which reasons fit and whether the founder took the settler in. Code: `Channel` (a key that the reason entries of a race name, plus a place rule).
 _Avoid_: Source, spawn type
 
 **Origin place**:

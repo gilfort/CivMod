@@ -1,0 +1,118 @@
+package com.gilfort.civmod.npc;
+
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.gilfort.civmod.CivMod;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+
+/**
+ * The numbers of children (vault {@code Systems/Children.md}) from {@code data/<namespace>/civmod_children/rules.json}; files of
+ * all packs are merged, later values override, missing values keep the {@link #FALLBACK}.
+ *
+ * @param birthChance   the chance that a couple that meets every condition has a child on a morning (0.15)
+ * @param childhoodDays the mornings a child counts until it has grown up (7)
+ */
+@EventBusSubscriber(modid = CivMod.MOD_ID)
+public record ChildRules(double birthChance, int childhoodDays) {
+
+    /** Reload listener id. */
+    private static final Identifier ID = CivMod.id("children_rules");
+    /** Values used when no file is loaded. */
+    public static final ChildRules FALLBACK = new ChildRules(0.15, 7);
+
+    private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_children");
+    private static ChildRules current = FALLBACK;
+
+    private record Part(Optional<Double> birthChance, Optional<Integer> childhoodDays) {
+
+        static final Codec<Part> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.doubleRange(0.0, 1.0).optionalFieldOf("birth_chance").forGetter(Part::birthChance),
+                Codec.intRange(1, 365).optionalFieldOf("childhood_days").forGetter(Part::childhoodDays)
+        ).apply(instance, Part::new));
+    }
+
+    /**
+     * @return the loaded rules
+     */
+    public static ChildRules get() {
+        return current;
+    }
+
+    /**
+     * Replaces the loaded rules until the next reload (GameTests that run the live morning make the birth certain this way).
+     *
+     * @param rules the rules to use
+     */
+    public static void use(ChildRules rules) {
+        current = rules;
+    }
+
+    /**
+     * Merges JSON files in order (later values override).
+     *
+     * @param files parsed JSON files
+     * @return the merged rules
+     */
+    public static ChildRules merge(List<JsonElement> files) {
+        ChildRules merged = FALLBACK;
+        for (JsonElement file : files) {
+            Part part = Part.CODEC.parse(JsonOps.INSTANCE, file).getOrThrow();
+            merged = new ChildRules(part.birthChance().orElse(merged.birthChance()), part.childhoodDays().orElse(merged.childhoodDays()));
+        }
+        return merged;
+    }
+
+    @SubscribeEvent
+    static void onAddReloadListeners(AddServerReloadListenersEvent event) {
+        event.addListener(ID, new Loader());
+    }
+
+    private static final class Loader extends SimplePreparableReloadListener<ChildRules> {
+
+        @Override
+        protected ChildRules prepare(ResourceManager manager, ProfilerFiller profiler) {
+            List<JsonElement> files = new ArrayList<>();
+            FILES.listMatchingResourceStacks(manager).entrySet().stream()
+                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("rules"))
+                    .sorted(Map.Entry.comparingByKey())
+                    .forEach(entry -> {
+                        for (Resource resource : entry.getValue()) {
+                            try (Reader reader = resource.openAsReader()) {
+                                files.add(JsonParser.parseReader(reader));
+                            } catch (Exception e) {
+                                CivMod.LOGGER.error("Failed to read children rules {} from pack {}", entry.getKey(), resource.sourcePackId(), e);
+                            }
+                        }
+                    });
+            try {
+                return merge(files);
+            } catch (Exception e) {
+                CivMod.LOGGER.error("Invalid children rules, using fallback values", e);
+                return FALLBACK;
+            }
+        }
+
+        @Override
+        protected void apply(ChildRules prepared, ResourceManager manager, ProfilerFiller profiler) {
+            current = prepared;
+        }
+    }
+}

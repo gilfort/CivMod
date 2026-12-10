@@ -1,6 +1,7 @@
 package com.gilfort.civmod.npc;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.settlement.Couples;
@@ -161,6 +163,21 @@ public final class SettlerBeds {
                 .mapToInt(block -> (int) Math.ceil(SettlementRules.horizontalDistance(from, block.pos())) + SettlementRules.joinRadius(block)).max()
                 .orElse(0);
         return freeBeds(level, settlement, from, Math.max(POI_RADIUS, reach));
+    }
+
+    /**
+     * A free bed (see {@link #freeBeds}) within reach of either of two beds: the one nearest the first.
+     *
+     * @param level      the level
+     * @param settlement the settlement
+     * @param first      the head of the bed the result is nearest to
+     * @param second     the head of the other bed
+     * @param radius     the reach from each of them, in blocks
+     * @return the head position of the free bed
+     */
+    static Optional<BlockPos> freeBedNear(ServerLevel level, Settlement settlement, BlockPos first, BlockPos second, int radius) {
+        return Stream.concat(freeBeds(level, settlement, first, radius).stream(), freeBeds(level, settlement, second, radius).stream())
+                .min(Comparator.comparingDouble((BlockPos bed) -> bed.distSqr(first)));
     }
 
     private static List<BlockPos> freeBeds(ServerLevel level, Settlement settlement, BlockPos from, int radius) {
