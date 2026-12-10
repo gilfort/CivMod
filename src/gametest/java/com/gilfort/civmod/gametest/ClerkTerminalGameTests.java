@@ -9,12 +9,17 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
 import com.gilfort.civmod.logistics.ItemKey;
+import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.StockRule;
+import com.gilfort.civmod.menu.SettlerInfo;
+import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.OneTimeOrders;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -28,11 +33,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -61,6 +68,9 @@ public final class ClerkTerminalGameTests {
             register(helper, "storage_terminal_pauses_checks", ClerkTerminalGameTests::pausesChecks);
             register(helper, "storage_terminal_delta", ClerkTerminalGameTests::delta);
             register(helper, "storage_terminal_amount_text", ClerkTerminalGameTests::amountText);
+            register(helper, "storage_terminal_order", ClerkTerminalGameTests::order);
+            register(helper, "storage_terminal_order_refused", ClerkTerminalGameTests::orderRefused);
+            register(helper, "storage_terminal_order_off_shift", ClerkTerminalGameTests::orderOffShift);
         });
     }
 
@@ -76,6 +86,110 @@ public final class ClerkTerminalGameTests {
         ItemStack stack = new ItemStack(Items.STICK, count);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
         return stack;
+    }
+
+    /** Settler Clara as the working Clerk, and her settler window as a player next to her has it open. */
+    private record Counter(BlockPos clerk, Settlement settlement, Settler clara, SettlerMenu menu) {
+    }
+
+    /** Opens Clara's window for the player on the Storage tab, as the tick of the open window does. */
+    private static Counter counter(GameTestHelper helper, Player player) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = ClerkGameTests.clerkWithStorage(helper);
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = data.settlementAt(clerk).orElseThrow();
+        Settler clara = ClerkGameTests.settler(helper, new BlockPos(2, 1, 4), data, settlement);
+        helper.assertTrue(TestAssignments.assign(data, clerk, clara.getUUID(), "Clara", settlement.id(), List.of(), ModJobs.CLERK.get())
+                == JobAssignments.AssignResult.OK, "Clerk assigned");
+        clara.addJob(new SettlerJob(ModJobs.CLERK.get(), clerk));
+        player.snapTo(clara.getX(), clara.getY(), clara.getZ());
+        SettlerMenu menu = new SettlerMenu(1, player.getInventory(), clara, SettlerInfo.of(clara));
+        menu.terminal().update(level, player.getUUID(), Optional.of(clerk), true, menu.containerId, DayClock.dayTime(level));
+        return new Counter(clerk, settlement, clara, menu);
+    }
+
+    /** Closes the window and frees the Clerk JobBlock. */
+    private static void close(GameTestHelper helper, Counter counter, Player player) {
+        counter.menu().removed(player);
+        TestAssignments.unassign(SettlementData.get(helper.getLevel()), counter.clerk());
+        counter.clara().discard();
+    }
+
+    /** The order panel posts the one-time order of the Stock tab's Once area to the settler's Clerk. */
+    private static void order(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+
+        helper.assertTrue(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8), "On shift next to Clara: ordered");
+
+        List<Request> orders = Requests.oneTime(counter.settlement(), counter.clerk());
+        helper.assertTrue(orders.size() == 1 && orders.getFirst().item().is(Items.TORCH) && orders.getFirst().amount() == 8,
+                "Eight torches for this Clerk: " + orders);
+        close(helper, counter, player);
+        helper.succeed();
+    }
+
+    /** Wrong menu or tab, too far away, no Clerk job and an amount out of bounds: no order. */
+    private static void orderRefused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = TestPlayers.add(helper, helper.absoluteVec(new Vec3(2.5, 1.0, 4.5)));
+        Counter counter = counter(helper, player);
+        SettlerMenu menu = counter.menu();
+        ItemKey torch = ItemKey.of(Items.TORCH);
+
+        player.containerMenu = menu;
+        new StorageTerminal.Order(menu.containerId + 1, torch, 1).handle(player);
+        player.containerMenu = player.inventoryMenu;
+        new StorageTerminal.Order(menu.containerId, torch, 1).handle(player);
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Another window: refused");
+
+        menu.setActiveTab(SettlerMenu.TAB_OVERVIEW);
+        helper.assertFalse(menu.terminalOrder(player, torch, 1), "Another tab: refused");
+        menu.setActiveTab(SettlerMenu.TAB_STORAGE);
+
+        player.snapTo(counter.clara().getX() + 9, counter.clara().getY(), counter.clara().getZ());
+        helper.assertFalse(menu.terminalOrder(player, torch, 1), "Nine blocks away: refused");
+        player.snapTo(counter.clara().getX(), counter.clara().getY(), counter.clara().getZ());
+
+        helper.assertFalse(menu.terminalOrder(player, torch, 0), "Amount 0: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, -4), "A negative amount: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT + 1), "Above the limit: refused");
+        helper.assertFalse(menu.terminalOrder(player, ItemKey.EMPTY, 1), "No item: refused");
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted so far");
+
+        helper.assertTrue(menu.terminalOrder(player, torch, 1) && menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT),
+                "Both ends of the amount range are fine");
+        player.containerMenu = menu;
+        try {
+            new StorageTerminal.Order(menu.containerId, torch, 2).handle(player);
+        } catch (RuntimeException e) {
+            // The test player's connection has no payload registered, so the confirmation cannot be sent to it.
+            if (!String.valueOf(e.getMessage()).contains("storage_terminal_ordered")) {
+                throw e;
+            }
+        }
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 3, "The packet of the open window orders");
+
+        // The Clerk loses the job: the next tick of the window closes the storage.
+        counter.clara().setJobs(List.of());
+        menu.terminal().update(level, player.getUUID(), Optional.empty(), true, menu.containerId, DayClock.dayTime(level));
+        helper.assertFalse(menu.terminalOrder(player, torch, 1), "No Clerk job: refused");
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 3, "Still three orders");
+        close(helper, counter, player);
+        TestPlayers.remove(player);
+        helper.succeed();
+    }
+
+    /** After the Clerk's shift the terminal takes no order. */
+    private static void orderOffShift(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+
+        helper.assertFalse(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8), "Off shift: refused");
+
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted");
+        close(helper, counter, player);
+        helper.succeed();
     }
 
     /** Opens the Storage tab of the Clerk for the viewer and returns the first sync. */

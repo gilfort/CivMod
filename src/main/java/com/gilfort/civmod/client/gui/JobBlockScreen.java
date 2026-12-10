@@ -285,11 +285,6 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
         return addTabWidget(tab, widget);
     }
 
-    /** Rebuilds the widgets (a view changed which widgets it shows). */
-    void rebuild() {
-        rebuildWidgets();
-    }
-
     /**
      * @param tab the tab to select on client and server
      */

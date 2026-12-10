@@ -103,6 +103,11 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
+    /** Rebuilds the widgets (a view changed which widgets it shows). */
+    void rebuild() {
+        rebuildWidgets();
+    }
+
     /**
      * Adds the widgets of the screen; called from {@link #init()} after the layout is known.
      */

@@ -164,6 +164,12 @@ public final class CivNetwork {
             }
         });
         registrar.playToClient(StorageTerminal.Sync.TYPE, StorageTerminal.Sync.STREAM_CODEC);
+        registrar.playToServer(StorageTerminal.Order.TYPE, StorageTerminal.Order.STREAM_CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.handle(player);
+            }
+        });
+        registrar.playToClient(StorageTerminal.Ordered.TYPE, StorageTerminal.Ordered.STREAM_CODEC);
         registrar.playToServer(DeliverySlipMenu.SetFilter.TYPE, DeliverySlipMenu.SetFilter.STREAM_CODEC,
                 (payload, context) -> payload.handle(context.player()));
         // Client handler is registered in CivModClient (RegisterClientPayloadHandlersEvent).

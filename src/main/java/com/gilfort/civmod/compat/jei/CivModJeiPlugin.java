@@ -91,10 +91,11 @@ public final class CivModJeiPlugin implements IModPlugin {
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGhostIngredientHandler(JobBlockScreen.class, new GhostSlots<>());
         registration.addGhostIngredientHandler(DeliverySlipScreen.class, new GhostSlots<>());
+        registration.addGhostIngredientHandler(SettlerScreen.class, new GhostSlots<>());
         registration.addGuiContainerHandler(SettlerScreen.class, new SortStrip());
     }
 
-    /** Keeps JEI's overlays off the strip with the Storage tab's sort button. */
+    /** Keeps JEI's overlays off the strip with the Storage tab's sort and order buttons. */
     private static final class SortStrip implements IGuiContainerHandler<SettlerScreen> {
 
         @Override
