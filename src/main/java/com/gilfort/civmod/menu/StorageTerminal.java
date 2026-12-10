@@ -438,15 +438,25 @@ public final class StorageTerminal {
         }
 
         /**
-         * Places the order through the player's open settler window and confirms it to the player.
+         * Places the order and confirms it to the player; a refused order gets no answer.
          *
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            if (player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
-                    && menu.terminalOrder(player, item, amount)) {
+            if (place(player)) {
                 PacketDistributor.sendToPlayer(player, new Ordered(containerId, item, amount));
             }
+        }
+
+        /**
+         * Places the order through the player's open settler window, if that is the window the order names.
+         *
+         * @param player the player
+         * @return whether the order was posted
+         */
+        public boolean place(ServerPlayer player) {
+            return player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
+                    && menu.terminalOrder(player, item, amount);
         }
     }
 

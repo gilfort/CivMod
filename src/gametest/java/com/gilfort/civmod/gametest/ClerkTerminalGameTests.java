@@ -70,6 +70,7 @@ public final class ClerkTerminalGameTests {
             register(helper, "storage_terminal_amount_text", ClerkTerminalGameTests::amountText);
             register(helper, "storage_terminal_order", ClerkTerminalGameTests::order);
             register(helper, "storage_terminal_order_refused", ClerkTerminalGameTests::orderRefused);
+            register(helper, "storage_terminal_order_other_window", ClerkTerminalGameTests::orderOtherWindow);
             register(helper, "storage_terminal_order_off_shift", ClerkTerminalGameTests::orderOffShift);
         });
     }
@@ -129,19 +130,13 @@ public final class ClerkTerminalGameTests {
         helper.succeed();
     }
 
-    /** Wrong menu or tab, too far away, no Clerk job and an amount out of bounds: no order. */
+    /** Wrong tab, too far away, no Clerk job and an amount out of bounds: no order. */
     private static void orderRefused(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = TestPlayers.add(helper, helper.absoluteVec(new Vec3(2.5, 1.0, 4.5)));
         Counter counter = counter(helper, player);
         SettlerMenu menu = counter.menu();
         ItemKey torch = ItemKey.of(Items.TORCH);
-
-        player.containerMenu = menu;
-        new StorageTerminal.Order(menu.containerId + 1, torch, 1).handle(player);
-        player.containerMenu = player.inventoryMenu;
-        new StorageTerminal.Order(menu.containerId, torch, 1).handle(player);
-        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Another window: refused");
 
         menu.setActiveTab(SettlerMenu.TAB_OVERVIEW);
         helper.assertFalse(menu.terminalOrder(player, torch, 1), "Another tab: refused");
@@ -159,22 +154,33 @@ public final class ClerkTerminalGameTests {
 
         helper.assertTrue(menu.terminalOrder(player, torch, 1) && menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT),
                 "Both ends of the amount range are fine");
-        player.containerMenu = menu;
-        try {
-            new StorageTerminal.Order(menu.containerId, torch, 2).handle(player);
-        } catch (RuntimeException e) {
-            // The test player's connection has no payload registered, so the confirmation cannot be sent to it.
-            if (!String.valueOf(e.getMessage()).contains("storage_terminal_ordered")) {
-                throw e;
-            }
-        }
-        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 3, "The packet of the open window orders");
 
         // The Clerk loses the job: the next tick of the window closes the storage.
         counter.clara().setJobs(List.of());
         menu.terminal().update(level, player.getUUID(), Optional.empty(), true, menu.containerId, DayClock.dayTime(level));
         helper.assertFalse(menu.terminalOrder(player, torch, 1), "No Clerk job: refused");
-        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 3, "Still three orders");
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 2, "Still two orders");
+        close(helper, counter, player);
+        TestPlayers.remove(player);
+        helper.succeed();
+    }
+
+    /** An order packet that names another window, or arrives without an open settler window, posts nothing. */
+    private static void orderOtherWindow(GameTestHelper helper) {
+        ServerPlayer player = TestPlayers.add(helper, helper.absoluteVec(new Vec3(2.5, 1.0, 4.5)));
+        Counter counter = counter(helper, player);
+        SettlerMenu menu = counter.menu();
+        ItemKey torch = ItemKey.of(Items.TORCH);
+
+        player.containerMenu = menu;
+        helper.assertFalse(new StorageTerminal.Order(menu.containerId + 1, torch, 1).place(player), "Another container id: refused");
+        player.containerMenu = player.inventoryMenu;
+        helper.assertFalse(new StorageTerminal.Order(menu.containerId, torch, 1).place(player), "No settler window open: refused");
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted");
+
+        player.containerMenu = menu;
+        helper.assertTrue(new StorageTerminal.Order(menu.containerId, torch, 2).place(player), "The packet of the open window orders");
+        helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 1, "One order");
         close(helper, counter, player);
         TestPlayers.remove(player);
         helper.succeed();
