@@ -1052,6 +1052,7 @@ public class Settler extends PathfinderMob {
         SettlementData data = SettlementData.get(level);
         // Only a death leaves this way: a dead child no longer holds its parents back.
         data.births().setDead(getUUID(), true);
+        Children.parentDied(level, this);
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             InfirmaryBeds.release(level, settlement, getUUID());

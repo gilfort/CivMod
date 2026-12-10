@@ -58,7 +58,7 @@ public final class ChildGameTests {
     private static final BlockPos FATHERS_BED = new BlockPos(3, 1, 3);
     private static final BlockPos MOTHERS_BED = new BlockPos(4, 1, 3);
     /** Two blocks from the mother's bed, three from the father's. */
-    private static final BlockPos FREE_BED = new BlockPos(6, 1, 3);
+    static final BlockPos FREE_BED = new BlockPos(6, 1, 3);
     private static final BlockPos SECOND_FREE_BED = new BlockPos(8, 1, 3);
     private static final BlockPos CAMPFIRE = new BlockPos(4, 1, 6);
     private static final BlockPos STAND = new BlockPos(2, 1, 7);
@@ -94,10 +94,10 @@ public final class ChildGameTests {
     // ---------------------------------------------------------------- fixtures
 
     /** A couple with its two beds and a hearth, so both miss nothing; no free bed. */
-    private record Couple(Settlement settlement, Settler mother, Settler father) {
+    record Couple(Settlement settlement, Settler mother, Settler father) {
     }
 
-    private static Couple couple(GameTestHelper helper) {
+    static Couple couple(GameTestHelper helper) {
         Settlement settlement = VillagerConversionGameTests.settlement(helper);
         helper.setBlock(CAMPFIRE, Blocks.CAMPFIRE);
         Settler father = parent(helper, settlement, "Adam", Gender.MALE, FATHERS_BED);

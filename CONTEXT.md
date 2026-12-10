@@ -130,6 +130,14 @@ _Avoid_: Teacher as a Producing or per-act Job; a profile or `civmod_jobs` base 
 **Blackboard**:
 A decoration block that hangs on a wall (`BlackboardBlock`); no JobBlock, nothing reads it.
 
+**Lineage**:
+What a settler born in a settlement has from its birth, kept in its origin: the settlement's and the parents' names as they were then, the generation (1 for a settler from outside, a child one above the higher of its parents), the natural disposition and the inherited talent. Code: `SettlerOrigin.lineage()` and `generation()`, the record `Lineage`; decided at the birth by `Inheritance` (`Origins.assignBorn`).
+_Avoid_: Reading parents' names from the **Birth record** (it holds UUIDs); family tree
+
+**Natural disposition**:
+A number from 1 to 5 a born settler is given at birth, better the higher its parents' need tiers. Code: `Lineage.disposition()`; a settler from outside has none.
+_Avoid_: Talent, aptitude
+
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
 _Avoid_: Body; grave for a corpse (a grave is a **Gravestone** that holds the dead settler)
