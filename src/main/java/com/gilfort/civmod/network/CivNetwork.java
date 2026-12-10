@@ -5,6 +5,7 @@ import com.gilfort.civmod.command.CivModCommand;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.FoundTab;
 import com.gilfort.civmod.menu.FoundTabData;
@@ -163,6 +164,8 @@ public final class CivNetwork {
             }
         });
         registrar.playToClient(StorageTerminal.Sync.TYPE, StorageTerminal.Sync.STREAM_CODEC);
+        registrar.playToServer(DeliverySlipMenu.SetFilter.TYPE, DeliverySlipMenu.SetFilter.STREAM_CODEC,
+                (payload, context) -> payload.handle(context.player()));
         // Client handler is registered in CivModClient (RegisterClientPayloadHandlersEvent).
         registrar.playToClient(JobPicker.Open.TYPE, JobPicker.Open.STREAM_CODEC);
         registrar.playToClient(JobPicker.OpenReplace.TYPE, JobPicker.OpenReplace.STREAM_CODEC);

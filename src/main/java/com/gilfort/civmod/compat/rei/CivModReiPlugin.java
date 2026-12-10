@@ -46,9 +46,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 /**
  * REI soft compat: items dragged from REI onto the Clerk's rule slots become the rule's item, onto the Producing
- * JobBlocks' pattern slots a pattern's output or input; the transfer button fills a pattern from a recipe of every
- * recipe type a registered Producing Job follows ({@link Patterns#allRecipeTypes()}). REI finds this class by its
- * annotation; without REI it is never loaded.
+ * JobBlocks' pattern slots a pattern's output or input, onto a Delivery Slip's filter slots a filter item. The transfer
+ * button fills a pattern from a recipe of every recipe type a registered Producing Job follows
+ * ({@link Patterns#allRecipeTypes()}). REI finds this class by its annotation; without REI it is never loaded.
  * <p>
  * REI displays name their category and recipe id, not the recipe type: a category counts as a recipe type's if its id
  * is the type's id, {@code <namespace>:plugins/<path>} (REI's vanilla convention) or one of REI's vanilla names that
