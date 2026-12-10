@@ -275,6 +275,8 @@
   "civmod.settler.status.fleeing": "Fleeing",
   "civmod.settler.status.retreating": "Retreating",
   "civmod.settler.status.recovering": "Recovering",
+  "civmod.gui.settler.partner": "Partner: %s",
+  "civmod.gui.settler.partner.away": "Away",
   "civmod.gui.settler.bed": "Bed: %s",
   "civmod.gui.settler.bed.none": "none yet",
   "civmod.gui.settler.bed.straw": "straw bed",

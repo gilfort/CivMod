@@ -352,6 +352,12 @@ public final class SettlementData extends SavedData {
         setDirty();
     }
 
+    /** Replaces the couples. As with the inn, only the save is marked. */
+    void setCouples(Settlement settlement, List<Couple> couples) {
+        settlement.setCouples(couples);
+        setDirty();
+    }
+
     /**
      * Changes the record of the settlement's dead. Only the save is marked: nothing shows it to a client by itself.
      *

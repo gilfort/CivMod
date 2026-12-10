@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "partner",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.settlers.couples.partner.text",
+  "title": "book.civmod.handbook.settlers.couples.partner.title"
+}
