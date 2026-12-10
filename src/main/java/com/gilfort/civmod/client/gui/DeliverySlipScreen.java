@@ -1,8 +1,11 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.gilfort.civmod.logistics.DeliverySlip;
+import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.CivMenu;
 import com.gilfort.civmod.menu.DeliverySlipLayout;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
@@ -10,14 +13,19 @@ import com.gilfort.civmod.menu.DeliverySlipMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The window of a Delivery Slip (vault {@code Jobs/Deliveryman.md}); the client side of {@link DeliverySlipMenu}: the
- * filter as ghost slots with the mode button, the variant button and the two limits with their step buttons.
+ * filter as ghost slots with the mode button, the variant button and the two limits with their step buttons. The filter
+ * slots also take an item dragged from JEI or REI.
  */
-public final class DeliverySlipScreen extends CivContainerScreen<DeliverySlipMenu> {
+public final class DeliverySlipScreen extends CivContainerScreen<DeliverySlipMenu> implements GhostSlotScreen {
 
     private static final int BUTTON_HEIGHT = 18;
     private static final int STEP_BUTTON_WIDTH = 24;
@@ -86,6 +94,27 @@ public final class DeliverySlipScreen extends CivContainerScreen<DeliverySlipMen
     /** "Fill target up to: 64", or "off" for 0. */
     private static Component limit(String key, int value) {
         return Component.translatable(key, value == 0 ? Component.translatable("civmod.gui.slip.off") : Component.literal(String.valueOf(value)));
+    }
+
+    @Override
+    public Map<Integer, Rect2i> ghostTargets() {
+        Map<Integer, Rect2i> targets = new LinkedHashMap<>();
+        for (int slot = 0; slot < DeliverySlip.FILTER_SLOTS; slot++) {
+            Slot filter = menu.slots.get(slot);
+            targets.put(slot, new Rect2i(leftPos + filter.x, topPos + filter.y, 16, 16));
+        }
+        return targets;
+    }
+
+    @Override
+    public boolean acceptGhost(int target, ItemStack stack) {
+        ItemKey item = ItemKey.of(stack);
+        if (item.isEmpty() || target < 0 || target >= DeliverySlip.FILTER_SLOTS) {
+            return false;
+        }
+        ClientPacketDistributor.sendToServer(new DeliverySlipMenu.SetFilter(menu.containerId, target, item));
+        clickSound();
+        return true;
     }
 
     @Override
