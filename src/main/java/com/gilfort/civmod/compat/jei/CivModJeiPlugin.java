@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.client.ClientInnateRecipes;
 import com.gilfort.civmod.client.ClientJobDrops;
+import com.gilfort.civmod.client.gui.GhostSlotScreen;
 import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -38,6 +39,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -85,7 +87,7 @@ public final class CivModJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        registration.addGhostIngredientHandler(JobBlockScreen.class, new GhostSlots());
+        registration.addGhostIngredientHandler(JobBlockScreen.class, new GhostSlots<>());
         registration.addGuiContainerHandler(SettlerScreen.class, new SortStrip());
     }
 
@@ -112,11 +114,11 @@ public final class CivModJeiPlugin implements IModPlugin {
         registration.addRecipeTransferHandler(new PatternTransfer<>(registration.getTransferHelper(), jeiType), jeiType);
     }
 
-    /** The stock slots of the Stock tab and the pattern slots of the Patterns tab as ghost targets. */
-    private static final class GhostSlots implements IGhostIngredientHandler<JobBlockScreen> {
+    /** The ghost slots of a screen as ghost targets. */
+    private static final class GhostSlots<S extends Screen & GhostSlotScreen> implements IGhostIngredientHandler<S> {
 
         @Override
-        public <I> List<Target<I>> getTargetsTyped(JobBlockScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {
+        public <I> List<Target<I>> getTargetsTyped(S screen, ITypedIngredient<I> ingredient, boolean doStart) {
             Optional<ItemStack> stack = ingredient.getItemStack();
             List<Target<I>> targets = new ArrayList<>();
             if (stack.isEmpty()) {
