@@ -38,7 +38,7 @@ interface Need {
     }
 
     /**
-     * The result of a check.
+     * The result of a check: a data record with one component per drawn part of the need's row.
      *
      * @param met    whether the need is met
      * @param detail the detail text of its row in the Needs tab

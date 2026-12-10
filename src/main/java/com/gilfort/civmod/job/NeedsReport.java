@@ -21,7 +21,7 @@ public record NeedsReport(int tier, List<Row> rows) {
     public static final NeedsReport NONE = new NeedsReport(1, List.of());
 
     /**
-     * One need.
+     * One need. A data record with one component per drawn part of the row, hence more than five.
      *
      * @param tier   its tier
      * @param name   its name
