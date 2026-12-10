@@ -42,10 +42,11 @@ interface Need {
      *
      * @param met    whether the need is met
      * @param detail the detail text of its row in the Needs tab
+     * @param requirement what the need asks for, a second detail line of the row; empty for none
      * @param icons  items shown with the detail, may be empty
      * @param tooltip the tooltip of its row in the Needs tab, empty for none
      */
-    record Check(boolean met, Component detail, List<ItemStack> icons, Component tooltip) {
+    record Check(boolean met, Component detail, Component requirement, List<ItemStack> icons, Component tooltip) {
 
         /**
          * @param met    whether the need is met
@@ -54,6 +55,16 @@ interface Need {
          */
         Check(boolean met, Component detail, List<ItemStack> icons) {
             this(met, detail, icons, Component.empty());
+        }
+
+        /**
+         * @param met    whether the need is met
+         * @param detail the detail text of its row in the Needs tab
+         * @param icons  items shown with the detail, may be empty
+         * @param tooltip the tooltip of its row in the Needs tab, empty for none
+         */
+        Check(boolean met, Component detail, List<ItemStack> icons, Component tooltip) {
+            this(met, detail, Component.empty(), icons, tooltip);
         }
 
         /**

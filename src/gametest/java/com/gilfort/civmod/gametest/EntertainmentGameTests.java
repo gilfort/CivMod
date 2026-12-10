@@ -221,7 +221,10 @@ public final class EntertainmentGameTests {
         NeedTierGameTests.end(helper, settler, jobBlock);
     }
 
-    /** The tiers 2 and 3 show an Entertainment row with the value; its tooltip lists today's points and the speed bonus. */
+    /**
+     * The tiers 2 and 3 show an Entertainment row with the value and, in a second line, what the tier needs; its tooltip lists
+     * today's points and the speed bonus.
+     */
     private static void needsRow(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = NeedTierGameTests.place(helper, JOB_BLOCK, ModJobs.LUMBERJACK.get(), 3);
@@ -237,6 +240,9 @@ public final class EntertainmentGameTests {
             helper.assertTrue(row.met() == (tier == 2), "6 is at least 5 but less than 8, tier " + tier + ": " + row.met());
             helper.assertTrue(key(row.detail()).equals("civmod.need.entertainment.detail") && args(row.detail()).equals(List.of("6", "10")),
                     "The row reads 6/10: " + row.detail());
+            helper.assertTrue(key(row.requirement()).equals("civmod.need.entertainment.requirement")
+                    && args(row.requirement()).equals(List.of(tier == 2 ? "5" : "8")),
+                    "The second line says what tier " + tier + " needs: " + row.requirement());
             helper.assertTrue(key(row.tooltip()).equals("civmod.need.entertainment.tooltip") && args(row.tooltip()).equals(List.of("3", "0", "0", "12")),
                     "The tooltip lists today's 3 points, 0 from conversations, 0 from beer and 12 % speed: " + row.tooltip());
         }

@@ -22,8 +22,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  * GameTests for the scroll range of the settler window's Needs tab (#222): a list that fits the window does not scroll,
  * a longer one scrolls by exactly the part that does not fit.
  * <p>
- * Expected heights are worked out by hand: a section header is 10 px, a need row 20 px (name and detail line) plus 16 px
- * when it shows item icons, and two sections are 4 px apart.
+ * Expected heights are worked out by hand: a section header is 10 px, a need row 20 px (name and detail line), plus 10 px
+ * with a second detail line, plus 16 px when it shows item icons, and two sections are 4 px apart.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class NeedsLayoutGameTests {
@@ -41,6 +41,7 @@ public final class NeedsLayoutGameTests {
             register(helper, "needs_layout_overflows", NeedsLayoutGameTests::overflows);
             register(helper, "needs_layout_edge", NeedsLayoutGameTests::edge);
             register(helper, "needs_layout_section_top", NeedsLayoutGameTests::sectionTop);
+            register(helper, "needs_layout_second_line", NeedsLayoutGameTests::secondLine);
         });
     }
 
@@ -54,6 +55,11 @@ public final class NeedsLayoutGameTests {
 
     private static NeedsReport.Row icons(int tier) {
         return new NeedsReport.Row(tier, Component.literal("Need"), false, Component.literal("Detail"), List.of(new ItemStack(Items.BREAD)));
+    }
+
+    private static NeedsReport.Row twoLines(int tier) {
+        return new NeedsReport.Row(tier, Component.literal("Need"), false, Component.literal("Detail"), Component.literal("Second"),
+                List.of(), Component.empty());
     }
 
     private static NeedsReport report(NeedsReport.Row... rows) {
@@ -86,6 +92,14 @@ public final class NeedsLayoutGameTests {
         helper.assertTrue(NeedsLayout.maxOffset(VIEW, VIEW) == 0, "Exactly fitting: no scroll");
         helper.assertTrue(NeedsLayout.maxOffset(VIEW + 1, VIEW) == 1, "One pixel too high: scrolls one pixel");
         helper.assertTrue(NeedsLayout.maxOffset(VIEW - 1, VIEW) == 0, "Lower than the window: no scroll");
+        helper.succeed();
+    }
+
+    /** A row with a second detail line is one line higher: tier 1 = 10 + 30 = 40 px, tier 2 starts after a 4 px gap. */
+    private static void secondLine(GameTestHelper helper) {
+        NeedsReport needs = report(twoLines(1), plain(2));
+        helper.assertTrue(NeedsLayout.sectionHeight(needs.rows(1)) == 40, "Section with a second line: " + NeedsLayout.sectionHeight(needs.rows(1)));
+        helper.assertTrue(NeedsLayout.sectionTop(needs, 2) == 44, "The next tier moves down: " + NeedsLayout.sectionTop(needs, 2));
         helper.succeed();
     }
 

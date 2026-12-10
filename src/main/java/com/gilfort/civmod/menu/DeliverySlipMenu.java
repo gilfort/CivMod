@@ -5,12 +5,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
+import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModMenuTypes;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
@@ -162,8 +166,28 @@ public final class DeliverySlipMenu extends CivMenu {
             super.clicked(slotId, button, containerInput, clicker);
             return;
         }
-        ItemStack carried = getCarried();
-        filter.setItem(slotId, carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1));
+        putFilter(slotId, ItemKey.of(getCarried()));
+    }
+
+    /**
+     * Sets a filter slot to an item dragged from a recipe viewer, as a click with that item does. The item does not have
+     * to be in the player's inventory.
+     *
+     * @param slot the filter slot
+     * @param item the item
+     * @return whether the slot took it: a filter slot, an item, and the slip still in the hand
+     */
+    public boolean setFilterSlot(int slot, ItemKey item) {
+        if (slot < 0 || slot >= DeliverySlip.FILTER_SLOTS || item.isEmpty() || slip().isEmpty()) {
+            return false;
+        }
+        putFilter(slot, item);
+        return true;
+    }
+
+    /** Puts one of an item into a filter slot (nothing: empties it) and saves the filter. */
+    private void putFilter(int slot, ItemKey item) {
+        filter.setItem(slot, item.toStack());
         writeFilter();
     }
 
@@ -209,5 +233,41 @@ public final class DeliverySlipMenu extends CivMenu {
     @Override
     public boolean stillValid(Player clicker) {
         return slip().isPresent();
+    }
+
+    /**
+     * Client → server: an item was dragged from JEI or REI onto a filter slot of the open slip window.
+     *
+     * @param containerId the menu's container id
+     * @param slot        the filter slot
+     * @param item        the item
+     */
+    public record SetFilter(int containerId, int slot, ItemKey item) implements CustomPacketPayload {
+
+        /** Payload type. */
+        public static final Type<SetFilter> TYPE = new Type<>(CivMod.id("set_slip_filter"));
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetFilter> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SetFilter::containerId,
+                ByteBufCodecs.VAR_INT, SetFilter::slot,
+                ItemKey.STREAM_CODEC, SetFilter::item,
+                SetFilter::new);
+
+        @Override
+        public Type<SetFilter> type() {
+            return TYPE;
+        }
+
+        /**
+         * Sets the slot in the player's open slip window.
+         *
+         * @param player the player
+         */
+        public void handle(Player player) {
+            if (player.containerMenu instanceof DeliverySlipMenu menu && menu.containerId == containerId && menu.stillValid(player)) {
+                menu.setFilterSlot(slot, item);
+            }
+        }
     }
 }

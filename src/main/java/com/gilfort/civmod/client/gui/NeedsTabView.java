@@ -138,13 +138,16 @@ final class NeedsTabView {
                 int nameX = CivGui.PADDING + font.width(mark) + 3;
                 graphics.text(font, mark, CivGui.PADDING, y, preview ? CivGui.HINT_COLOR : row.met() ? CivGui.NEED_MET_COLOR : CivGui.ERROR_COLOR, false);
                 graphics.text(font, row.name(), nameX, y, preview ? CivGui.HINT_COLOR : CivGui.LABEL_COLOR, false);
-                graphics.text(font, CivGui.fit(font, row.detail(), width - nameX + CivGui.PADDING), nameX, y + NeedsLayout.LINE, CivGui.HINT_COLOR, false);
+                int detailWidth = width - nameX + CivGui.PADDING;
+                graphics.text(font, CivGui.fit(font, row.detail(), detailWidth), nameX, y + NeedsLayout.LINE, CivGui.HINT_COLOR, false);
+                // Empty for most needs: nothing is drawn and the row is no higher.
+                graphics.text(font, CivGui.fit(font, row.requirement(), detailWidth), nameX, y + 2 * NeedsLayout.LINE, CivGui.HINT_COLOR, false);
                 int iconX = nameX;
                 for (ItemStack icon : row.icons()) {
                     if (iconX + NeedsLayout.ICON > right) {
                         break;
                     }
-                    graphics.item(icon, iconX, y + 2 * NeedsLayout.LINE);
+                    graphics.item(icon, iconX, y + NeedsLayout.textHeight(row));
                     iconX += NeedsLayout.ICON;
                 }
                 int rowHeight = NeedsLayout.rowHeight(row);

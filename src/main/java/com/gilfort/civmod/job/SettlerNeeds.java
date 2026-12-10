@@ -127,7 +127,8 @@ final class SettlerNeeds {
         Need.Context context = context(level, day, foodPoint);
         List<NeedsReport.Row> rows = new ArrayList<>(Needs.rowsFor(settler).stream().map(need -> {
             Need.Check check = Needs.check(need, context);
-            return new NeedsReport.Row(need.tier(), need.name(), check.met(), check.detail(), check.icons(), check.tooltip());
+            return new NeedsReport.Row(need.tier(), need.name(), check.met(), check.detail(), check.requirement(), check.icons(),
+                    check.tooltip());
         }).toList());
         rows.addAll(tools.rows());
         return new NeedsReport(Math.min(state.workTier(), tier()), rows);
