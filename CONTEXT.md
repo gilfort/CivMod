@@ -105,6 +105,10 @@ _Avoid_: "Assigned bed" as "sleeps in a real bed" (`Settlement.bedOf` also holds
 Homeless: no settlement (`Settler.isHomeless`); needs are not checked. Bedless: in a settlement without a real bed; sleeps at the camp and takes every check.
 _Avoid_: "Homeless" for a settler without a bed
 
+**Couple**:
+A man and a woman of one settlement whose own beds stand side by side: long sides touching, heads in the same direction. A settler is in at most one. A standing couple is kept before new ones form; where several could form at once, chance decides; a new one needs both settlers loaded and with a gender (an origin). Saved with the settlement, worked out again when a bed gets or loses its owner and at 06:00, and checked against the blocks when read. Code: `Couple`, `Couples` (`update`, `partnerOf`; `isChild` and `related` are the checks children and families fill in), `Settlement.couples()`.
+_Avoid_: Marriage; a per-tick scan for neighbouring beds; reading `Settlement.couples()` for the partner (`Couples.partnerOf` checks the blocks)
+
 **Corpse**:
 What a settlement member leaves when it dies of damage or `/kill`: an entity of its own (`civmod:corpse`, no `Settler`) that lies on its back, keeps the gear and cannot be harmed or moved. A homeless settler, a visitor, a void death and a mission death leave none. A player aiming at it reads its name and the days left (its custom name, written by the server only when the number changes). It ends by **Settler revival**, when its **Revival window** is over, or when an **Undertaker** picks it up: the entity is removed then and the dead settler is carried (`CorpseCarry.pickUp`), until it is revived, buried or put down as a corpse again. Code: `Corpse`, `SettlerDeath.afterDeath`, `CorpseSpot` (where it lies).
 _Avoid_: Body; grave for a corpse (a grave is a **Gravestone** that holds the dead settler)

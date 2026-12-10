@@ -182,6 +182,8 @@ public final class AutoAssignment {
             if (last != null && day > last) {
                 for (Settlement settlement : List.copyOf(SettlementData.get(level).settlements())) {
                     morning(level, settlement);
+                    // Catches what no bed change announces: a broken bed, a partner who was not loaded.
+                    Couples.update(level, settlement, level.getRandom());
                 }
             }
         }

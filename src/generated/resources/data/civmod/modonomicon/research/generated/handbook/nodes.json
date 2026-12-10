@@ -42,6 +42,12 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_home",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_home"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_assign_settlers",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"

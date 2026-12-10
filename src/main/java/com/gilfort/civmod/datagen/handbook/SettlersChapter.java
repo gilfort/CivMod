@@ -60,12 +60,14 @@ final class SettlersChapter extends HandbookChapter {
         BookEntryModel overview = overview().withLocation(0, 0);
         BookEntryModel needs = needs().withLocation(4, 0).withParent(day().withLocation(2, 0).withParent(overview));
         food().withLocation(6, -2).withParent(needs);
-        home().withLocation(6, 0).withParent(needs);
+        BookEntryModel home = home().withLocation(6, 0).withParent(needs);
         clothing().withLocation(6, 2).withParent(needs);
         tools().withLocation(4, 2).withParent(needs);
         tavern().withLocation(4, -4).withParent(entertainment().withLocation(4, -2).withParent(needs));
         talent().withLocation(0, -4).withParent(past().withLocation(0, -2).withParent(overview));
         newSettlers().withLocation(0, 2).withParent(overview);
+        // Added last, so the sort numbers of the entries above stay.
+        couples().withLocation(8, 0).withParent(home);
     }
 
     private BookEntryModel overview() {
@@ -197,6 +199,22 @@ final class SettlersChapter extends HandbookChapter {
 
                         To pick a bed yourself, sneak and use the Scroll of Assignment on the settler, then use it on
                         the bed.
+                        """));
+    }
+
+    private BookEntryModel couples() {
+        return node("couples", "Couples", Items.POPPY,
+                new HandbookPage.Text("beds", "Side by side", """
+                        Put the beds of a man and a woman next to each other, long sides touching and heads pointing the
+                        same way. The two become a couple.
+
+                        Beds end to end or at an angle do not count.
+                        """),
+                new HandbookPage.Text("partner", "One partner", """
+                        A settler has one partner at most, so a third bed in the row changes nothing. Where several
+                        pairs could form at once, chance picks.
+
+                        The couple lasts while the beds stay side by side. The Overview tab names the partner.
                         """));
     }
 

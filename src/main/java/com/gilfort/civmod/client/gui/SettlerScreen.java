@@ -61,6 +61,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private static final int HEALTH_Y = 96;
     /** Distance of the severe injury line from the health row: under the bar. */
     private static final int SEVERE_LINE_OFFSET = 12;
+    /** Y of the partner row: under the severe injury line. */
+    private static final int PARTNER_Y = 122;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -289,6 +291,9 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.settler.xp.tooltip"), mouseX, mouseY);
                 }
                 extractHealthLabels(graphics, info.health(), mouseX, mouseY);
+                info.person().partner().ifPresent(partner -> graphics.text(font,
+                        CivGui.fit(font, Component.translatable("civmod.gui.settler.partner", partner), imageWidth - 2 * CivGui.PADDING),
+                        CivGui.PADDING, PARTNER_Y, CivGui.LABEL_COLOR, false));
             }
             case SettlerMenu.TAB_JOBS -> {
                 if (switching >= 0 && switching < info.jobs().size()) {

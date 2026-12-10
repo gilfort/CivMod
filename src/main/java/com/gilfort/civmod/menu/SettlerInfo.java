@@ -16,6 +16,7 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -101,8 +102,9 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
      * @param diary     the diary entries, oldest first
      * @param hasOrigin whether the settler has an origin; one that arrived before the origins existed has none, and its tab says so
      * @param talent    the Base Jobs of the settler's upbringing, empty until the talent is confirmed (it stays hidden until then)
+     * @param partner   the name of the settler this one forms a couple with, empty without a partner
      */
-    public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent) {
+    public record Person(Component name, List<DiaryEntry> diary, boolean hasOrigin, List<Job> talent, Optional<Component> partner) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Person> STREAM_CODEC = StreamCodec.composite(
@@ -110,6 +112,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 DiaryEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), Person::diary,
                 ByteBufCodecs.BOOL, Person::hasOrigin,
                 Job.STREAM_CODEC.apply(ByteBufCodecs.list()), Person::talent,
+                ByteBufCodecs.optional(ComponentSerialization.STREAM_CODEC), Person::partner,
                 Person::new);
 
         /**
@@ -117,6 +120,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
          * @param diary     the diary entries
          * @param hasOrigin whether the settler has an origin
          * @param talent    the confirmed talent's Base Jobs
+         * @param partner   the partner's name
          */
         public Person {
             diary = List.copyOf(diary);
@@ -129,7 +133,18 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
          */
         static Person of(Settler settler) {
             List<Job> talent = settler.getPast().chronicle().talentConfirmed() ? Talent.baseJobs(settler) : List.of();
-            return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent);
+            return new Person(settler.getName(), settler.getPast().chronicle().entries(), settler.getPast().origin().isPresent(), talent,
+                    partnerName(settler));
+        }
+
+        private static Optional<Component> partnerName(Settler settler) {
+            if (!(settler.level() instanceof ServerLevel level)) {
+                return Optional.empty();
+            }
+            return SettlementData.get(level).settlement(settler.getSettlementId())
+                    .flatMap(settlement -> Couples.partnerOf(level, settlement, settler.getUUID()))
+                    .map(partner -> level.getEntity(partner) instanceof Settler found ? found.getName()
+                            : Component.translatable("civmod.gui.settler.partner.away"));
         }
     }
 

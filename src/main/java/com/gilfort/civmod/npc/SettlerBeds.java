@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -124,8 +125,7 @@ public final class SettlerBeds {
             if (head(level, current.get()).filter(current.get()::equals).isPresent() && !spawnBeds.contains(current.get())) {
                 return current;
             }
-            data.releaseBed(settlement, current.get());
-            releasePoi(level, current.get());
+            release(level, data, settlement, current.get());
         }
         Optional<BlockPos> claimed = freeBeds(level, settlement, from).stream().findFirst();
         claimed.ifPresent(bed -> claim(level, data, settlement, settler, bed));
@@ -208,6 +208,21 @@ public final class SettlerBeds {
         settlement.bedOf(settler).ifPresent(previous -> releasePoi(level, previous));
         data.assignBed(settlement, bed, settler);
         takePoi(level, bed);
+        Couples.update(level, settlement, level.getRandom());
+    }
+
+    /**
+     * Takes a bed from its owner and gives back its POI ticket.
+     *
+     * @param level      the level
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param head       the bed head position
+     */
+    static void release(ServerLevel level, SettlementData data, Settlement settlement, BlockPos head) {
+        data.releaseBed(settlement, head);
+        releasePoi(level, head);
+        Couples.update(level, settlement, level.getRandom());
     }
 
     /**
@@ -284,8 +299,7 @@ public final class SettlerBeds {
         }
         Optional<UUID> current = Optional.ofNullable(owner.beds().get(head.get()));
         if (current.filter(settler::equals).isPresent()) {
-            data.releaseBed(owner, head.get());
-            releasePoi(level, head.get());
+            release(level, data, owner, head.get());
             return AssignResult.RELEASED;
         }
         claim(level, data, owner, settler, head.get());

@@ -1027,10 +1027,7 @@ public class Settler extends PathfinderMob {
         SettlementWorld.unassignAll(level, this);
         data.settlement(settlementId).ifPresent(settlement -> {
             InfirmaryBeds.release(level, settlement, getUUID());
-            settlement.bedOf(getUUID()).ifPresent(bed -> {
-                data.releaseBed(settlement, bed);
-                SettlerBeds.releasePoi(level, bed);
-            });
+            settlement.bedOf(getUUID()).ifPresent(bed -> SettlerBeds.release(level, data, settlement, bed));
             data.removeMember(settlement, getUUID());
         });
         SettlerBeds.releaseStrawSpot(getUUID());
