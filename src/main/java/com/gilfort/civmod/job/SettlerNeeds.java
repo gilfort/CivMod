@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.google.common.base.Suppliers;
@@ -62,7 +63,7 @@ final class SettlerNeeds {
      * @param foodPoint whether a food point has food for the settler now
      */
     void step(ServerLevel level, long day, long dayTime, BooleanSupplier foodPoint) {
-        if (settler.isHomeless()) {
+        if (settler.isHomeless() || !Participation.NEEDS.includes(settler)) {
             return;
         }
         entertainment = entertainment.decayed(day, EntertainmentRules.get());

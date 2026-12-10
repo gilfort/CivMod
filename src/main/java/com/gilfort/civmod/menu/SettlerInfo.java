@@ -11,6 +11,7 @@ import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.NeedsReport;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThreatRules;
@@ -34,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
  *
  * @param person         the settler as a person: its name and its diary
  * @param status         the status text
- * @param homeless       whether the settler belongs to no settlement
+ * @param belonging      whether the settler is homeless and can be dismissed
  * @param settlementName the settlement name (empty if homeless)
  * @param jobs           the assigned jobs in priority order (Laborer excluded)
  * @param jobStates      status and buffer per job, aligned with {@code jobs}
@@ -47,7 +48,7 @@ import net.minecraft.world.item.ItemStack;
  * @param helping        the Job the settler helps with as a Laborer now (empty if it does not)
  * @param visiting       whether the settler visits an inn, and if so whether it can still be asked to stay longer
  */
-public record SettlerInfo(Person person, Component status, boolean homeless, Component settlementName, List<SettlerJob> jobs,
+public record SettlerInfo(Person person, Component status, Belonging belonging, Component settlementName, List<SettlerJob> jobs,
         List<JobState> jobStates, Component bed, FoodInfo food, HealthInfo health, Component mission, NeedsReport needs, int xp,
         Optional<Job> helping, Visiting visiting) {
 
@@ -64,6 +65,34 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         public static final StreamCodec<ByteBuf, Visiting> STREAM_CODEC = ByteBufCodecs.idMapper(id -> values()[id], Visiting::ordinal);
     }
 
+    /**
+     * Where the settler belongs.
+     *
+     * @param homeless    whether it belongs to no settlement
+     * @param dismissable whether the player can dismiss it
+     */
+    public record Belonging(boolean homeless, boolean dismissable) {
+
+        /** Network codec. */
+        public static final StreamCodec<ByteBuf, Belonging> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Belonging::homeless,
+                ByteBufCodecs.BOOL, Belonging::dismissable,
+                Belonging::new);
+    }
+
+    /**
+     * @return whether the settler belongs to no settlement
+     */
+    public boolean homeless() {
+        return belonging.homeless();
+    }
+
+    /**
+     * @return whether the player can dismiss the settler
+     */
+    public boolean dismissable() {
+        return belonging.dismissable();
+    }
 
     /**
      * Who the settler is: the name the window shows, the diary the Chronicle tab lists and the talent once it is confirmed.
@@ -242,7 +271,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
     public static final StreamCodec<RegistryFriendlyByteBuf, SettlerInfo> STREAM_CODEC = StreamCodec.composite(
             Person.STREAM_CODEC, SettlerInfo::person,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::status,
-            ByteBufCodecs.BOOL, SettlerInfo::homeless,
+            Belonging.STREAM_CODEC, SettlerInfo::belonging,
             ComponentSerialization.STREAM_CODEC, SettlerInfo::settlementName,
             SettlerJob.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlerInfo::jobs,
             JobState.STREAM_CODEC.apply(ByteBufCodecs.list()), SettlerInfo::jobStates,
@@ -284,7 +313,8 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         com.gilfort.civmod.food.SettlerFood food = settler.getFood();
         float appetite = food.appetite(settler.getRandom(), com.gilfort.civmod.config.CivModConfig.APPETITE_MIN.get(),
                 com.gilfort.civmod.config.CivModConfig.APPETITE_MAX.get());
-        return new SettlerInfo(Person.of(settler), settler.statusText(), settler.isHomeless(), settlementName, settler.getJobs(), states, bed,
+        return new SettlerInfo(Person.of(settler), settler.statusText(),
+                new Belonging(settler.isHomeless(), Participation.canBeDismissed(settler)), settlementName, settler.getJobs(), states, bed,
                 new FoodInfo(food.level(), food.saturation(), appetite), new HealthInfo(settler.getHealth(), settler.getMaxHealth()),
                 settler.getWork().missionStatus().orElse(Component.empty()),
                 settler.level() instanceof ServerLevel level ? settler.getWork().needsReport(level) : NeedsReport.NONE, settler.getXp().points(),
@@ -303,7 +333,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
      * @return a copy with that state (the client marks the ask as used before the server confirms)
      */
     public SettlerInfo withVisiting(Visiting visiting) {
-        return new SettlerInfo(person, status, homeless, settlementName, jobs, jobStates, bed, food, health, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, belonging, settlementName, jobs, jobStates, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -329,7 +359,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
             return index >= 0 && index < jobStates.size() ? jobStates.get(index) : new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(),
                     SkillInfo.NONE, List.of(), 0);
         }).toList();
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
+        return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
     }
 
     /**
@@ -345,7 +375,7 @@ public record SettlerInfo(Person person, Component status, boolean homeless, Com
         if (index < states.size()) {
             states.set(index, states.get(index).switched(job, old.jobType()));
         }
-        return new SettlerInfo(person, status, homeless, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, health, mission, needs, xp, helping,
+        return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(switchedJobs), List.copyOf(states), bed, food, health, mission, needs, xp, helping,
                 visiting);
     }
 }

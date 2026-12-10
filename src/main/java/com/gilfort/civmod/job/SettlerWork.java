@@ -2337,8 +2337,7 @@ public final class SettlerWork {
                     }
                     case FETCH_FOOD -> meals.visitFoodPointNow(level, foodLookup.get().orElseThrow(), decision.purpose(), day, dayTime);
                     case START_FORAGING -> {
-                        meals.startForagingNow(day);
-                        return Intent.FORAGE;
+                        return meals.startForagingNow(day) ? Intent.FORAGE : Intent.IDLE;
                     }
                     case WAIT_FOR_FOOD -> {
                         // Waiting at a Pantry's queue: no work this hour (a Tavern Host waits at its own counter, at work);

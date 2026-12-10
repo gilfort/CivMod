@@ -27,10 +27,10 @@ public class SettlerTargetGoal extends NearestAttackableTargetGoal<Settler> {
     /**
      * @param candidate an entity the scan found
      * @param level     the level of the mob
-     * @return whether a mob may pick it: a settler that is no visitor and not away
+     * @return whether a mob may pick it: a settler that takes part in targeting and is not away
      */
     private static boolean isTarget(LivingEntity candidate, ServerLevel level) {
-        return candidate instanceof Settler settler && !settler.isVisitor() && !settler.isAway();
+        return candidate instanceof Settler settler && Participation.TARGETING.includes(settler) && !settler.isAway();
     }
 
     @Override

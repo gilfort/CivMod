@@ -12,6 +12,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.block.JobBlockSettlers;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -282,7 +283,7 @@ public final class Laborer {
      */
     private List<Candidate> candidates(ServerLevel level, boolean catchUp) {
         Optional<Settlement> settlement = SettlementData.get(level).settlement(settler.getSettlementId());
-        if (settlement.isEmpty()) {
+        if (settlement.isEmpty() || !Participation.JOBS.includes(settler)) {
             return List.of();
         }
         long now = level.getGameTime();

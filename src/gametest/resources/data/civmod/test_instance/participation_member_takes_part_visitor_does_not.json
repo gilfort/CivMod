@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:participation_member_takes_part_visitor_does_not",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

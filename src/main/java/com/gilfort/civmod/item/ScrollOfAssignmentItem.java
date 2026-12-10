@@ -544,6 +544,7 @@ public class ScrollOfAssignmentItem extends Item {
             case MISSION_JOB -> Component.translatable("civmod.scroll.assign.mission_job", settler.getName()).withStyle(ChatFormatting.RED);
             case GUARD_JOB -> Component.translatable("civmod.scroll.assign.guard_job", settler.getName()).withStyle(ChatFormatting.RED);
             case OTHER_SETTLEMENT -> Component.translatable("civmod.scroll.assign.other_settlement", settler.getName()).withStyle(ChatFormatting.RED);
+            case NO_JOBS -> Component.translatable("civmod.scroll.assign.no_jobs", settler.getName()).withStyle(ChatFormatting.RED);
             case DUPLICATE -> Component.translatable("civmod.scroll.assign.duplicate", settler.getName(), job.displayName())
                     .withStyle(ChatFormatting.RED);
             case NOT_HOLDER -> Component.translatable("civmod.scroll.replace.not_holder", job.displayName()).withStyle(ChatFormatting.RED);

@@ -992,7 +992,7 @@ public class Settler extends PathfinderMob {
      * Dismisses a homeless settler: drops its inventory and removes it.
      */
     public void dismiss() {
-        if (level() instanceof ServerLevel && isHomeless()) {
+        if (level() instanceof ServerLevel && Participation.canBeDismissed(this)) {
             Containers.dropContents(level(), this, inventory);
             discard();
         }

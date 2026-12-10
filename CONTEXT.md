@@ -533,6 +533,9 @@ A bed bound to a Pantry with the Scroll of Assignment, within the Tavern radius,
 A Settler in a visitor state (`Settler.isVisitor`) who stays at an inn for 2 to 4 days; it is no member of a settlement and not homeless. The settlement keeps the record of its stay as a `Visit`; the entity is its body. It strolls by day, eats once at the Pantry in the evening and fetches up to three beers at its counter (standing, for free, no points), and sleeps in its guest bed at night, and takes part in the meeting check; it ticks no needs and no Job. Code: `Visit`, `Visitors`, `VisitorDay` (its day), `VisitorDrinks` (its beer), `VisitorStroll`, `SettlerSpawner.visitor`, origin channel `Channel.VISITOR`.
 _Avoid_: Guest (a settler who sits in the Tavern evening), traveller
 
+**Participation**:
+The parts of work and settlement life a settler can be left out of, and the one answer to whether it takes part: Jobs (with the Laborer's help and missions), needs, the Tavern evening, foraging, damage, being targeted by mobs and being dismissed. It is asked per part; today a visitor takes part in none (in the Tavern it still counts for the crowd, as a visitor). The answer comes from the settler, or from the saved data alone where only its UUID is known. Features of the visit itself ask `Settler.isVisitor`. Code: `Participation`.
+
 **Visitor marker**:
 The small compass above the name tag of every visitor of an inn, so the player tells visitors from settlers. A synced flag of the settler (`Settler.hasVisitorMarker`) says who gets it: it is set when the settler becomes a visitor and cleared when it is hired. Unlike a thought bubble it shows within 16 blocks also while the visitor sleeps, and the client option "Show thought bubbles" does not hide it. Code: `Settler.VISITOR_MARKER`, `VisitorMarkerRenderer`.
 

@@ -11,6 +11,7 @@ import java.util.function.BiPredicate;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
@@ -116,7 +117,8 @@ public final class AutoAssignment {
     }
 
     private static boolean jobless(Settler settler, int settlementId) {
-        return settler.isAlive() && !settler.isRemoved() && settler.getSettlementId() == settlementId && settler.getJobs().isEmpty();
+        return settler.isAlive() && !settler.isRemoved() && settler.getSettlementId() == settlementId && settler.getJobs().isEmpty()
+                && Participation.JOBS.includes(settler);
     }
 
     /**

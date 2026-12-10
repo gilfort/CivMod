@@ -123,7 +123,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
     }
 
-    /** The full-width button at the bottom of the Overview tab (dismiss a homeless settler, ask a visitor to stay longer). */
+    /** The full-width button at the bottom of the Overview tab (dismiss a settler, ask a visitor to stay longer). */
     private Button bottomButton(String labelKey, Button.OnPress onPress) {
         return Button.builder(Component.translatable(labelKey), onPress)
                 .bounds(leftPos + CivGui.PADDING, topPos + imageHeight - BOTTOM_BUTTON_OFFSET, imageWidth - 2 * CivGui.PADDING, BOTTOM_BUTTON_HEIGHT).build();
@@ -135,7 +135,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         chronicle.init(imageWidth, imageHeight);
         needs.init(imageWidth, imageHeight);
         SettlerInfo info = menu.getInfo();
-        if (info.homeless()) {
+        if (info.dismissable()) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
         }
         if (info.visiting() == SettlerInfo.Visiting.CAN_ASK) {

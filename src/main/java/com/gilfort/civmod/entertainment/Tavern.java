@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
@@ -183,7 +184,8 @@ public final class Tavern {
      */
     public static void catchUp(ServerLevel level, Settler settler, long day) {
         Entertainment entertainment = settler.getWork().entertainment();
-        if (entertainment.tavernPaid(day) || entertainment.value() >= EntertainmentRules.MAX || settler.getWork().isAway()) {
+        if (!Participation.TAVERN.includes(settler) || entertainment.tavernPaid(day) || entertainment.value() >= EntertainmentRules.MAX
+                || settler.getWork().isAway()) {
             return;
         }
         SettlementData.get(level).settlement(settler.getSettlementId()).flatMap(settlement -> settlement.blocks().stream()
@@ -204,11 +206,13 @@ public final class Tavern {
     private record Hosted(Settlement settlement, BlockPos pantry) {
     }
 
-    /** Members of the settlement that are not known to be on a Mission or to play the Bard. */
+    /** Members of the settlement that take part in the Tavern and are not known to be on a Mission or to play the Bard. */
     private static int membersOnPlace(ServerLevel level, Settlement settlement) {
         int present = 0;
+        SettlementData data = SettlementData.get(level);
         for (UUID member : settlement.members()) {
-            if (!(level.getEntity(member) instanceof Settler settler) || !settler.getWork().isAway() && !Stage.playsBard(settler)) {
+            if (Participation.TAVERN.includes(data, member)
+                    && (!(level.getEntity(member) instanceof Settler settler) || !settler.getWork().isAway() && !Stage.playsBard(settler))) {
                 present++;
             }
         }
@@ -229,7 +233,8 @@ public final class Tavern {
         double radius = rules.tavernRadius();
         Set<UUID> visitors = settlement.inn().visitsOf(pantry).stream().map(Visit::id).collect(Collectors.toSet());
         return level.getEntitiesOfClass(Settler.class, AABB.ofSize(center, 2 * radius, 2 * radius, 2 * radius),
-                settler -> (settlement.members().contains(settler.getUUID()) || visitors.contains(settler.getUUID())) && !settler.isAway()
+                settler -> (visitors.contains(settler.getUUID())
+                        || settlement.members().contains(settler.getUUID()) && Participation.TAVERN.includes(settler)) && !settler.isAway()
                         && !Stage.performs(level, settler) && settler.position().distanceToSqr(center) <= radius * radius);
     }
 

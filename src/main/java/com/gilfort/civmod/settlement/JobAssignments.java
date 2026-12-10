@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.SavedScan;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.core.BlockPos;
@@ -93,6 +94,8 @@ public final class JobAssignments {
         GUARD_JOB,
         /** The settler belongs to another settlement or is homeless. */
         OTHER_SETTLEMENT,
+        /** The settler takes no Job at all ({@link Participation#JOBS}). */
+        NO_JOBS,
         /** The settler already has this job. */
         DUPLICATE,
         /** The settler to be replaced does not hold the Job (any more). */
@@ -369,7 +372,7 @@ public final class JobAssignments {
 
     /**
      * Checks whether a settler may take any Job of a JobBlock, before the job picker opens: the block is connected, in
-     * the settler's settlement, and the settler holds no Job there yet.
+     * the settler's settlement, the settler takes Jobs at all and holds none there yet.
      *
      * @param data         the dimension's settlement data
      * @param jobBlock     the JobBlock position
@@ -388,6 +391,9 @@ public final class JobAssignments {
         }
         if (site.get().settlement().id() != settlementId) {
             return AssignResult.OTHER_SETTLEMENT;
+        }
+        if (!Participation.JOBS.includes(data, settler)) {
+            return AssignResult.NO_JOBS;
         }
         if (block.isAssignee(settler)) {
             return AssignResult.SAME_BLOCK;

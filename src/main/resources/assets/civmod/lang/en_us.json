@@ -219,6 +219,7 @@
   "civmod.scroll.assign.unconnected": "This JobBlock is not connected to its settlement",
   "civmod.scroll.assign.occupied": "Occupied by %s – remove the job first",
   "civmod.scroll.assign.other_settlement": "%s does not belong to this settlement",
+  "civmod.scroll.assign.no_jobs": "%s cannot take a job",
   "civmod.scroll.assign.duplicate": "%s already works as %s",
   "civmod.gui.job_block.unassign": "Unassign worker",
   "civmod.settler.status.job": "%s (%s)",

@@ -13,6 +13,7 @@ import com.gilfort.civmod.entertainment.Tavern;
 import com.gilfort.civmod.entertainment.TavernSeats;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerDay;
 import com.gilfort.civmod.settlement.Settlement;
@@ -103,7 +104,7 @@ final class SettlerTavern {
      * @return whether the settler goes to the Tavern
      */
     boolean attends(ServerLevel level, long day, long dayTime) {
-        if (lostDay == day) {
+        if (lostDay == day || !Participation.TAVERN.includes(settler)) {
             return false;
         }
         Booking current = booking;
