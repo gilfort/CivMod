@@ -270,6 +270,8 @@ public final class ArcherPositionGameTests {
         ServiceGameTests.Scene scene = onPatrol(helper, new ItemStack(Items.WOODEN_SWORD));
         Settler archer = scene.performer();
         Creeper target = creeper(helper, new BlockPos(2, 1, 2));
+        // It stands still: the first scan can be up to a second late, and a creeper that walked up meanwhile gets the sword.
+        target.setNoAi(true);
         GuardRetreatGameTests.teleport(helper, archer, new BlockPos(6, 1, 2));
         double[] atFirstHit = {0.0};
         helper.onEachTick(() -> {
