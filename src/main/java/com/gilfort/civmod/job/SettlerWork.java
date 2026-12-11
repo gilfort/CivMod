@@ -1046,7 +1046,7 @@ public final class SettlerWork {
         checkNeeds(level, day, dayTime, foodLookup);
         if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision() && !window.pending() && !quiet) {
             // Live only: greetings and conversations are not simulated in catch-up. A seated Tavern guest never starts one.
-            social.meet(level, !tavern.sitsAtSeat(activity));
+            social.meet(level, interruptible(level), !tavern.sitsAtSeat(activity));
         }
         if (social.holdsDecision()) {
             // In a conversation (also one that just began): nothing is decided until it ends, and then the settler goes
@@ -1218,7 +1218,7 @@ public final class SettlerWork {
      */
     public void meetAsVisitor(ServerLevel level) {
         if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision()) {
-            social.meet(level, true);
+            social.meet(level, interruptible(level), true);
         }
     }
 

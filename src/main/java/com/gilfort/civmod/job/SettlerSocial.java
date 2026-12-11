@@ -180,16 +180,20 @@ final class SettlerSocial {
      * sight; a settler greets or starts a conversation once per step. A conversation needs two settlers that can be
      * interrupted and are below their daily limit and past their cooldown; a player never takes part, and a seated Tavern
      * guest never starts one. There is no conversation near a Guard at a stop; greetings stay. The caller has checked the
-     * {@code socialLife} switch. Whether this settler may be interrupted ({@link SettlerWork#interruptible}) is asked
-     * only once someone is within the radius.
+     * {@code socialLife} switch.
      *
-     * @param level    the level
-     * @param mayStart whether the settler may start a conversation (not a seated Tavern guest)
+     * @param level         the level
+     * @param interruptible whether the settler may be interrupted (awake, not away, not serving, ...)
+     * @param mayStart      whether the settler may start a conversation (not a seated Tavern guest)
      */
-    void meet(ServerLevel level, boolean mayStart) {
+    void meet(ServerLevel level, boolean interruptible, boolean mayStart) {
         SocialRules rules = SocialRules.get();
         long now = level.getGameTime();
         greeted.values().removeIf(at -> rules.greetingReady(now - at));
+        if (!interruptible) {
+            return;
+        }
+        boolean mayTalk = mayStart && mayConverse(level, rules);
         // Twice the radius: a Guard next to a partner at the edge of the radius is that far away.
         // Only settlers and players matter here, so nothing else in the box is collected.
         List<Entity> around = level.getEntities(settler, settler.getBoundingBox().inflate(2.0 * rules.radius()),
@@ -198,10 +202,6 @@ final class SettlerSocial {
                 .filter(other -> noticeable(other) && rules.inRange(settler.distanceToSqr(other)))
                 .sorted(Comparator.comparingDouble(settler::distanceToSqr))
                 .toList();
-        if (found.isEmpty() || !settler.getWork().interruptible(level)) {
-            return;
-        }
-        boolean mayTalk = mayStart && mayConverse(level, rules);
         for (Entity other : found) {
             if (onCooldown(other.getUUID(), now, rules)) {
                 continue;
