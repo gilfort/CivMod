@@ -1071,7 +1071,7 @@
   "civmod.gui.administrator.tab.roster": "Roster",
   "civmod.gui.administrator.chronicle.empty": "Nothing is written yet.",
   "civmod.gui.administrator.load_more": "Load more",
-  "civmod.gui.administrator.help.chronicle": "Newest first; days count from the founding",
+  "civmod.gui.administrator.help.chronicle": "Newest first",
   "civmod.gui.settler.help.visitor_hire": "Right-click it with its price to hire it",
   "civmod.gui.chronicle.no_origin": "No diary: this settler came before diaries existed.",
   "civmod.gui.chronicle.before_day": "Before day %s",
