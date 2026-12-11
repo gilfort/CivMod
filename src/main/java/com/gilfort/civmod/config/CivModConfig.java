@@ -10,11 +10,6 @@ public final class CivModConfig {
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    /** Enables additional debug logging. */
-    public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
-            .comment("Enables additional debug logging.")
-            .define("debugLogging", false);
-
     /** Number of settlers arriving at a newly founded settlement. */
     public static final ModConfigSpec.IntValue STARTING_SETTLERS = BUILDER
             .comment("Number of settlers arriving at a newly founded settlement.",
