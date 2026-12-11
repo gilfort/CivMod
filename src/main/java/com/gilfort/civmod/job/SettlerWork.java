@@ -140,7 +140,7 @@ public final class SettlerWork {
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
-    final EventDay eventDay = new EventDay();
+    private final EventDay eventDay = new EventDay();
     private final TeacherLoop teachers;
     private final DoctorLoop doctors;
     private final UndertakerLoop undertakers;
@@ -2249,6 +2249,18 @@ public final class SettlerWork {
      */
     public void onDay(long day, Runnable events) {
         eventDay.run(day, events);
+    }
+
+    /**
+     * Like {@link #onDay(long, Runnable)} for events that return a result.
+     *
+     * @param day    the day of the overworld clock on which it happens
+     * @param events what happens
+     * @param <T>    the result type
+     * @return what {@code events} returns
+     */
+    <T> T onDayResult(long day, Supplier<T> events) {
+        return eventDay.during(day, events);
     }
 
     /**

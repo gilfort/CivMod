@@ -14,7 +14,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The Roster tab of the Administrator window: the client asks for the Roster when the tab is shown, and the server answers
@@ -58,9 +57,7 @@ public final class RosterTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            if (player.containerMenu instanceof AdministratorMenu menu && menu.containerId == containerId) {
-                menu.rosterReport(player).ifPresent(report -> PacketDistributor.sendToPlayer(player, report));
-            }
+            AdministratorMenu.answer(player, containerId, menu -> menu.rosterReport(player));
         }
     }
 

@@ -1,6 +1,7 @@
 package com.gilfort.civmod.client.gui;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.menu.AdministratorMenu;
 import com.gilfort.civmod.menu.ChronicleTabData;
@@ -50,11 +51,7 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
      * @param context the payload context
      */
     public static void handleChronicle(ChronicleTabData.Page payload, IPayloadContext context) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && payload.applyTo(open)
-                && minecraft.gui.screen() instanceof AdministratorScreen screen && screen.menu == open) {
-            screen.rebuildWidgets();
-        }
+        show(payload::applyTo);
     }
 
     /**
@@ -64,11 +61,7 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
      * @param context the payload context
      */
     public static void handleSettlement(SettlementTabData.Report payload, IPayloadContext context) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && payload.applyTo(open)
-                && minecraft.gui.screen() instanceof AdministratorScreen screen && screen.menu == open) {
-            screen.rebuildWidgets();
-        }
+        show(payload::applyTo);
     }
 
     /**
@@ -78,8 +71,13 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
      * @param context the payload context
      */
     public static void handleRoster(RosterTabData.Report payload, IPayloadContext context) {
+        show(payload::applyTo);
+    }
+
+    /** Hands the open Administrator window to a payload and redraws the window when the payload took it. */
+    private static void show(Predicate<AdministratorMenu> applyTo) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && payload.applyTo(open)
+        if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && applyTo.test(open)
                 && minecraft.gui.screen() instanceof AdministratorScreen screen && screen.menu == open) {
             screen.rebuildWidgets();
         }

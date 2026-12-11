@@ -12,7 +12,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The Chronicle tab of the Administrator window: the client asks for the Settlement Chronicle in pages of {@value #PAGE_SIZE}
@@ -105,9 +104,7 @@ public final class ChronicleTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            if (player.containerMenu instanceof AdministratorMenu menu && menu.containerId == containerId) {
-                menu.chroniclePage(player, before).ifPresent(page -> PacketDistributor.sendToPlayer(player, page));
-            }
+            AdministratorMenu.answer(player, containerId, menu -> menu.chroniclePage(player, before));
         }
     }
 

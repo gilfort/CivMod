@@ -85,7 +85,7 @@ public final class CatchUp {
                     // The shrine's glow of that day: one prayer chain per assigned Priest, without walking.
                     for (Settler settler : order(settlers, day)) {
                         if (!settler.isRemoved() && day * DayClock.DAY_TICKS + Shrine.glowStart(settler.getSettlementId(), day) >= settler.getWork().catchUpFrom()) {
-                            settler.getWork().eventDay.run(day,
+                            settler.getWork().onDay(day,
                                     () -> PriestLoop.catchUpDay(level, settler, day, settler.getWork().catchUpTo(), level.getRandom()));
                         }
                     }

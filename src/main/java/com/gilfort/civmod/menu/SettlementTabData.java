@@ -1,7 +1,6 @@
 package com.gilfort.civmod.menu;
 
 import java.util.Optional;
-import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -17,7 +16,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The Settlement tab of the Administrator window: the numbers of the settlement, its name and colour, and "Try again" for every
@@ -37,13 +35,6 @@ public final class SettlementTabData {
      */
     public Optional<Report> shown() {
         return Optional.ofNullable(shown);
-    }
-
-    /** Finds the open window of a payload and answers it with what the action returns. */
-    private static void answer(ServerPlayer player, int containerId, Function<AdministratorMenu, Optional<Report>> action) {
-        if (player.containerMenu instanceof AdministratorMenu menu && menu.containerId == containerId) {
-            action.apply(menu).ifPresent(report -> PacketDistributor.sendToPlayer(player, report));
-        }
     }
 
     /**
@@ -95,7 +86,7 @@ public final class SettlementTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            answer(player, containerId, menu -> menu.settlementReport(player));
+            AdministratorMenu.answer(player, containerId, menu -> menu.settlementReport(player));
         }
     }
 
@@ -128,7 +119,7 @@ public final class SettlementTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            answer(player, containerId, menu -> menu.rename(player, name));
+            AdministratorMenu.answer(player, containerId, menu -> menu.rename(player, name));
         }
     }
 
@@ -161,7 +152,7 @@ public final class SettlementTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            answer(player, containerId, menu -> menu.recolor(player, color));
+            AdministratorMenu.answer(player, containerId, menu -> menu.recolor(player, color));
         }
     }
 
@@ -191,7 +182,7 @@ public final class SettlementTabData {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            answer(player, containerId, menu -> menu.tryAgainAll(player));
+            AdministratorMenu.answer(player, containerId, menu -> menu.tryAgainAll(player));
         }
     }
 

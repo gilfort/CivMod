@@ -2,6 +2,7 @@ package com.gilfort.civmod.menu;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,12 +19,14 @@ import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The window of a settlement's Administrator (vault {@code Jobs/Administrator.md}): the tabs Chronicle, Settlement and Roster, no
@@ -105,6 +108,22 @@ public class AdministratorMenu extends CivMenu {
      */
     Optional<Settlement> settlement(Player player) {
         return administrator != null && stillValid(player) ? officeOf(administrator) : Optional.empty();
+    }
+
+    /**
+     * Server: finds the open Administrator window a payload names and sends the player what the action returns. Nothing is sent
+     * when the player has another window open or the action returns empty.
+     *
+     * @param player      the player the payload came from
+     * @param containerId the window's container id in the payload
+     * @param action      reads the answer from the window
+     * @param <T>         the answer's payload type
+     */
+    static <T extends CustomPacketPayload> void answer(ServerPlayer player, int containerId,
+            Function<AdministratorMenu, Optional<T>> action) {
+        if (player.containerMenu instanceof AdministratorMenu menu && menu.containerId == containerId) {
+            action.apply(menu).ifPresent(answer -> PacketDistributor.sendToPlayer(player, answer));
+        }
     }
 
     /**
