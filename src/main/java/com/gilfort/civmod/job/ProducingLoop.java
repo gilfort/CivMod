@@ -1530,19 +1530,17 @@ public final class ProducingLoop implements CategoryLoop {
         return stationsAround(level, site, tag).stream().filter(free).findFirst().orElse(null);
     }
 
-    /** Every station of a tag within {@value #STATION_RADIUS} blocks of the JobBlock inside the border, nearest first. */
+    /**
+     * Every station of a tag within {@value #STATION_RADIUS} blocks of the JobBlock inside the border, nearest first;
+     * equally distant ones by z, then y, then x, so the same one is picked however the blocks are scanned.
+     */
     static List<BlockPos> stationsAround(ServerLevel level, JobBlockSite site, TagKey<Block> tag) {
         BlockPos center = site.pos();
-        List<BlockPos> found = new ArrayList<>();
         double radius = STATION_RADIUS * STATION_RADIUS + 1.0;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-STATION_RADIUS, -STATION_HEIGHT, -STATION_RADIUS),
-                center.offset(STATION_RADIUS, STATION_HEIGHT, STATION_RADIUS))) {
-            if (pos.distSqr(center) < radius && level.isLoaded(pos) && level.getBlockState(pos).is(tag)
-                    && JobAssignments.insideBorder(site.settlement(), pos)) {
-                found.add(pos.immutable());
-            }
-        }
-        found.sort(Comparator.comparingDouble(pos -> pos.distSqr(center)));
+        List<BlockPos> found = BlockSearch.all(level, center, STATION_RADIUS, STATION_HEIGHT, state -> state.is(tag));
+        found.removeIf(pos -> pos.distSqr(center) >= radius || !JobAssignments.insideBorder(site.settlement(), pos));
+        found.sort(Comparator.<BlockPos>comparingDouble(pos -> pos.distSqr(center)).thenComparingInt(BlockPos::getZ)
+                .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getX));
         return found;
     }
 

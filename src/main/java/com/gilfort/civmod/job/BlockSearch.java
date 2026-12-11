@@ -16,9 +16,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
- * The automatic work place search of Resource Collection Jobs: the nearest (or every) matching block in a box around
- * the JobBlock, and whether a found block is exposed (the Miner's stone face, the Animal Farmer's hay bale, a builder
- * Job's block).
+ * The block search around a JobBlock, for the automatic work places of Resource Collection Jobs and the stations of
+ * Producing Jobs: the nearest (or every) matching block in a box, and whether a found block is exposed (the Miner's
+ * stone face, the Animal Farmer's hay bale, a builder Job's block).
  * Unloaded chunks and chunk sections whose palette has no matching block are skipped.
  */
 public final class BlockSearch {
