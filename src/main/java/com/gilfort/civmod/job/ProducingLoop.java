@@ -37,6 +37,7 @@ import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.mastery.Mastery;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Deliveries;
 import com.gilfort.civmod.settlement.Fuels;
 import com.gilfort.civmod.settlement.Holds;
@@ -52,6 +53,7 @@ import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.StockRules;
 import com.gilfort.civmod.settlement.SubRequests;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.SettlementAchievements;
 import com.gilfort.civmod.settlement.Warehouses;
 
 import net.minecraft.core.BlockPos;
@@ -1162,6 +1164,9 @@ public final class ProducingLoop implements CategoryLoop {
         // Mastery changes the produced stacks in place and adds its extra output; the buffer keeps what is over its capacity.
         List<ItemStack> boosted = moment.live() ? boost.finishLive(level, settler, produced, result) : boost.finish(settler, produced, result);
         boosted.forEach(buffer::add);
+        if (boost.madeMasterwork(boosted)) {
+            SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.FIRST_MASTERWORK.get(), job.jobType());
+        }
         made.drawn().forEach(stack -> {
             buffer.add(stack);
             round.drawn.add(stack.getItem());

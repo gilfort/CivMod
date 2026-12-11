@@ -3,6 +3,7 @@ package com.gilfort.civmod.registry;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.SettlementEntryType;
+import com.gilfort.civmod.settlement.SettlementAchievements;
 import com.gilfort.civmod.settlement.SettlementChronicle;
 
 import net.minecraft.core.Registry;
@@ -31,7 +32,20 @@ public final class ModSettlementEntryTypes {
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FOUNDING = TYPES.register("founding",
             () -> new SettlementEntryType(SettlementChronicle::foundingText));
 
+    /** A settler's first masterwork in a Job. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_MASTERWORK = achievement("first_masterwork");
+
+    /** A settler reached level 100 in a Job, the only level the chronicle tells. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> LEVEL_100 = achievement("level_100");
+
+    /** A settler's first successful mission in a Job. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_MISSION = achievement("first_mission");
+
     private ModSettlementEntryTypes() {
+    }
+
+    private static DeferredHolder<SettlementEntryType, SettlementEntryType> achievement(String path) {
+        return TYPES.register(path, () -> SettlementAchievements.entryType(CivMod.id(path)));
     }
 
     /**

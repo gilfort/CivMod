@@ -1,24 +1,44 @@
 package com.gilfort.civmod.origin;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import com.gilfort.civmod.chronicle.Chronicle;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * What a settler carries of its past (vault {@code Systems/Settler Origin.md}, {@code Systems/Chronicle.md}): the {@link SettlerOrigin}
- * it arrived with, its {@link Chronicle} and its {@link Education} level. The settler holds one of these like it holds its skills and
- * its food; the saving of these values lives here.
+ * it arrived with, its {@link Chronicle}, its {@link Education} level and the {@link Achievement}s the Settlement Chronicle has of
+ * it. The settler holds one of these like it holds its skills and its food; the saving of these values lives here.
  */
 public final class SettlerPast {
+
+    /**
+     * A first time of a settler that the Settlement Chronicle tells once, for each Job apart.
+     *
+     * @param type the id of the line type in the {@code civmod:settlement_entry_type} registry
+     * @param job  the id of the Job
+     */
+    public record Achievement(Identifier type, Identifier job) {
+
+        private static final Codec<Achievement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Identifier.CODEC.fieldOf("type").forGetter(Achievement::type),
+                Identifier.CODEC.fieldOf("job").forGetter(Achievement::job)
+        ).apply(instance, Achievement::new));
+    }
 
     /** The key of the chronicle in the save of a settler. */
     public static final String CHRONICLE_KEY = "chronicle";
     private static final String EDUCATION_KEY = "education";
+    private static final String ACHIEVEMENTS_KEY = "achievements";
     private static final Codec<Integer> EDUCATION_CODEC = Codec.intRange(0, Education.MAX_LEVEL);
 
     /** The origin of the settler; empty for settlers from before the origins and for hand-built test settlers. */
@@ -26,6 +46,8 @@ public final class SettlerPast {
     /** The diary and the marks of what the settler has told; empty for a settler without a story yet. */
     private Chronicle chronicle = Chronicle.EMPTY;
     private int education;
+    /** What has been told already; it stays with the settler through a revival and a move to another settlement. */
+    private final Set<Achievement> achievements = new HashSet<>();
 
     /**
      * @return the settler's origin, empty if it arrived before the origins existed
@@ -90,7 +112,22 @@ public final class SettlerPast {
     }
 
     /**
-     * Writes the origin (if there is one), the chronicle and the education level into the settler's save.
+     * @param achievement a first time of this settler
+     * @return whether the Settlement Chronicle has told it
+     */
+    public boolean hasAchieved(Achievement achievement) {
+        return achievements.contains(achievement);
+    }
+
+    /**
+     * @param achievement a first time the Settlement Chronicle has just told
+     */
+    public void addAchievement(Achievement achievement) {
+        achievements.add(achievement);
+    }
+
+    /**
+     * Writes the origin (if there is one), the chronicle, the education level and the achievements into the settler's save.
      *
      * @param output the save
      */
@@ -98,10 +135,12 @@ public final class SettlerPast {
         origin.ifPresent(value -> output.store("origin", SettlerOrigin.CODEC, value));
         output.store(CHRONICLE_KEY, Chronicle.CODEC, chronicle);
         output.store(EDUCATION_KEY, EDUCATION_CODEC, education);
+        output.store(ACHIEVEMENTS_KEY, Achievement.CODEC.listOf(), List.copyOf(achievements));
     }
 
     /**
-     * Reads these values back; a save without them gives a settler without origin, an empty chronicle and no education.
+     * Reads these values back; a save without them gives a settler without origin, an empty chronicle, no education and no
+     * achievements.
      *
      * @param input the save
      */
@@ -109,5 +148,7 @@ public final class SettlerPast {
         origin = input.read("origin", SettlerOrigin.CODEC);
         chronicle = input.read(CHRONICLE_KEY, Chronicle.CODEC).orElse(Chronicle.EMPTY);
         education = input.read(EDUCATION_KEY, EDUCATION_CODEC).orElse(0);
+        achievements.clear();
+        input.read(ACHIEVEMENTS_KEY, Achievement.CODEC.listOf()).ifPresent(achievements::addAll);
     }
 }

@@ -1,5 +1,7 @@
 package com.gilfort.civmod.registry;
 
+import java.util.Optional;
+
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CategoryProfile;
 import com.gilfort.civmod.api.CivModApi;
@@ -29,6 +31,8 @@ import com.gilfort.civmod.registry.ModClothing.ClothSet;
 import com.gilfort.civmod.settlement.Shrine;
 
 import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.resources.ResourceKey;
@@ -211,6 +215,15 @@ public final class ModJobs {
             .unlockItem(() -> Items.BOW).profile(ArcherProfile::new).build());
 
     private ModJobs() {
+    }
+
+    /**
+     * @param savedId the id of a Job as a text keeps it
+     * @return the Job's name with its indefinite article ("an Adventurer"), or the id itself if no such Job is registered
+     */
+    public static Component indefiniteName(String savedId) {
+        return Optional.ofNullable(Identifier.tryParse(savedId)).flatMap(REGISTRY::getOptional).<Component>map(Job::indefiniteName)
+                .orElseGet(() -> Component.literal(savedId));
     }
 
     /**
