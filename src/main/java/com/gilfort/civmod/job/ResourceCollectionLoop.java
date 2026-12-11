@@ -386,7 +386,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         BlockPos poi = found.isEmpty() || profile.isEmpty() || workplace.scan() == null ? null
                 : placeOfDay(level, job, profile.get(), found.get(), workplace, day);
         if (poi == null) {
-            shell.endCatchUpJob(job.jobBlock());
+            shell.catchUp().endJob(job.jobBlock());
             return new SimulatedWork(0, workTicks);
         }
         JobBlockSite site = found.get();
@@ -395,11 +395,11 @@ final class ResourceCollectionLoop implements CategoryLoop {
         WorkRules.Result result = WorkRules.work(new WorkRules.Setup(level, settler, job, profile.get(), site, workplace,
                 WorkRules.ToolSupply.beltAnd(ClerkStorage.stock(level, site.collect(), span.dayTime(), true),
                         () -> ClerkCounter.handOut(level, site.collect(), false), simulatedGameTime(level, day, span))),
-                poi, workTicks * speed, span, new BufferOutput(workplace.buffer(), stacks -> shell.deliverDirect(level, site, stacks, span.dayTime())));
+                poi, workTicks * speed, span, new BufferOutput(workplace.buffer(), stacks -> shell.catchUp().deliverDirect(level, site, stacks, span.dayTime())));
         if (result.end() == WorkRules.End.NONE) {
             return new SimulatedWork(result.rolls(), 0.0);
         }
-        shell.endCatchUpJob(job.jobBlock());
+        shell.catchUp().endJob(job.jobBlock());
         // The next job takes over the rest of the time.
         return new SimulatedWork(result.rolls(), result.ticksLeft() / speed);
     }

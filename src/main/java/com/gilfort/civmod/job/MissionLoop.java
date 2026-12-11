@@ -385,7 +385,7 @@ final class MissionLoop implements CategoryLoop {
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
             List<ItemStack> loot = loot(level, mission, MissionRules.rolls(mission, skill));
             if (catchUp) {
-                shell.deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
+                shell.catchUp().deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
             } else {
                 JobBuffer buffer = shell.workplace(site.pos()).buffer();
                 loot.forEach(buffer::add);
@@ -548,7 +548,7 @@ final class MissionLoop implements CategoryLoop {
 
     @Override
     public boolean catchUpReady(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
-        if (trip == null || !trip.departed() || trip.returnTime() > shell.catchUpTo()) {
+        if (trip == null || !trip.departed() || trip.returnTime() > shell.catchUp().to()) {
             return true;
         }
         // The return is caught up: the loot is delivered to the drop-off.

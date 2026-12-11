@@ -517,7 +517,7 @@ public final class DeliverymanLoop implements CategoryLoop {
     public SimulatedWork simulateWork(ServerLevel level, SettlerJob job, long day, double workTicks, SimulatedSpan span) {
         Optional<JobBlockSite> found = JobBlockSite.at(level, job.jobBlock());
         if (found.isEmpty()) {
-            shell.endCatchUpJob(job.jobBlock());
+            shell.catchUp().endJob(job.jobBlock());
             return new SimulatedWork(0, workTicks);
         }
         warehouse = job.jobBlock();

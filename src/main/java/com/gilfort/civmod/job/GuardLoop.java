@@ -321,7 +321,7 @@ final class GuardLoop implements CategoryLoop {
 
     @Override
     public void startCatchUp() {
-        catchUpStart = shell.catchUpFrom();
+        catchUpStart = shell.catchUp().from();
         duties.values().forEach(duty -> duty.catchUpPaidUntil = NOT_PAID);
     }
 
@@ -346,7 +346,7 @@ final class GuardLoop implements CategoryLoop {
                 Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
                 long from = duty.catchUpPaidUntil == NOT_PAID ? catchUpStart : duty.catchUpPaidUntil;
                 if (!shell.bedRest().keptInBed(level)) {
-                    pay(level, job, shell.catchUpTo() - from);
+                    pay(level, job, shell.catchUp().to() - from);
                 }
                 duty.catchUpPaidUntil = NOT_PAID;
                 // Live duty counts from the end of the missed time.

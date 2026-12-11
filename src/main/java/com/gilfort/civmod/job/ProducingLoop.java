@@ -1566,7 +1566,7 @@ public final class ProducingLoop implements CategoryLoop {
         BlockPos jobBlock = job.jobBlock();
         Optional<JobBlockSite> found = JobBlockSite.at(level, jobBlock);
         if (found.isEmpty()) {
-            shell.endCatchUpJob(jobBlock);
+            shell.catchUp().endJob(jobBlock);
             return new SimulatedWork(0, workTicks);
         }
         JobBlockSite site = found.get();
@@ -1587,7 +1587,7 @@ public final class ProducingLoop implements CategoryLoop {
                 if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.deliverable(job))) {
                     workplace.setDropOffPending(false);
                     if (!deliverToDropOff(level, site, span.dayTime())) {
-                        shell.endCatchUpJob(jobBlock);
+                        shell.catchUp().endJob(jobBlock);
                         return new SimulatedWork(operations, ticks);
                     }
                 }
@@ -1680,7 +1680,7 @@ public final class ProducingLoop implements CategoryLoop {
             if (workplace.round() == round && round.phase == Round.Phase.DELIVER
                     && !deliver(level, job, round, DayClock.dayTime((long) clock))
                     && !deliverToDropOff(level, site, span.dayTime())) {
-                shell.endCatchUpJob(jobBlock);
+                shell.catchUp().endJob(jobBlock);
                 return new SimulatedWork(operations, ticks);
             }
         }
@@ -1695,7 +1695,7 @@ public final class ProducingLoop implements CategoryLoop {
     private boolean deliverToDropOff(ServerLevel level, JobBlockSite site, long dayTime) {
         JobBuffer buffer = shell.workplace(site.pos()).buffer();
         List<Item> fuels = Fuels.of(site.block());
-        shell.deliverDirect(level, site, buffer.takeAll(stack -> !fuels.contains(stack.getItem())), dayTime);
+        shell.catchUp().deliverDirect(level, site, buffer.takeAll(stack -> !fuels.contains(stack.getItem())), dayTime);
         return buffer.stacks().stream().allMatch(stack -> fuels.contains(stack.getItem()));
     }
 

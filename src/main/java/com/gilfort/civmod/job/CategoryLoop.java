@@ -104,7 +104,7 @@ interface CategoryLoop {
     }
 
     /**
-     * Simulates work of a job during catch-up. A job that cannot go on is ended with {@link SettlerWork#endCatchUpJob}.
+     * Simulates work of a job during catch-up. A job that cannot go on is ended with {@link SettlerCatchUp#endJob}.
      *
      * @param level     the level
      * @param job       the job

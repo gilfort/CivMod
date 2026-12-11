@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -15,7 +16,6 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.BiomeBonus;
 import com.gilfort.civmod.api.BlockingReason;
 import com.gilfort.civmod.api.Entertain;
@@ -27,9 +27,6 @@ import com.gilfort.civmod.api.ServiceProfile;
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
-import com.gilfort.civmod.entertainment.Stage;
-import com.gilfort.civmod.entertainment.Tavern;
-import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.guard.Control;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
@@ -190,22 +187,15 @@ public final class SettlerWork {
     /** What the held item was last chosen for: it changes with the activity (vault Systems/Thought Bubbles.md). */
     private @Nullable HandKey handKey;
 
-    // Catch-up (vault Systems/Settlement.md): missed time while unloaded.
-    /** Minimum missed time that is caught up (2 real minutes). */
-    public static final long CATCH_UP_MIN_GAP = 2400;
-    /** The missed time waiting to be caught up. */
-    private final CatchUpWindow window = new CatchUpWindow();
-    private boolean quiet;
-    /** What the running catch-up produced. */
-    private CatchUpCounters counters = CatchUpCounters.NONE;
-    /** Schedule decisions per catch-up step at most (meals in a row; guards against a meal that never ends). */
-    private static final int CATCH_UP_DECISIONS = 64;
+    /** Catch-up: the missed time while unloaded and its simulation; quiet while it runs. */
+    private final SettlerCatchUp catchUp;
 
     /**
      * @param settler the settler
      */
     public SettlerWork(Settler settler) {
         this.settler = settler;
+        catchUp = new SettlerCatchUp(this);
         loops.put(JobCategory.RESOURCE_COLLECTION, new ResourceCollectionLoop(this));
         missions = new MissionLoop(this);
         loops.put(JobCategory.MISSION, missions);
@@ -243,7 +233,7 @@ public final class SettlerWork {
     /**
      * @return every work loop of this settler (the category loops and the Deliveryman's)
      */
-    private List<CategoryLoop> allLoops() {
+    List<CategoryLoop> allLoops() {
         List<CategoryLoop> all = new ArrayList<>(loops.values());
         all.add(deliverymen);
         all.add(priests);
@@ -268,24 +258,25 @@ public final class SettlerWork {
      * @param level the level
      */
     public void decideQuietly(ServerLevel level) {
-        boolean was = quiet;
-        quiet = true;
-        try {
-            decide(level);
-        } finally {
-            quiet = was;
-        }
+        catchUp.quietly(() -> decide(level));
     }
 
     /**
      * @return whether the settler is caught up (no effects, messages or sounds)
      */
     boolean quiet() {
-        return quiet;
+        return catchUp.quiet();
+    }
+
+    /**
+     * @return the catch-up runner of this settler
+     */
+    SettlerCatchUp catchUp() {
+        return catchUp;
     }
 
     /** Tells every loop that the settler's work day is over. */
-    private void endDay(ServerLevel level) {
+    void endDay(ServerLevel level) {
         for (SettlerJob job : workJobs(level)) {
             CategoryLoop loop = loop(job);
             if (loop != null) {
@@ -378,7 +369,7 @@ public final class SettlerWork {
         }
         int jobBlockLevel = jobBlockLevel(job.get());
         gainExp(level, job.get(), job.get().jobType().baseExp() * jobBlockLevel, SettlementRules.skillCap(jobBlockLevel));
-        if (effects && !quiet) {
+        if (effects && !quiet()) {
             settler.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
             level.playSound(null, settler.getX(), settler.getY(), settler.getZ(), net.minecraft.sounds.SoundEvents.ITEM_PICKUP,
                     net.minecraft.sounds.SoundSource.NEUTRAL, 0.4F, 1.0F);
@@ -564,7 +555,7 @@ public final class SettlerWork {
             workplace.savedScan().ifPresent(saved::add);
         });
         long clock = settler.level() instanceof ServerLevel level ? level.getOverworldClockTime() : -1L;
-        return new BuffersSnapshot(buffers, workPlaces, saved, window.save(clock), missions.trip(), undertakers.carried());
+        return new BuffersSnapshot(buffers, workPlaces, saved, catchUp.save(clock), missions.trip(), undertakers.carried());
     }
 
     /**
@@ -688,7 +679,7 @@ public final class SettlerWork {
         snapshot.workPlaces().forEach(entry -> workplace(entry.jobBlock()).restoreWorkPlace(entry));
         snapshot.scans().forEach(scan -> workplace(scan.jobBlock()).restoreScan(scan));
         allLoops().forEach(loop -> loop.restore(snapshot));
-        window.restore(snapshot.catchUp());
+        catchUp.restore(snapshot.catchUp());
     }
 
     // ---------------------------------------------------------------- queries for the GUI
@@ -893,18 +884,11 @@ public final class SettlerWork {
      */
     public void aiStep(ServerLevel level) {
         // First tick after loading: remember missed time for the catch-up simulation.
-        window.resolveSaved(level.getOverworldClockTime(), CATCH_UP_MIN_GAP, settler.isHomeless());
+        catchUp.noticeMissedTime(level);
         if ((settler.tickCount + settler.getId()) % DECISION_INTERVAL == 0) {
             long profile = com.gilfort.civmod.debug.CivProfiler.start();
             meals.accountHunger(level);
-            if (window.pending() && !window.registered()) {
-                if (!settlementExists(level)) {
-                    window.drop();
-                } else if (startCatchUpScan(level)) {
-                    window.register();
-                    CatchUp.register(level, settler);
-                }
-            }
+            catchUp.registerWhenReady(level);
             decide(level);
             com.gilfort.civmod.debug.CivProfiler.stop(com.gilfort.civmod.debug.CivProfiler.Section.DECISIONS, profile);
         }
@@ -967,7 +951,7 @@ public final class SettlerWork {
         lastClock = clock;
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
-        if (missions.departed() && (window.pending() || !missions.returnIfDue(level, clock))) {
+        if (missions.departed() && (catchUp.pending() || !missions.returnIfDue(level, clock))) {
             if (missions.isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
                 return;
@@ -1046,7 +1030,7 @@ public final class SettlerWork {
 
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
         checkNeeds(level, day, dayTime, foodLookup);
-        if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision() && !window.pending() && !quiet) {
+        if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision() && !catchUp.pending() && !quiet()) {
             // Live only: greetings and conversations are not simulated in catch-up. A seated Tavern guest never starts one.
             social.meet(level, interruptible(level), !tavern.sitsAtSeat(activity));
         }
@@ -1060,7 +1044,7 @@ public final class SettlerWork {
     }
 
     private void checkNeeds(ServerLevel level, long day, long dayTime, SettlerMeals.FoodLookup foodLookup) {
-        if (!window.pending() && dayTime >= dayTimes(day).wake()) {
+        if (!catchUp.pending() && dayTime >= dayTimes(day).wake()) {
             // Missed days first: catch-up checks them in their order.
             needs.step(level, day, dayTime, foodLookup::hasFood);
         }
@@ -1310,7 +1294,7 @@ public final class SettlerWork {
 
     /** Shows the speech bubble of a conversation above the settler. */
     void conversationBubble() {
-        thoughts.conversation(!quiet);
+        thoughts.conversation(!quiet());
     }
 
     /**
@@ -1367,7 +1351,7 @@ public final class SettlerWork {
         return activity == Activity.JOB && loop != null && connected(level, job) && apply(level, job, loop.holdsDecision(level, job));
     }
 
-    private static boolean connected(ServerLevel level, SettlerJob job) {
+    static boolean connected(ServerLevel level, SettlerJob job) {
         return JobBlockSite.blockAt(level, job.jobBlock()).filter(SettlementBlock::connected).isPresent();
     }
 
@@ -1390,7 +1374,7 @@ public final class SettlerWork {
      * @param job the job the settler was automatically assigned to
      */
     public void assigned(SettlerJob job) {
-        thoughts.assigned(job, !quiet);
+        thoughts.assigned(job, !quiet());
     }
 
     /**
@@ -1405,7 +1389,7 @@ public final class SettlerWork {
     /** Sends the thought bubbles of what changed and lets the held item follow the activity. */
     void observe() {
         JobStatus status = activeJob == null ? JobStatus.IDLE : status(activeJob.jobBlock());
-        thoughts.update(new SettlerThoughts.Now(activeJob, activityBubble(status), problems()), !quiet);
+        thoughts.update(new SettlerThoughts.Now(activeJob, activityBubble(status), problems()), !quiet());
         HandKey key = new HandKey(activity, activeJob, status,
                 activity == Activity.EATING ? meals.eatingItem().getItem() : tavern.drinkInHand(activity).getItem());
         if (!key.equals(handKey)) {
@@ -1854,6 +1838,41 @@ public final class SettlerWork {
     }
 
     /**
+     * @return every Workplace of the settler
+     */
+    Collection<Workplace> workplaces() {
+        return jobWorkplaces.values();
+    }
+
+    /**
+     * @return the Schedule snapshot builder
+     */
+    SettlerSnapshots snapshots() {
+        return snapshots;
+    }
+
+    /**
+     * @return the Guard loop
+     */
+    GuardLoop guards() {
+        return guards;
+    }
+
+    /**
+     * @return the needs of the settler
+     */
+    SettlerNeeds needs() {
+        return needs;
+    }
+
+    /**
+     * @return the natural healing of the settler
+     */
+    SettlerHealing healing() {
+        return healing;
+    }
+
+    /**
      * @param level the level
      * @return the job of the highest priority that is not blocked now
      */
@@ -2013,114 +2032,37 @@ public final class SettlerWork {
 
     // ---------------------------------------------------------------- catch-up
 
-    /**
-     * @return whether missed time is waiting to be caught up
-     */
+    /** @return whether missed time is waiting to be caught up */
     public boolean hasPendingCatchUp() {
-        return window.pending();
+        return catchUp.pending();
     }
 
-    /**
-     * Sets missed time to catch up (tests).
-     *
-     * @param from clock at which the settler was unloaded
-     * @param to   clock at which it was loaded again
-     */
+    /** Sets missed time to catch up, from the clock at unloading to the clock at loading again (tests). */
     public void setCatchUp(long from, long to) {
-        window.set(from, to);
+        catchUp.set(from, to);
     }
 
-    /**
-     * @return start of the missed time (capped to the maximum number of days)
-     */
+    /** @return start of the missed time (capped to the maximum number of days) */
     public long catchUpFrom() {
-        return window.cappedFrom(CivModConfig.CATCH_UP_MAX_DAYS.get());
+        return catchUp.from();
     }
 
-    /**
-     * @return end of the missed time
-     */
+    /** @return end of the missed time */
     public long catchUpTo() {
-        return window.to();
+        return catchUp.to();
     }
 
     /**
-     * @param level the level
-     * @return whether the settler's settlement still exists
-     */
-    private boolean settlementExists(ServerLevel level) {
-        return SettlementData.get(level).settlement(settler.getSettlementId()).isPresent();
-    }
-
-    /**
-     * Whether all blocks the settler needs are loaded and a scan result exists. It also starts the scan of every block that
-     * has none yet, so the answer changes on a later call: the caller asks again until it holds. Public for tests, which
+     * Whether the catch-up can run: every block the settler needs is loaded and scanned. It starts missing scans, so tests
      * call it until it holds before they run a catch-up.
-     *
-     * @param level the level
-     * @return whether the catch-up can run (false as well when the settlement is gone)
      */
     public boolean startCatchUpScan(ServerLevel level) {
-        SettlementData data = SettlementData.get(level);
-        Optional<com.gilfort.civmod.settlement.Settlement> settlement = data.settlement(settler.getSettlementId());
-        if (settlement.isEmpty()) {
-            return false;
-        }
-        for (SettlementBlock block : settlement.get().blocks()) {
-            if (ClerkStorage.isPantry(block) && !level.isLoaded(block.pos())) {
-                // Food points must be loaded.
-                return false;
-            }
-            if (ClerkStorage.isClerk(block) && (!level.isLoaded(block.pos())
-                    || !ClerkStorage.activeStorage(block).stream().allMatch(level::isLoaded))) {
-                // Clerks serve tools and inputs from their linked storage in catch-up.
-                return false;
-            }
-        }
-        long clock = level.getOverworldClockTime();
-        for (SettlerJob job : settler.getJobs()) {
-            Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock()).filter(found -> found.settlement() == settlement.get());
-            CategoryLoop loop = loop(job);
-            if (site.isEmpty() || loop == null || !site.get().block().connected()) {
-                continue;
-            }
-            if (!loop.catchUpReady(level, job, site.get(), DayClock.day(clock), DayClock.dayTime(clock))) {
-                return false;
-            }
-        }
-        // A settler without a Job helps at a block: its scan must be ready as well.
-        return laborer.catchUpReady(level, DayClock.day(clock), DayClock.dayTime(clock));
+        return catchUp.scanReady(level);
     }
 
-    /**
-     * Prepares a catch-up run.
-     */
+    /** Prepares a catch-up run (tests). */
     void startCatchUp() {
-        counters = CatchUpCounters.start(Math.max(0, window.to() - catchUpFrom()) / (double) DayClock.DAY_TICKS);
-        quiet = true;
-        allLoops().forEach(CategoryLoop::startCatchUp);
-        jobWorkplaces.values().forEach(workplace -> workplace.setCatchUpEnded(false));
-    }
-
-    /**
-     * Ends a catch-up run and logs what happened.
-     *
-     * @param level the level
-     */
-    void finishCatchUp(ServerLevel level) {
-        CivMod.LOGGER.info("Catch-up {}: {} day(s), {} item(s), {} meal(s), skills {}", settler.getName().getString(),
-                String.format(java.util.Locale.ROOT, "%.1f", counters.days()), counters.items(), counters.meals(),
-                settler.getSkills().snapshot());
-        allLoops().forEach(loop -> loop.catchUpFinished(level));
-        // Foraging that is over came back during the run (Schedule); one still going on continues live.
-        window.clear();
-        quiet = false;
-        // Live play chooses anew.
-        laborer.interrupt(level);
-        jobWorkplaces.values().stream().filter(Workplace::catchUpEnded).forEach(workplace -> {
-            workplace.setStatus(JobStatus.DROP_OFF_FULL);
-            workplace.setCatchUpEnded(false);
-        });
+        catchUp.start();
     }
 
     /**
@@ -2154,192 +2096,6 @@ public final class SettlerWork {
      */
     <T> T onDayResult(long day, Supplier<T> events) {
         return eventDay.during(day, events);
-    }
-
-    /**
-     * Simulates one hour of missed time (hour 0 = 06:00).
-     *
-     * @param level the level
-     * @param day   the day
-     * @param hour  the hour of the awake day (0–13)
-     * @return the number of production rolls
-     */
-    int simulateHour(ServerLevel level, long day, int hour) {
-        return eventDay.during(day, () -> simulateHourOf(level, day, hour));
-    }
-
-    private int simulateHourOf(ServerLevel level, long day, int hour) {
-        long hourStart = day * DayClock.DAY_TICKS + hour * DayClock.HOUR_TICKS;
-        long from = Math.max(hourStart, catchUpFrom());
-        long to = Math.min(hourStart + DayClock.HOUR_TICKS, window.to());
-        if (to <= from || settler.isHomeless()) {
-            return 0;
-        }
-        // Progress is saved: a settler unloaded during the run continues later instead of repeating hours.
-        window.advanceTo(to);
-        if ((missions.departed() && !missions.returnInCatchUp(level, from, to)) || settler.isRemoved()) {
-            // On the mission all hour (no hunger, no work), or died on it.
-            return 0;
-        }
-        // The same daily offset as in live play; the hourly segments only approximate it (accepted).
-        Schedule.DayTimes times = dayTimes(day);
-        long workEndDayTime = times.workEnd();
-        long workEndTick = day * DayClock.DAY_TICKS + workEndDayTime;
-        // Not up before its waking time (Schedule): the day starts then. A Clerk's early start before 06:00 is not
-        // simulated (hour 0 begins at 06:00; accepted).
-        from = Math.max(from, day * DayClock.DAY_TICKS + times.wake());
-        if (to <= from) {
-            return 0;
-        }
-        long dayTime = from - day * DayClock.DAY_TICKS;
-        long hourDayTime = dayTime;
-        // A patient does no work and goes nowhere in the evening.
-        bedRest.releaseIfFull(level);
-        boolean abed = bedRest.keptInBed(level);
-        if (abed) {
-            guards.restedInCatchUp(to);
-        }
-
-        // The same need rules as live: the first hour of a day is its wake-up.
-        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-        needs.step(level, day, dayTime, foodLookup::hasFood);
-
-        // Start of the hour: back from foraging, the morning plan, a meal if hungry.
-        if (decideCatchUp(level, day, dayTime) == Intent.FORAGE) {
-            // Away while foraging (no hunger, no work).
-            if (to <= workEndTick) {
-                return 0;
-            }
-            // Back at the end of work (the Schedule hands out the food): the rest of the hour is an ordinary evening.
-            from = workEndTick;
-            dayTime = workEndDayTime;
-            decideCatchUp(level, day, dayTime);
-        }
-        long awake = to - from;
-        long work = Math.max(0, Math.min(to, workEndTick) - from);
-
-        double share = Fatigue.expectedWorkShare();
-        double factor = settler.getJobs().stream().filter(job -> !catchUpEnded(job.jobBlock()) && connected(level, job)).findFirst()
-                .map(job -> job.jobType().hungerFactor()).orElse(0.0);
-        meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
-
-        // After the hour's hunger: a meal if hungry; starving stops the work.
-        int rolls = 0;
-        if (decideCatchUp(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
-            // The blessing counts where it falls into the simulated work time.
-            SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
-            rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
-        }
-        healing.catchUpHour(level, dayTime);
-        bedRest.releaseIfFull(level);
-        if (to >= workEndTick) {
-            endDay(level);
-            // Work is over: the evening meal.
-            decideCatchUp(level, day, Math.max(dayTime, workEndDayTime));
-        }
-        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler) && !abed) {
-            // The whole Tavern evening was missed (one that is still going on is lived and counted live).
-            Tavern.catchUp(level, settler, day);
-            // The Bard's missed day: a flat point, nothing played.
-            Stage.catchUp(level, settler, day);
-        }
-        return rolls;
-    }
-
-    /**
-     * Asks the Schedule what the settler does during catch-up and simulates meals and the start of foraging on the
-     * spot (no walking, no messages), until the Schedule asks for something else.
-     *
-     * @param level   the level
-     * @param day     the day
-     * @param dayTime the day time of the decision
-     * @return {@link Intent#FORAGE} while foraging, otherwise the intent of the last decision ({@link Intent#WORK},
-     *         {@link Intent#IDLE} when starving, an evening intent after work)
-     */
-    private Intent decideCatchUp(ServerLevel level, long day, long dayTime) {
-        SettlerFood food = settler.getFood();
-        int levelBefore = food.level();
-        boolean noFood = false;
-        try {
-            for (int step = 0; step < CATCH_UP_DECISIONS; step++) {
-                SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-                Schedule.Snapshot snapshot = snapshots.of(level, day, dayTime, foodLookup, SettlerSnapshots.Facts.catchUp(noFood));
-                Optional<Intent> body = Schedule.wakeUp(snapshot);
-                if (body.isPresent()) {
-                    // Only foraging settles the body in catch-up (awake, no skipped night).
-                    if (body.get() == Intent.FORAGE) {
-                        return Intent.FORAGE;
-                    }
-                    // END_FORAGING: back with the day's food, which is not a meal.
-                    int beforeReturn = food.level();
-                    returnFromForaging();
-                    levelBefore += food.level() - beforeReturn;
-                    continue;
-                }
-                Decision decision = Schedule.next(snapshot);
-                meals.mark(decision, day, dayTime);
-                int foodBefore = food.level();
-                int pocketsBefore = meals.provisions();
-                switch (decision.intent()) {
-                    case EAT_FROM_POCKETS -> meals.eatFromPockets(level, day);
-                    case EAT_UNTIL_FULL -> {
-                        while (meals.eatFromPockets(level, day)) {
-                            // Until nothing fits any more.
-                        }
-                    }
-                    case FETCH_FOOD -> meals.visitFoodPointNow(level, foodLookup.get().orElseThrow(), decision.purpose(), day, dayTime);
-                    case START_FORAGING -> {
-                        meals.startForagingNow(day);
-                        return Intent.FORAGE;
-                    }
-                    case WAIT_FOR_FOOD -> {
-                        // Waiting at a Pantry's queue: no work this hour (a Tavern Host waits at its own counter, at work);
-                        // the Schedule sends it foraging once the 2 hours are over.
-                        return ownPantry().isPresent() ? Intent.WORK : Intent.IDLE;
-                    }
-                    default -> {
-                        return decision.intent();
-                    }
-                }
-                // A meal that found nothing to take counts as no food, so the Schedule decides again without it.
-                noFood = food.level() == foodBefore && meals.provisions() == pocketsBefore;
-            }
-            return Intent.IDLE;
-        } finally {
-            if (food.level() > levelBefore) {
-                counters = counters.withMeal();
-            }
-            settler.getInventory().setChanged();
-        }
-    }
-
-    /**
-     * Simulates some work ticks during catch-up through the category loops, in job priority order.
-     *
-     * @param span the simulated day time and work span of the hour
-     * @return the number of rolls
-     */
-    private int simulateWork(ServerLevel level, long day, double workTicks, SimulatedSpan span) {
-        int rolls = 0;
-        double remaining = workTicks;
-        for (SettlerJob job : settler.getJobs()) {
-            if (catchUpEnded(job.jobBlock()) || remaining <= 0.0 || !connected(level, job)) {
-                continue;
-            }
-            CategoryLoop loop = loop(job);
-            if (loop == null) {
-                endCatchUpJob(job.jobBlock());
-                continue;
-            }
-            CategoryLoop.SimulatedWork simulated = loop.simulateWork(level, job, day, remaining, span);
-            rolls += simulated.rolls();
-            remaining = simulated.remaining();
-        }
-        if (remaining > 0.0) {
-            // No Job of the list can use the time left: the Laborer helps, at a fraction of the speed.
-            rolls += laborer.simulate(level, day, remaining, span);
-        }
-        return rolls;
     }
 
     /**
@@ -2386,46 +2142,6 @@ public final class SettlerWork {
      */
     public void setControl(Control control) {
         this.control = control;
-    }
-
-    /**
-     * Ends a job for the rest of the catch-up run (it shows "Drop-off full" afterwards).
-     *
-     * @param jobBlock the JobBlock position
-     */
-    void endCatchUpJob(BlockPos jobBlock) {
-        workplace(jobBlock).setCatchUpEnded(true);
-    }
-
-    private boolean catchUpEnded(BlockPos jobBlock) {
-        return existingWorkplace(jobBlock).map(Workplace::catchUpEnded).orElse(false);
-    }
-
-    /**
-     * Delivers output straight into the drop-off; what does not fit goes into the buffer.
-     *
-     * @param level  the level
-     * @param site   the JobBlock site
-     * @param stacks the output
-     * @param dayTime the simulated day time, at which Clerk access is checked
-     * @return false when the buffer is full as well (the job ends)
-     */
-    boolean deliverDirect(ServerLevel level, JobBlockSite site, List<ItemStack> stacks, long dayTime) {
-        // No walking in catch-up; a Clerk drop-off takes into its linked storage at any time.
-        Stock dropOff = ClerkStorage.dropOff(level, site.dropOff());
-        JobBuffer buffer = workplace(site.pos()).buffer();
-        for (ItemStack stack : stacks) {
-            ItemStack rest = dropOff.insert(stack);
-            counters = counters.withItems(stack.getCount() - rest.getCount());
-            if (!rest.isEmpty()) {
-                buffer.add(rest);
-                counters = counters.withItems(rest.getCount());
-            }
-        }
-        // A delivery into a Clerk: its stock rules are checked right away; a harvest in a drop-off may be a pickup.
-        StockRules.check(level, site.dropOff(), dayTime);
-        Pickups.delivered(level, site, !buffer.isEmpty());
-        return !buffer.isFull();
     }
 
     // ---------------------------------------------------------------- food (carried out by SettlerMeals)
@@ -2597,7 +2313,7 @@ public final class SettlerWork {
     public void settleRecordBubble(long day, boolean show) {
         setEntertainment(entertainment().markRecord(day));
         if (show) {
-            thoughts.record(!quiet);
+            thoughts.record(!quiet());
         }
     }
 
@@ -2666,7 +2382,7 @@ public final class SettlerWork {
      * Back from foraging ({@link Intent#END_FORAGING}, live and catch-up): reappears where it vanished, with the day's
      * food.
      */
-    private void returnFromForaging() {
+    void returnFromForaging() {
         if (meals.endForaging()) {
             setAway(false);
         }
@@ -3013,7 +2729,7 @@ public final class SettlerWork {
      */
     void gainExp(ServerLevel level, SettlerJob job, int amount, int cap) {
         Talent.Gain gain = Talent.gainExp(settler, job.jobType(), amount, cap);
-        if (gain.levels() > 0 && !quiet) {
+        if (gain.levels() > 0 && !quiet()) {
             showLevelUp(level, job, gain.confirmed());
         }
     }
@@ -3027,7 +2743,7 @@ public final class SettlerWork {
      * @param used  the tool the action used (empty: none)
      */
     void collectXp(ServerLevel level, List<XpGain> gains, ItemStack used) {
-        addXp(level, SettlerTools.mend(settler, used, settler.getXp().take(gains, level.getRandom(), quiet)));
+        addXp(level, SettlerTools.mend(settler, used, settler.getXp().take(gains, level.getRandom(), quiet())));
     }
 
     /**
@@ -3037,11 +2753,11 @@ public final class SettlerWork {
      * @param gain  the gain
      */
     void storeXp(ServerLevel level, XpGain gain) {
-        addXp(level, settler.getXp().take(List.of(gain), level.getRandom(), quiet));
+        addXp(level, settler.getXp().take(List.of(gain), level.getRandom(), quiet()));
     }
 
     private void addXp(ServerLevel level, int points) {
-        if (settler.getXp().store(points) && !quiet) {
+        if (settler.getXp().store(points) && !quiet()) {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.COMPOSTER, settler.getX(), settler.getY() + 1.0, settler.getZ(),
                     XP_BURST, 0.4, 0.5, 0.4, 0.0);
         }
@@ -3053,7 +2769,7 @@ public final class SettlerWork {
      * @param meal the favourite meal
      */
     void showFavouriteMeal(Item meal) {
-        thoughts.favouriteMeal(meal, !quiet);
+        thoughts.favouriteMeal(meal, !quiet());
     }
 
     /**
@@ -3089,7 +2805,7 @@ public final class SettlerWork {
      * @param range   the distance
      */
     void announce(ServerLevel level, net.minecraft.network.chat.Component message, double range) {
-        if (quiet) {
+        if (quiet()) {
             return;
         }
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
