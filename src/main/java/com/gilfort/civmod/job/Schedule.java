@@ -262,7 +262,8 @@ public final class Schedule {
      * @param morningHandled   whether the morning plan was made today
      * @param eveningMealEaten whether the evening meal was handled today
      * @param waitStart        the day time the settler began waiting for food today, {@link #NOT_WAITING} if it did not
-     * @param deliveryPending  whether a job has items to deliver to a drop-off that is not full
+     * @param deliveryPending  whether a job has items to deliver to a drop-off that is not full; reads every job's buffer,
+     *                         so it is asked only after work
      * @param tavern           whether the settler goes to the Tavern this evening: its Entertainment is not full and a
      *                         seat is booked for it (or it books one now); a world lookup, so it is asked only when the
      *                         settler would rest
@@ -274,7 +275,7 @@ public final class Schedule {
     public record Snapshot(long day, long dayTime, int food, int provisions, int provisionsWanted, boolean pocketMeal,
             BooleanSupplier foodPoint, BooleanSupplier waitPoint, boolean homeless, boolean sleeping, long forageDay,
             boolean nightSkipped, Activity activity, BooleanSupplier jobStepHolds, boolean morningHandled,
-            boolean eveningMealEaten, long waitStart, boolean deliveryPending, BooleanSupplier tavern, DayTimes times,
+            boolean eveningMealEaten, long waitStart, BooleanSupplier deliveryPending, BooleanSupplier tavern, DayTimes times,
             boolean threatened, boolean forages) {
 
         /**
@@ -403,7 +404,7 @@ public final class Schedule {
      * eaten then, also past its bedtime.
      */
     private static Decision afterWork(Snapshot snapshot) {
-        if (snapshot.deliveryPending()) {
+        if (snapshot.deliveryPending().getAsBoolean()) {
             return new Decision(Intent.DELIVER, null, false, false, false, true, false);
         }
         if (snapshot.times().appointment().isOpen(snapshot.dayTime())) {

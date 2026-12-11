@@ -199,12 +199,11 @@ public final class DeliverymanLoop implements CategoryLoop {
     /** How many stacks a task would carry: what a pickup's drop-off holds, a result's count, an input delivery's items. */
     private static int stacksOf(ServerLevel level, DeliveryTask task) {
         if (task.input().isPresent()) {
-            return task.input().get().items().entrySet().stream()
-                    .mapToInt(entry -> (int) Math.ceil(entry.getValue() / (double) entry.getKey().toStack().getMaxStackSize())).sum();
+            return task.input().get().items().entrySet().stream().mapToInt(entry -> entry.getKey().stacksFor(entry.getValue())).sum();
         }
         if (task.result().isPresent()) {
             DeliveryTask.Result result = task.result().get();
-            return (int) Math.ceil(result.count() / (double) result.item().toStack().getMaxStackSize());
+            return result.item().stacksFor(result.count());
         }
         return JobBlockSite.at(level, task.jobBlock()).map(site -> Pickups.contents(level, site, task.source()).stacks()).orElse(0);
     }

@@ -34,8 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * with the Job is the {@link ResourceCollectionProfile}. Per job: fetch the tool (and the inputs of its innate recipes,
  * {@link CollectionRecipes}), take the work place of the day and the scan from the
  * job's {@link Workplace}, walk there (a {@link Roaming} job walks on around it) and produce into its buffer, which the
- * shell delivers at ~80 % or at the end of the day. Production (live every work tick, catch-up per simulated hour) goes through the {@link WorkRules}; this
- * loop only adds the live effects (swing, hit sound, level-up) and chooses where output goes.
+ * shell delivers at ~80 % or at the end of the day. Production (live in a {@link WorkBatch}, catch-up per simulated hour) goes through the {@link WorkRules}; this
+ * loop only adds the live effects (swing, hit sound, fishing line, level-up) and chooses where output goes.
  */
 final class ResourceCollectionLoop implements CategoryLoop {
 
@@ -47,11 +47,14 @@ final class ResourceCollectionLoop implements CategoryLoop {
     private final SettlerWork shell;
     private final Settler settler;
     private final Fatigue fatigue = new Fatigue();
+    private final WorkBatch batch = new WorkBatch();
 
     private Step step = Step.WORK;
     private int swingTimer;
     /** Counts work ticks to the next check that the work place still stands. */
     private int placeTimer;
+    /** Whether the last batch ended the job (no tool, buffer full): the fishing line stays in. */
+    private boolean jobEnded;
     /** Where the settler fetches its tool (a Clerk serves at its counter). */
     private ClerkStorage.@Nullable Visit toolVisit;
 
@@ -137,6 +140,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
             return fetchTool(level, site, new WorkRules.MissingTool(input.get(), true), dayTime, JobStatus.FETCHING_INPUTS);
         }
         step = Step.WORK;
+        jobEnded = false;
         showTool(job, profile);
         return JobStep.walk(standTarget(level, profile, site, workplace, poi, day), profile.reach(), JobStatus.WORKING);
     }
@@ -212,43 +216,50 @@ final class ResourceCollectionLoop implements CategoryLoop {
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         return switch (step) {
             case FETCH_TOOL -> fetchToolAt(level, job);
-            case WORK -> {
-                Roaming roaming = shell.workplace(job.jobBlock()).roamingOrStanding(target);
-                if (++placeTimer >= SWING_INTERVAL) {
-                    placeTimer = 0;
-                    if (!stillWorkPlace(level, job, roaming.anchor())) {
-                        // Broken: the next decision picks a new free work place at once; the buffer stays.
-                        yield JobStep.DONE;
-                    }
-                }
-                if (fatigue.onBreak()) {
-                    yield JobStep.STAY;
-                }
-                Optional<JobStep> moved = roaming.isDue(level, level.getGameTime()) ? moveOn(level, job, roaming) : Optional.empty();
-                if (moved.isPresent()) {
-                    yield moved.get();
-                }
-                produce(level, job, target, roaming.rollPlace());
-                yield JobStep.WORK;
-            }
+            case WORK -> job.jobType().profile(ResourceCollectionProfile.class)
+                    .map(profile -> workAt(level, job, profile, target)).orElse(JobStep.DONE);
         };
     }
 
+    /** One tick at the work place: what the world shows happens now, the production waits for its batch. */
+    private JobStep workAt(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, BlockPos target) {
+        Roaming roaming = shell.workplace(job.jobBlock()).roamingOrStanding(target);
+        if (++placeTimer >= SWING_INTERVAL) {
+            placeTimer = 0;
+            if (!profile.isWorkPlace(level, roaming.anchor())) {
+                // Broken: the next decision picks a new free work place at once; the buffer stays.
+                return JobStep.DONE;
+            }
+        }
+        if (fatigue.onBreak()) {
+            return JobStep.STAY;
+        }
+        if (roaming.isDue(level, level.getGameTime())) {
+            // The walk to the next place would start the batch over: its ticks are applied here first.
+            produce(level, job, profile, roaming.rollPlace(), batch.drain());
+            Optional<JobStep> moved = moveOn(level, job, profile, roaming);
+            if (moved.isPresent()) {
+                return moved.get();
+            }
+        }
+        swingAt(level, profile, target);
+        produce(level, job, profile, roaming.rollPlace(), batch.add(level.getGameTime()));
+        if (profile instanceof FishingProfile && !jobEnded) {
+            settler.cast(target);
+        }
+        return JobStep.WORK;
+    }
+
     /** Asks the roaming whether the settler moves on now; if so, the step walks to the new stand target. */
-    private Optional<JobStep> moveOn(ServerLevel level, SettlerJob job, Roaming roaming) {
-        Optional<ResourceCollectionProfile> profile = job.jobType().profile(ResourceCollectionProfile.class);
+    private Optional<JobStep> moveOn(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, Roaming roaming) {
         Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
-        if (profile.isEmpty() || site.isEmpty()) {
+        if (site.isEmpty()) {
             return Optional.empty();
         }
         long day = DayClock.day(level);
         RoamingContext context = new RoamingContext(level, site.get(), settler.blockPosition(), level.getGameTime(),
                 pos -> OccupiedPlaces.isFreeFor(site.get().settlement(), pos, settler.getUUID(), day));
-        return roaming.moveOn(context).map(stand -> JobStep.walk(stand, profile.get().reach(), JobStatus.WORKING));
-    }
-
-    private static boolean stillWorkPlace(ServerLevel level, SettlerJob job, BlockPos target) {
-        return job.jobType().profile(ResourceCollectionProfile.class).map(profile -> profile.isWorkPlace(level, target)).orElse(true);
+        return roaming.moveOn(context).map(stand -> JobStep.walk(stand, profile.reach(), JobStatus.WORKING));
     }
 
     /**
@@ -289,40 +300,45 @@ final class ResourceCollectionLoop implements CategoryLoop {
         shell.hold(shell.tool(job, ToolKind.of(profile)).map(ItemStack::copy).orElse(ItemStack.EMPTY));
     }
 
-    /**
-     * @param stand     where the settler stands: it looks, swings and hits there
-     * @param rollPlace the place the roll names ({@link Roaming#rollPlace})
-     */
-    private void produce(ServerLevel level, SettlerJob job, BlockPos stand, BlockPos rollPlace) {
-        BlockPos jobBlock = job.jobBlock();
+    /** The settler looks at where it stands and hits it in the rhythm of the swing. */
+    private void swingAt(ServerLevel level, ResourceCollectionProfile profile, BlockPos stand) {
         settler.getLookControl().setLookAt(Vec3.atCenterOf(stand));
-        if (++swingTimer >= SWING_INTERVAL && job.jobType().profile(ResourceCollectionProfile.class).map(ResourceCollectionProfile::swings).orElse(true)) {
+        if (++swingTimer >= SWING_INTERVAL && profile.swings()) {
             swingTimer = 0;
             settler.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
             BlockState state = level.getBlockState(stand);
             level.playSound(null, stand, state.getSoundType().getHitSound(), net.minecraft.sounds.SoundSource.NEUTRAL, 0.5F, 1.0F);
         }
-        Optional<ResourceCollectionProfile> profile = job.jobType().profile(ResourceCollectionProfile.class);
+    }
+
+    /**
+     * Produces what some work ticks give.
+     *
+     * @param rollPlace the place the roll names ({@link Roaming#rollPlace})
+     * @param ticks     the work ticks, 0 while the batch is not full
+     */
+    private void produce(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, BlockPos rollPlace, int ticks) {
+        if (ticks == 0) {
+            return;
+        }
+        BlockPos jobBlock = job.jobBlock();
         Optional<JobBlockSite> site = JobBlockSite.at(level, jobBlock);
-        if (profile.isEmpty() || site.isEmpty()) {
+        if (site.isEmpty()) {
             return;
         }
         JobBuffer buffer = shell.workplace(jobBlock).buffer();
         // A Laborer works a fraction of the tick: the rolls come slower, the rules stay the same.
-        WorkRules.Result result = WorkRules.work(new WorkRules.Setup(level, settler, job, profile.get(), site.get(), shell.workplace(jobBlock), WorkRules.ToolSupply.BELT),
-                rollPlace, shell.laborer().speed(job), SimulatedSpan.LIVE, new BufferOutput(buffer, stacks -> {
+        WorkRules.Result result = WorkRules.work(new WorkRules.Setup(level, settler, job, profile, site.get(), shell.workplace(jobBlock), WorkRules.ToolSupply.BELT),
+                rollPlace, ticks * shell.laborer().speed(job), SimulatedSpan.LIVE, new BufferOutput(buffer, stacks -> {
                     stacks.forEach(buffer::add);
                     return !buffer.isFull();
                 }));
         if (result.levelUp()) {
             shell.showLevelUp(level, job, result.talentConfirmed());
         }
-        // The line stays out while the job produces; a job that ended (no tool, buffer full) takes it in.
-        if (profile.get() instanceof FishingProfile && result.end() == WorkRules.End.NONE) {
-            settler.cast(stand);
-        }
         // A job that ended (no tool, buffer full, no resources) is re-planned at the next decision.
-        showTool(job, profile.get());
+        jobEnded = result.end() != WorkRules.End.NONE;
+        showTool(job, profile);
     }
 
     // ---------------------------------------------------------------- catch-up

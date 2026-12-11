@@ -27,7 +27,6 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -130,6 +129,15 @@ public final class ThoughtBubbleRenderer {
     }
 
     private ThoughtBubbleRenderer() {
+    }
+
+    /** Only a bubble that shows has render states; a waiting one makes them when its turn comes. */
+    static void clearCache() {
+        for (Thoughts thoughts : THOUGHTS.values()) {
+            if (thoughts.current != null) {
+                thoughts.current.drawn = null;
+            }
+        }
     }
 
     /**
@@ -238,9 +246,7 @@ public final class ThoughtBubbleRenderer {
     }
 
     private static ItemStackRenderState state(Minecraft minecraft, ItemStack stack) {
-        ItemStackRenderState state = new ItemStackRenderState();
-        minecraft.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.FIXED, minecraft.level, null, 0);
-        return state;
+        return FixedItemState.of(minecraft.getItemModelResolver(), stack, minecraft.level);
     }
 
     @SubscribeEvent

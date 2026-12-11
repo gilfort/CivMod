@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +53,7 @@ import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.StockRules;
 import com.gilfort.civmod.social.SocialRules;
+import com.google.common.base.Suppliers;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -1330,13 +1332,13 @@ public final class SettlerWork {
      * @param sleeping        whether the settler is asleep
      * @param activity        the current activity
      * @param jobStepHolds    whether the current job step holds the decision
-     * @param deliveryPending whether a job has items to deliver to a drop-off that is not full
+     * @param deliveryPending whether a job has items to deliver to a drop-off that is not full, looked up once when asked
      * @param noFood          whether a meal just found nothing to take, so no food point or pocket food counts for
      *                        this decision
      * @param tavern          whether the settler goes to the Tavern this evening
      */
     private record SnapshotFacts(boolean nightSkipped, boolean sleeping, Activity activity, BooleanSupplier jobStepHolds,
-            boolean deliveryPending, boolean noFood, BooleanSupplier tavern) {
+            BooleanSupplier deliveryPending, boolean noFood, BooleanSupplier tavern) {
 
         /**
          * Catch-up: awake, no skipped night (catch-up runs whole hours of the day), idle, no job step holding the
@@ -1350,7 +1352,7 @@ public final class SettlerWork {
             boolean sleeping = false;
             Activity activity = Activity.IDLE;
             BooleanSupplier jobStepHolds = () -> false;
-            boolean deliveryPending = false;
+            BooleanSupplier deliveryPending = () -> false;
             return new SnapshotFacts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending, noFood, () -> false);
         }
     }
@@ -1366,9 +1368,9 @@ public final class SettlerWork {
         BooleanSupplier jobStepHolds = () -> jobStepHolds(level);
         Schedule.Moment now = moment(level.getOverworldClockTime());
         long day = now.day();
-        boolean deliveryPending = workJobs(level).stream().anyMatch(job -> deliveryDue(job, day));
+        Supplier<Boolean> deliveryPending = Suppliers.memoize(() -> workJobs(level).stream().anyMatch(job -> deliveryDue(job, day)));
         boolean noFood = false;
-        return new SnapshotFacts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending, noFood,
+        return new SnapshotFacts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending::get, noFood,
                 () -> tavern.attends(level, day, now.dayTime()));
     }
 

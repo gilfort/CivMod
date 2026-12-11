@@ -1,5 +1,7 @@
 package com.gilfort.civmod.client;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.registry.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -9,7 +11,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.Level;
 
 /**
@@ -23,19 +24,19 @@ final class UnconnectedMarker {
     private static final float DEGREES_PER_TICK = 3.0F;
     private static final float SCALE = 0.25F;
 
-    private final ItemStackRenderState item = new ItemStackRenderState();
+    private @Nullable ItemStackRenderState item;
     private float rotation;
 
     void extract(ItemModelResolver itemModelResolver, Level level, float partialTicks) {
         rotation = (level.getGameTime() + partialTicks) * DEGREES_PER_TICK;
-        itemModelResolver.updateForTopItem(item, ModItems.UNCONNECTED_MARKER.get().getDefaultInstance(), ItemDisplayContext.FIXED, level, null, 0);
+        item = FixedItemState.of(itemModelResolver, ModItems.UNCONNECTED_MARKER.get().getDefaultInstance(), level);
     }
 
     /**
      * @param height the height of the X above the bottom of the block
      */
     void submit(PoseStack poseStack, SubmitNodeCollector collector, float height) {
-        if (item.isEmpty()) {
+        if (item == null || item.isEmpty()) {
             return;
         }
         poseStack.pushPose();

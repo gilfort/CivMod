@@ -2,6 +2,7 @@ package com.gilfort.civmod.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -17,6 +18,8 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.TestSettlements;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,6 +53,7 @@ public final class ScheduleGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "schedule_bed_claim", ScheduleGameTests::bedClaim);
             register(helper, "schedule_bed_assign", ScheduleGameTests::bedAssign);
+            register(helper, "schedule_bed_load", ScheduleGameTests::bedLoad);
             register(helper, "schedule_straw_spots", ScheduleGameTests::strawSpots);
             register(helper, "schedule_time_jump", ScheduleGameTests::timeJump);
             register(helper, "schedule_sleeping", ScheduleGameTests::sleeping);
@@ -102,6 +106,39 @@ public final class ScheduleGameTests {
             SettlerBeds.releasePoi(level, near);
             SettlerBeds.releasePoi(level, far);
         }
+    }
+
+    /**
+     * The settler-to-bed lookup is rebuilt on load. Of two saved beds of one settler the first wins and the other is free;
+     * assigning and releasing keep the lookup right afterwards.
+     */
+    private static void bedLoad(GameTestHelper helper) {
+        SettlementData data = new SettlementData();
+        Settlement settlement = settlementAt(data, helper.absolutePos(new BlockPos(3, 1, 4)));
+        BlockPos first = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos second = helper.absolutePos(new BlockPos(3, 1, 1));
+        BlockPos bobs = helper.absolutePos(new BlockPos(5, 1, 1));
+        UUID alice = UUID.randomUUID();
+        UUID bob = UUID.randomUUID();
+        data.assignBed(settlement, first, alice);
+        data.assignBed(settlement, bobs, bob);
+        // JSON keeps the order of the keys, so "first" is the same on every run.
+        JsonObject saved = Settlement.CODEC.encodeStart(JsonOps.INSTANCE, settlement).getOrThrow().getAsJsonObject();
+        JsonObject beds = saved.getAsJsonObject("beds");
+        beds.add(Long.toString(second.asLong()), beds.get(Long.toString(first.asLong())));
+
+        Settlement loaded = Settlement.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+
+        helper.assertTrue(loaded.bedOf(alice).equals(Optional.of(first)), "Alice has her first bed: " + loaded.bedOf(alice));
+        helper.assertTrue(loaded.bedOf(bob).equals(Optional.of(bobs)), "Bob has his bed: " + loaded.bedOf(bob));
+        helper.assertTrue(loaded.beds().equals(Map.of(first, alice, bobs, bob)), "The second bed is free: " + loaded.beds());
+
+        data.assignBed(loaded, bobs, alice);
+        helper.assertTrue(loaded.bedOf(alice).equals(Optional.of(bobs)) && loaded.bedOf(bob).isEmpty(), "Alice took Bob's bed");
+        helper.assertTrue(loaded.beds().equals(Map.of(bobs, alice)), "She left her old one: " + loaded.beds());
+        data.releaseBed(loaded, bobs);
+        helper.assertTrue(loaded.bedOf(alice).isEmpty() && loaded.beds().isEmpty(), "Released: " + loaded.beds());
+        helper.succeed();
     }
 
     /** Assigning via the scroll: foot click works, transfer from another settler, second click releases. */

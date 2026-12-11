@@ -1,7 +1,6 @@
 {
   "itemGroup.civmod.main": "CivMod",
   "civmod.configuration.title": "CivMod Configuration",
-  "civmod.configuration.debugLogging": "Debug Logging",
   "civmod.gui.debug.title": "CivMod Debug GUI",
   "civmod.gui.debug.tab.widgets": "Widgets",
   "civmod.gui.debug.tab.slots": "Slots",

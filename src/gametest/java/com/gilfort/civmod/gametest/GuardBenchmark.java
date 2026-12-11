@@ -1,4 +1,4 @@
-package com.gilfort.civmod.debug;
+package com.gilfort.civmod.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.debug.CivProfiler;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerSkins;
@@ -57,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
  * stop shooting. Dropped items and the corpses of the dead are cleared, so the arena does not fill up with them; spent arrows
  * stay until vanilla removes them, as they are part of what an Archer costs.
  */
-public final class GuardBenchmark {
+final class GuardBenchmark {
 
     /**
      * How big the benchmark is.
@@ -66,10 +67,10 @@ public final class GuardBenchmark {
      * @param civilians civilians (Clerks) that work and flee; they give the help call something to answer
      * @param monsters  monsters in the arena at all times (each kill is replaced)
      */
-    public record Scale(int guards, int civilians, int monsters) {
+    record Scale(int guards, int civilians, int monsters) {
 
         /** The scale of the baseline: modest, like the PoC benchmark's 30 settlers. */
-        public static final Scale BASELINE = new Scale(10, 6, 30);
+        static final Scale BASELINE = new Scale(10, 6, 30);
     }
 
     /** Guards a level 5 Guard Post takes. */
@@ -123,7 +124,7 @@ public final class GuardBenchmark {
      * @param origin the corner block of the first Guard Post
      * @param scale  how big the benchmark is
      */
-    public GuardBenchmark(ServerLevel level, BlockPos origin, Scale scale) {
+    GuardBenchmark(ServerLevel level, BlockPos origin, Scale scale) {
         this.level = level;
         this.origin = origin;
         this.scale = scale;
@@ -139,7 +140,7 @@ public final class GuardBenchmark {
     /**
      * @return the horizontal edge of the arena in blocks, for forcing its chunks
      */
-    public int edge() {
+    int edge() {
         return postsPerSide() * POST_SPACING + 2 * MARGIN;
     }
 
@@ -148,7 +149,7 @@ public final class GuardBenchmark {
      *
      * @return the number of Guards spawned
      */
-    public int build() {
+    int build() {
         int edge = edge();
         int last = edge - MARGIN;
         for (int x = -MARGIN; x <= last; x++) {
@@ -270,7 +271,7 @@ public final class GuardBenchmark {
      * Brings the arena back to its scale: replaces the Guards and civilians that died and the monsters that were killed, gives
      * the Archers new arrows and clears what the dead left. Call it about once a second.
      */
-    public void topUp() {
+    void topUp() {
         replaceFallen();
         refillArrows();
         spawnMonsters();
@@ -347,26 +348,26 @@ public final class GuardBenchmark {
     /**
      * @return the Guards of the benchmark
      */
-    public List<Settler> guards() {
+    List<Settler> guards() {
         return guards;
     }
 
     /**
      * @return the civilians of the benchmark
      */
-    public List<Settler> civilians() {
+    List<Settler> civilians() {
         return civilians;
     }
 
     /**
      * @return the Guard Posts of the benchmark
      */
-    public List<BlockPos> guardPosts() {
+    List<BlockPos> guardPosts() {
         return seats.stream().map(Seat::post).distinct().toList();
     }
 
     /** Removes the Guards, the civilians, the monsters, the arrows and what the dead left. */
-    public void finish() {
+    void finish() {
         guards.forEach(Settler::discard);
         civilians.forEach(Settler::discard);
         level.getEntitiesOfClass(Zombie.class, arena).forEach(Zombie::discard);
@@ -377,42 +378,42 @@ public final class GuardBenchmark {
     /**
      * @return how many monsters were spawned so far, the first ones included
      */
-    public long monstersSpawned() {
+    long monstersSpawned() {
         return monstersSpawned;
     }
 
     /**
      * @return how many Guards died and were replaced so far
      */
-    public long guardsLost() {
+    long guardsLost() {
         return guardsLost;
     }
 
     /**
      * @return how many civilians died and were replaced so far
      */
-    public long civiliansLost() {
+    long civiliansLost() {
         return civiliansLost;
     }
 
     /**
      * @return how many monsters stand in the arena now
      */
-    public int monstersAlive() {
+    int monstersAlive() {
         return level.getEntitiesOfClass(Zombie.class, arena).size();
     }
 
     /**
      * @return whether a monster of the arena has a settler as its target right now
      */
-    public boolean monsterGoesForSettler() {
+    boolean monsterGoesForSettler() {
         return level.getEntitiesOfClass(Zombie.class, arena).stream().anyMatch(zombie -> zombie.getTarget() instanceof Settler);
     }
 
     /**
      * @return the scale of this benchmark
      */
-    public Scale scale() {
+    Scale scale() {
         return scale;
     }
 }

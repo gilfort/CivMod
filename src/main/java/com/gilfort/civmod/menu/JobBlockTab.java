@@ -134,6 +134,17 @@ public abstract sealed class JobBlockTab permits StorageTab, WorkersTab, FoundTa
     }
 
     /**
+     * Whether the once-a-second poll reads this tab's data while {@code active} is the selected tab. By default only the
+     * selected tab is read; a tab whose data the window also shows elsewhere says so here.
+     *
+     * @param active the selected tab
+     * @return whether the poll reads {@link #synced}
+     */
+    boolean isPolled(JobBlockTab active) {
+        return this == active;
+    }
+
+    /**
      * Places the tab in its window.
      *
      * @param owner       the window

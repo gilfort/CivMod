@@ -92,6 +92,7 @@ public final class SmelterGameTests {
             register(helper, "smelter_speed_and_exp", SmelterGameTests::speedAndExp);
             register(helper, "smelter_two_smelters", SmelterGameTests::twoSmelters);
             register(helper, "smelter_live_lit_furnaces", SmelterGameTests::liveLitFurnaces);
+            register(helper, "smelter_live_charge_rate", SmelterGameTests::liveChargeRate);
             register(helper, "smelter_fuel_tab", SmelterGameTests::fuelTab);
             register(helper, "smelter_catch_up_blessing_averaged", h -> blessedCatchUp(h, true));
             register(helper, "smelter_catch_up_no_blessing", h -> blessedCatchUp(h, false));
@@ -451,6 +452,48 @@ public final class SmelterGameTests {
             }
             cleanUp(setup, settler);
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
+    }
+
+    /**
+     * Live play loses no work time between charges (vault {@code Systems/Performance.md}). At level 1 an ingot takes 314
+     * work ticks, 31.4 with a 900 % work speed boost, so 255 ticks after the furnace is lit 8 ingots are done. A charge
+     * that could only start at the next batch of work would take 40 ticks and leave 6.
+     */
+    private static void liveChargeRate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x < 9; x++) {
+            for (int z = 0; z < 9; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                for (int y = 1; y < 4; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Setup setup = setup(helper, List.of());
+        Container slots = ClerkGameTests.store(level, setup.clerk());
+        slots.setItem(0, new ItemStack(Items.RAW_IRON, 10));
+        slots.setItem(1, new ItemStack(Items.COAL, 2));
+        Requests.post(setup.data(), setup.settlement(), ItemKey.of(Items.IRON_INGOT), 10, Optional.of(setup.clerk()), Optional.empty());
+        Settler settler = worker(helper, setup);
+        long clock = level.getOverworldClockTime();
+        settler.getWork().startSpeedBoost(900.0, clock - 1000L, clock + 24000L);
+        settler.setNoAi(false);
+        long[] litAt = {-1L};
+        helper.onEachTick(() -> {
+            if (litAt[0] < 0L) {
+                if (level.getBlockState(helper.absolutePos(FURNACE)).getValue(BlockStateProperties.LIT)) {
+                    litAt[0] = helper.getTick();
+                }
+            } else if (helper.getTick() == litAt[0] + 255L) {
+                int made = settler.getWork().buffer(setup.block()).counts().getOrDefault(ItemKey.of(Items.IRON_INGOT), 0);
+                helper.assertTrue(made == 8, "8 ingots 255 ticks after the furnace was lit: " + made + ", status "
+                        + settler.getWork().status(setup.block()));
+                cleanUp(setup, settler);
+                forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+                helper.succeed();
+            }
         });
     }
 

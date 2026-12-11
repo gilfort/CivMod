@@ -3,6 +3,8 @@ package com.gilfort.civmod.client;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.Settler;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -14,7 +16,6 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +40,8 @@ public final class VisitorMarkerRenderer {
     private static final double ABOVE_HEAD = 0.85;
     private static final float COMPASS_SCALE = 0.35F;
 
+    /** One state for every marker: without an owner the needle never moves. */
+    private static @Nullable ItemStackRenderState compass;
     private static List<Frame> frame = List.of();
 
     /** A marker drawn this frame. */
@@ -46,6 +49,10 @@ public final class VisitorMarkerRenderer {
     }
 
     private VisitorMarkerRenderer() {
+    }
+
+    static void clearCache() {
+        compass = null;
     }
 
     @SubscribeEvent
@@ -69,12 +76,11 @@ public final class VisitorMarkerRenderer {
         frame = frames;
     }
 
-    /** The compass is made new for every frame: its needle moves with the world. */
     private static ItemStackRenderState compass(Minecraft minecraft) {
-        ItemStackRenderState state = new ItemStackRenderState();
-        minecraft.getItemModelResolver().updateForTopItem(state, new ItemStack(Items.COMPASS), ItemDisplayContext.FIXED, minecraft.level,
-                null, 0);
-        return state;
+        if (compass == null) {
+            compass = FixedItemState.of(minecraft.getItemModelResolver(), new ItemStack(Items.COMPASS), minecraft.level);
+        }
+        return compass;
     }
 
     @SubscribeEvent

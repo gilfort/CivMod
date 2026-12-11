@@ -31,6 +31,11 @@ sourceSets {
     }
 }
 
+// Without this, build skips the test sources and only a GameTest run compiles them.
+tasks.named('check') {
+    dependsOn 'compileGametestJava'
+}
+
 base {
     archivesName = mod_id
 }

@@ -32,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The production rules of a Resource Collection Job (vault {@code Systems/Resource Collection Jobs.md},
  * {@code Systems/JobSkill Level.md}, catch-up "same rules as live play" in {@code Systems/Settlement.md}): advances a
- * job by a number of work ticks and reports what came out. Live play calls it every work tick, catch-up per simulated
+ * job by a number of work ticks and reports what came out. Live play calls it per {@link WorkBatch}, catch-up per simulated
  * hour; this is the only copy of speed × productivity × biome bonus, tool choice, tool wear, double drops, EXP and XP.
  * <p>
  * Production runs one unit at a time: the job's fractional accumulator (kept in its {@link Workplace} between calls)
@@ -159,7 +159,7 @@ final class WorkRules {
      *
      * @param setup     who works, on what job, and where tools come from
      * @param poi       the work place of the day
-     * @param workTicks the work ticks (1 live, an hour's share in catch-up)
+     * @param workTicks the work ticks (a batch live, an hour's share in catch-up)
      * @param span      the simulated span in catch-up, {@link SimulatedSpan#LIVE} live (speed bonuses are averaged over it)
      * @param output    where produced items go
      * @return what came out

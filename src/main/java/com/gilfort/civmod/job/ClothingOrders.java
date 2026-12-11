@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
@@ -91,8 +92,8 @@ public final class ClothingOrders {
         ReservedFor me = ReservedFor.settler(settler.getUUID());
         Outfit outfit = settler.getClothing().outfit();
         // A request or a held piece of an older, lower want (or of the outfit the settler had before) does not fit any more: it ends here.
-        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPieceFor(item, want.slot()) && !fits(item, want, outfit)));
-        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, ToolOrders.byItem(item -> fits(item, want, outfit)),
+        ToolOrders.cancel(level, settler.getUUID(), byStack(stack -> isPieceFor(stack, want.slot()) && !fits(stack, want, outfit)));
+        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, byStack(stack -> fits(stack, want, outfit)),
                 stack -> !ClothingRules.isWornOut(stack));
         HeldSupply.Held state = HeldSupply.handOver(held);
         if (state != HeldSupply.Held.NOTHING) {
@@ -128,7 +129,7 @@ public final class ClothingOrders {
      * @return whether a piece is held for the settler now
      */
     private static boolean reserveFromStore(HeldSupply.Want held, BlockPos home, Want want, Outfit outfit) {
-        return HeldSupply.holdFromStore(held, home, ToolOrders.byItem(item -> fits(item, want, outfit)),
+        return HeldSupply.holdFromStore(held, home, byStack(stack -> fits(stack, want, outfit)),
                 Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())), 1) > 0;
     }
 
@@ -143,7 +144,7 @@ public final class ClothingOrders {
      */
     public static void settled(ServerLevel level, Settler settler, EquipmentSlot slot, int rank) {
         Outfit outfit = settler.getClothing().outfit();
-        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPieceFor(item, slot) && outfit.rank(new ItemStack(item)) <= rank));
+        ToolOrders.cancel(level, settler.getUUID(), byStack(stack -> isPieceFor(stack, slot) && outfit.rank(stack) <= rank));
     }
 
     /**
@@ -153,7 +154,12 @@ public final class ClothingOrders {
      * @param settler the settler
      */
     public static void jobGone(ServerLevel level, Settler settler) {
-        ToolOrders.cancel(level, settler.getUUID(), ToolOrders.byItem(item -> isPiece(new ItemStack(item))));
+        ToolOrders.cancel(level, settler.getUUID(), byStack(ClothingOrders::isPiece));
+    }
+
+    /** A kind judged on a plain stack of the item, built once for all the checks. */
+    private static Predicate<ItemKey> byStack(Predicate<ItemStack> kind) {
+        return ToolOrders.byItem(item -> kind.test(new ItemStack(item)));
     }
 
     /** Whether the stack is a piece of cloth or armor: whatever outfit the settler has now, what it asked for before ends with the change. */
@@ -161,15 +167,13 @@ public final class ClothingOrders {
         return ClothingRules.isClothing(stack) || GuardArmor.isArmor(stack);
     }
 
-    /** Whether the item is a piece of cloth or armor that fits the slot. */
-    private static boolean isPieceFor(Item item, EquipmentSlot slot) {
-        ItemStack stack = new ItemStack(item);
+    /** Whether the stack is a piece of cloth or armor that fits the slot. */
+    private static boolean isPieceFor(ItemStack stack, EquipmentSlot slot) {
         return isPiece(stack) && ClothingRules.slotOf(stack).filter(slot::equals).isPresent();
     }
 
-    /** Whether the item is a piece of the settler's outfit for the slot of the want, of the wanted rank or a higher one that its tier lets it wear. */
-    private static boolean fits(Item item, Want want, Outfit outfit) {
-        ItemStack stack = new ItemStack(item);
+    /** Whether the stack is a piece of the settler's outfit for the slot of the want, of the wanted rank or a higher one that its tier lets it wear. */
+    private static boolean fits(ItemStack stack, Want want, Outfit outfit) {
         return outfit.isPart(stack) && ClothingRules.slotOf(stack).filter(want.slot()::equals).isPresent() && outfit.rank(stack) >= want.minRank() && outfit.rank(stack) <= want.maxRank();
     }
 }
