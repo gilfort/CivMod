@@ -10,7 +10,10 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementColors;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementNaming;
+import com.gilfort.civmod.settlement.SettlementRetry;
 import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.core.BlockPos;
@@ -41,6 +44,7 @@ public class AdministratorMenu extends CivMenu {
     /** The JobBlock the settler window was opened from, as in {@link SettlerMenu}. */
     private final Optional<BlockPos> anchor;
     private final ChronicleTabData chronicle = new ChronicleTabData();
+    private final SettlementTabData settlementTab = new SettlementTabData();
     private final RosterTabData roster = new RosterTabData();
 
     /**
@@ -119,6 +123,74 @@ public class AdministratorMenu extends CivMenu {
      */
     public Optional<ChronicleTabData.Page> chroniclePage(Player player, int before) {
         return settlement(player).map(office -> chronicle.page(containerId, office.chronicle(), before));
+    }
+
+    /**
+     * @return what the Settlement tab shows
+     */
+    public SettlementTabData settlementTab() {
+        return settlementTab;
+    }
+
+    /**
+     * Server: the numbers, name and colour of the settlement ({@link SettlementTabData}).
+     *
+     * @param player the player using the window
+     * @return the report, empty once the window is no longer valid
+     */
+    public Optional<SettlementTabData.Report> settlementReport(Player player) {
+        return settlement(player).map(office -> report(player, office, SettlementTabData.NOT_ASKED));
+    }
+
+    /**
+     * Server: renames the settlement. Every player at the window may; the old chronicle and diary lines keep the old name, as they
+     * store their text.
+     *
+     * @param player the player using the window
+     * @param typed  the name as typed; see {@link SettlementNaming#clean}
+     * @return the report with the name the settlement now has (the old one if the typed name was refused), empty once the window is
+     *         no longer valid
+     */
+    public Optional<SettlementTabData.Report> rename(Player player, String typed) {
+        return settlement(player).map(office -> {
+            SettlementNaming.clean(typed).ifPresent(name -> data(player).setName(office, name));
+            return report(player, office, SettlementTabData.NOT_ASKED);
+        });
+    }
+
+    /**
+     * Server: recolours the settlement. Every player at the window may.
+     *
+     * @param player the player using the window
+     * @param color  the colour as RGB, one of {@link SettlementColors#selectable()}
+     * @return the report with the colour the settlement now has (the old one if the colour was refused), empty once the window is
+     *         no longer valid
+     */
+    public Optional<SettlementTabData.Report> recolor(Player player, int color) {
+        return settlement(player).map(office -> {
+            if (SettlementColors.isSelectable(color)) {
+                data(player).setColor(office, color);
+            }
+            return report(player, office, SettlementTabData.NOT_ASKED);
+        });
+    }
+
+    /**
+     * Server: every loaded settler of the settlement checks again what its jobs wait on.
+     *
+     * @param player the player using the window
+     * @return the report with the number of settlers that waited, empty once the window is no longer valid
+     */
+    public Optional<SettlementTabData.Report> tryAgainAll(Player player) {
+        return settlement(player).map(office -> report(player, office, SettlementRetry.all((ServerLevel) player.level(), office)));
+    }
+
+    private static SettlementData data(Player player) {
+        return SettlementData.get((ServerLevel) player.level());
+    }
+
+    private SettlementTabData.Report report(Player player, Settlement office, int retried) {
+        return SettlementTabData.report(containerId, data(player), office, retried);
     }
 
     /**

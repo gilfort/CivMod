@@ -149,6 +149,7 @@ public final class CivModClient {
         event.register(com.gilfort.civmod.menu.SettlerMenu.Refresh.TYPE, SettlerScreen::handleRefresh);
         event.register(com.gilfort.civmod.menu.ChronicleTabData.Page.TYPE, AdministratorScreen::handleChronicle);
         event.register(com.gilfort.civmod.menu.RosterTabData.Report.TYPE, AdministratorScreen::handleRoster);
+        event.register(com.gilfort.civmod.menu.SettlementTabData.Report.TYPE, AdministratorScreen::handleSettlement);
         event.register(JobPicker.Open.TYPE, JobPickerScreen::handle);
         event.register(JobPicker.OpenReplace.TYPE, JobReplaceScreen::handle);
         event.register(com.gilfort.civmod.menu.PatternsTabData.Sync.TYPE, JobBlockScreen::handlePatternTab);

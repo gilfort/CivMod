@@ -18,6 +18,7 @@ import com.gilfort.civmod.menu.MissionsTab;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.PatternsTab;
+import com.gilfort.civmod.menu.SettlementTabData;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
@@ -174,6 +175,31 @@ public final class CivNetwork {
                     }
                 });
         registrar.playToClient(RosterTabData.Report.TYPE, RosterTabData.Report.STREAM_CODEC);
+        registrar.playToServer(SettlementTabData.Request.TYPE, SettlementTabData.Request.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.Rename.TYPE, SettlementTabData.Rename.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.Recolor.TYPE, SettlementTabData.Recolor.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.TryAgain.TYPE, SettlementTabData.TryAgain.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToClient(SettlementTabData.Report.TYPE, SettlementTabData.Report.STREAM_CODEC);
         registrar.playToServer(StorageTerminal.Click.TYPE, StorageTerminal.Click.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.handle(player);

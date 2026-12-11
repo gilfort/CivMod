@@ -368,6 +368,17 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * Sets the settlement colour; the outline, the job markers and the coloured name follow with the next {@link #revision()}.
+     *
+     * @param settlement the settlement
+     * @param color      the colour as RGB, one of {@link SettlementColors#selectable()}
+     */
+    public void setColor(Settlement settlement, int color) {
+        settlement.setColor(color);
+        changed();
+    }
+
+    /**
      * The founding day of a settlement, its Day 1. A settlement that has none yet, as one from an older save, takes {@code today}
      * and keeps it. Only the save is marked: no client shows it, so the {@link #revision()} stays.
      *

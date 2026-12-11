@@ -55,6 +55,16 @@ public final class TestSettlements {
     }
 
     /**
+     * @param level  the dimension
+     * @param around where the player holding the item stands
+     * @return the colours of the settlements the outline sent to it draws, in the order of the settlements
+     */
+    public static List<Integer> outlineColors(ServerLevel level, BlockPos around) {
+        return SettlementOutline.collect(SettlementData.get(level), around).stream()
+                .map(SettlementOutline.OutlineSettlement::color).toList();
+    }
+
+    /**
      * Founds a settlement for a JobBlock position, unless a connected JobBlock already reaches it (the same settlement
      * of the test).
      *

@@ -5,10 +5,12 @@ import java.util.List;
 import com.gilfort.civmod.menu.AdministratorMenu;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.menu.RosterTabData;
+import com.gilfort.civmod.menu.SettlementTabData;
 import com.gilfort.civmod.menu.SettlerMenu;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -23,6 +25,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class AdministratorScreen extends CivContainerScreen<AdministratorMenu> {
 
     private final SettlementChronicleTabView chronicle;
+    private final SettlementTabView settlement;
     private final RosterTabView roster;
 
     /**
@@ -36,6 +39,7 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
                 new TabBar.Tab(Component.translatable("civmod.gui.administrator.tab.settlement"), new ItemStack(Items.BELL)),
                 new TabBar.Tab(Component.translatable("civmod.gui.administrator.tab.roster"), new ItemStack(Items.PLAYER_HEAD))));
         this.chronicle = new SettlementChronicleTabView(this, menu);
+        this.settlement = new SettlementTabView(this, menu);
         this.roster = new RosterTabView(this, menu);
     }
 
@@ -46,6 +50,20 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
      * @param context the payload context
      */
     public static void handleChronicle(ChronicleTabData.Page payload, IPayloadContext context) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && payload.applyTo(open)
+                && minecraft.gui.screen() instanceof AdministratorScreen screen && screen.menu == open) {
+            screen.rebuildWidgets();
+        }
+    }
+
+    /**
+     * Client handler of {@link SettlementTabData.Report}: shows the numbers, the name and the colour in the open Administrator window.
+     *
+     * @param payload the payload
+     * @param context the payload context
+     */
+    public static void handleSettlement(SettlementTabData.Report payload, IPayloadContext context) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof AdministratorMenu open && payload.applyTo(open)
                 && minecraft.gui.screen() instanceof AdministratorScreen screen && screen.menu == open) {
@@ -70,6 +88,7 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
     @Override
     protected void initContent() {
         chronicle.init(imageWidth, imageHeight);
+        settlement.init(imageWidth, imageHeight);
         roster.init(imageWidth, imageHeight);
     }
 
@@ -77,6 +96,8 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
     protected void extractTabLabels(GuiGraphicsExtractor graphics, int tab, int mouseX, int mouseY) {
         if (tab == AdministratorMenu.TAB_CHRONICLE) {
             chronicle.extractLabels(graphics);
+        } else if (tab == AdministratorMenu.TAB_SETTLEMENT) {
+            settlement.extractLabels(graphics);
         } else if (tab == AdministratorMenu.TAB_ROSTER) {
             roster.extractLabels(graphics);
         }
@@ -85,14 +106,16 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
     @Override
     protected void onTabChanged(int tab) {
         chronicle.reset();
-        if (tab == AdministratorMenu.TAB_ROSTER) {
+        if (tab == AdministratorMenu.TAB_SETTLEMENT) {
+            settlement.open();
+        } else if (tab == AdministratorMenu.TAB_ROSTER) {
             roster.open();
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return chronicle.mouseClicked(event) || roster.mouseClicked(event) || super.mouseClicked(event, doubleClick);
+        return chronicle.mouseClicked(event) || settlement.mouseClicked(event) || roster.mouseClicked(event) || super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -111,9 +134,25 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
     }
 
     @Override
+    public boolean keyPressed(KeyEvent event) {
+        return settlement.keyPressed(event) || super.keyPressed(event);
+    }
+
+    /** The header names the settlement as the server last told, so a rename shows at once; before that, as it was when the window opened. */
+    @Override
+    protected void extractTitle(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Component name = menu.settlementTab().shown().map(SettlementTabData.Report::name)
+                .<Component>map(shown -> shown.isEmpty() ? Component.translatable("civmod.settlement.unnamed") : Component.literal(shown))
+                .orElse(title);
+        graphics.text(font, CivGui.fit(font, name, imageWidth - 2 * CivGui.PADDING), titleLabelX, titleLabelY, CivGui.LABEL_COLOR, false);
+    }
+
+    @Override
     protected List<Component> helpLines(int tab) {
         return switch (tab) {
             case AdministratorMenu.TAB_CHRONICLE -> List.of(Component.translatable("civmod.gui.administrator.help.chronicle"));
+            case AdministratorMenu.TAB_SETTLEMENT -> List.of(Component.translatable("civmod.gui.administrator.help.settlement"),
+                    Component.translatable("civmod.gui.administrator.help.try_again"));
             case AdministratorMenu.TAB_ROSTER -> List.of(Component.translatable("civmod.gui.administrator.help.roster"),
                     Component.translatable("civmod.gui.administrator.help.roster_places"));
             default -> List.of();

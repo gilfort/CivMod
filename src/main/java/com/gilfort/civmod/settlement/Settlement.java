@@ -645,6 +645,10 @@ public final class Settlement {
         this.name = name;
     }
 
+    void setColor(int color) {
+        this.color = color;
+    }
+
     void setSettlersDue(long settlersDue) {
         this.settlersDue = settlersDue;
     }

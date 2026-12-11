@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:settlement_tab_numbers",
+  "max_ticks": 60,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

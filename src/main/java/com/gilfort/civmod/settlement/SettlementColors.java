@@ -1,8 +1,10 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 
 /**
  * Palette of settlement colours.
@@ -24,7 +26,30 @@ public final class SettlementColors {
             0x0072B2,  // blue
             0xCC79A7); // reddish purple
 
+    /**
+     * Every colour a player may choose for a settlement: the palette and the dye colours, without red (reserved for errors and the
+     * unconnected marker) and black (invisible as particles at night).
+     */
+    private static final List<Integer> SELECTABLE = Stream.concat(PALETTE.stream(), Stream.of(DyeColor.values())
+            .filter(dye -> dye != DyeColor.RED && dye != DyeColor.BLACK)
+            .map(dye -> dye.getTextureDiffuseColor() & 0xFFFFFF)).distinct().toList();
+
     private SettlementColors() {
+    }
+
+    /**
+     * @return the colours a player may choose, as RGB: the palette first, then the dye colours
+     */
+    public static List<Integer> selectable() {
+        return SELECTABLE;
+    }
+
+    /**
+     * @param rgb a colour sent by a client
+     * @return whether it is one a player may choose
+     */
+    public static boolean isSelectable(int rgb) {
+        return SELECTABLE.contains(rgb);
     }
 
     /**
