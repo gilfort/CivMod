@@ -359,7 +359,9 @@ public final class ScheduleRulesGameTests {
         boolean jobStepHolds;
         boolean morningHandled = true;
         boolean eveningMealEaten;
+        /** Asked only when a rule needs it. */
         boolean deliveryPending;
+        int deliveryAsked;
         /** Whether a mob went for the settler lately: it stays up. */
         boolean threatened;
         /** Whether the settler leaves to forage; a child does not. */
@@ -379,7 +381,10 @@ public final class ScheduleRulesGameTests {
                 waitPointAsked++;
                 return waitPoint;
             }, homeless, sleeping, forageDay, nightSkipped, activity, () -> jobStepHolds, morningHandled, eveningMealEaten,
-                    waitStart, deliveryPending, () -> {
+                    waitStart, () -> {
+                        deliveryAsked++;
+                        return deliveryPending;
+                    }, () -> {
                         tavernAsked++;
                         return tavern;
                     }, times, threatened, forages);
@@ -405,6 +410,7 @@ public final class ScheduleRulesGameTests {
         Decision decision = work.next();
         expect(helper, decision, Intent.WORK, "Enough provisions");
         helper.assertTrue(decision.morningHandled() && !decision.afterWork(), "The morning plan is marked: " + decision);
+        helper.assertTrue(work.deliveryAsked == 0, "The work day does not look for something to deliver");
 
         Situation fetch = new Situation();
         fetch.morningHandled = false;

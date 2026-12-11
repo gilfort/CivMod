@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.logistics.Request;
+import com.google.common.collect.BiMap;
+import com.google.common.collect.HashBiMap;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -103,7 +105,8 @@ public final class Settlement {
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Map<BlockPos, SettlementBlock> blocks = new LinkedHashMap<>();
     private final Map<BlockPos, ExtensionBlock> extensions = new LinkedHashMap<>();
-    private final Map<BlockPos, UUID> beds = new LinkedHashMap<>();
+    /** Bed (head) → owner; its inverse is the settler → bed index, so one settler owns one bed at most. */
+    private final BiMap<BlockPos, UUID> beds = HashBiMap.create();
     private final List<Couple> couples = new ArrayList<>();
     /** The last day whose births were rolled. */
     private long birthDay = NO_BIRTH_DAY;
@@ -177,7 +180,8 @@ public final class Settlement {
         this.hearthBorderHash = hearthBorderHash;
         this.requests.addAll(requests);
         this.deliveries.addAll(deliveries);
-        bedsAndCouples.getFirst().forEach((key, owner) -> this.beds.put(BlockPos.of(Long.parseLong(key)), owner));
+        // Of two saved beds of one settler the first wins; the other stays free.
+        bedsAndCouples.getFirst().forEach((key, owner) -> this.beds.inverse().putIfAbsent(owner, BlockPos.of(Long.parseLong(key))));
         this.couples.addAll(bedsAndCouples.getSecond().getFirst());
         this.birthDay = bedsAndCouples.getSecond().getSecond();
         this.id = id;
@@ -434,7 +438,7 @@ public final class Settlement {
      * @return the bed (head position) owned by the settler
      */
     public Optional<BlockPos> bedOf(UUID settler) {
-        return beds.entrySet().stream().filter(entry -> entry.getValue().equals(settler)).map(Map.Entry::getKey).findFirst();
+        return Optional.ofNullable(beds.inverse().get(settler));
     }
 
     /**
@@ -464,7 +468,7 @@ public final class Settlement {
     }
 
     Optional<UUID> putBed(BlockPos head, UUID owner) {
-        beds.entrySet().removeIf(entry -> entry.getValue().equals(owner));
+        beds.inverse().remove(owner);
         return Optional.ofNullable(beds.put(head.immutable(), owner));
     }
 

@@ -102,8 +102,11 @@ public final class OriginPlaces {
      * @return whether a search ran, false if the lookup is done or the settlement has no JobBlock to measure from
      */
     public static boolean advance(ServerLevel level, SettlementData data, Settlement settlement) {
+        if (settlement.origins().lookupDone()) {
+            return false;
+        }
         Optional<BlockPos> anchor = settlement.anchor().map(SettlementBlock::pos);
-        if (settlement.origins().lookupDone() || anchor.isEmpty()) {
+        if (anchor.isEmpty()) {
             return false;
         }
         Optional<RaceDefinition> race = OriginData.race(raceOf(settlement));
