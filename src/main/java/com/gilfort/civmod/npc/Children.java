@@ -14,11 +14,13 @@ import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Birth;
 import com.gilfort.civmod.settlement.Couple;
 import com.gilfort.civmod.settlement.Couples;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -140,6 +142,7 @@ public final class Children {
 
     private static void growUp(ServerLevel level, Settler child, Birth birth) {
         child.setChild(false);
+        SettlementChronicle.writeNamed(child, ModSettlementEntryTypes.GROWN_UP.get());
         Diary.add(child, ModDiaryEntryTypes.GROWN_UP.get(), List.of());
         // A parent that is not loaded gets no entry: a diary is part of the settler.
         Stream.of(birth.mother(), birth.father()).map(level::getEntity)
@@ -203,6 +206,8 @@ public final class Children {
         SettlerBeds.claim(level, data, settlement, child.getUUID(), cradle.bed());
         level.addFreshEntity(child);
         SettlerSpawner.puff(level, pos);
+        SettlementChronicle.write(child, ModSettlementEntryTypes.BIRTH.get(),
+                List.of(child.getName().getString(), mother.getName().getString(), father.getName().getString()));
         Diary.add(child, ModDiaryEntryTypes.BORN.get(),
                 child.getPast().lineage().orElseThrow().params());
         Diary.add(mother, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));

@@ -2241,6 +2241,17 @@ public final class SettlerWork {
     }
 
     /**
+     * Dates what happens to the settler with a given day, for what is worked out for it by somebody else, such as the arrival of
+     * the settler that a Priest's prayer of a missed day brings.
+     *
+     * @param day    the day of the overworld clock on which it happens
+     * @param events what happens
+     */
+    public void onDay(long day, Runnable events) {
+        eventDay.run(day, events);
+    }
+
+    /**
      * Simulates one hour of missed time (hour 0 = 06:00).
      *
      * @param level the level

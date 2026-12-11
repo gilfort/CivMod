@@ -5,9 +5,11 @@ import java.util.Optional;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Patterns;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
@@ -116,6 +118,7 @@ public final class SettlerRevival {
     private static void takeBack(ServerLevel level, Settler settler, Settlement settlement, FallenSettler fallen) {
         SettlementData data = SettlementData.get(level);
         settler.joinSettlement(data, settlement);
+        SettlementChronicle.writeNamed(settler, ModSettlementEntryTypes.REVIVAL.get());
         fallen.jobs().forEach(old -> takeBackJob(level, settler, old));
         fallen.bed().ifPresent(bed -> SettlerBeds.reclaim(level, data, settlement, settler.getUUID(), bed));
     }

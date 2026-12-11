@@ -13,7 +13,9 @@ import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
@@ -405,6 +407,7 @@ public final class VillagerConversion {
         rollSkills(settler.getSkills(), villager, random);
         Education.arrive(settler, random);
         settler.joinSettlement(data, settlement);
+        SettlementChronicle.writeNamed(settler, ModSettlementEntryTypes.ARRIVAL.get());
 
         villager.releasePoi(MemoryModuleType.HOME);
         villager.releasePoi(MemoryModuleType.JOB_SITE);

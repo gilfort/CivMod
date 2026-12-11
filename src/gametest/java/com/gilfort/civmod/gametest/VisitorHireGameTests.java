@@ -315,6 +315,8 @@ public final class VisitorHireGameTests {
         helper.assertTrue(inn.settlement().inn().visits().isEmpty() && inn.settlement().inn().visitIn(guestBed).isEmpty(), "Its stay is over and the guest bed is free");
         helper.assertTrue(inn.settlement().inn().isGuestBed(guestBed), "The guest bed is still a guest bed");
         helper.assertTrue(InnGameTests.visitors(helper).isEmpty(), "No visitor is left");
+        helper.assertTrue(inn.settlement().chronicle().equals(List.of(PeopleChronicleGameTests.arrived(visitor, 7))),
+                "The settlement chronicle: " + inn.settlement().chronicle());
 
         Identifier type = ModDiaryEntryTypes.JOINED.getId();
         List<DiaryEntry> diary = visitor.getPast().chronicle().entries();

@@ -383,6 +383,8 @@ public final class VillagerConversionGameTests {
             helper.assertTrue(settler.getName().getString().equals("Hilde"), "Name tag kept: " + settler.getName().getString());
             helper.assertTrue(settler.getPast().chronicle().entries().getFirst().settlementDay().equals(Optional.of(3L)),
                     "Its arrival is numbered from the founding: " + settler.getPast().chronicle().entries());
+            helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.arrived(settler, 3))),
+                    "The settlement chronicle: " + settlement.chronicle());
             helper.assertTrue(settlement.members().contains(settler.getUUID()), "Member of the settlement");
             helper.assertTrue(settlement.bedOf(settler.getUUID()).filter(bed::equals).isPresent(), "Claims the reserved bed");
             helper.assertTrue(settlement.bedReservations().isEmpty(), "Reservation gone");

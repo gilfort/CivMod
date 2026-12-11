@@ -198,6 +198,9 @@ public final class RevivalGameTests {
         helper.assertTrue(fixture.heard().stream().anyMatch(message -> message.getContents() instanceof TranslatableContents contents
                 && contents.getKey().equals(REVIVED_LINE) && contents.getArgs().length == 2
                 && contents.getArgs()[1].equals(fixture.player().getName())), "The chat line names the player: " + fixture.heard());
+        String name = revived.getName().getString();
+        helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.line("death", 1, name),
+                PeopleChronicleGameTests.line("revival", 1, name))), "The settlement chronicle: " + settlement.chronicle());
 
         revived.discard();
         fixture.cleanUp(helper);

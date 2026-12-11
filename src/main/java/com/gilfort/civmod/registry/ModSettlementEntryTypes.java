@@ -32,6 +32,26 @@ public final class ModSettlementEntryTypes {
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FOUNDING = TYPES.register("founding",
             () -> new SettlementEntryType(SettlementChronicle::foundingText));
 
+    /** A settler came to the settlement: as a starter or recruit, a converted Villager, a hired visitor or a homeless settler. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> ARRIVAL = TYPES.register("arrival",
+            () -> SettlementEntryType.of("settlement_chronicle.civmod.arrival"));
+
+    /** A child was born; the parameters are the names of the child, the mother and the father. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> BIRTH = TYPES.register("birth",
+            () -> SettlementEntryType.of("settlement_chronicle.civmod.birth"));
+
+    /** A child of the settlement grew up. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> GROWN_UP = TYPES.register("grown_up",
+            () -> SettlementEntryType.of("settlement_chronicle.civmod.grown_up"));
+
+    /** A settler died, in the settlement or on a mission. Every death counts, also of a settler that is revived later. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> DEATH = TYPES.register("death",
+            () -> SettlementEntryType.of("settlement_chronicle.civmod.death"));
+
+    /** A dead settler was brought back to the settlement. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> REVIVAL = TYPES.register("revival",
+            () -> SettlementEntryType.of("settlement_chronicle.civmod.revival"));
+
     /** A settler's first masterwork in a Job. */
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_MASTERWORK = achievement("first_masterwork");
 

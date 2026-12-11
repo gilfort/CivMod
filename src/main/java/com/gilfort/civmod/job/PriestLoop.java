@@ -118,7 +118,7 @@ public final class PriestLoop implements CategoryLoop {
         boolean success = Shrine.roll(random, priestLevel);
         SettlementData data = SettlementData.get(level);
         if (success) {
-            SettlerSpawner.recruit(level, data, settlement, site.block().pos());
+            SettlerSpawner.recruit(level, data, settlement, site.block().pos(), day);
             data.setShrine(settlement, new Shrine.State(settlement.shrine().endedDay(), clock + Shrine.GLOW_TICKS));
         } else {
             data.setShrine(settlement, new Shrine.State(day, 0L));
