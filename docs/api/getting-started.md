@@ -230,7 +230,7 @@ Settlers greet each other and the players near them. In its normal 5 second deci
 
 ## Diary entries
 
-Every settler keeps a diary of at most 20 entries, shown in the Chronicle tab of its window. An entry saves only the id of its type, a list of text parameters and the settler day; the words are built from the type when somebody reads it, in the reader's language. The registry is `civmod:diary_entry_type` (static, synced to clients).
+Every settler keeps a diary of at most 20 entries, shown in the Chronicle tab of its window. An entry saves only the id of its type, a list of text parameters and the settlement day; the words are built from the type when somebody reads it, in the reader's language. The settlement day counts from the founding of the settlement the settler last joined (founding = Day 1) and is set when the entry is written. A settler that was never in a settlement gets entries without a day number. The registry is `civmod:diary_entry_type` (static, synced to clients).
 
 ```java
 public static final DeferredRegister<DiaryEntryType> TYPES = CivModApi.diaryEntryTypes("examplemod");

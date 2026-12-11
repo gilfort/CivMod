@@ -139,6 +139,7 @@ public final class SettlerWork {
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
+    final EventDay eventDay = new EventDay();
     private final TeacherLoop teachers;
     private final DoctorLoop doctors;
     private final UndertakerLoop undertakers;
@@ -2229,6 +2230,16 @@ public final class SettlerWork {
     }
 
     /**
+     * The day of what happens to the settler now, which its diary dates by: the missed day while it is caught up, else today.
+     *
+     * @param level the level
+     * @return the day of the overworld clock
+     */
+    public long eventDay(ServerLevel level) {
+        return eventDay.of(level);
+    }
+
+    /**
      * Simulates one hour of missed time (hour 0 = 06:00).
      *
      * @param level the level
@@ -2237,6 +2248,10 @@ public final class SettlerWork {
      * @return the number of production rolls
      */
     int simulateHour(ServerLevel level, long day, int hour) {
+        return eventDay.during(day, () -> simulateHourOf(level, day, hour));
+    }
+
+    private int simulateHourOf(ServerLevel level, long day, int hour) {
         long hourStart = day * DayClock.DAY_TICKS + hour * DayClock.HOUR_TICKS;
         long from = Math.max(hourStart, catchUpFrom());
         long to = Math.min(hourStart + DayClock.HOUR_TICKS, window.to());
@@ -2613,7 +2628,7 @@ public final class SettlerWork {
 
     /** {@link SettlerSchool#pay} */
     public void payForTeaching(ServerLevel level, BlockPos desk, long day) {
-        school.pay(level, desk, day);
+        eventDay.run(day, () -> school.pay(level, desk, day));
     }
 
     /**

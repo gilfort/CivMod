@@ -81,15 +81,17 @@ final class ChronicleTabView {
         List<DiaryEntry> before = person.diary().stream().filter(entry -> type(entry).filter(DiaryEntryType::beforeArrival).isPresent()).toList();
         List<DiaryEntry> since = person.diary().stream().filter(entry -> type(entry).filter(type -> !type.beforeArrival()).isPresent()).toList();
         if (!before.isEmpty()) {
-            Component heading = since.isEmpty() ? Component.translatable("civmod.gui.chronicle.before_arrival")
-                    : Component.translatable("civmod.gui.chronicle.before_day", since.get(0).day() + 1);
+            // The arrival entry leads; without a number (a visitor, an older save) the heading names no day.
+            Component heading = since.stream().findFirst().flatMap(DiaryEntry::settlementDay)
+                    .<Component>map(day -> Component.translatable("civmod.gui.chronicle.before_day", day))
+                    .orElseGet(() -> Component.translatable("civmod.gui.chronicle.before_arrival"));
             y = append(built, font, heading, textWidth, CivGui.HINT_COLOR, y);
             for (DiaryEntry entry : before) {
                 y = append(built, font, text(entry), textWidth, CivGui.LABEL_COLOR, y);
             }
         }
         for (DiaryEntry entry : since) {
-            y = append(built, font, Component.translatable("civmod.gui.chronicle.entry", entry.day() + 1, text(entry)), textWidth, CivGui.LABEL_COLOR, y);
+            y = append(built, font, line(entry), textWidth, CivGui.LABEL_COLOR, y);
         }
         lines = List.copyOf(built);
         contentHeight = Math.max(0, y - ENTRY_GAP);
@@ -101,9 +103,15 @@ final class ChronicleTabView {
 
     /**
      * @param entry a diary entry
-     * @return its words, empty for an entry whose type is not registered any more
+     * @return its words behind the day number, or the words alone for an entry without one
      */
-    static Component text(DiaryEntry entry) {
+    static Component line(DiaryEntry entry) {
+        return entry.settlementDay().<Component>map(day -> Component.translatable("civmod.gui.chronicle.entry", day, text(entry)))
+                .orElseGet(() -> text(entry));
+    }
+
+    /** The words of an entry, empty for an entry whose type is not registered any more. */
+    private static Component text(DiaryEntry entry) {
         return type(entry).map(type -> type.text().apply(entry.params())).orElse(Component.empty());
     }
 

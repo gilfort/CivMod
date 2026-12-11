@@ -155,7 +155,7 @@ public final class RevivalGameTests {
     }
 
     private static DiaryEntry nearDeathEntry(ServerLevel level, String reviver) {
-        return new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(reviver), DayClock.day(level));
+        return new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(reviver), Optional.of(1L));
     }
 
     /**

@@ -66,7 +66,7 @@ public final class CivModApi {
     }
 
     /**
-     * Writes an entry into the diary of a settler (vault {@code Systems/Chronicle.md}), dated with the settler day of now. A diary
+     * Writes an entry into the diary of a settler (vault {@code Systems/Chronicle.md}), dated with the settlement day of now. A diary
      * holds 20 entries; when it is full the oldest entry that is not {@link DiaryEntryType#asPermanent() permanent} drops out. It
      * works on a loaded settler on the server; a settler that is not loaded keeps its diary as it is.
      *

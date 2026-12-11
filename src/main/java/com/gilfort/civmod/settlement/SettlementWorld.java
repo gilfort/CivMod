@@ -80,6 +80,9 @@ public final class SettlementWorld {
             BlockPos refused = pos.immutable();
             level.getServer().execute(() -> level.destroyBlock(refused, true));
         }
+        if (placement.outcome() == SettlementManager.Outcome.FOUNDED) {
+            data.foundingDay(placement.settlement().orElseThrow(), DayClock.day(level));
+        }
         report(level, pos, placement);
         return placement;
     }

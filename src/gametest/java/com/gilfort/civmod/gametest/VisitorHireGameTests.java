@@ -294,6 +294,7 @@ public final class VisitorHireGameTests {
     private static void hire(GameTestHelper helper) {
         InnRules.use(InnGameTests.rules(1.0, 0.0, 3));
         Inn inn = InnGameTests.inn(helper, 1, 1, true);
+        TestSettlements.foundedOn(inn.settlement(), DayClock.day(helper.getLevel()) - 6);
         BlockPos nearBed = VillagerConversionGameTests.bed(helper, NEAR_BED);
         VillagerConversionGameTests.bed(helper, FAR_BED);
         Players players = players(helper);
@@ -318,8 +319,9 @@ public final class VisitorHireGameTests {
         Identifier type = ModDiaryEntryTypes.JOINED.getId();
         List<DiaryEntry> diary = visitor.getPast().chronicle().entries();
         Identifier reason = visitor.getPast().origin().orElseThrow().reason().orElseThrow();
-        helper.assertTrue(diary.stream().anyMatch(entry -> entry.type().equals(type) && entry.params().equals(List.of(reason.toString()))),
-                "The diary says it joined, with the reason it came: " + diary);
+        helper.assertTrue(diary.stream().anyMatch(entry -> entry.type().equals(type) && entry.params().equals(List.of(reason.toString(), "6"))
+                        && entry.settlementDay().equals(Optional.of(7L))),
+                "The diary says it joined, with the reason it came and the age of the settlement: " + diary);
         helper.assertTrue(diary.stream().filter(entry -> entry.type().equals(ModDiaryEntryTypes.ORIGIN_LINE.getId())).count() == 3
                 && diary.stream().anyMatch(entry -> entry.type().equals(ModDiaryEntryTypes.ARRIVAL.getId())),
                 "It keeps the entries it already had: " + diary);

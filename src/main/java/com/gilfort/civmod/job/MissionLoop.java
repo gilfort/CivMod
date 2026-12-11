@@ -346,8 +346,11 @@ final class MissionLoop implements CategoryLoop {
             return true;
         }
         shell.setStatus(board, JobStatus.IDLE);
-        if (mission.isPresent() && finish(level, job.get(), site.get(), mission.get(), deliveryDayTime) == MissionRules.Outcome.DEATH) {
-            die(level, board, mission.get());
+        // What the return brings happened on the day it was due, also when that is only caught up now.
+        long returnDay = DayClock.day(ended.returnTime());
+        if (mission.isPresent() && shell.eventDay.during(returnDay,
+                () -> finish(level, job.get(), site.get(), mission.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
+            shell.eventDay.run(returnDay, () -> die(level, board, mission.get()));
             return true;
         }
         if (shell.jobs().get(0).equals(job.get())) {

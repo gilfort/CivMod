@@ -420,7 +420,8 @@ public final class SettlementManager {
 
     /**
      * The morning check of a dimension: settlements whose time without a Center Block has run out dissolve, however
-     * many mornings passed. Their JobBlocks stay in the world without a settlement.
+     * many mornings passed. Their JobBlocks stay in the world without a settlement. A settlement from before founding days were
+     * kept starts counting today.
      *
      * @param data     the dimension's settlement data
      * @param day      the settler day that began
@@ -430,6 +431,8 @@ public final class SettlementManager {
         for (Settlement settlement : List.copyOf(data.settlements())) {
             if (settlement.centerGrace().filter(grace -> day >= grace.dissolveDay()).isPresent()) {
                 dissolve(data, settlement, listener);
+            } else {
+                data.foundingDay(settlement, day);
             }
         }
     }

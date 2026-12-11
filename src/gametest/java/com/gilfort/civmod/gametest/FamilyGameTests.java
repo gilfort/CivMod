@@ -30,6 +30,7 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.TestSettlements;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -313,6 +314,7 @@ public final class FamilyGameTests {
         Settler child = TestChildren.child(helper, settlement, "Kim", Gender.FEMALE, STAND, mother.getUUID(), UUID.randomUUID());
         Supplier<Settler> load = SchoolGameTests.unload(helper, child);
         long day = DayClock.day(level);
+        TestSettlements.foundedOn(settlement, day - 5);
 
         mother.kill(level);
         helper.assertTrue(SchoolGameTests.savedAndLoaded(helper).dues().take(child.getUUID()).diary().size() == 1,
@@ -323,7 +325,7 @@ public final class FamilyGameTests {
 
         List<Component> expected = List.of(Component.translatable("diary.civmod.mother_died", "Berta"));
         assertEntries(helper, back, expected);
-        helper.assertTrue(back.getPast().chronicle().entries().getFirst().day() == day,
+        helper.assertTrue(back.getPast().chronicle().entries().getFirst().settlementDay().equals(Optional.of(6L)),
                 "Dated with the day of the death: " + back.getPast().chronicle().entries());
         back.checkMembership(level);
         assertEntries(helper, back, expected);

@@ -34,6 +34,17 @@ public final class TestSettlements {
     }
 
     /**
+     * Moves the founding of a settlement to another settler day, so a test can count days without moving the clock that all
+     * tests share.
+     *
+     * @param settlement the settlement
+     * @param day        the day it was founded on
+     */
+    public static void foundedOn(Settlement settlement, long day) {
+        settlement.setHistory(new SettlementHistory(Optional.of(day)));
+    }
+
+    /**
      * @param level  the dimension
      * @param around where the player holding the item stands
      * @return the circles of the outline sent to it

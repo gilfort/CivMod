@@ -400,6 +400,7 @@ public final class VillagerConversion {
         settler.snapTo(pos.x, pos.y, pos.z, villager.getYRot(), villager.getXRot());
         settler.setRace(Races.HUMAN);
         settler.setSkin(random.nextInt(SettlerSkins.COUNT));
+        settler.countDaysFrom(data, settlement);
         Origins.assignConverted(level, settler, settlement, villager);
         rollSkills(settler.getSkills(), villager, random);
         Education.arrive(settler, random);

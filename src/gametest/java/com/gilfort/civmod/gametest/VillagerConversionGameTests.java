@@ -15,6 +15,7 @@ import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.TestSettlements;
@@ -366,6 +367,7 @@ public final class VillagerConversionGameTests {
     private static void success(GameTestHelper helper) {
         List<long[]> forced = force(helper, 9);
         Settlement settlement = settlement(helper);
+        TestSettlements.foundedOn(settlement, DayClock.day(helper.getLevel()) - 2);
         BlockPos bed = bed(helper, BED);
         Villager villager = villager(helper, VILLAGER);
         villager.setCustomName(Component.literal("Hilde"));
@@ -379,6 +381,8 @@ public final class VillagerConversionGameTests {
             Settler settler = settlerNear(helper, settlement, pos).orElseThrow(() -> helper.assertionException("No Settler"));
             helper.assertTrue(settler.position().distanceTo(pos) < 0.5, "At the Villager's position: " + settler.position());
             helper.assertTrue(settler.getName().getString().equals("Hilde"), "Name tag kept: " + settler.getName().getString());
+            helper.assertTrue(settler.getPast().chronicle().entries().getFirst().settlementDay().equals(Optional.of(3L)),
+                    "Its arrival is numbered from the founding: " + settler.getPast().chronicle().entries());
             helper.assertTrue(settlement.members().contains(settler.getUUID()), "Member of the settlement");
             helper.assertTrue(settlement.bedOf(settler.getUUID()).filter(bed::equals).isPresent(), "Claims the reserved bed");
             helper.assertTrue(settlement.bedReservations().isEmpty(), "Reservation gone");

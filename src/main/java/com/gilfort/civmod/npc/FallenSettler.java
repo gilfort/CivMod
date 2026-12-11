@@ -145,8 +145,16 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
      * @return the diary the settler kept, oldest entry first; empty for a settler without one
      */
     public List<DiaryEntry> diary(ServerLevel level) {
+        return chronicle(level).entries();
+    }
+
+    /**
+     * @param level the level
+     * @return the chronicle the settler had; empty for a settler without one
+     */
+    Chronicle chronicle(ServerLevel level) {
         return read(level, ProblemReporter.Collector.EMPTY_ROOT,
-                input -> input.read(SettlerPast.CHRONICLE_KEY, Chronicle.CODEC).map(Chronicle::entries).orElse(List.of()));
+                input -> input.read(SettlerPast.CHRONICLE_KEY, Chronicle.CODEC).orElse(Chronicle.EMPTY));
     }
 
     /**

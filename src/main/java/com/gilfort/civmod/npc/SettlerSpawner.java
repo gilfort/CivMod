@@ -245,6 +245,7 @@ public final class SettlerSpawner {
         settler.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         settler.setRace(race);
         settler.setSkin(random.nextInt(SettlerSkins.COUNT));
+        settler.countDaysFrom(data, settlement);
         Origins.assign(level, settler, channel, settlement);
         settler.joinSettlement(data, settlement);
         // Provisions for the first days, before a Clerk has food.

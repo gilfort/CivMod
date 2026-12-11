@@ -161,7 +161,7 @@ public final class GraveGameTests {
         helper.assertTrue(revived.getInventory().getItems().stream().allMatch(ItemStack::isEmpty), "Without its former gear: " + revived.getInventory().getItems());
         helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(stone(helper)).inflate(SEARCH_RANGE)).isEmpty(), "No gear on the ground");
         List<DiaryEntry> diary = new ArrayList<>(fixture.victim().diary());
-        diary.add(new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(fixture.player().getName().getString()), DayClock.day(level)));
+        diary.add(new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(fixture.player().getName().getString()), Optional.of(1L)));
         helper.assertTrue(revived.getPast().chronicle().entries().equals(diary),
                 "Its diary and the near-death entry that names the player: " + revived.getPast().chronicle().entries());
         helper.assertTrue(fixture.settlement().members().contains(fixture.victim().id()), "A member again");
@@ -293,14 +293,17 @@ public final class GraveGameTests {
         Fixture fixture = fixture(helper);
         ServerLevel level = fixture.level();
         FallenSettler dead = bury(helper, fixture);
+        long founding = fixture.settlement().foundingDay().orElseThrow();
         Component cause = Component.literal("Victim was slain by a Zombie");
-        FallenSettler killed = new FallenSettler(dead.savedSettler(), dead.settlementId(), dead.jobs(), dead.bed(), CAUSE_DAY, dead.look(), Optional.of(cause));
+        FallenSettler killed = new FallenSettler(dead.savedSettler(), dead.settlementId(), dead.jobs(), dead.bed(),
+                founding + CAUSE_DAY - 1, dead.look(), Optional.of(cause));
         TestSettlements.dissolve(level, fixture.settlement());
 
         GraveReading reading = GraveReading.of(level, killed);
 
         helper.assertTrue(reading.name().equals(fixture.entry().orElseThrow().name()), "Its name: " + reading.name());
-        helper.assertTrue(reading.deathDay() == CAUSE_DAY && reading.cause().equals(Optional.of(cause)), "Day and cause: " + reading);
+        helper.assertTrue(reading.deathSettlementDay().equals(Optional.of(CAUSE_DAY)) && reading.cause().equals(Optional.of(cause)),
+                "Day and cause: " + reading);
         helper.assertTrue(reading.diary().equals(fixture.victim().diary()), "Its diary, with no death entry: " + reading.diary());
         helper.assertFalse(reading.memorial(), "A death in the future of the clock has its whole window left: " + reading.daysLeft());
         helper.assertTrue(GraveReading.of(level, dead).cause().equals(dead.cause()), "The cause comes from the dead settler");
@@ -324,7 +327,8 @@ public final class GraveGameTests {
         GraveReading reading = GraveReading.of(level, dead);
 
         helper.assertTrue(reading.memorial() && reading.daysLeft() == 0, "A memorial: " + reading.daysLeft());
-        helper.assertTrue(reading.name().equals(fixture.entry().orElseThrow().name()) && reading.deathDay() == dead.deathDay() && reading.cause().equals(dead.cause())
+        helper.assertTrue(reading.name().equals(fixture.entry().orElseThrow().name()) && reading.deathSettlementDay().equals(Optional.of(1L))
+                && reading.cause().equals(dead.cause())
                 && reading.diary().equals(fixture.victim().diary()), "It keeps name, day, cause and diary: " + reading);
         UndertakerFetchGameTests.setClock(level, clockBefore);
         fixture.cleanUp(helper);
@@ -417,7 +421,7 @@ public final class GraveGameTests {
 
         GraveReading reading = Graves.reading(level, stone).orElseThrow(() -> helper.assertionException("A memorial can be read"));
 
-        helper.assertTrue(reading.memorial() && reading.name().equals(dead.name(level)) && reading.deathDay() == dead.deathDay()
+        helper.assertTrue(reading.memorial() && reading.name().equals(dead.name(level)) && reading.deathSettlementDay().equals(Optional.of(1L))
                 && reading.cause().equals(dead.cause()) && reading.diary().equals(dead.diary(level)), "It reads name, day, cause and diary: " + reading);
         helper.assertTrue(stone.grave().isEmpty() && stone.memorial().isPresent(), "The stone keeps the memorial and let go of the settler");
         GravestoneBlockEntity loaded = new GravestoneBlockEntity(stone.getBlockPos(), stone.getBlockState());

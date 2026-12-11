@@ -368,6 +368,22 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * The founding day of a settlement, its Day 1. A settlement that has none yet, as one from an older save, takes {@code today}
+     * and keeps it. Only the save is marked: no client shows it, so the {@link #revision()} stays.
+     *
+     * @param settlement the settlement
+     * @param today      the settler day of now ({@link DayClock})
+     * @return the founding day
+     */
+    public long foundingDay(Settlement settlement, long today) {
+        if (settlement.foundingDay().isEmpty()) {
+            settlement.setHistory(new SettlementHistory(Optional.of(today)));
+            setDirty();
+        }
+        return settlement.foundingDay().orElseThrow();
+    }
+
+    /**
      * Changes what the settlement keeps for the origins of its settlers. Only the save is marked: no client shows it, so the
      * {@link #revision()} stays.
      *

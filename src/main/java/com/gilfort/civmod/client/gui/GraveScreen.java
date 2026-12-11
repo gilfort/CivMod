@@ -61,14 +61,15 @@ public final class GraveScreen extends CivScreen {
         int textWidth = imageWidth - 2 * CivGui.PADDING - CivGui.SCROLLBAR_WIDTH - SCROLLBAR_GAP;
         List<Line> built = new ArrayList<>();
         Component cause = reading.cause().orElseGet(() -> Component.translatable("civmod.gui.grave.cause_unknown"));
-        int y = append(built, Component.translatable("civmod.gui.grave.died", reading.deathDay() + 1, cause), textWidth, CivGui.LABEL_COLOR, 0);
+        Component died = reading.deathSettlementDay().<Component>map(day -> Component.translatable("civmod.gui.grave.died", day, cause))
+                .orElseGet(() -> Component.translatable("civmod.gui.grave.died_undated", cause));
+        int y = append(built, died, textWidth, CivGui.LABEL_COLOR, 0);
         y = append(built, windowLine(), textWidth, reading.memorial() ? CivGui.HINT_COLOR : CivGui.LABEL_COLOR, y);
         if (reading.diary().isEmpty()) {
             y = append(built, Component.translatable("civmod.gui.grave.no_diary"), textWidth, CivGui.HINT_COLOR, y);
         }
         for (DiaryEntry entry : reading.diary()) {
-            y = append(built, Component.translatable("civmod.gui.chronicle.entry", entry.day() + 1, ChronicleTabView.text(entry)), textWidth,
-                    CivGui.LABEL_COLOR, y);
+            y = append(built, ChronicleTabView.line(entry), textWidth, CivGui.LABEL_COLOR, y);
         }
         lines = List.copyOf(built);
         contentHeight = Math.max(0, y - ENTRY_GAP);

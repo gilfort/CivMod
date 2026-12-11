@@ -250,7 +250,7 @@ public final class UndertakerFetchGameTests {
     }
 
     private static DiaryEntry nearDeath(ServerLevel level) {
-        return new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(UNDERTAKER_NAME), DayClock.day(level));
+        return new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(UNDERTAKER_NAME), Optional.of(1L));
     }
 
     /** The settler stands again by the Mortuary with all it had, and the players near it read who did it. */

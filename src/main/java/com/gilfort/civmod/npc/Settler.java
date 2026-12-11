@@ -24,6 +24,7 @@ import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.OccupiedPlaces;
 import com.gilfort.civmod.settlement.StationTypes;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
@@ -672,7 +673,19 @@ public class Settler extends PathfinderMob {
     public void joinSettlement(SettlementData data, Settlement settlement) {
         settlementId = settlement.id();
         data.addMember(settlement, getUUID());
+        countDaysFrom(data, settlement);
         updateHome(settlement);
+    }
+
+    /**
+     * From now on the diary numbers its days from the founding of this settlement. A newcomer is told before it writes of its
+     * arrival, which happens before it joins.
+     */
+    void countDaysFrom(SettlementData data, Settlement settlement) {
+        if (level() instanceof ServerLevel level) {
+            long founding = data.foundingDay(settlement, DayClock.day(level));
+            past.updateChronicle(chronicle -> chronicle.withFoundingDay(founding));
+        }
     }
 
     /**
@@ -954,6 +967,8 @@ public class Settler extends PathfinderMob {
             if (settlement.isEmpty()) {
                 becomeHomeless();
             } else {
+                // A member from an older save does not know the founding it counts from yet.
+                countDaysFrom(data, settlement.get());
                 updateHome(settlement.get());
                 // Drop jobs whose JobBlock vanished or was given to someone else while this settler was unloaded.
                 List<SettlerJob> valid = jobs.stream().filter(job -> JobAssignments.isAssignee(data, job.jobBlock(), getUUID())).toList();
@@ -971,7 +986,10 @@ public class Settler extends PathfinderMob {
             }
         } else {
             SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE)
-                    .ifPresent(settlement -> joinSettlement(data, settlement));
+                    .ifPresent(settlement -> {
+                        joinSettlement(data, settlement);
+                        Diary.newSettlement(this);
+                    });
         }
         // After the Jobs are checked: a Teacher is paid for a Job it still holds.
         SettlerDues.collect(level, this);

@@ -348,6 +348,8 @@ public final class OriginArrivalGameTests {
             helper.assertTrue(founder.player().equals(player.getUUID()) && founder.name().equals(player.getName().getString()),
                     "The placing player: " + founder);
             helper.assertTrue(founder.day() == com.gilfort.civmod.settlement.DayClock.day(level), "The day of the founding: " + founder.day());
+            helper.assertTrue(settlement.foundingDay().equals(Optional.of(com.gilfort.civmod.settlement.DayClock.day(level))),
+                    "The day the settlement counts from: " + settlement.foundingDay());
             helper.succeed();
         } finally {
             TestPlayers.remove(player);

@@ -2,6 +2,7 @@ package com.gilfort.civmod.chronicle;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import com.gilfort.civmod.api.DiaryEntryType;
 import com.gilfort.civmod.food.FavouriteMeal;
@@ -9,7 +10,6 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.origin.OriginText;
 import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
-import com.gilfort.civmod.settlement.DayClock;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -18,8 +18,8 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * Writes into the diary of a settler (vault {@code Systems/Chronicle.md}). Every entry is written on an event, never on a tick: the
- * arrival, joining a settlement from an inn, the loss of a home and what the settler tells in a talk. The public way in for addons is
- * {@link com.gilfort.civmod.api.CivModApi#addDiaryEntry}.
+ * arrival, joining a settlement, the loss of a home and what the settler tells in a talk. Entries are numbered from the founding of
+ * the settlement the settler last joined. The public way in for addons is {@link com.gilfort.civmod.api.CivModApi#addDiaryEntry}.
  */
 public final class Diary {
 
@@ -46,7 +46,7 @@ public final class Diary {
     }
 
     /**
-     * Writes an entry dated with the settler day of now.
+     * Writes an entry dated with the settlement day of what happens now.
      *
      * @param settler a settler
      * @param type    the type of the entry, registered in the {@code civmod:diary_entry_type} registry
@@ -54,21 +54,22 @@ public final class Diary {
      * @return whether the entry was written: not on the client, and not when the diary is full of permanent entries
      */
     public static boolean add(Settler settler, DiaryEntryType type, List<String> params) {
-        return settler.level() instanceof ServerLevel level && write(settler, entry(level, type, params));
+        return settler.level() instanceof ServerLevel level && write(settler,
+                entry(type, params, settler.getPast().chronicle().settlementDay(settler.getWork().eventDay(level))));
     }
 
     /**
-     * @param level  the dimension
-     * @param type   the type of the entry, registered in the {@code civmod:diary_entry_type} registry
-     * @param params the text parameters of the type
-     * @return an entry dated with the settler day of now
+     * @param type          the type of the entry, registered in the {@code civmod:diary_entry_type} registry
+     * @param params        the text parameters of the type
+     * @param settlementDay the day the entry is dated with, empty for a diary that counts from no settlement
+     * @return the entry
      */
-    public static DiaryEntry entry(ServerLevel level, DiaryEntryType type, List<String> params) {
+    public static DiaryEntry entry(DiaryEntryType type, List<String> params, Optional<Long> settlementDay) {
         Identifier id = ModDiaryEntryTypes.REGISTRY.getKey(type);
         if (id == null) {
             throw new IllegalArgumentException("A diary entry type must be registered before it is used: " + type);
         }
-        return new DiaryEntry(id, params, DayClock.day(level));
+        return new DiaryEntry(id, params, settlementDay);
     }
 
     /**
@@ -97,13 +98,23 @@ public final class Diary {
     }
 
     /**
-     * The entry of a visitor that joins a settlement: the reason it came to the inn.
+     * The entry of a visitor that joins a settlement: the reason it came to the inn and how long the settlement has existed.
      *
      * @param settler the visitor, now a settler
      */
     public static void joined(Settler settler) {
-        List<String> reason = settler.getPast().origin().flatMap(SettlerOrigin::reason).map(id -> List.of(id.toString())).orElse(List.of());
-        add(settler, ModDiaryEntryTypes.JOINED.get(), reason);
+        String reason = settler.getPast().origin().flatMap(SettlerOrigin::reason).map(Identifier::toString).orElse("");
+        add(settler, ModDiaryEntryTypes.JOINED.get(), List.of(reason, settlementAge(settler)));
+    }
+
+    /**
+     * The entry of a homeless settler that a settlement took in: how long that settlement has existed, which explains why the day
+     * numbers of its diary jump.
+     *
+     * @param settler the settler, a member again
+     */
+    public static void newSettlement(Settler settler) {
+        add(settler, ModDiaryEntryTypes.NEW_SETTLEMENT.get(), List.of(settlementAge(settler)));
     }
 
     /**
@@ -145,15 +156,45 @@ public final class Diary {
     }
 
     /**
-     * Builds the text of the entry of a visitor that joined: "I joined the settlement. <reason>"; without a reason only the first part.
+     * Builds the text of the entry of a visitor that joined: "I joined the settlement. <reason> <age of the settlement>".
      *
-     * @param params the reason id (empty for none)
+     * @param params the reason id (empty for none) and the settlement's age in days; entries from before the age was kept have the
+     *               reason only, or nothing
      * @return the text
      */
     public static Component joinedText(List<String> params) {
-        return params.stream().findFirst().map(Identifier::tryParse)
+        Component joined = params.stream().findFirst().filter(reason -> !reason.isEmpty()).map(Identifier::tryParse)
                 .<Component>map(reason -> Component.translatable("diary.civmod.joined.reason", Component.translatable(OriginText.key("reason", reason))))
                 .orElseGet(() -> Component.translatable("diary.civmod.joined"));
+        return params.size() < 2 ? joined : withAge(joined, params.get(1));
+    }
+
+    /**
+     * Builds the text of the entry of a settler that was taken in: "I joined a settlement. <age of the settlement>".
+     *
+     * @param params the settlement's age in days
+     * @return the text
+     */
+    public static Component newSettlementText(List<String> params) {
+        Component joined = Component.translatable("diary.civmod.new_settlement");
+        return params.isEmpty() ? joined : withAge(joined, params.get(0));
+    }
+
+    /** The days the settler's settlement has existed: none on the day of its founding, empty for a settler that counts from none. */
+    private static String settlementAge(Settler settler) {
+        ServerLevel level = (ServerLevel) settler.level();
+        return settler.getPast().chronicle().settlementDay(settler.getWork().eventDay(level)).map(day -> Long.toString(day - 1)).orElse("");
+    }
+
+    /** "<sentence> It has existed for 12 days.", with its own words for a settlement founded today or yesterday. */
+    private static Component withAge(Component sentence, String days) {
+        String form = switch (days) {
+            case "" -> "";
+            case "0" -> "today";
+            case "1" -> "one";
+            default -> "many";
+        };
+        return form.isEmpty() ? sentence : Component.translatable("diary.civmod.settlement_age." + form, sentence, days);
     }
 
     /**
