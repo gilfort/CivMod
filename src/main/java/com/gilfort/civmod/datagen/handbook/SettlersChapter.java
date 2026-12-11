@@ -462,7 +462,21 @@ final class SettlersChapter extends HandbookChapter {
 
                         It holds %d entries. When it is full, old ones make room.
                         """,
-                        Chronicle.CAP)));
+                        Chronicle.CAP)),
+                new HandbookPage.Text("days", "Counting the days", """
+                        The days of the diary count from the founding of the settlement: the day it was founded is Day 1.
+                        A grave names the day of the death the same way.
+
+                        A settler keeps counting from its old settlement until another takes it in. Entries already
+                        written keep their number. A settler that was never in a settlement shows no number.
+                        """),
+                new HandbookPage.Text("joined", "Joining a settlement", """
+                        When a settler joins a settlement, its diary says how long that settlement has existed: founded
+                        today, for 1 day or for some days. The numbers after it then make sense.
+
+                        A hired visitor's entry says it too. A settler from a spawn egg writes it when a settlement
+                        takes it in.
+                        """));
     }
 
     private BookEntryModel newSettlers() {
