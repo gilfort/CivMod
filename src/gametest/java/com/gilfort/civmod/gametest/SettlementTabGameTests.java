@@ -225,7 +225,8 @@ public final class SettlementTabGameTests {
             helper.assertValueEqual(menu.recolor(office.player(), BLUE_DYE).orElseThrow().color(), BLUE_DYE, "A dye colour");
             helper.assertValueEqual(settlement.color(), BLUE_DYE, "Kept by the settlement");
             helper.assertTrue(data.revision() != revision, "The outline is sent again at once");
-            helper.assertValueEqual(TestSettlements.outlineColors(helper.getLevel(), around), List.of(BLUE_DYE), "The outline has the new colour");
+            // Other tests of the shared level may have a settlement in reach of the same point, so check only that this colour is drawn.
+            helper.assertTrue(TestSettlements.outlineColors(helper.getLevel(), around).contains(BLUE_DYE), "The outline has the new colour");
             helper.assertValueEqual(settlement.displayName().getStyle().getColor(), TextColor.fromRgb(BLUE_DYE), "The coloured name follows");
 
             for (int refused : new int[] { RED, BLACK, 0x123456, -1, 0xFF0000 | 0x1000000 }) {
