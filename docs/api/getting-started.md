@@ -230,7 +230,7 @@ Settlers greet each other and the players near them. In its normal 5 second deci
 
 ## Diary entries
 
-Every settler keeps a diary of at most 20 entries, shown in the Chronicle tab of its window. An entry saves only the id of its type, a list of text parameters and the settler day; the words are built from the type when somebody reads it, in the reader's language. The registry is `civmod:diary_entry_type` (static, synced to clients).
+Every settler keeps a diary of at most 20 entries, shown in the Chronicle tab of its window. An entry saves only the id of its type, a list of text parameters and the settlement day; the words are built from the type when somebody reads it, in the reader's language. The settlement day counts from the founding of the settlement the settler last joined (founding = Day 1) and is set when the entry is written. A settler that was never in a settlement gets entries without a day number. The registry is `civmod:diary_entry_type` (static, synced to clients).
 
 ```java
 public static final DeferredRegister<DiaryEntryType> TYPES = CivModApi.diaryEntryTypes("examplemod");
@@ -244,3 +244,18 @@ CivModApi.addDiaryEntry(settler, FIRST_CATCH, List.of("pike"));
 `DiaryEntryType.of(langKey)` builds the text from a language key with the parameters as its arguments; write the text in the first person ("I caught a %s."). `asBeforeArrival()` lists the type under "Before day X" in the tab, and `asPermanent()` keeps its entries when the diary is full. Without it the oldest entry that is not permanent drops out; the arrival entry is permanent. For words that need more than one key, build the type with its constructor, which takes a function from the parameters to a `Component`. That function runs on the client and must not touch the world.
 
 `addDiaryEntry` returns `false` for anything but a settler on the server, and it writes into the diary of a loaded settler only.
+
+## Settlement Chronicle lines
+
+Every settlement keeps a Settlement Chronicle, the list of its milestones, which the player reads in the Administrator window, 20 lines at a time. A line saves only the id of its type, a list of text parameters and the settlement day (founding = Day 1); the words are built from the type when somebody reads it. The registry is `civmod:settlement_entry_type` (static, synced to clients), separate from the diary's.
+
+```java
+public static final DeferredRegister<SettlementEntryType> LINES = CivModApi.settlementEntryTypes("examplemod");
+public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_WHALE =
+        LINES.register("first_whale", () -> SettlementEntryType.of("settlement_chronicle.examplemod.first_whale"));
+
+// somewhere on the server, with a loaded settler of the settlement:
+CivModApi.addSettlementEntry(settler, FIRST_WHALE, List.of("Kim"));
+```
+
+`SettlementEntryType.of(langKey)` builds the line from a language key with the parameters as its arguments; write it in the third person ("%s caught the first whale."). For words that need more than one key, build the type with its constructor, whose function runs on the client and must not touch the world. The chronicle keeps every line it gets, so write milestones, not routine events, and remember what you already wrote if a line belongs there only once. `addSettlementEntry` returns `false` for anything but a settler on the server that belongs to a settlement.

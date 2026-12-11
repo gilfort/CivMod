@@ -292,6 +292,8 @@ public final class FavouriteMealGameTests {
     private static void firstMealInCatchUp(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = NeedTierGameTests.place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), 1);
+        long today = DayClock.day(level);
+        TestSettlements.foundedOn(SettlementData.get(level).settlementAt(jobBlock).orElseThrow(), today - 10);
         Settler settler = ClothingNeedGameTests.comfortable(helper, jobBlock, 5);
         settler.getFood().rollFavourite(Races.HUMAN, RandomSource.create(7L));
         Identifier favourite = settler.getFood().favourite().orElseThrow();
@@ -304,6 +306,9 @@ public final class FavouriteMealGameTests {
         helper.assertTrue(settler.getFood().variety().meals().stream().anyMatch(meal -> meal.item().equals(favourite)), "The settler ate its favourite meal while it caught up");
         helper.assertTrue(settler.getFood().isFavouriteKnown() && favouriteEntries(settler).size() == 1, "Known, with an entry: " + favouriteEntries(settler));
         helper.assertTrue(favouriteBubbles(settler).isEmpty(), "No bubble while caught up: " + settler.getWork().recentThoughts());
+        // The first of the three missed days is three days ago, Day 8 of a settlement founded ten days ago.
+        helper.assertTrue(favouriteEntries(settler).getFirst().settlementDay().equals(Optional.of(8L)),
+                "Dated with the day of the meal: " + favouriteEntries(settler));
         NeedTierGameTests.end(helper, settler, jobBlock);
     }
 

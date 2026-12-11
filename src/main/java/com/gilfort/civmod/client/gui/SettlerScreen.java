@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.job.ToolTexts;
+import com.gilfort.civmod.menu.AdministratorMenu;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
@@ -128,7 +129,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
     }
 
-    /** The full-width button at the bottom of the Overview tab (dismiss a settler, ask a visitor to stay longer). */
+    /** The full-width button at the bottom of the Overview tab (dismiss a settler, ask a visitor to stay longer, open the Administrator window). */
     private Button bottomButton(String labelKey, Button.OnPress onPress) {
         return Button.builder(Component.translatable(labelKey), onPress)
                 .bounds(leftPos + CivGui.PADDING, topPos + imageHeight - BOTTOM_BUTTON_OFFSET, imageWidth - 2 * CivGui.PADDING, BOTTOM_BUTTON_HEIGHT).build();
@@ -145,6 +146,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         if (info.visiting() == SettlerInfo.Visiting.CAN_ASK) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.ask_stay", button -> clickButton(SettlerMenu.BUTTON_ASK_STAY)));
+        }
+        // A homeless settler and a visitor, who have the buttons above, hold no job.
+        if (AdministratorMenu.holdsJob(info.jobs())) {
+            // Only the server opens the window, so the click is not applied here.
+            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.administrator",
+                    button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, SettlerMenu.BUTTON_ADMINISTRATOR)));
         }
         List<SettlerJob> jobs = info.jobs();
         initTryAgain(info);

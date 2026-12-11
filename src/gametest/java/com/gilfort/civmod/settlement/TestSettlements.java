@@ -34,6 +34,17 @@ public final class TestSettlements {
     }
 
     /**
+     * Moves the founding of a settlement to another settler day, so a test can count days without moving the clock that all
+     * tests share.
+     *
+     * @param settlement the settlement
+     * @param day        the day it was founded on
+     */
+    public static void foundedOn(Settlement settlement, long day) {
+        settlement.setHistory(settlement.history().withFoundingDay(day));
+    }
+
+    /**
      * @param level  the dimension
      * @param around where the player holding the item stands
      * @return the circles of the outline sent to it
@@ -41,6 +52,16 @@ public final class TestSettlements {
     public static List<SettlementOutline.OutlineBlock> outline(ServerLevel level, BlockPos around) {
         return SettlementOutline.collect(SettlementData.get(level), around).stream()
                 .flatMap(settlement -> settlement.blocks().stream()).toList();
+    }
+
+    /**
+     * @param level  the dimension
+     * @param around where the player holding the item stands
+     * @return the colours of the settlements the outline sent to it draws, in the order of the settlements
+     */
+    public static List<Integer> outlineColors(ServerLevel level, BlockPos around) {
+        return SettlementOutline.collect(SettlementData.get(level), around).stream()
+                .map(SettlementOutline.OutlineSettlement::color).toList();
     }
 
     /**

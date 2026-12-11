@@ -3,6 +3,7 @@ package com.gilfort.civmod.registry;
 import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.menu.AdministratorMenu;
 import com.gilfort.civmod.menu.DebugMenu;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.JobBlockMenu;
@@ -34,6 +35,10 @@ public final class ModMenuTypes {
     /** Menu of settlers; the client receives a {@link com.gilfort.civmod.menu.SettlerInfo} snapshot. */
     public static final Supplier<MenuType<SettlerMenu>> SETTLER = MENU_TYPES.register(
             "settler", () -> IMenuTypeExtension.create(SettlerMenu::new));
+
+    /** The window of a settlement's Administrator; its lines come page by page, so it opens with no data. */
+    public static final Supplier<MenuType<AdministratorMenu>> ADMINISTRATOR = MENU_TYPES.register(
+            "administrator", () -> new MenuType<>(AdministratorMenu::new, FeatureFlags.VANILLA_SET));
 
     /** The window of a Delivery Slip. */
     public static final Supplier<MenuType<DeliverySlipMenu>> DELIVERY_SLIP = MENU_TYPES.register(

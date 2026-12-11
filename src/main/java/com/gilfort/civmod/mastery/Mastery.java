@@ -106,6 +106,14 @@ public final class Mastery {
             return withExtraOutput(produced, result);
         }
 
+        /**
+         * @param produced what the finished craft made
+         * @return whether the craft turned gear of it into a masterwork
+         */
+        public boolean madeMasterwork(List<ItemStack> produced) {
+            return benefit == Benefit.GEAR && produced.stream().anyMatch(ItemStack::isDamageableItem);
+        }
+
         private Optional<ItemStack> makeMasterwork(LivingEntity settler, List<ItemStack> produced) {
             // A smithing upgrade keeps the masterwork of its base: work its bonuses out over the new item, with or without a hit.
             produced.forEach(Masterwork::refresh);

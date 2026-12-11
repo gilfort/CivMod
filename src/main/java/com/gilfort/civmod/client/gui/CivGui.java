@@ -70,7 +70,7 @@ public final class CivGui {
     public static final int INSET_PADDING = 4;
 
     /** Vanilla slot colors used by {@link #inset}. */
-    private static final int INSET_DARK = 0xFF373737;
+    static final int INSET_DARK = 0xFF373737;
     private static final int INSET_LIGHT = 0xFFFFFFFF;
     private static final int INSET_FILL = 0xFF8B8B8B;
 
@@ -93,7 +93,7 @@ public final class CivGui {
     /** The bonus star glyph. */
     static final Component STAR = Component.literal("★");
     /** Frame of a selected slot. */
-    private static final int SELECTED_COLOR = INSET_LIGHT;
+    static final int SELECTED_COLOR = INSET_LIGHT;
     /** Size of the help icon ({@link #help}). */
     private static final int HELP_SIZE = 11;
     /** Distance of the help icon from the panel's top and right edge. */

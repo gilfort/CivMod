@@ -368,6 +368,33 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * Sets the settlement colour; the outline, the job markers and the coloured name follow with the next {@link #revision()}.
+     *
+     * @param settlement the settlement
+     * @param color      the colour as RGB, one of {@link SettlementColors#selectable()}
+     */
+    public void setColor(Settlement settlement, int color) {
+        settlement.setColor(color);
+        changed();
+    }
+
+    /**
+     * The founding day of a settlement, its Day 1. A settlement that has none yet, as one from an older save, takes {@code today}
+     * and keeps it. Only the save is marked: no client shows it, so the {@link #revision()} stays.
+     *
+     * @param settlement the settlement
+     * @param today      the settler day of now ({@link DayClock})
+     * @return the founding day
+     */
+    public long foundingDay(Settlement settlement, long today) {
+        if (settlement.foundingDay().isEmpty()) {
+            settlement.setHistory(settlement.history().withFoundingDay(today));
+            setDirty();
+        }
+        return settlement.foundingDay().orElseThrow();
+    }
+
+    /**
      * Changes what the settlement keeps for the origins of its settlers. Only the save is marked: no client shows it, so the
      * {@link #revision()} stays.
      *

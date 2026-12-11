@@ -14,6 +14,7 @@ import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.registry.ModRecipes;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.resources.Identifier;
@@ -55,6 +56,7 @@ public final class CivMod {
         ModEntityTypes.register(modEventBus);
         ModJobs.register(modEventBus);
         ModDiaryEntryTypes.register(modEventBus);
+        ModSettlementEntryTypes.register(modEventBus);
         ModRecipes.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.SYNCED, CivModConfig.SPEC);

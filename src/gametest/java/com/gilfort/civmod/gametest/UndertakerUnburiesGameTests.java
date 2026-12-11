@@ -216,7 +216,7 @@ public final class UndertakerUnburiesGameTests {
                 "It stands where the stone was: " + revived.position());
         helper.assertTrue(revived.getHealth() == REVIVED_HEALTH, "1 health: " + revived.getHealth());
         List<DiaryEntry> diary = new ArrayList<>(victim.diary());
-        diary.add(new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(UNDERTAKER_NAME), DayClock.day(fixture.level())));
+        diary.add(new DiaryEntry(CivMod.id(NEAR_DEATH_TYPE), List.of(UNDERTAKER_NAME), Optional.of(1L)));
         CorpseGameTests.assertPast(helper, revived, diary);
         helper.assertTrue(revived.getInventory().getItems().stream().allMatch(ItemStack::isEmpty), "Without its former gear");
         helper.assertTrue(fixture.level().getBlockState(stone).isAir(), "The Gravestone is gone");

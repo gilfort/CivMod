@@ -76,10 +76,13 @@ public final class Settlement {
             // One pair field keeps the group under the 16 fields RecordCodecBuilder allows; both still save as top-level keys.
             Codec.mapPair(Shrine.State.CODEC.optionalFieldOf("shrine", Shrine.State.NONE), Bonuses.CODEC.optionalFieldOf("bonuses", Bonuses.NONE))
                     .forGetter(settlement -> Pair.of(settlement.shrine, settlement.bonuses)),
-            // Again pair fields, to stay under the 16 fields; the inn and the dead save their fields flat next to "origins".
+            // Again pair fields, to stay under the 16 fields; the inn, the dead, the history and the roster save their fields flat
+            // next to "origins".
             Codec.mapPair(Codec.mapPair(SettlementOrigins.CODEC.optionalFieldOf("origins", SettlementOrigins.NONE), InnState.MAP_CODEC),
-                    DeadRecord.MAP_CODEC)
-                    .forGetter(settlement -> Pair.of(Pair.of(settlement.origins, settlement.inn), settlement.dead))
+                    Codec.mapPair(DeadRecord.MAP_CODEC, Codec.mapPair(SettlementHistory.MAP_CODEC,
+                            Codec.unboundedMap(UUIDUtil.STRING_CODEC, RosterEntry.CODEC).optionalFieldOf("roster", Map.of()))))
+                    .forGetter(settlement -> Pair.of(Pair.of(settlement.origins, settlement.inn),
+                            Pair.of(settlement.dead, Pair.of(settlement.history, settlement.roster))))
     ).apply(instance, Settlement::new));
 
     /**
@@ -146,6 +149,10 @@ public final class Settlement {
     private InnState inn;
     /** The settlers who died as members and whose corpse or grave is still there. */
     private DeadRecord dead;
+    /** What the settlement remembers of its own past. */
+    private SettlementHistory history;
+    /** Member → what the settlement last saw of it (see {@link SettlementRoster}). */
+    private final Map<UUID, RosterEntry> roster = new HashMap<>();
 
     /**
      * @param id          the settlement id (unique per dimension)
@@ -161,20 +168,25 @@ public final class Settlement {
         this(id, name, foundedAt, color, settlersDue, members, Pair.of(blocks, List.of()),
                 Pair.of(Map.of(), Pair.of(List.of(), NO_BIRTH_DAY)), List.of(),
                 List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
-                Pair.of(Shrine.State.NONE, Bonuses.NONE), Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE), DeadRecord.NONE));
+                Pair.of(Shrine.State.NONE, Bonuses.NONE),
+                Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE),
+                        Pair.of(DeadRecord.NONE, Pair.of(SettlementHistory.UNKNOWN, Map.of()))));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
             Pair<List<SettlementBlock>, List<ExtensionBlock>> blocks, Pair<Map<String, UUID>, Pair<List<Couple>, Long>> bedsAndCouples,
             List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
-            Pair<Shrine.State, Bonuses> shrineAndBonuses, Pair<Pair<SettlementOrigins, InnState>, DeadRecord> originsInnAndDead) {
+            Pair<Shrine.State, Bonuses> shrineAndBonuses,
+            Pair<Pair<SettlementOrigins, InnState>, Pair<DeadRecord, Pair<SettlementHistory, Map<UUID, RosterEntry>>>> originsInnDeadAndPast) {
         this.bonuses = shrineAndBonuses.getSecond();
         this.centerGrace = centerGrace;
         this.shrine = shrineAndBonuses.getFirst();
-        this.origins = originsInnAndDead.getFirst().getFirst();
-        this.inn = originsInnAndDead.getFirst().getSecond();
-        this.dead = originsInnAndDead.getSecond();
+        this.origins = originsInnDeadAndPast.getFirst().getFirst();
+        this.inn = originsInnDeadAndPast.getFirst().getSecond();
+        this.dead = originsInnDeadAndPast.getSecond().getFirst();
+        this.history = originsInnDeadAndPast.getSecond().getSecond().getFirst();
+        this.roster.putAll(originsInnDeadAndPast.getSecond().getSecond().getSecond());
         this.bedReservations.putAll(bedReservations);
         this.hearths.addAll(hearths);
         this.hearthBorderHash = hearthBorderHash;
@@ -221,6 +233,42 @@ public final class Settlement {
      */
     public long foundedAt() {
         return foundedAt;
+    }
+
+    /**
+     * @return the settler day of the founding ({@link DayClock}), the settlement's Day 1; empty until it is known (see
+     *         {@link SettlementData#foundingDay})
+     */
+    public Optional<Long> foundingDay() {
+        return history.foundingDay();
+    }
+
+    /**
+     * @return the lines of the Settlement Chronicle by their day, oldest first (read-only; a later line is not added to this list)
+     */
+    public List<SettlementEntry> chronicle() {
+        return history.chronicle();
+    }
+
+    SettlementHistory history() {
+        return history;
+    }
+
+    void setHistory(SettlementHistory history) {
+        this.history = history;
+    }
+
+    /**
+     * @param member a settler
+     * @return what the settlement last saw of that member, empty if it never saw it
+     */
+    public Optional<RosterEntry> rosterEntry(UUID member) {
+        return Optional.ofNullable(roster.get(member));
+    }
+
+    /** Keeps what was seen of a member; returns whether it is news. */
+    boolean putRosterEntry(UUID member, RosterEntry entry) {
+        return !entry.equals(roster.put(member, entry));
     }
 
     /**
@@ -597,6 +645,10 @@ public final class Settlement {
         this.name = name;
     }
 
+    void setColor(int color) {
+        this.color = color;
+    }
+
     void setSettlersDue(long settlersDue) {
         this.settlersDue = settlersDue;
     }
@@ -607,6 +659,7 @@ public final class Settlement {
 
     boolean removeMember(UUID member) {
         couples.removeIf(couple -> couple.has(member));
+        roster.remove(member);
         return members.remove(member);
     }
 

@@ -30,6 +30,7 @@ import com.gilfort.civmod.job.UndertakerRules;
 import com.gilfort.civmod.job.SettlerSchool;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.mission.OutcomeRules;
@@ -38,6 +39,8 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Bonuses;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.GraveSpots;
+import com.gilfort.civmod.settlement.SettlementColors;
+import com.gilfort.civmod.settlement.SettlementNaming;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.Shrine;
 import com.google.gson.JsonElement;
@@ -540,9 +543,44 @@ final class CollectingAndServiceJobEntries {
     private static HandbookPage[] administrator() {
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Administrator", """
-                        A Job of the Center Block.
+                        A Job of the Center Block. It has no work to do: a settler who holds it moves on to the next Job
+                        on its list.
 
-                        It has no work yet. A settler who holds it moves on to the next Job on its list.
+                        Holding it is what counts. In that settler's window, the Overview tab offers "Manage settlement".
+                        It opens the window of the whole settlement, with the tabs Chronicle, Settlement and Roster.
+
+                        The window closes if the settler loses the Job or dies, or if you walk away.
+                        """),
+                new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
+                        The record of the settlement, newest line first, each with its day: the founding, every settler
+                        who joins, is born, grows up, dies or is brought back, and the first masterwork, the first
+                        level %d and the first successful mission of a settler in a Job.
+
+                        It shows %d lines. "Load more" adds %d older ones.
+
+                        It is written without an Administrator too, and it is lost when the settlement dissolves. Day 1
+                        is the day of the founding.
+                        """,
+                        SkillRules.MAX_LEVEL, ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
+                new HandbookPage.Text("settlement", "Settlement tab", HandbookChapter.text("""
+                        The numbers: settlers, children, and the births and deaths since the founding.
+
+                        Name the settlement with 1 to %d characters, and pick its colour from %d swatches: red and black
+                        are not offered. The outline and the names change at once. Old lines keep the old name. Anyone
+                        at the window may do both.
+
+                        "Try again" makes every loaded settler whose Job is waiting check again at once, and the window
+                        says how many there were. The others check when they load.
+                        """,
+                        SettlementNaming.MAX_LENGTH, SettlementColors.selectable().size())),
+                new HandbookPage.Text("roster", "Roster tab", """
+                        Every settler with its name, its Jobs and their levels, and the needs it is missing, such as
+                        "Fire, Bed" or a tool. Only the needs up to the settler's own tier count.
+
+                        A settler that is far away or not loaded is shown as it was last seen.
+
+                        The Jobs button lists every Job with the places taken and offered, such as "Miner: 0/1". A
+                        Specialization shares the places of its Base Job.
                         """)
         };
     }

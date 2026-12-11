@@ -70,6 +70,8 @@ public class SettlerMenu extends CivMenu {
     public static final int BUTTON_DISMISS = 900;
     /** Button id: ask a visitor of an inn to stay longer. */
     public static final int BUTTON_ASK_STAY = 901;
+    /** Button id: open the Administrator window of a settler that holds that job. */
+    public static final int BUTTON_ADMINISTRATOR = 902;
 
     /** Items accepted in the tool belt. */
     public static final TagKey<Item> SETTLER_TOOLS = TagKey.create(Registries.ITEM, CivMod.id("settler_tools"));
@@ -252,6 +254,12 @@ public class SettlerMenu extends CivMenu {
         }
         if (buttonId == BUTTON_ASK_STAY) {
             askToStay(player);
+            return true;
+        }
+        if (buttonId == BUTTON_ADMINISTRATOR) {
+            if (settler != null && player instanceof ServerPlayer serverPlayer && stillValid(serverPlayer)) {
+                AdministratorMenu.open(serverPlayer, settler, anchor);
+            }
             return true;
         }
         return super.clickMenuButton(player, buttonId);
@@ -484,7 +492,12 @@ public class SettlerMenu extends CivMenu {
      */
     @Override
     public boolean stillValid(Player player) {
-        return settler == null || settler.isAlive() && (player.distanceToSqr(settler) < REACH_SQUARED
+        return settler == null || inReach(player, settler, anchor);
+    }
+
+    /** The reach of a window about a settler, shared with the {@link AdministratorMenu}. */
+    static boolean inReach(Player player, Settler settler, Optional<BlockPos> anchor) {
+        return settler.isAlive() && (player.distanceToSqr(settler) < REACH_SQUARED
                 || anchor.filter(pos -> settler.jobAt(pos).isPresent() && player.distanceToSqr(Vec3.atCenterOf(pos)) < REACH_SQUARED).isPresent());
     }
 }

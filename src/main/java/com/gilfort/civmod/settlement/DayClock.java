@@ -33,6 +33,18 @@ public final class DayClock {
     }
 
     /**
+     * The settlement day of a clock day: the founding day is Day 1. A day before the founding (the clock was set back) is Day 1
+     * as well.
+     *
+     * @param foundingDay the day the settlement was founded on
+     * @param day         a day
+     * @return the day number counted from the founding, at least 1
+     */
+    public static long settlementDay(long foundingDay, long day) {
+        return Math.max(1L, day - foundingDay + 1);
+    }
+
+    /**
      * @param level the level
      * @return the day of the overworld clock now
      */

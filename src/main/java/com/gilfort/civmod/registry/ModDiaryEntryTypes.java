@@ -46,6 +46,10 @@ public final class ModDiaryEntryTypes {
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> JOINED = TYPES.register("joined",
             () -> new DiaryEntryType(Diary::joinedText, false, false));
 
+    /** The settler had no settlement and was taken in: the entry says how long that settlement has existed. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> NEW_SETTLEMENT = TYPES.register("new_settlement",
+            () -> new DiaryEntryType(Diary::newSettlementText, false, false));
+
     /** A player brought the settler back from the dead with a Totem; the entry names the player. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> NEAR_DEATH = TYPES.register("near_death",
             () -> DiaryEntryType.of("diary.civmod.near_death"));

@@ -59,6 +59,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -139,6 +140,7 @@ public final class SettlerWork {
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
+    private final EventDay eventDay = new EventDay();
     private final TeacherLoop teachers;
     private final DoctorLoop doctors;
     private final UndertakerLoop undertakers;
@@ -2229,6 +2231,39 @@ public final class SettlerWork {
     }
 
     /**
+     * The day of what happens to the settler now, which its diary dates by: the missed day while it is caught up, else today.
+     *
+     * @param level the level
+     * @return the day of the overworld clock
+     */
+    public long eventDay(ServerLevel level) {
+        return eventDay.of(level);
+    }
+
+    /**
+     * Dates what happens to the settler with a given day, for what is worked out for it by somebody else, such as the arrival of
+     * the settler that a Priest's prayer of a missed day brings.
+     *
+     * @param day    the day of the overworld clock on which it happens
+     * @param events what happens
+     */
+    public void onDay(long day, Runnable events) {
+        eventDay.run(day, events);
+    }
+
+    /**
+     * Like {@link #onDay(long, Runnable)} for events that return a result.
+     *
+     * @param day    the day of the overworld clock on which it happens
+     * @param events what happens
+     * @param <T>    the result type
+     * @return what {@code events} returns
+     */
+    <T> T onDayResult(long day, Supplier<T> events) {
+        return eventDay.during(day, events);
+    }
+
+    /**
      * Simulates one hour of missed time (hour 0 = 06:00).
      *
      * @param level the level
@@ -2237,6 +2272,10 @@ public final class SettlerWork {
      * @return the number of production rolls
      */
     int simulateHour(ServerLevel level, long day, int hour) {
+        return eventDay.during(day, () -> simulateHourOf(level, day, hour));
+    }
+
+    private int simulateHourOf(ServerLevel level, long day, int hour) {
         long hourStart = day * DayClock.DAY_TICKS + hour * DayClock.HOUR_TICKS;
         long from = Math.max(hourStart, catchUpFrom());
         long to = Math.min(hourStart + DayClock.HOUR_TICKS, window.to());
@@ -2613,7 +2652,7 @@ public final class SettlerWork {
 
     /** {@link SettlerSchool#pay} */
     public void payForTeaching(ServerLevel level, BlockPos desk, long day) {
-        school.pay(level, desk, day);
+        eventDay.run(day, () -> school.pay(level, desk, day));
     }
 
     /**
@@ -3006,6 +3045,16 @@ public final class SettlerWork {
         Schedule.Moment moment = moment(level.getOverworldClockTime());
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
         return needs.report(level, moment.day(), foodLookup::hasFood);
+    }
+
+    /**
+     * @param level the level
+     * @return the names of the needs the Roster lists as missing now: those of the settler's tier and below, and its tool needs
+     */
+    public List<Component> missingNeeds(ServerLevel level) {
+        Schedule.Moment moment = moment(level.getOverworldClockTime());
+        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
+        return needs.missing(level, moment.day(), foodLookup::hasFood);
     }
 
     /**

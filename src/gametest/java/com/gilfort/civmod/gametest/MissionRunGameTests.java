@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.job.JobStatus;
@@ -31,6 +32,7 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.Settlement;
@@ -491,9 +493,20 @@ public final class MissionRunGameTests {
             }
             MissionTrip trip = settler.getWork().missionTrip().orElseThrow();
             fillBuffer(settler, trip);
+            SettlementData data = SettlementData.get(level);
+            UUID child = UUID.randomUUID();
+            data.births().add(child, settler.getUUID(), UUID.randomUUID(), 7, DayClock.day(level));
+            long returnDay = DayClock.day(trip.returnTime());
+            TestSettlements.foundedOn(data.settlementAt(helper.absolutePos(BOARD)).orElseThrow(), returnDay - 5);
             settler.getWork().setCatchUp(level.getOverworldClockTime(), trip.returnTime() + 1000);
             CatchUp.runNow(level, List.of(settler));
             assertDead(helper, settler);
+            Settlement settlement = data.settlementAt(helper.absolutePos(BOARD)).orElseThrow();
+            helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.line("death", 6, settler.getName().getString()))),
+                    "The settlement chronicle dates the death with the day the mission ended: " + settlement.chronicle());
+            List<DiaryEntry> due = data.dues().take(child).diary();
+            helper.assertTrue(due.size() == 1 && due.getFirst().settlementDay().equals(Optional.of(6L)),
+                    "The child reads of it with the day the mission ended: " + due);
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
             helper.succeed();
         });

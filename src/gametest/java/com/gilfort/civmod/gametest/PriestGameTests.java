@@ -1,6 +1,7 @@
 package com.gilfort.civmod.gametest;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
@@ -264,6 +265,8 @@ public final class PriestGameTests {
     /** A new Settler has the race of the Center Block, level 1 in every Job, 2 bread and a bed. */
     private static void newSettler(GameTestHelper helper) {
         Settlement settlement = settlement(helper);
+        // The missed day of the prayer is Day 8, whatever day it is now.
+        TestSettlements.foundedOn(settlement, DAY - 7);
         BlockPos bed = bed(helper, FIRST_BED);
         Settler priest = priest(helper, settlement);
         catchUp(helper, priest, DAY, true, false);
@@ -275,6 +278,10 @@ public final class PriestGameTests {
         helper.assertTrue(recruit.getInventory().getItem(Settler.POCKETS_START).is(Items.BREAD)
                 && recruit.getInventory().getItem(Settler.POCKETS_START).getCount() == 2, "2 bread");
         ModJobs.REGISTRY.forEach(job -> helper.assertTrue(recruit.getSkills().get(job).level() == 1, "Level 1 in " + job));
+        helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.arrived(recruit, 8))),
+                "It came on the missed day: " + settlement.chronicle());
+        helper.assertTrue(recruit.getPast().chronicle().entries().getFirst().settlementDay().equals(Optional.of(8L)),
+                "As its diary says: " + recruit.getPast().chronicle().entries());
         cleanUp(priest, recruit);
         helper.succeed();
     }

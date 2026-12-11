@@ -215,7 +215,7 @@ public final class ChronicleGameTests {
                 List<DiaryEntry> diary = settler.getPast().chronicle().entries();
                 helper.assertTrue(diary.size() == 1 && diary.get(0).type().equals(CivMod.id("arrival")), "One arrival entry: " + diary);
                 DiaryEntry arrival = diary.get(0);
-                helper.assertTrue(arrival.day() == DayClock.day(helper.getLevel()), "Written on the day of the arrival: " + arrival.day());
+                helper.assertTrue(arrival.settlementDay().equals(Optional.of(1L)), "Written on the day of the founding: " + arrival);
                 helper.assertTrue(arrival.params().equals(List.of(CivMod.id("survivors").toString(), "Founder")), "The reason and the rescuer: " + arrival.params());
                 Component text = ModDiaryEntryTypes.ARRIVAL.get().text().apply(arrival.params());
                 helper.assertTrue(key(text).equals("diary.civmod.arrival.rescued") && ((TranslatableContents) text.getContents()).getArgs()[1].equals("Founder"),
@@ -301,8 +301,8 @@ public final class ChronicleGameTests {
             helper.assertTrue(type != null && !type.permanent() && !type.beforeArrival(), "The addon type is in the registry: " + type);
             helper.assertTrue(CivModApi.addDiaryEntry(settler, () -> type, List.of("a", "b")), "The entry is written");
             DiaryEntry entry = settler.getPast().chronicle().entries().get(0);
-            helper.assertTrue(entry.type().equals(TEST_TYPE) && entry.params().equals(List.of("a", "b")) && entry.day() == DayClock.day(helper.getLevel()),
-                    "Type, parameters and day: " + entry);
+            helper.assertTrue(entry.type().equals(TEST_TYPE) && entry.params().equals(List.of("a", "b")) && entry.settlementDay().isEmpty(),
+                    "Type, parameters and no day without a settlement: " + entry);
             helper.assertTrue(key(type.text().apply(entry.params())).equals("diary.test.entry"), "The words come from the type");
             helper.assertFalse(CivModApi.addDiaryEntry(new ItemEntity(helper.getLevel(), 0, 0, 0, new ItemStack(Items.STICK)), () -> type, List.of()),
                     "Only a settler has a diary");

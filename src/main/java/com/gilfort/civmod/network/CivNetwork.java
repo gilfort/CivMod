@@ -4,7 +4,9 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.command.CivModCommand;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
+import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.FoundTab;
@@ -16,6 +18,7 @@ import com.gilfort.civmod.menu.MissionsTab;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.PatternsTab;
+import com.gilfort.civmod.menu.SettlementTabData;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
@@ -46,7 +49,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class CivNetwork {
 
     /** Network protocol version; client and server must match. */
-    public static final String PROTOCOL_VERSION = "8";
+    public static final String PROTOCOL_VERSION = "9";
 
     private CivNetwork() {
     }
@@ -158,6 +161,45 @@ public final class CivNetwork {
                     }
                 });
         registrar.playToClient(SettlerMenu.Refresh.TYPE, SettlerMenu.Refresh.STREAM_CODEC);
+        registrar.playToServer(ChronicleTabData.Request.TYPE, ChronicleTabData.Request.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToClient(ChronicleTabData.Page.TYPE, ChronicleTabData.Page.STREAM_CODEC);
+        registrar.playToServer(RosterTabData.Request.TYPE, RosterTabData.Request.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToClient(RosterTabData.Report.TYPE, RosterTabData.Report.STREAM_CODEC);
+        registrar.playToServer(SettlementTabData.Request.TYPE, SettlementTabData.Request.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.Rename.TYPE, SettlementTabData.Rename.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.Recolor.TYPE, SettlementTabData.Recolor.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SettlementTabData.TryAgain.TYPE, SettlementTabData.TryAgain.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToClient(SettlementTabData.Report.TYPE, SettlementTabData.Report.STREAM_CODEC);
         registrar.playToServer(StorageTerminal.Click.TYPE, StorageTerminal.Click.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.handle(player);

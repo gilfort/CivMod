@@ -14,10 +14,13 @@ import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Birth;
 import com.gilfort.civmod.settlement.Couple;
 import com.gilfort.civmod.settlement.Couples;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -85,19 +88,33 @@ public final class Children {
      */
     static void parentDied(ServerLevel level, Settler parent) {
         SettlementData data = SettlementData.get(level);
+        long deathDay = parent.getWork().eventDay(level);
         for (UUID member : data.births().childrenOf(parent.getUUID())) {
             Birth birth = data.births().of(member).orElseThrow();
             if (!birth.growing() || birth.dead()) {
                 continue;
             }
             boolean mother = birth.mother().equals(parent.getUUID());
-            data.dues().addDiaryEntry(member, Diary.entry(level,
+            data.dues().addDiaryEntry(member, Diary.entry(
                     (mother ? ModDiaryEntryTypes.MOTHER_DIED : ModDiaryEntryTypes.FATHER_DIED).get(),
-                    List.of(parent.getName().getString())));
+                    List.of(parent.getName().getString()), numberInDiary(level, data, member, parent, deathDay)));
             if (level.getEntity(member) instanceof Settler child) {
                 SettlerDues.collect(level, child);
             }
         }
+    }
+
+    /**
+     * The number a child's diary gives a day. A child that is not loaded cannot be asked, so it counts from the founding of the
+     * settlement it is a member of, or of the parent's if it has none.
+     */
+    private static Optional<Long> numberInDiary(ServerLevel level, SettlementData data, UUID child, Settler parent, long day) {
+        if (level.getEntity(child) instanceof Settler loaded) {
+            return loaded.getPast().chronicle().settlementDay(day);
+        }
+        return data.settlements().stream().filter(settlement -> settlement.members().contains(child)).findFirst()
+                .or(() -> data.settlement(parent.getSettlementId()))
+                .map(settlement -> DayClock.settlementDay(data.foundingDay(settlement, DayClock.day(level)), day));
     }
 
     /**
@@ -125,6 +142,7 @@ public final class Children {
 
     private static void growUp(ServerLevel level, Settler child, Birth birth) {
         child.setChild(false);
+        SettlementChronicle.writeNamed(child, ModSettlementEntryTypes.GROWN_UP.get());
         Diary.add(child, ModDiaryEntryTypes.GROWN_UP.get(), List.of());
         // A parent that is not loaded gets no entry: a diary is part of the settler.
         Stream.of(birth.mother(), birth.father()).map(level::getEntity)
@@ -188,6 +206,8 @@ public final class Children {
         SettlerBeds.claim(level, data, settlement, child.getUUID(), cradle.bed());
         level.addFreshEntity(child);
         SettlerSpawner.puff(level, pos);
+        SettlementChronicle.write(child, ModSettlementEntryTypes.BIRTH.get(),
+                List.of(child.getName().getString(), mother.getName().getString(), father.getName().getString()));
         Diary.add(child, ModDiaryEntryTypes.BORN.get(),
                 child.getPast().lineage().orElseThrow().params());
         Diary.add(mother, ModDiaryEntryTypes.CHILD_BORN.get(), List.of(child.getName().getString()));

@@ -3,6 +3,7 @@ package com.gilfort.civmod.client;
 import java.util.List;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.client.gui.AdministratorScreen;
 import com.gilfort.civmod.client.gui.DebugScreen;
 import com.gilfort.civmod.client.gui.DeliverySlipScreen;
 import com.gilfort.civmod.client.gui.GraveScreen;
@@ -92,6 +93,7 @@ public final class CivModClient {
         event.register(ModMenuTypes.DEBUG.get(), DebugScreen::new);
         event.register(ModMenuTypes.JOB_BLOCK.get(), JobBlockScreen::new);
         event.register(ModMenuTypes.SETTLER.get(), SettlerScreen::new);
+        event.register(ModMenuTypes.ADMINISTRATOR.get(), AdministratorScreen::new);
         event.register(ModMenuTypes.DELIVERY_SLIP.get(), DeliverySlipScreen::new);
     }
 
@@ -145,6 +147,9 @@ public final class CivModClient {
         event.register(com.gilfort.civmod.menu.StorageTerminal.Sync.TYPE, SettlerScreen::handleTerminal);
         event.register(com.gilfort.civmod.menu.StorageTerminal.Ordered.TYPE, SettlerScreen::handleOrdered);
         event.register(com.gilfort.civmod.menu.SettlerMenu.Refresh.TYPE, SettlerScreen::handleRefresh);
+        event.register(com.gilfort.civmod.menu.ChronicleTabData.Page.TYPE, AdministratorScreen::handleChronicle);
+        event.register(com.gilfort.civmod.menu.RosterTabData.Report.TYPE, AdministratorScreen::handleRoster);
+        event.register(com.gilfort.civmod.menu.SettlementTabData.Report.TYPE, AdministratorScreen::handleSettlement);
         event.register(JobPicker.Open.TYPE, JobPickerScreen::handle);
         event.register(JobPicker.OpenReplace.TYPE, JobReplaceScreen::handle);
         event.register(com.gilfort.civmod.menu.PatternsTabData.Sync.TYPE, JobBlockScreen::handlePatternTab);

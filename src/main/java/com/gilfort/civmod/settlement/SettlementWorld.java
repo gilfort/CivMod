@@ -80,6 +80,9 @@ public final class SettlementWorld {
             BlockPos refused = pos.immutable();
             level.getServer().execute(() -> level.destroyBlock(refused, true));
         }
+        if (placement.outcome() == SettlementManager.Outcome.FOUNDED) {
+            data.foundingDay(placement.settlement().orElseThrow(), DayClock.day(level));
+        }
         report(level, pos, placement);
         return placement;
     }
@@ -151,8 +154,12 @@ public final class SettlementWorld {
         notifyPlacement(player, blockName(level, pos), placement);
         if (placement.outcome() == SettlementManager.Outcome.FOUNDED) {
             recordFounding(level, player);
-            placement.settlement().ifPresent(settlement -> SettlementData.get(level).updateOrigins(settlement,
-                    origins -> origins.withFounder(new Rescuer(player.getUUID(), player.getName().getString(), DayClock.day(level)))));
+            SettlementData data = SettlementData.get(level);
+            placement.settlement().ifPresent(settlement -> {
+                data.updateOrigins(settlement,
+                        origins -> origins.withFounder(new Rescuer(player.getUUID(), player.getName().getString(), DayClock.day(level))));
+                SettlementChronicle.nameFounder(data, settlement, player.getName().getString());
+            });
         }
     }
 

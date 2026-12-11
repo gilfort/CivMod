@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:achievement_level_100",
+  "max_ticks": 60,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

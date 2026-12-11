@@ -20,13 +20,17 @@ import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.origin.SettlerPast;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.OccupiedPlaces;
 import com.gilfort.civmod.settlement.StationTypes;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
+import com.gilfort.civmod.settlement.SettlementRoster;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
@@ -504,7 +508,7 @@ public class Settler extends PathfinderMob {
         List<BlockPos> kept = jobs.stream().map(SettlerJob::jobBlock).toList();
         List<SettlerJob> removed = this.jobs.stream().filter(job -> !kept.contains(job.jobBlock())).toList();
         this.jobs = List.copyOf(jobs);
-        GuardStride.apply(this);
+        jobsChanged();
         removed.forEach(job -> work.forget(job.jobBlock()));
     }
 
@@ -517,7 +521,7 @@ public class Settler extends PathfinderMob {
         List<SettlerJob> updated = new java.util.ArrayList<>(jobs);
         updated.add(job);
         jobs = List.copyOf(updated);
-        GuardStride.apply(this);
+        jobsChanged();
     }
 
     /**
@@ -528,7 +532,7 @@ public class Settler extends PathfinderMob {
     public void removeJob(BlockPos jobBlock) {
         supplyJobGone(jobBlock);
         jobs = jobs.stream().filter(job -> !job.jobBlock().equals(jobBlock)).toList();
-        GuardStride.apply(this);
+        jobsChanged();
         work.forget(jobBlock);
     }
 
@@ -546,8 +550,14 @@ public class Settler extends PathfinderMob {
         }
         supplyJobGone(jobBlock);
         jobs = jobs.stream().map(held -> held.jobBlock().equals(jobBlock) ? new SettlerJob(job, jobBlock) : held).toList();
-        GuardStride.apply(this);
+        jobsChanged();
         work.forget(jobBlock);
+    }
+
+    /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
+    private void jobsChanged() {
+        GuardStride.apply(this);
+        SettlementRoster.record(this);
     }
 
     /**
@@ -672,7 +682,20 @@ public class Settler extends PathfinderMob {
     public void joinSettlement(SettlementData data, Settlement settlement) {
         settlementId = settlement.id();
         data.addMember(settlement, getUUID());
+        SettlementRoster.record(this);
+        countDaysFrom(data, settlement);
         updateHome(settlement);
+    }
+
+    /**
+     * From now on the diary numbers its days from the founding of this settlement. A newcomer is told before it writes of its
+     * arrival, which happens before it joins.
+     */
+    void countDaysFrom(SettlementData data, Settlement settlement) {
+        if (level() instanceof ServerLevel level) {
+            long founding = data.foundingDay(settlement, DayClock.day(level));
+            past.updateChronicle(chronicle -> chronicle.withFoundingDay(founding));
+        }
     }
 
     /**
@@ -954,6 +977,8 @@ public class Settler extends PathfinderMob {
             if (settlement.isEmpty()) {
                 becomeHomeless();
             } else {
+                // A member from an older save does not know the founding it counts from yet.
+                countDaysFrom(data, settlement.get());
                 updateHome(settlement.get());
                 // Drop jobs whose JobBlock vanished or was given to someone else while this settler was unloaded.
                 List<SettlerJob> valid = jobs.stream().filter(job -> JobAssignments.isAssignee(data, job.jobBlock(), getUUID())).toList();
@@ -971,7 +996,11 @@ public class Settler extends PathfinderMob {
             }
         } else {
             SettlementManager.settlementNear(data, blockPosition(), HOMELESS_JOIN_DISTANCE)
-                    .ifPresent(settlement -> joinSettlement(data, settlement));
+                    .ifPresent(settlement -> {
+                        joinSettlement(data, settlement);
+                        Diary.newSettlement(this);
+                        SettlementChronicle.writeNamed(this, ModSettlementEntryTypes.ARRIVAL.get());
+                    });
         }
         // After the Jobs are checked: a Teacher is paid for a Job it still holds.
         SettlerDues.collect(level, this);
@@ -1077,6 +1106,7 @@ public class Settler extends PathfinderMob {
     /** Frees what the settler held in its settlement: job slots, bed, Infirmary bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
+        SettlementChronicle.writeNamed(this, ModSettlementEntryTypes.DEATH.get());
         // Only a death leaves this way: a dead child no longer holds its parents back.
         data.births().died(getUUID());
         Children.parentDied(level, this);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +13,7 @@ import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.SettlementRoster;
 import com.google.common.base.Suppliers;
 
 import net.minecraft.network.chat.Component;
@@ -78,9 +80,14 @@ final class SettlerNeeds {
         Need.Context context = context(level, day, foodPoint);
         Optional<Need> unmet = Needs.firstUnmet(context);
         int highestMet = Needs.highestMet(unmet);
+        NeedState before = state;
         state = morning ? state.morning(day, tier, highestMet) : state.climb(tier, highestMet);
         missing = state.inGrace() ? unmet.orElse(null) : null;
         missingIcon = missing == null ? null : missing.icon(context);
+        if (morning || !state.equals(before)) {
+            // The settlement keeps it for the Roster, also once the settler is unloaded.
+            SettlementRoster.record(settler, missing(context));
+        }
         if (morning && missing != null && !shell.quiet()) {
             complain(level, missing);
         }
@@ -172,9 +179,26 @@ final class SettlerNeeds {
      *         does not count as met
      */
     boolean missesNeed(ServerLevel level, long day, BooleanSupplier foodPoint) {
+        return unmetInTier(context(level, day, foodPoint)).findAny().isPresent();
+    }
+
+    /**
+     * @param level     the level
+     * @param day       the day
+     * @param foodPoint whether a food point has food for the settler now
+     * @return the names of the needs missing now: those of the settler's tier and below, each name once, and the tool needs
+     */
+    List<Component> missing(ServerLevel level, long day, BooleanSupplier foodPoint) {
+        return missing(context(level, day, foodPoint));
+    }
+
+    private List<Component> missing(Need.Context context) {
+        return Stream.concat(unmetInTier(context).map(Need::name).distinct(), tools.missing().stream()).toList();
+    }
+
+    private Stream<Need> unmetInTier(Need.Context context) {
         int tier = tier();
-        Need.Context context = context(level, day, foodPoint);
-        return Needs.ALL.stream().anyMatch(need -> need.tier() <= tier && !Needs.check(need, context).met());
+        return Needs.ALL.stream().filter(need -> need.tier() <= tier && !Needs.check(need, context).met());
     }
 
     private Need.Context context(ServerLevel level, long day, BooleanSupplier foodPoint) {

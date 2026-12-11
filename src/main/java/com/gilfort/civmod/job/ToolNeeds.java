@@ -17,6 +17,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -313,6 +314,14 @@ public final class ToolNeeds {
             return View.NONE;
         }
         return unmet(job) ? View.WEAK : View.HAPPY;
+    }
+
+    /**
+     * @return the names of the unmet tool needs, each with its Job: those a row of the Needs tab shows as unmet
+     */
+    List<Component> missing() {
+        return settler.getJobs().stream().filter(job -> judgedKind(job).isPresent() && view(job) != View.HAPPY)
+                .<Component>map(job -> Component.translatable("civmod.need.tool.of", job.jobType().displayName())).distinct().toList();
     }
 
     /**
