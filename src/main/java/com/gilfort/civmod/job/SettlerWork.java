@@ -38,7 +38,6 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
-import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.GuardMode;
@@ -63,7 +62,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
@@ -91,10 +89,6 @@ public final class SettlerWork {
     public static final int SCAN_SPREAD_TICKS = 1200;
     /** Reach for walking targets (category loops may use a different one for their steps). */
     static final double REACH = 2.5;
-    /** Players within this distance get the level-up message. */
-    private static final double LEVEL_UP_RANGE = 32.0;
-    /** Particles when the XP counter passes a hundred. */
-    private static final int XP_BURST = 12;
 
     /** Start of the going-to-bed window (20:00); each settler goes to bed at its daily offset inside the window. */
     public static final long SLEEP_TIME = 14000;
@@ -184,8 +178,10 @@ public final class SettlerWork {
     private final Map<BlockPos, Long> unreachableCounters = new HashMap<>();
     /** Thought bubbles: sent when what the settler does changes. */
     private final SettlerThoughts thoughts;
-    /** What the held item was last chosen for: it changes with the activity (vault Systems/Thought Bubbles.md). */
-    private @Nullable HandKey handKey;
+    /** What the settler shows: thought bubbles and the held item. */
+    private final SettlerDisplay display;
+    /** EXP per job and the XP counter. */
+    private final SettlerExp exp;
 
     /** Catch-up: the missed time while unloaded and its simulation; quiet while it runs. */
     private final SettlerCatchUp catchUp;
@@ -216,6 +212,8 @@ public final class SettlerWork {
         patient = new SettlerPatient(this, guards);
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
+        display = new SettlerDisplay(this, thoughts);
+        exp = new SettlerExp(settler, catchUp, thoughts);
         meals = new SettlerMeals(this);
         resting = new SettlerRest(settler);
         movement = new SettlerMovement(settler, resting);
@@ -1357,10 +1355,6 @@ public final class SettlerWork {
 
     // ---------------------------------------------------------------- thought bubbles and held item
 
-    /** What the held item depends on (the food while eating: a meal of several items shows each in turn; the drink of a Tavern guest). */
-    private record HandKey(Activity activity, @Nullable SettlerJob job, JobStatus status, Item carried) {
-    }
-
     /**
      * @return the last thought bubbles this settler sent (bubbles and problem on / off), oldest first
      */
@@ -1386,142 +1380,21 @@ public final class SettlerWork {
         thoughts.showProblemsTo(player);
     }
 
-    /** Sends the thought bubbles of what changed and lets the held item follow the activity. */
+    /** Sends the thought bubbles of what changed and lets the held item follow the activity ({@link SettlerDisplay#observe}). */
     void observe() {
-        JobStatus status = activeJob == null ? JobStatus.IDLE : status(activeJob.jobBlock());
-        thoughts.update(new SettlerThoughts.Now(activeJob, activityBubble(status), problems()), !quiet());
-        HandKey key = new HandKey(activity, activeJob, status,
-                activity == Activity.EATING ? meals.eatingItem().getItem() : tavern.drinkInHand(activity).getItem());
-        if (!key.equals(handKey)) {
-            handKey = key;
-            ItemStack held = heldItem(status);
-            if (!ItemStack.matches(held, settler.getItemBySlot(EquipmentSlot.MAINHAND))) {
-                settler.setItemSlot(EquipmentSlot.MAINHAND, held);
-            }
-        }
+        display.observe(activity, activeJob).ifPresent(this::hold);
     }
 
-    private @Nullable ThoughtBubble activityBubble(JobStatus status) {
-        return switch (activity) {
-            case DELIVER -> ThoughtBubble.DROP_OFF;
-            case GO_TO_BED -> ThoughtBubble.BED;
-            case FETCH_FOOD, WAIT_FOR_FOOD, EATING -> ThoughtBubble.EATING;
-            case JOB -> switch (status) {
-                case FETCHING_TOOL, FETCHING_INPUTS, COLLECTING -> ThoughtBubble.COLLECT;
-                case CRAFTING -> ThoughtBubble.CRAFTING;
-                case DELIVERING, UNLOADING -> ThoughtBubble.DROP_OFF;
-                case ON_MISSION -> ThoughtBubble.MISSION;
-                case PLAYING -> ThoughtBubble.PLAYING;
-                case CARRYING_THE_DEAD, BURYING -> ThoughtBubble.CARRYING;
-                default -> null;
-            };
-            default -> null;
-        };
-    }
-
-    /**
-     * Uses up the settler's chance to share a story aspect on today's day: it told one, or it was hired as a visitor today. The story
-     * bubble goes at the next look.
-     *
-     * @param level the level
-     */
+    /** Uses up the settler's chance to share a story aspect today: it told one, or it was hired as a visitor today. */
     public void spendStoryToday(ServerLevel level) {
-        long day = moment(level.getOverworldClockTime()).day();
-        settler.getPast().updateChronicle(chronicle -> chronicle.withStorySpent(day));
+        display.spendStoryToday(level);
     }
 
     /**
-     * @param level the level
-     * @return whether the settler has a story aspect to tell now (see {@link StoryShare}): it shows the story bubble, and a talk tells one
+     * @return what the settler shows: thought bubbles and the held item
      */
-    boolean sharesStory(ServerLevel level) {
-        Schedule.Moment moment = moment(level.getOverworldClockTime());
-        return StoryShare.shares(settler, moment, dayTimes(moment.day()), missions.isAway());
-    }
-
-    /** The bubbles that stay on while they last: the problems now (one per kind; the first job with it gives the icon) and the story bubble. */
-    private Map<ThoughtBubble, Item> problems() {
-        Map<ThoughtBubble, Item> on = new EnumMap<>(ThoughtBubble.class);
-        for (SettlerJob job : settler.getJobs()) {
-            Job type = job.jobType();
-            switch (status(job.jobBlock())) {
-                case NO_TOOL -> on.putIfAbsent(ThoughtBubble.NO_TOOL,
-                        ToolKind.of(job).map(kind -> kind.icon().get()).orElseGet(() -> type.bubbleIcon().getItem()));
-                case NO_FOOD -> on.putIfAbsent(ThoughtBubble.NO_FOOD, SettlerThoughts.problemIcon(ThoughtBubble.NO_FOOD));
-                case DROP_OFF_FULL, STORAGE_FULL -> on.putIfAbsent(ThoughtBubble.DROP_OFF_FULL,
-                        SettlerThoughts.problemIcon(ThoughtBubble.DROP_OFF_FULL));
-                case NO_WORK_PLACE, NO_FREE_WORK_PLACE -> on.putIfAbsent(ThoughtBubble.NO_WORK_PLACE, type.icon().getItem());
-                case MISSING_INPUTS, MISSING_FUEL -> on.putIfAbsent(ThoughtBubble.MISSING_INPUTS,
-                        SettlerThoughts.problemIcon(ThoughtBubble.MISSING_INPUTS));
-                case BLOCKED -> on.putIfAbsent(ThoughtBubble.BLOCKED,
-                        existingWorkplace(job.jobBlock()).flatMap(Workplace::statusIcon).orElse(Items.BARRIER));
-                default -> {
-                }
-            }
-            GuardOffhand.addBubble(settler, job, on);
-        }
-        if (meals.hungryNoFood()) {
-            on.put(ThoughtBubble.HUNGRY_NO_FOOD,
-                    SettlerThoughts.problemIcon(ThoughtBubble.HUNGRY_NO_FOOD));
-        }
-        if (SettlerHealing.isSevere(settler)) {
-            on.put(ThoughtBubble.SEVERELY_INJURED, SettlerThoughts.problemIcon(ThoughtBubble.SEVERELY_INJURED));
-        }
-        if (settler.level() instanceof ServerLevel level && sharesStory(level)) {
-            on.put(ThoughtBubble.STORY, SettlerThoughts.problemIcon(ThoughtBubble.STORY));
-        }
-        needs.missingIcon().ifPresent(icon -> on.put(ThoughtBubble.NEED_UNMET, icon));
-        if (activeJob != null && needs.tools().view(activeJob) == ToolNeeds.View.WEAK) {
-            // The tool need of the worked Job: its tool, while the need is unmet.
-            ToolKind.of(activeJob).ifPresent(kind -> on.put(ThoughtBubble.NEED_UNMET, kind.icon().get()));
-        }
-        return on;
-    }
-
-    /**
-     * The item in the hand for what the settler does: working, the job's real tool or its display item (a Craftsperson
-     * carrying its result shows the result, a Deliveryman its bundle on the whole tour); eating, the food in the mouth;
-     * anything else (bed, drop-off, fetching) an empty hand. Always a display copy, never an inventory item.
-     */
-    private ItemStack heldItem(JobStatus status) {
-        if (activity == Activity.EATING) {
-            return meals.eatingItem();
-        }
-        ItemStack drink = tavern.drinkInHand(activity);
-        if (!drink.isEmpty()) {
-            return drink;
-        }
-        Optional<ItemStack> fighting = guards.fightingHand();
-        if (fighting.isPresent()) {
-            return fighting.get();
-        }
-        SettlerJob job = activeJob;
-        if (job == null) {
-            return ItemStack.EMPTY;
-        }
-        Job type = job.jobType();
-        boolean carriesResult = type.category() == JobCategory.PRODUCING
-                && (activity == Activity.DELIVER || (activity == Activity.JOB && status == JobStatus.DELIVERING));
-        if (carriesResult) {
-            return buffer(job.jobBlock()).stacks().stream().filter(stack -> !stack.isEmpty()).findFirst()
-                    .map(stack -> stack.copyWithCount(1)).orElse(ItemStack.EMPTY);
-        }
-        if (loop(job) == deliverymen && (activity == Activity.DELIVER || activity == Activity.JOB)) {
-            return type.displayItem().map(ItemStack::new).orElse(ItemStack.EMPTY);
-        }
-        if (activity != Activity.JOB || status == JobStatus.FETCHING_TOOL || status == JobStatus.FETCHING_INPUTS
-                || status == JobStatus.DELIVERING) {
-            return ItemStack.EMPTY;
-        }
-        Optional<ToolKind> kind = ToolKind.of(job);
-        if (kind.isPresent()) {
-            return tool(job, kind.get()).map(ItemStack::copy).orElse(ItemStack.EMPTY);
-        }
-        if (type.category() == JobCategory.SERVICE && status != JobStatus.PLAYING && !UndertakerLoop.holdsItem(status)) {
-            // A performer holds its instrument only while it plays; an Undertaker holds its bone while it carries.
-            return ItemStack.EMPTY;
-        }
-        return type.displayItem().map(ItemStack::new).orElse(ItemStack.EMPTY);
+    SettlerDisplay display() {
+        return display;
     }
 
     /**
@@ -1849,6 +1722,13 @@ public final class SettlerWork {
      */
     SettlerSnapshots snapshots() {
         return snapshots;
+    }
+
+    /**
+     * @return the Tavern evenings of the settler
+     */
+    SettlerTavern tavern() {
+        return tavern;
     }
 
     /**
@@ -2217,9 +2097,11 @@ public final class SettlerWork {
         return school.bookedSeat(day);
     }
 
-    /** The Teacher's Desk of the class this child has a seat in that day. */
-    Optional<BlockPos> schoolDesk(long day) {
-        return school.bookedDesk(day);
+    /**
+     * @return the school days of a child
+     */
+    SettlerSchool school() {
+        return school;
     }
 
     /**
@@ -2311,7 +2193,7 @@ public final class SettlerWork {
      * @param show whether the guest misses music and the bubble shows
      */
     public void settleRecordBubble(long day, boolean show) {
-        setEntertainment(entertainment().markRecord(day));
+        needs.markRecord(day);
         if (show) {
             thoughts.record(!quiet());
         }
@@ -2605,29 +2487,6 @@ public final class SettlerWork {
     }
 
     /**
-     * @param day the settler day of an evening
-     * @return how many drinks the settler took at the Tavern that evening
-     */
-    int drinksOn(long day) {
-        return entertainment().drinks().on(day);
-    }
-
-    /**
-     * @param day the settler day of the evening: counts a drink taken at the counter
-     */
-    void countDrinkTaken(long day) {
-        setEntertainment(entertainment().tookDrink(day));
-    }
-
-    /**
-     * @param points the Entertainment the finished drink gives
-     * @param day    the settler day of the evening
-     */
-    void countDrinkDrunk(double points, long day) {
-        setEntertainment(entertainment().drankDrink(points, day));
-    }
-
-    /**
      * Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}).
      *
      * @param points the points to add
@@ -2635,7 +2494,7 @@ public final class SettlerWork {
      * @param day    the settler day of the act
      */
     public void entertain(double points, Entertain.Cap cap, long day) {
-        setEntertainment(entertainment().addCapped(points, cap, day));
+        needs.entertain(points, cap, day);
     }
 
     /**
@@ -2643,7 +2502,7 @@ public final class SettlerWork {
      * @return how many of the needs that count for the reputation of the settlement are met now
      */
     public NeedTally needTally(ServerLevel level) {
-        return needs.tally(level, moment(level.getOverworldClockTime()).day());
+        return needs.tally(level);
     }
 
     /**
@@ -2651,9 +2510,7 @@ public final class SettlerWork {
      * @return the needs as the Needs tab shows them now
      */
     public NeedsReport needsReport(ServerLevel level) {
-        Schedule.Moment moment = moment(level.getOverworldClockTime());
-        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
-        return needs.report(level, moment.day(), foodLookup::hasFood);
+        return needs.report(level);
     }
 
     /**
@@ -2661,9 +2518,7 @@ public final class SettlerWork {
      * @return the names of the needs the Roster lists as missing now: those of the settler's tier and below, and its tool needs
      */
     public List<Component> missingNeeds(ServerLevel level) {
-        Schedule.Moment moment = moment(level.getOverworldClockTime());
-        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
-        return needs.missing(level, moment.day(), foodLookup::hasFood);
+        return needs.missing(level);
     }
 
     /**
@@ -2671,9 +2526,7 @@ public final class SettlerWork {
      * @return whether a need of the settler's tier or below is unmet now, tool needs aside
      */
     public boolean missesNeed(ServerLevel level) {
-        Schedule.Moment moment = moment(level.getOverworldClockTime());
-        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
-        return needs.missesNeed(level, moment.day(), foodLookup::hasFood);
+        return needs.missesNeed(level);
     }
 
     /**
@@ -2700,9 +2553,7 @@ public final class SettlerWork {
      * @param day   the day
      */
     public void checkNeedsNow(ServerLevel level, long day) {
-        long dayTime = moment(level.getOverworldClockTime()).dayTime();
-        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-        needs.step(level, day, dayTime, foodLookup::hasFood);
+        needs.checkNow(level, day);
     }
 
     /**
@@ -2719,48 +2570,26 @@ public final class SettlerWork {
         return resting;
     }
 
-    /**
-     * Grants EXP in a job, with the talent bonus of a favoured job; a level-up is shown to nearby players.
-     *
-     * @param level  the level
-     * @param job    the job
-     * @param amount the EXP
-     * @param cap    the skill cap of the job's JobBlock
-     */
+    /** {@link SettlerExp#gain} (the loops and GameTests in job/ call it on the shell) */
     void gainExp(ServerLevel level, SettlerJob job, int amount, int cap) {
-        Talent.Gain gain = Talent.gainExp(settler, job.jobType(), amount, cap);
-        if (gain.levels() > 0 && !quiet()) {
-            showLevelUp(level, job, gain.confirmed());
-        }
+        exp.gain(level, job, amount, cap);
     }
 
-    /**
-     * Collects new XP from an action (vault {@code Systems/Settler XP.md}): it repairs Mending tools, the rest goes into
-     * the counter. Catch-up adds the expected XP instead of rolling.
-     *
-     * @param level the level
-     * @param gains the gains of the action
-     * @param used  the tool the action used (empty: none)
-     */
+    /** {@link SettlerExp#collectXp} */
     void collectXp(ServerLevel level, List<XpGain> gains, ItemStack used) {
-        addXp(level, SettlerTools.mend(settler, used, settler.getXp().take(gains, level.getRandom(), quiet())));
+        exp.collectXp(level, gains, used);
+    }
+
+    /** {@link SettlerExp#storeXp} */
+    void storeXp(ServerLevel level, XpGain gain) {
+        exp.storeXp(level, gain);
     }
 
     /**
-     * Collects XP that repairs nothing: a mission's, no tool is used on a mission.
-     *
-     * @param level the level
-     * @param gain  the gain
+     * @return EXP per job and the XP counter of the settler
      */
-    void storeXp(ServerLevel level, XpGain gain) {
-        addXp(level, settler.getXp().take(List.of(gain), level.getRandom(), quiet()));
-    }
-
-    private void addXp(ServerLevel level, int points) {
-        if (settler.getXp().store(points) && !quiet()) {
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.COMPOSTER, settler.getX(), settler.getY() + 1.0, settler.getZ(),
-                    XP_BURST, 0.4, 0.5, 0.4, 0.0);
-        }
+    SettlerExp exp() {
+        return exp;
     }
 
     /**
@@ -2770,31 +2599,6 @@ public final class SettlerWork {
      */
     void showFavouriteMeal(Item meal) {
         thoughts.favouriteMeal(meal, !quiet());
-    }
-
-    /**
-     * Shows a level-up to nearby players (particles, sound, message); a talent it confirms also shows its bubble.
-     *
-     * @param level           the level
-     * @param job             the job
-     * @param talentConfirmed whether this level-up confirmed the talent
-     */
-    void showLevelUp(ServerLevel level, SettlerJob job, boolean talentConfirmed) {
-        int newLevel = settler.getSkills().get(job.jobType()).level();
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, settler.getX(), settler.getY() + 2.0, settler.getZ(),
-                8, 0.4, 0.3, 0.4, 0.0);
-        level.playSound(null, settler.getX(), settler.getY(), settler.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,
-                net.minecraft.sounds.SoundSource.NEUTRAL, 0.3F, 1.2F);
-        net.minecraft.network.chat.Component message = net.minecraft.network.chat.Component.translatable("civmod.settler.level_up",
-                settler.getName(), job.jobType().displayName(), newLevel);
-        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(settler) <= LEVEL_UP_RANGE * LEVEL_UP_RANGE) {
-                player.sendOverlayMessage(message);
-            }
-        }
-        if (talentConfirmed) {
-            thoughts.talent(job, true);
-        }
     }
 
     /**

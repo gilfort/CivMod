@@ -334,7 +334,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
                     return !buffer.isFull();
                 }));
         if (result.levelUp()) {
-            shell.showLevelUp(level, job, result.talentConfirmed());
+            shell.exp().showLevelUp(level, job, result.talentConfirmed());
         }
         // A job that ended (no tool, buffer full, no resources) is re-planned at the next decision.
         jobEnded = result.end() != WorkRules.End.NONE;

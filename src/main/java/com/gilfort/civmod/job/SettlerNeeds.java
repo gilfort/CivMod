@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.npc.Participation;
@@ -126,13 +127,23 @@ final class SettlerNeeds {
     }
 
     /**
-     * @param level     the level
-     * @param day       the day
-     * @param foodPoint whether a food point has food for the settler now
-     * @return all needs as they are now
+     * Runs the need check of a decision on a given day, at the settler's day time now (tests; live it runs in every decision).
+     *
+     * @param level the level
+     * @param day   the day
      */
-    NeedsReport report(ServerLevel level, long day, BooleanSupplier foodPoint) {
-        Need.Context context = context(level, day, foodPoint);
+    void checkNow(ServerLevel level, long day) {
+        long dayTime = shell.moment(level.getOverworldClockTime()).dayTime();
+        SettlerMeals.FoodLookup foodLookup = shell.meals().lookup(level, dayTime);
+        step(level, day, dayTime, foodLookup::hasFood);
+    }
+
+    /**
+     * @param level the level
+     * @return all needs as the Needs tab shows them now
+     */
+    NeedsReport report(ServerLevel level) {
+        Need.Context context = contextNow(level);
         List<NeedsReport.Row> rows = new ArrayList<>(Needs.rowsFor(settler).stream().map(need -> {
             Need.Check check = Needs.check(need, context);
             return new NeedsReport.Row(need.tier(), need.name(), check.met(), check.detail(), check.requirement(), check.icons(),
@@ -148,12 +159,11 @@ final class SettlerNeeds {
      * Needs that do not exist yet are not counted, so the reputation is not high by default.
      *
      * @param level the level
-     * @param day   the day
-     * @return how many of them are met
+     * @return how many of them are met now
      */
-    NeedTally tally(ServerLevel level, long day) {
+    NeedTally tally(ServerLevel level) {
         int tier = tier();
-        Need.Context context = context(level, day, () -> false);
+        Need.Context context = context(level, shell.moment(level.getOverworldClockTime()).day(), () -> false);
         int met = 0;
         int total = 0;
         for (Need need : Needs.ALL) {
@@ -172,24 +182,20 @@ final class SettlerNeeds {
     }
 
     /**
-     * @param level     the level
-     * @param day       the day
-     * @param foodPoint whether a food point has food for the settler now
+     * @param level the level
      * @return whether a need of its tier or below is unmet now. Tool needs do not count: they are a matter of work. A grace day
      *         does not count as met
      */
-    boolean missesNeed(ServerLevel level, long day, BooleanSupplier foodPoint) {
-        return unmetInTier(context(level, day, foodPoint)).findAny().isPresent();
+    boolean missesNeed(ServerLevel level) {
+        return unmetInTier(contextNow(level)).findAny().isPresent();
     }
 
     /**
-     * @param level     the level
-     * @param day       the day
-     * @param foodPoint whether a food point has food for the settler now
+     * @param level the level
      * @return the names of the needs missing now: those of the settler's tier and below, each name once, and the tool needs
      */
-    List<Component> missing(ServerLevel level, long day, BooleanSupplier foodPoint) {
-        return missing(context(level, day, foodPoint));
+    List<Component> missing(ServerLevel level) {
+        return missing(contextNow(level));
     }
 
     private List<Component> missing(Need.Context context) {
@@ -199,6 +205,13 @@ final class SettlerNeeds {
     private Stream<Need> unmetInTier(Need.Context context) {
         int tier = tier();
         return Needs.ALL.stream().filter(need -> need.tier() <= tier && !Needs.check(need, context).met());
+    }
+
+    /** The context of a check now: the settler's day, and whether a food point has food at its day time. */
+    private Need.Context contextNow(ServerLevel level) {
+        Schedule.Moment moment = shell.moment(level.getOverworldClockTime());
+        SettlerMeals.FoodLookup foodLookup = shell.meals().lookup(level, moment.dayTime());
+        return context(level, moment.day(), foodLookup::hasFood);
     }
 
     private Need.Context context(ServerLevel level, long day, BooleanSupplier foodPoint) {
@@ -232,5 +245,46 @@ final class SettlerNeeds {
      */
     void setEntertainment(Entertainment entertainment) {
         this.entertainment = entertainment;
+    }
+
+    /**
+     * Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}).
+     *
+     * @param points the points to add
+     * @param cap    the daily cap of the act's kind
+     * @param day    the settler day of the act
+     */
+    void entertain(double points, Entertain.Cap cap, long day) {
+        entertainment = entertainment.addCapped(points, cap, day);
+    }
+
+    /**
+     * @param day the day of a Tavern evening whose record bubble is settled (saved with the Entertainment)
+     */
+    void markRecord(long day) {
+        entertainment = entertainment.markRecord(day);
+    }
+
+    /**
+     * @param day the settler day of an evening
+     * @return how many drinks the settler took at the Tavern that evening
+     */
+    int drinksOn(long day) {
+        return entertainment.drinks().on(day);
+    }
+
+    /**
+     * @param day the settler day of the evening: counts a drink taken at the counter
+     */
+    void countDrinkTaken(long day) {
+        entertainment = entertainment.tookDrink(day);
+    }
+
+    /**
+     * @param points the Entertainment the finished drink gives
+     * @param day    the settler day of the evening
+     */
+    void countDrinkDrunk(double points, long day) {
+        entertainment = entertainment.drankDrink(points, day);
     }
 }

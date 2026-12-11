@@ -125,13 +125,13 @@ public final class PlayerTalk {
      */
     private static Optional<Result> tellStory(ServerLevel level, Settler settler, RandomSource random) {
         SettlerWork work = settler.getWork();
-        if (!work.sharesStory(level)) {
+        if (!work.display().sharesStory(level)) {
             return Optional.empty();
         }
         List<StoryShare.Aspect> untold = StoryShare.untold(settler);
         StoryShare.Aspect aspect = untold.get(random.nextInt(untold.size()));
         Optional<Result> told = aspect.slot().map(slot -> tellOrigin(settler, slot)).or(() -> tellFavouriteMeal(settler));
-        work.spendStoryToday(level);
+        work.display().spendStoryToday(level);
         work.observe();
         return told;
     }

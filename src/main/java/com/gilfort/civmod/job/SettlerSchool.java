@@ -262,7 +262,7 @@ public final class SettlerSchool {
             if (member.equals(settler.getUUID()) || !(level.getEntity(member) instanceof Settler other)) {
                 continue;
             }
-            Optional<BlockPos> desk = other.getWork().schoolDesk(day);
+            Optional<BlockPos> desk = other.getWork().school().bookedDesk(day);
             if (desk.isPresent()) {
                 pupils.merge(desk.get(), 1, Integer::sum);
             } else if (other.isChild() && olderThanThis(births, member)) {
