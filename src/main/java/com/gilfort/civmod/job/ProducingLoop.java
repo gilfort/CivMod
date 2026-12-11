@@ -125,6 +125,7 @@ public final class ProducingLoop implements CategoryLoop {
     private final Settler settler;
     private final Fatigue fatigue = new Fatigue();
     private final Mastery mastery;
+    private final WorkBatch batch = new WorkBatch();
     /** Where the current fetch or delivery step is made. */
     private ClerkStorage.@Nullable Visit visit;
     private int swingTimer;
@@ -823,8 +824,15 @@ public final class ProducingLoop implements CategoryLoop {
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         Workplace workplace = shell.workplace(job.jobBlock());
         Round round = workplace.round();
+        if (round == null) {
+            return JobStep.DONE;
+        }
+        if (round.phase == Round.Phase.CRAFT) {
+            // Called every tick of the craft: it looks the JobBlock up only when a batch of work is due.
+            return craft(level, job, round, target);
+        }
         Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
-        if (round == null || site.isEmpty()) {
+        if (site.isEmpty()) {
             return JobStep.DONE;
         }
         long dayTime = DayClock.dayTime(level);
@@ -841,7 +849,7 @@ public final class ProducingLoop implements CategoryLoop {
                 visit = null;
                 yield JobStep.DONE;
             }
-            case CRAFT -> craft(level, job, site.get(), round, target);
+            case CRAFT -> throw new IllegalStateException("The craft is worked above: " + job);
             case DELIVER -> {
                 if (!deliver(level, job, round, dayTime)) {
                     workplace.setDropOffPending(true);
@@ -917,7 +925,7 @@ public final class ProducingLoop implements CategoryLoop {
         }
     }
 
-    private JobStep craft(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, BlockPos station) {
+    private JobStep craft(ServerLevel level, SettlerJob job, Round round, BlockPos station) {
         if (handTimer > 0 && --handTimer == 0) {
             // Back to the hammer after showing the result just made.
             shell.hold(job.jobType().displayItem().map(ItemStack::new).orElse(ItemStack.EMPTY));
@@ -936,11 +944,18 @@ public final class ProducingLoop implements CategoryLoop {
             BlockState state = level.getBlockState(station);
             level.playSound(null, station, state.getSoundType().getHitSound(), SoundSource.NEUTRAL, 0.5F, 1.0F);
         }
+        int ticks = batch.add(level.getGameTime());
+        if (ticks == 0) {
+            return JobStep.WORK;
+        }
+        Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
+        if (site.isEmpty()) {
+            return JobStep.DONE;
+        }
         // The stations chosen at the last decision, while the settler stands at the first of them.
         List<BlockPos> stations = !round.chargeStations.isEmpty() && round.chargeStations.getFirst().equals(station) ? round.chargeStations
                 : List.of(station);
-        Worked worked = work(level, job, site, round, stations, 1.0, Moment.live(level));
-        return switch (worked.outcome()) {
+        return switch (workBatch(level, job, site.get(), round, stations, ticks)) {
             case CRAFTED -> {
                 round.phase = Round.Phase.DELIVER;
                 yield JobStep.WORKED_AND_DONE;
@@ -952,6 +967,33 @@ public final class ProducingLoop implements CategoryLoop {
             case FAILED -> JobStep.DONE;
             case WORKING -> JobStep.WORK;
         };
+    }
+
+    /**
+     * Works a batch of live ticks in slices that end where a charge finishes, so that the charge starting next gets the
+     * rest of the batch.
+     */
+    private Outcome workBatch(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, List<BlockPos> stations, double ticks) {
+        double remaining = ticks;
+        Worked worked;
+        do {
+            double slice = slice(level, job, round, stations.getFirst(), speed(level, job, SimulatedSpan.LIVE) / 20.0, remaining);
+            worked = work(level, job, site, round, stations, slice, Moment.live(level));
+            remaining -= slice;
+        } while (worked.outcome() == Outcome.WORKING && !round.charges.isEmpty() && remaining > 0.0);
+        return worked.outcome();
+    }
+
+    /**
+     * How long to work before the next charge finishes (the one furthest on).
+     *
+     * @param perTick the operations per tick
+     * @param ticks   the most to work
+     * @return the ticks up to there; 0 while no charge runs, so that charges start first
+     */
+    private static double slice(ServerLevel level, SettlerJob job, Round round, BlockPos station, double perTick, double ticks) {
+        double furthest = round.charges.values().stream().mapToDouble(Double::doubleValue).max().orElse(Double.NaN);
+        return Double.isNaN(furthest) ? 0.0 : Math.min(ticks, Math.max(0.0, (workTime(level, job, round, station) - furthest) / perTick));
     }
 
     /** How working the charges for a while ended. */
@@ -1613,9 +1655,7 @@ public final class ProducingLoop implements CategoryLoop {
                     return new SimulatedWork(operations, ticks);
                 }
                 List<BlockPos> stations = main ? stations(level, job, site, day, ofDay) : List.of(stepStation);
-                // Up to the next finished charge (the one furthest on); none runs yet: they start first.
-                double furthest = round.charges.values().stream().mapToDouble(Double::doubleValue).max().orElse(Double.NaN);
-                double slice = Double.isNaN(furthest) ? 0.0 : Math.min(ticks, Math.max(0.0, (workTime(level, job, round, stations.getFirst()) - furthest) / perTick));
+                double slice = slice(level, job, round, stations.getFirst(), perTick, ticks);
                 Worked worked = work(level, job, site, round, stations, slice, Moment.simulated(clock + slice, span));
                 ticks -= slice;
                 clock += slice;
