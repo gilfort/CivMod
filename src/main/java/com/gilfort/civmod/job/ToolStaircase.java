@@ -137,8 +137,8 @@ public final class ToolStaircase {
      * @return the orderable items
      */
     static Stream<Item> orderable(Predicate<Item> kind, Rule rule) {
-        return BuiltInRegistries.ITEM.stream().filter(kind)
-                .filter(item -> rule.allows(new ItemStack(item)) && !ToolTiers.isGolden(new ItemStack(item)));
+        return BuiltInRegistries.ITEM.stream().filter(kind).map(ItemStack::new)
+                .filter(stack -> rule.allows(stack) && !ToolTiers.isGolden(stack)).map(ItemStack::getItem);
     }
 
     /**

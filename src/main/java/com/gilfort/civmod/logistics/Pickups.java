@@ -120,12 +120,13 @@ public final class Pickups {
         for (int i = 0; i < handler.size(); i++) {
             ItemResource resource = handler.getResource(i);
             long amount = handler.getAmountAsLong(i);
-            if (resource.isEmpty() || amount <= 0 || kept.test(resource.toStack())) {
+            ItemStack stack = resource.toStack();
+            if (resource.isEmpty() || amount <= 0 || kept.test(stack)) {
                 continue;
             }
             items += (int) Math.min(Integer.MAX_VALUE - items, amount);
             used++;
-            stacks += (int) Math.max(1, Math.ceil(amount / (double) resource.toStack().getMaxStackSize()));
+            stacks += (int) Math.max(1, Math.ceil(amount / (double) stack.getMaxStackSize()));
         }
         return new Contents(items, used, handler.size(), stacks);
     }
@@ -144,8 +145,9 @@ public final class Pickups {
         Predicate<ItemStack> kept = kept(site, source);
         for (int i = 0; i < handler.size(); i++) {
             ItemResource resource = handler.getResource(i);
-            if (!resource.isEmpty() && handler.getAmountAsLong(i) > 0 && !kept.test(resource.toStack())) {
-                return resource.toStack();
+            ItemStack stack = resource.toStack();
+            if (!resource.isEmpty() && handler.getAmountAsLong(i) > 0 && !kept.test(stack)) {
+                return stack;
             }
         }
         return ItemStack.EMPTY;

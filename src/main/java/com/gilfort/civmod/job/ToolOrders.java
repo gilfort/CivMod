@@ -194,7 +194,10 @@ public final class ToolOrders {
      * @return whether a tool is held for the settler now
      */
     private static boolean reserveFromStore(Need need) {
-        Predicate<ItemKey> fits = key -> need.kind().test(key) && need.rule().meets(key.toStack()) && ToolTiers.tier(key.toStack()) > need.floor();
+        Predicate<ItemKey> fits = need.kind().and(key -> {
+            ItemStack stack = key.toStack();
+            return need.rule().meets(stack) && ToolTiers.tier(stack) > need.floor();
+        });
         return HeldSupply.holdFromStore(need.want(), need.home(), fits, bestFirst(need), 1) > 0;
     }
 
