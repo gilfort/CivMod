@@ -69,6 +69,12 @@ public final class WorkersTab extends JobBlockTab {
         return Optional.of(data);
     }
 
+    /** Always: the window header shows this data on every tab. */
+    @Override
+    boolean isPolled(JobBlockTab active) {
+        return true;
+    }
+
     /**
      * @return the Workers data as last synced
      */

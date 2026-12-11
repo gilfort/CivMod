@@ -9,8 +9,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Data shown by one or more tabs of the JobBlock window that the server sends while the window is open: read once a
- * second ({@link JobBlockMenu#broadcastChanges}), sent only when it changed. The client keeps the last value it received.
+ * Data shown by one or more tabs of the JobBlock window that the server sends while the window is open: read when the
+ * window opens, after an edit ({@link JobBlockMenu#resend}) and once a second while the window shows it
+ * ({@link JobBlockTab#isPolled}), sent only when it changed. The client keeps the last value it received, so the data of
+ * a hidden tab can be old until the tab is opened.
  *
  * @param <T> the data type (value equality)
  */

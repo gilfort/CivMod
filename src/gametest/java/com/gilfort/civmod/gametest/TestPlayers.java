@@ -3,12 +3,16 @@ package com.gilfort.civmod.gametest;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 import com.mojang.authlib.GameProfile;
 
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -80,6 +84,25 @@ final class TestPlayers {
         player.setPos(at.x, at.y, at.z);
         level.addNewPlayer(player);
         helper.assertTrue(channel.isOpen(), "The player's connection is open");
+        return player;
+    }
+
+    /**
+     * Like {@link #add(GameTestHelper, Vec3)}, for a player whose connection swallows every packet, so an open window can
+     * send it mod payloads.
+     *
+     * @param helper the test
+     * @param at     where the player stands
+     * @return the player; remove it with {@link #remove}
+     */
+    static ServerPlayer addDeaf(GameTestHelper helper, Vec3 at) {
+        ServerPlayer player = add(helper, at);
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+        player.connection = new ServerGamePacketListenerImpl(helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), player, cookie) {
+            @Override
+            public void send(Packet<?> packet, @Nullable ChannelFutureListener listener) {
+            }
+        };
         return player;
     }
 

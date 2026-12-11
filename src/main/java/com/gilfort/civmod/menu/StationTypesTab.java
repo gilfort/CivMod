@@ -86,6 +86,12 @@ public final class StationTypesTab extends JobBlockTab {
         return Optional.of(data);
     }
 
+    /** Always: the tab bar decides from this data which Patterns tabs it shows. */
+    @Override
+    boolean isPolled(JobBlockTab active) {
+        return true;
+    }
+
     /**
      * @return the Station Types as last synced
      */

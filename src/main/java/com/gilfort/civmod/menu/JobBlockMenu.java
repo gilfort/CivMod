@@ -35,8 +35,10 @@ public class JobBlockMenu extends CivMenu {
      * to seven storage rows and the player inventory).
      */
     public static final int CLERK_HEIGHT = 262;
-    /** Ticks between two checks whether a tab's synced data changed. */
+    /** Ticks between two polls of the synced data the window shows. */
     private static final int TAB_SYNC_INTERVAL = 20;
+    /** {@link #tabSyncIn} of a new window and after {@link #syncSoon}: the next broadcast reads every tab. */
+    private static final int READ_ALL = -1;
 
     /**
      * The server side of an open JobBlock window.
@@ -56,7 +58,8 @@ public class JobBlockMenu extends CivMenu {
     /** The tabs' synced data, each once, in tab order. */
     private final List<TabData<?>> synced;
     private final JobBlockInfo info;
-    private int tabSyncIn;
+    /** Ticks until the next poll, or {@link #READ_ALL}. */
+    private int tabSyncIn = READ_ALL;
 
     /**
      * Client constructor.
@@ -211,17 +214,28 @@ public class JobBlockMenu extends CivMenu {
     }
 
     /**
-     * Server: a tab changed the JobBlock; reads the tabs' synced data now and sends what changed, to this window's
-     * player. The windows of other players at the block pick the change up with their next broadcast.
+     * Server: a tab changed the JobBlock; reads the synced data of every tab now, hidden ones too, and sends what
+     * changed to this window's player. The windows of other players at the block pick the change up with their next
+     * poll of what they show.
      */
     public void resend() {
-        site().ifPresent(site -> synced.forEach(data -> data.sync(this, site.level(), site.pos())));
-        tabSyncIn = TAB_SYNC_INTERVAL;
+        sync(synced);
     }
 
-    /** Server: sends the tabs' synced data with the next broadcast instead of waiting for the interval. */
+    /** Server: like {@link #resend}, but with the next broadcast. */
     void syncSoon() {
-        tabSyncIn = 0;
+        tabSyncIn = READ_ALL;
+    }
+
+    /** Server: reads only what the window shows with the selected tab ({@link JobBlockTab#isPolled}). */
+    private void poll() {
+        JobBlockTab active = activeTab();
+        sync(tabs.stream().filter(tab -> tab.isPolled(active)).flatMap(tab -> tab.synced().stream()).distinct().toList());
+    }
+
+    private void sync(List<TabData<?>> read) {
+        site().ifPresent(site -> read.forEach(data -> data.sync(this, site.level(), site.pos())));
+        tabSyncIn = TAB_SYNC_INTERVAL;
     }
 
     /** Server: shows the slot count and the "Auto" switch of the Clerk in the Delivery Orders tab. */
@@ -234,10 +248,14 @@ public class JobBlockMenu extends CivMenu {
     public void broadcastChanges() {
         refreshOrders();
         super.broadcastChanges();
-        if (synced.isEmpty() || !(player instanceof ServerPlayer) || site().isEmpty() || --tabSyncIn > 0) {
+        if (synced.isEmpty() || !(player instanceof ServerPlayer) || site().isEmpty()) {
             return;
         }
-        resend();
+        if (tabSyncIn == READ_ALL) {
+            resend();
+        } else if (--tabSyncIn <= 0) {
+            poll();
+        }
     }
 
     /**
@@ -258,8 +276,8 @@ public class JobBlockMenu extends CivMenu {
             }
         }
         if (buttonId >= tabButtonId(0) && buttonId < tabButtonId(getTabCount())) {
-            // A new tab: its synced data (a Patterns tab's library) is sent at once.
-            tabSyncIn = 0;
+            // A new tab: its synced data (a Patterns tab's library) is sent at once. A pending READ_ALL stays.
+            tabSyncIn = Math.min(tabSyncIn, 0);
         }
         return super.clickMenuButton(player, buttonId);
     }

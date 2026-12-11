@@ -63,6 +63,12 @@ public final class StockTab extends JobBlockTab {
         return Optional.of(data);
     }
 
+    /** Also with the Workers tab open: it shows the Warehouse line from this data. */
+    @Override
+    boolean isPolled(JobBlockTab active) {
+        return super.isPolled(active) || active instanceof WorkersTab;
+    }
+
     /**
      * @return the Clerk's rules and requests as last synced
      */
