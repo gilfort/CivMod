@@ -151,12 +151,8 @@ public record SlipPlan(List<Leg> legs, int next) {
     private static int carryRoom(Map<ItemKey, Integer> taken, ItemKey item, int carryStacks) {
         int maxStack = item.toStack().getMaxStackSize();
         int others = taken.entrySet().stream().filter(entry -> !entry.getKey().equals(item))
-                .mapToInt(entry -> stacks(entry.getValue(), entry.getKey().toStack().getMaxStackSize())).sum();
+                .mapToInt(entry -> entry.getKey().stacksFor(entry.getValue())).sum();
         return Math.max(0, (carryStacks - others) * maxStack - taken.getOrDefault(item, 0));
-    }
-
-    private static int stacks(int count, int maxStack) {
-        return (count + maxStack - 1) / maxStack;
     }
 
     /**

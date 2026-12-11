@@ -126,6 +126,14 @@ public record ItemKey(Item item, DataComponentPatch components) {
     }
 
     /**
+     * @param count how many of this thing
+     * @return how many stacks they fill, by the max stack size of a real stack
+     */
+    public int stacksFor(int count) {
+        return Math.ceilDiv(count, toStack().getMaxStackSize());
+    }
+
+    /**
      * @return one of this thing, for icons and tooltips
      */
     public ItemStack toStack() {

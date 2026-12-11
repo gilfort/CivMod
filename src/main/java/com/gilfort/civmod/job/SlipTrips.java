@@ -149,7 +149,7 @@ final class SlipTrips {
             allowed.merge(key, -moved, Integer::sum);
             return moved;
         });
-        int stacks = leg.items().entrySet().stream().mapToInt(entry -> stacksOf(entry.getKey(), entry.getValue() - allowed.getOrDefault(entry.getKey(), 0))).sum();
+        int stacks = leg.items().entrySet().stream().mapToInt(entry -> entry.getKey().stacksFor(entry.getValue() - allowed.getOrDefault(entry.getKey(), 0))).sum();
         if (stacks > 0) {
             int jobBlockLevel = shell.jobBlockLevel(job);
             shell.gainExp(level, job, stacks * job.jobType().baseExp() * jobBlockLevel, SettlementRules.skillCap(jobBlockLevel));
@@ -160,9 +160,5 @@ final class SlipTrips {
         legs.addAll(all.subList(all.indexOf(leg) + 1, all.size()));
         StockRules.check(level, leg.target(), DayClock.dayTime(level));
         return true;
-    }
-
-    private static int stacksOf(ItemKey item, int count) {
-        return (int) Math.ceil(count / (double) item.toStack().getMaxStackSize());
     }
 }
