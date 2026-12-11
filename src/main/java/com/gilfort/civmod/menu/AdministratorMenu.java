@@ -11,6 +11,7 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -40,6 +41,7 @@ public class AdministratorMenu extends CivMenu {
     /** The JobBlock the settler window was opened from, as in {@link SettlerMenu}. */
     private final Optional<BlockPos> anchor;
     private final ChronicleTabData chronicle = new ChronicleTabData();
+    private final RosterTabData roster = new RosterTabData();
 
     /**
      * Client constructor.
@@ -117,6 +119,24 @@ public class AdministratorMenu extends CivMenu {
      */
     public Optional<ChronicleTabData.Page> chroniclePage(Player player, int before) {
         return settlement(player).map(office -> chronicle.page(containerId, office.chronicle(), before));
+    }
+
+    /**
+     * @return what the Roster tab shows
+     */
+    public RosterTabData roster() {
+        return roster;
+    }
+
+    /**
+     * Server: the Roster of the settlement ({@link RosterTabData}).
+     *
+     * @param player the player using the window
+     * @return the settlers and the Jobs, empty once the window is no longer valid
+     */
+    public Optional<RosterTabData.Report> rosterReport(Player player) {
+        return settlement(player).map(office -> new RosterTabData.Report(containerId,
+                SettlementRoster.settlers((ServerLevel) player.level(), office), SettlementRoster.jobs(office)));
     }
 
     @Override

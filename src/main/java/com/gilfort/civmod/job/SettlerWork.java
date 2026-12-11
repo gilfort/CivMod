@@ -59,6 +59,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -3021,6 +3022,16 @@ public final class SettlerWork {
         Schedule.Moment moment = moment(level.getOverworldClockTime());
         SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
         return needs.report(level, moment.day(), foodLookup::hasFood);
+    }
+
+    /**
+     * @param level the level
+     * @return the names of the needs the Roster lists as missing now: those of the settler's tier and below, and its tool needs
+     */
+    public List<Component> missingNeeds(ServerLevel level) {
+        Schedule.Moment moment = moment(level.getOverworldClockTime());
+        SettlerMeals.FoodLookup foodLookup = meals.lookup(level, moment.dayTime());
+        return needs.missing(level, moment.day(), foodLookup::hasFood);
     }
 
     /**

@@ -6,6 +6,7 @@ import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.FoundTab;
@@ -166,6 +167,13 @@ public final class CivNetwork {
                     }
                 });
         registrar.playToClient(ChronicleTabData.Page.TYPE, ChronicleTabData.Page.STREAM_CODEC);
+        registrar.playToServer(RosterTabData.Request.TYPE, RosterTabData.Request.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToClient(RosterTabData.Report.TYPE, RosterTabData.Report.STREAM_CODEC);
         registrar.playToServer(StorageTerminal.Click.TYPE, StorageTerminal.Click.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.handle(player);

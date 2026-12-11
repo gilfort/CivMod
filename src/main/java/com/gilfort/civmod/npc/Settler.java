@@ -28,6 +28,7 @@ import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
+import com.gilfort.civmod.settlement.SettlementRoster;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
@@ -505,7 +506,7 @@ public class Settler extends PathfinderMob {
         List<BlockPos> kept = jobs.stream().map(SettlerJob::jobBlock).toList();
         List<SettlerJob> removed = this.jobs.stream().filter(job -> !kept.contains(job.jobBlock())).toList();
         this.jobs = List.copyOf(jobs);
-        GuardStride.apply(this);
+        jobsChanged();
         removed.forEach(job -> work.forget(job.jobBlock()));
     }
 
@@ -518,7 +519,7 @@ public class Settler extends PathfinderMob {
         List<SettlerJob> updated = new java.util.ArrayList<>(jobs);
         updated.add(job);
         jobs = List.copyOf(updated);
-        GuardStride.apply(this);
+        jobsChanged();
     }
 
     /**
@@ -529,7 +530,7 @@ public class Settler extends PathfinderMob {
     public void removeJob(BlockPos jobBlock) {
         supplyJobGone(jobBlock);
         jobs = jobs.stream().filter(job -> !job.jobBlock().equals(jobBlock)).toList();
-        GuardStride.apply(this);
+        jobsChanged();
         work.forget(jobBlock);
     }
 
@@ -547,8 +548,14 @@ public class Settler extends PathfinderMob {
         }
         supplyJobGone(jobBlock);
         jobs = jobs.stream().map(held -> held.jobBlock().equals(jobBlock) ? new SettlerJob(job, jobBlock) : held).toList();
-        GuardStride.apply(this);
+        jobsChanged();
         work.forget(jobBlock);
+    }
+
+    /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
+    private void jobsChanged() {
+        GuardStride.apply(this);
+        SettlementRoster.record(this);
     }
 
     /**
@@ -673,6 +680,7 @@ public class Settler extends PathfinderMob {
     public void joinSettlement(SettlementData data, Settlement settlement) {
         settlementId = settlement.id();
         data.addMember(settlement, getUUID());
+        SettlementRoster.record(this);
         countDaysFrom(data, settlement);
         updateHome(settlement);
     }

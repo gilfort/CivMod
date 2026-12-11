@@ -10,6 +10,7 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -82,6 +83,9 @@ public final class Talent {
         boolean favoured = favours(settler, job);
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
+        if (added.levels() > 0) {
+            SettlementRoster.record(settler);
+        }
         return new Gain(added.levels(), added.exp(), added.levels() > 0 && favoured && confirm(settler, job));
     }
 

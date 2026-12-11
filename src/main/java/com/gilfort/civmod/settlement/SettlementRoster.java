@@ -1,0 +1,99 @@
+package com.gilfort.civmod.settlement;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.jspecify.annotations.Nullable;
+
+import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModJobs;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * The Roster of a settlement (vault {@code Jobs/Administrator.md}): its settlers as it last saw them and the places of every
+ * Job.
+ */
+public final class SettlementRoster {
+
+    private SettlementRoster() {
+    }
+
+    /**
+     * The settlers as they are now: a loaded one is looked at again, an unloaded one is listed as it was last seen. A member
+     * the settlement never saw is left out until it is loaded.
+     *
+     * @param level      the settlement's dimension
+     * @param settlement a settlement
+     * @return its settlers, in the order they joined
+     */
+    public static List<RosterEntry> settlers(ServerLevel level, Settlement settlement) {
+        for (UUID member : settlement.members()) {
+            if (level.getEntity(member) instanceof Settler settler && settler.isAlive()) {
+                record(settler, settler.getWork().missingNeeds(level));
+            }
+        }
+        return settlement.members().stream().map(settlement::rosterEntry).flatMap(Optional::stream).toList();
+    }
+
+    /**
+     * Writes down the name, Jobs and levels of a member of a settlement; the needs it misses stay as they were last found, which
+     * takes a look at the world. Does nothing for a settler without a settlement.
+     *
+     * @param settler the settler
+     */
+    public static void record(Settler settler) {
+        write(settler, null);
+    }
+
+    /**
+     * Writes down what a member of a settlement is like now; does nothing for a settler without a settlement.
+     *
+     * @param settler the settler
+     * @param missing the names of the needs it misses
+     */
+    public static void record(Settler settler, List<Component> missing) {
+        write(settler, missing);
+    }
+
+    private static void write(Settler settler, @Nullable List<Component> missing) {
+        if (settler.level() instanceof ServerLevel level) {
+            SettlementData data = SettlementData.get(level);
+            data.settlement(settler.getSettlementId()).filter(settlement -> settlement.members().contains(settler.getUUID()))
+                    .ifPresent(settlement -> {
+                        List<Component> needs = missing != null ? missing
+                                : settlement.rosterEntry(settler.getUUID()).map(RosterEntry::missing).orElse(List.of());
+                        if (settlement.putRosterEntry(settler.getUUID(), new RosterEntry(settler.getName(), jobs(settler), needs))) {
+                            data.setDirty();
+                        }
+                    });
+        }
+    }
+
+    /** The Jobs of a settler by priority; the same Job at two JobBlocks is one. */
+    private static List<RosterEntry.JobLevel> jobs(Settler settler) {
+        return settler.getJobs().stream()
+                .map(job -> new RosterEntry.JobLevel(job.jobType().id(), settler.getSkills().get(job.jobType()).level()))
+                .distinct().toList();
+    }
+
+    /**
+     * @param settlement a settlement
+     * @return every Job with the places taken and offered, summed over the JobBlocks of the settlement
+     */
+    public static List<JobPlaces.Line> jobs(Settlement settlement) {
+        Map<Job, JobPlaces.Line> sums = new HashMap<>();
+        for (SettlementBlock block : settlement.blocks()) {
+            for (JobPlaces.Line line : JobPlaces.lines(block)) {
+                sums.merge(line.job(), new JobPlaces.Line(line.job(), line.taken(), line.places()),
+                        (a, b) -> new JobPlaces.Line(a.job(), a.taken() + b.taken(), a.places() + b.places()));
+            }
+        }
+        return ModJobs.REGISTRY.stream().map(job -> sums.getOrDefault(job, new JobPlaces.Line(job, 0, 0))).toList();
+    }
+}
