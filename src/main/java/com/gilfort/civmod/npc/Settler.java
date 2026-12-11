@@ -127,6 +127,8 @@ public class Settler extends PathfinderMob {
     private static final byte FISH_CAUGHT_EVENT = 100;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
     private static final int CAST_HOLD_TICKS = 5;
+    /** Ticks a line of sight check for the name tag stays valid. */
+    private static final int SIGHT_REFRESH_TICKS = 3;
     /** Height of the vanilla straw bed base (4 px). */
     private static final double STRAW_BED_HEIGHT = 4.0 / 16.0;
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
@@ -159,6 +161,9 @@ public class Settler extends PathfinderMob {
     private final FishingCast fishingCast = new FishingCast();
     /** Server: the tick until which the line stays out. */
     private int castHeldUntil;
+    /** Client: the last line of sight check of {@link #isSeenBy}, and the viewer's tick it was made at. */
+    private boolean seen;
+    private int sightCheckedAt = -SIGHT_REFRESH_TICKS;
 
     /**
      * @param type  the entity type
@@ -408,6 +413,23 @@ public class Settler extends PathfinderMob {
      */
     public boolean hasVisitorMarker() {
         return entityData.get(VISITOR_MARKER);
+    }
+
+    /**
+     * Client: whether the viewer has line of sight to the settler, for the name tag. The check is a raycast and the tag
+     * asks every frame, so the answer is kept for {@value #SIGHT_REFRESH_TICKS} ticks of the viewer. The viewer's ticks
+     * and not the settler's, which stand still under {@code /tick freeze} while the player walks on.
+     *
+     * @param viewer the player who looks
+     * @return the answer of the last check
+     */
+    public boolean isSeenBy(Player viewer) {
+        // A respawned viewer starts counting at 0 again, hence the distance in either direction.
+        if (Math.abs(viewer.tickCount - sightCheckedAt) >= SIGHT_REFRESH_TICKS) {
+            sightCheckedAt = viewer.tickCount;
+            seen = viewer.hasLineOfSight(this);
+        }
+        return seen;
     }
 
     /**

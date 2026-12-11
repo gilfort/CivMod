@@ -237,7 +237,7 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
     protected boolean shouldShowName(Settler settler, double distanceToCameraSq) {
         Minecraft minecraft = Minecraft.getInstance();
         return settler.hasCustomName() && !settler.isInvisible() && distanceToCameraSq <= NAME_DISTANCE * NAME_DISTANCE
-                && minecraft.player != null && minecraft.player.hasLineOfSight(settler);
+                && minecraft.player != null && settler.isSeenBy(minecraft.player);
     }
 
     /**

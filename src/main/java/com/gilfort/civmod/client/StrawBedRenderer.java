@@ -1,7 +1,9 @@
 package com.gilfort.civmod.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +39,8 @@ public final class StrawBedRenderer {
 
     private static final double RANGE = 48.0;
     private static final BlockDisplayContext DISPLAY_CONTEXT = BlockDisplayContext.create();
+    /** One model state per facing and part, shared by all straw beds. The light goes in when a part is submitted. */
+    private static final Map<BlockState, BlockModelRenderState> MODELS = new HashMap<>();
 
     private static @Nullable BlockModelResolver resolver;
     private static List<Part> frame = List.of();
@@ -45,6 +49,10 @@ public final class StrawBedRenderer {
     }
 
     private StrawBedRenderer() {
+    }
+
+    static void clearCache() {
+        MODELS.clear();
     }
 
     @SubscribeEvent
@@ -73,9 +81,13 @@ public final class StrawBedRenderer {
 
     private static Part part(ExtractLevelRenderStateEvent event, BlockPos pos, Direction facing, BedPart bedPart) {
         BlockState state = Blocks.STRAW_BED.defaultBlockState().setValue(BedBlock.FACING, facing).setValue(BedBlock.PART, bedPart);
+        return new Part(pos, MODELS.computeIfAbsent(state, StrawBedRenderer::model), LightCoordsUtil.getLightCoords(event.getLevel(), pos));
+    }
+
+    private static BlockModelRenderState model(BlockState state) {
         BlockModelRenderState model = new BlockModelRenderState();
         resolver.update(model, state, DISPLAY_CONTEXT);
-        return new Part(pos, model, LightCoordsUtil.getLightCoords(event.getLevel(), pos));
+        return model;
     }
 
     @SubscribeEvent

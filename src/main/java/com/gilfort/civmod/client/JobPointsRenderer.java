@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.JobPointsDisplay;
@@ -21,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -41,6 +42,8 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * Clerk stand spots = blue, numbered, with a short line in the facing direction; Served Clerks of a Warehouse = gold
  * (Clerk block icon); the Sound center of a Stage = pink (note block icon); beds neutral. Points of other
  * JobBlocks are dimmed while the scroll is bound.
+ * <p>
+ * The markers are built once from a payload and kept; a frame only turns their icons and follows the bound settler.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID, value = Dist.CLIENT)
 public final class JobPointsRenderer {
@@ -63,6 +66,8 @@ public final class JobPointsRenderer {
     private static Optional<BlockPos> ownBed = Optional.empty();
     private static Optional<java.util.UUID> boundSettler = Optional.empty();
     private static Optional<Vec3> settlerPos = Optional.empty();
+    /** The markers of the last payload; {@code null} until they are drawn again. */
+    private static @Nullable List<Marker> built;
     private static List<Marker> frame = List.of();
     private static float rotation;
 
@@ -85,6 +90,11 @@ public final class JobPointsRenderer {
         beds = payload.beds();
         ownBed = payload.ownBed();
         boundSettler = payload.settler();
+        built = null;
+    }
+
+    static void clearCache() {
+        built = null;
     }
 
     @SubscribeEvent
@@ -96,7 +106,16 @@ public final class JobPointsRenderer {
             frame = List.of();
             return;
         }
-        rotation = (event.getLevel().getGameTime() + event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) * DEGREES_PER_TICK;
+        float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        rotation = (event.getLevel().getGameTime() + partialTick) * DEGREES_PER_TICK;
+        if (built == null) {
+            built = build(minecraft);
+        }
+        settlerPos = boundSettler.map(event.getLevel()::getEntity).map(settler -> settler.getPosition(partialTick).add(0, 1.0, 0));
+        frame = built;
+    }
+
+    private static List<Marker> build(Minecraft minecraft) {
         List<Marker> markers = new ArrayList<>();
         for (JobPointsDisplay.JobPoints jobPoints : points) {
             boolean dimmed = bound.isPresent() && !bound.get().equals(jobPoints.jobBlock());
@@ -131,10 +150,7 @@ public final class JobPointsRenderer {
             boolean own = ownBed.filter(bed::equals).isPresent();
             markers.add(marker(minecraft, bed, bed, BED_COLOR, !own, ModItems.BED_MARKER.get().getDefaultInstance()));
         }
-        settlerPos = boundSettler.flatMap(uuid -> java.util.stream.StreamSupport.stream(event.getLevel().entitiesForRendering().spliterator(), false)
-                .filter(entity -> entity.getUUID().equals(uuid)).findFirst()
-                .map(entity -> entity.getPosition(event.getDeltaTracker().getGameTimeDeltaPartialTick(false)).add(0, 1.0, 0)));
-        frame = markers;
+        return markers;
     }
 
     private static Marker marker(Minecraft minecraft, BlockPos pos, BlockPos jobBlock, int color, boolean dimmed, ItemStack icon) {
@@ -142,9 +158,7 @@ public final class JobPointsRenderer {
     }
 
     private static ItemStackRenderState icon(Minecraft minecraft, ItemStack icon) {
-        ItemStackRenderState state = new ItemStackRenderState();
-        minecraft.getItemModelResolver().updateForTopItem(state, icon, ItemDisplayContext.FIXED, minecraft.level, null, 0);
-        return state;
+        return FixedItemState.of(minecraft.getItemModelResolver(), icon, minecraft.level);
     }
 
     @SubscribeEvent

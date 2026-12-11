@@ -1,6 +1,9 @@
 package com.gilfort.civmod.client;
 
+import java.util.ArrayList;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.settlement.SettlementOutline;
@@ -21,7 +24,8 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * settlement colour.
  * <p>
  * Only arcs of a JobBlock's circle that are not covered by another circle of the same settlement are drawn, so each
- * settlement shows one outer outline. Points farther than {@value #DRAW_DISTANCE} blocks from the player are skipped.
+ * settlement shows one outer outline. The uncovered points are worked out once per payload. Each time they are drawn,
+ * those farther than {@value #DRAW_DISTANCE} blocks from the player are skipped.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID, value = Dist.CLIENT)
 public final class SettlementOutlineRenderer {
@@ -30,6 +34,15 @@ public final class SettlementOutlineRenderer {
     private static final double DRAW_DISTANCE = 64.0;
     private static List<SettlementOutline.OutlineSettlement> settlements = List.of();
     private static boolean alwaysShow;
+    /** The outlines of the last payload; {@code null} until they are drawn again. */
+    private static @Nullable List<Outline> outlines;
+
+    /** The uncovered arc points of one settlement. */
+    private record Outline(DustParticleOptions particle, List<Point> points) {
+    }
+
+    private record Point(double x, double z) {
+    }
 
     private SettlementOutlineRenderer() {
     }
@@ -43,6 +56,11 @@ public final class SettlementOutlineRenderer {
     public static void handle(SettlementOutline.Sync payload, IPayloadContext context) {
         settlements = payload.settlements();
         alwaysShow = payload.alwaysShow();
+        outlines = null;
+    }
+
+    static void clearCache() {
+        outlines = null;
     }
 
     @SubscribeEvent
@@ -58,18 +76,31 @@ public final class SettlementOutlineRenderer {
         if (!holding && !alwaysShow) {
             return;
         }
+        if (outlines == null) {
+            outlines = settlements.stream().map(SettlementOutlineRenderer::outline).toList();
+        }
         double y = player.getY() + 0.1;
-        for (SettlementOutline.OutlineSettlement settlement : settlements) {
-            DustParticleOptions particle = new DustParticleOptions(settlement.color(), 1.0F);
-            for (SettlementOutline.OutlineBlock block : settlement.blocks()) {
-                drawArcs(level, particle, block, settlement.blocks(), player.getX(), y, player.getZ());
+        for (Outline outline : outlines) {
+            for (Point point : outline.points()) {
+                double dx = point.x() - player.getX();
+                double dz = point.z() - player.getZ();
+                if (dx * dx + dz * dz <= DRAW_DISTANCE * DRAW_DISTANCE) {
+                    level.addParticle(outline.particle(), point.x(), y, point.z(), 0.0, 0.0, 0.0);
+                }
             }
         }
     }
 
-    private static void drawArcs(ClientLevel level, DustParticleOptions particle, SettlementOutline.OutlineBlock block,
-            List<SettlementOutline.OutlineBlock> others,
-            double playerX, double y, double playerZ) {
+    private static Outline outline(SettlementOutline.OutlineSettlement settlement) {
+        List<Point> uncovered = new ArrayList<>();
+        for (SettlementOutline.OutlineBlock block : settlement.blocks()) {
+            addUncoveredArcs(uncovered, block, settlement.blocks());
+        }
+        return new Outline(new DustParticleOptions(settlement.color(), 1.0F), uncovered);
+    }
+
+    private static void addUncoveredArcs(List<Point> uncovered, SettlementOutline.OutlineBlock block,
+            List<SettlementOutline.OutlineBlock> others) {
         double centerX = block.pos().getX() + 0.5;
         double centerZ = block.pos().getZ() + 0.5;
         int radius = block.radius();
@@ -78,12 +109,9 @@ public final class SettlementOutlineRenderer {
             double angle = 2 * Math.PI * i / points;
             double x = centerX + radius * Math.cos(angle);
             double z = centerZ + radius * Math.sin(angle);
-            double dx = x - playerX;
-            double dz = z - playerZ;
-            if (dx * dx + dz * dz > DRAW_DISTANCE * DRAW_DISTANCE || isCovered(block, others, x, z)) {
-                continue;
+            if (!isCovered(block, others, x, z)) {
+                uncovered.add(new Point(x, z));
             }
-            level.addParticle(particle, x, y, z, 0.0, 0.0, 0.0);
         }
     }
 
