@@ -70,6 +70,17 @@ public final class SettlementChronicle {
     }
 
     /**
+     * Writes a line about a settler that has its name as the only text parameter, such as "Kim died.", dated like
+     * {@link #write(Settler, SettlementEntryType, List)}.
+     *
+     * @param settler a loaded settler
+     * @param type    the type of the line
+     */
+    public static void writeNamed(Settler settler, SettlementEntryType type) {
+        write(settler, type, List.of(settler.getName().getString()));
+    }
+
+    /**
      * Writes the line of a founding. The founder is not known yet at this point, see {@link #nameFounder}.
      *
      * @param data       the settlement data

@@ -19,8 +19,11 @@ import com.gilfort.civmod.origin.Origins;
 import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -120,7 +123,7 @@ public final class SettlerSpawner {
         List<Settler> spawned = new ArrayList<>();
         int missing = missingSettlers(settlement.members().size(), CivModConfig.STARTING_SETTLERS.get());
         for (int i = 0; i < missing; i++) {
-            Settler settler = spawn(level, data, settlement, anchor, Races.HUMAN, Channel.STARTER);
+            Settler settler = spawn(level, data, settlement, anchor, Races.HUMAN, Channel.STARTER, DayClock.day(level));
             if (settler != null) {
                 spawned.add(settler);
                 races.merge(settler.getRace(), 1, Integer::sum);
@@ -150,6 +153,21 @@ public final class SettlerSpawner {
      * @return the new Settler, empty if the settlement is full or has no free bed
      */
     public static Optional<Settler> recruit(ServerLevel level, SettlementData data, Settlement settlement, BlockPos center) {
+        return recruit(level, data, settlement, center, DayClock.day(level));
+    }
+
+    /**
+     * {@link #recruit(ServerLevel, SettlementData, Settlement, BlockPos)} for a prayer of another day, as catch-up works
+     * through: the arrival is dated with that day.
+     *
+     * @param level      the dimension
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param center     the Center Block
+     * @param day        the day of the overworld clock on which the settler comes
+     * @return the new Settler, empty if the settlement is full or has no free bed
+     */
+    public static Optional<Settler> recruit(ServerLevel level, SettlementData data, Settlement settlement, BlockPos center, long day) {
         if (isFull(settlement)) {
             return Optional.empty();
         }
@@ -159,7 +177,7 @@ public final class SettlerSpawner {
         }
         Identifier race = level.getBlockState(center).getBlock() instanceof JobBlock block
                 ? block.centerRace().orElse(Races.HUMAN) : Races.HUMAN;
-        Settler settler = spawn(level, data, settlement, center, race, Channel.PILGRIM);
+        Settler settler = spawn(level, data, settlement, center, race, Channel.PILGRIM, day);
         if (settler == null) {
             return Optional.empty();
         }
@@ -235,7 +253,7 @@ public final class SettlerSpawner {
     }
 
     private static Settler spawn(ServerLevel level, SettlementData data, Settlement settlement, BlockPos anchor, Identifier race,
-            Channel channel) {
+            Channel channel, long day) {
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         if (settler == null) {
             return null;
@@ -245,9 +263,12 @@ public final class SettlerSpawner {
         settler.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         settler.setRace(race);
         settler.setSkin(random.nextInt(SettlerSkins.COUNT));
-        settler.countDaysFrom(data, settlement);
-        Origins.assign(level, settler, channel, settlement);
-        settler.joinSettlement(data, settlement);
+        settler.getWork().onDay(day, () -> {
+            settler.countDaysFrom(data, settlement);
+            Origins.assign(level, settler, channel, settlement);
+            settler.joinSettlement(data, settlement);
+            SettlementChronicle.writeNamed(settler, ModSettlementEntryTypes.ARRIVAL.get());
+        });
         // Provisions for the first days, before a Clerk has food.
         settler.getInventory().setItem(Settler.POCKETS_START, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 2));
         level.addFreshEntity(settler);

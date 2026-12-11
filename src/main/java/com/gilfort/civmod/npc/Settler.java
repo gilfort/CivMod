@@ -20,12 +20,14 @@ import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.origin.SettlerPast;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.OccupiedPlaces;
 import com.gilfort.civmod.settlement.StationTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementRules;
@@ -989,6 +991,7 @@ public class Settler extends PathfinderMob {
                     .ifPresent(settlement -> {
                         joinSettlement(data, settlement);
                         Diary.newSettlement(this);
+                        SettlementChronicle.writeNamed(this, ModSettlementEntryTypes.ARRIVAL.get());
                     });
         }
         // After the Jobs are checked: a Teacher is paid for a Job it still holds.
@@ -1095,6 +1098,7 @@ public class Settler extends PathfinderMob {
     /** Frees what the settler held in its settlement: job slots, bed, Infirmary bed, straw spot and membership. */
     void leaveSettlement(ServerLevel level) {
         SettlementData data = SettlementData.get(level);
+        SettlementChronicle.writeNamed(this, ModSettlementEntryTypes.DEATH.get());
         // Only a death leaves this way: a dead child no longer holds its parents back.
         data.births().died(getUUID());
         Children.parentDied(level, this);

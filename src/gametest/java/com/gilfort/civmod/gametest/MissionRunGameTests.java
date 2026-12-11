@@ -501,6 +501,9 @@ public final class MissionRunGameTests {
             settler.getWork().setCatchUp(level.getOverworldClockTime(), trip.returnTime() + 1000);
             CatchUp.runNow(level, List.of(settler));
             assertDead(helper, settler);
+            Settlement settlement = data.settlementAt(helper.absolutePos(BOARD)).orElseThrow();
+            helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.line("death", 6, settler.getName().getString()))),
+                    "The settlement chronicle dates the death with the day the mission ended: " + settlement.chronicle());
             List<DiaryEntry> due = data.dues().take(child).diary();
             helper.assertTrue(due.size() == 1 && due.getFirst().settlementDay().equals(Optional.of(6L)),
                     "The child reads of it with the day the mission ended: " + due);

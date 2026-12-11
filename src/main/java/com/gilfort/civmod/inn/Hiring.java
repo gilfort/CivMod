@@ -6,7 +6,9 @@ import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerSpawner;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.Visit;
 
@@ -88,6 +90,7 @@ public final class Hiring {
         visitor.becomeSettler(data, settlement);
         SettlerBeds.claim(level, data, settlement, visitor.getUUID(), bed);
         Diary.joined(visitor);
+        SettlementChronicle.writeNamed(visitor, ModSettlementEntryTypes.ARRIVAL.get());
     }
 
     /** As the Villager conversion does: the visitor shakes its head and the action bar names the reason. */

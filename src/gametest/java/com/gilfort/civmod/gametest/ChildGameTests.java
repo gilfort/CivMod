@@ -23,6 +23,8 @@ import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.AutoAssignment;
 import com.gilfort.civmod.settlement.Birth;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.SettlementEntry;
+import com.gilfort.civmod.settlement.TestSettlements;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -170,6 +172,7 @@ public final class ChildGameTests {
         Couple couple = couple(helper);
         BlockPos free = VillagerConversionGameTests.bed(helper, FREE_BED);
         List<Component> chat = listen(helper);
+        TestSettlements.foundedOn(couple.settlement(), today(helper) - 4);
 
         morning(helper, couple.settlement(), 1, rolls(MasteryRolls.HIT, 0));
 
@@ -194,6 +197,9 @@ public final class ChildGameTests {
         helper.assertTrue(diary(child).contains("born"), "The child's diary: " + diary(child));
         helper.assertTrue(diary(couple.mother()).contains("child_born"), "The mother's diary: " + diary(couple.mother()));
         helper.assertTrue(diary(couple.father()).contains("child_born"), "The father's diary: " + diary(couple.father()));
+        List<SettlementEntry> lines = List.of(PeopleChronicleGameTests.line("birth", 5, child.getName().getString(),
+                couple.mother().getName().getString(), couple.father().getName().getString()));
+        helper.assertTrue(couple.settlement().chronicle().equals(lines), "The settlement chronicle: " + couple.settlement().chronicle());
         helper.succeed();
     }
 
@@ -361,6 +367,7 @@ public final class ChildGameTests {
                 father.getUUID());
         SettlementData data = SettlementData.get(helper.getLevel());
         List<Component> chat = listen(helper);
+        TestSettlements.foundedOn(settlement, today(helper) - 4);
 
         morning(helper, settlement, 0, MasteryRolls.never());
         helper.assertTrue(record(helper, child).daysLeft() == 7, "The day of the birth does not count");
@@ -390,6 +397,8 @@ public final class ChildGameTests {
         helper.assertTrue(diary(child).contains("grown_up"), "Its diary: " + diary(child));
         helper.assertTrue(diary(mother).contains("child_grown_up") && diary(father).contains("child_grown_up"),
                 "The parents' diaries: " + diary(mother) + diary(father));
+        helper.assertTrue(settlement.chronicle().equals(List.of(PeopleChronicleGameTests.line("grown_up", 5, "Kim"))),
+                "The settlement chronicle: " + settlement.chronicle());
 
         // A normal settler: the same morning's automatic assignment takes it (and its jobless parents).
         helper.assertTrue(JobAssignments.check(data, helper.absolutePos(JOB_BLOCK), child.getUUID(), settlement.id())
