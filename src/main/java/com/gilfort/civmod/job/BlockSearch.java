@@ -109,17 +109,18 @@ public final class BlockSearch {
                     if (section.hasOnlyAir() || !section.maybeHas(matches)) {
                         continue;
                     }
-                    for (int x = 0; x < 16; x++) {
-                        for (int y = 0; y < 16; y++) {
-                            for (int z = 0; z < 16; z++) {
-                                if (!matches.test(section.getBlockState(x, y, z))) {
-                                    continue;
-                                }
-                                BlockPos pos = new BlockPos(SectionPos.sectionToBlockCoord(sx) + x, SectionPos.sectionToBlockCoord(sy) + y,
-                                        SectionPos.sectionToBlockCoord(sz) + z);
-                                if (Math.abs(pos.getX() - center.getX()) <= horizontal && Math.abs(pos.getZ() - center.getZ()) <= horizontal
-                                        && Math.abs(pos.getY() - center.getY()) <= vertical) {
-                                    found.accept(pos);
+                    // Only the part of the section inside the box is read.
+                    int baseX = SectionPos.sectionToBlockCoord(sx);
+                    int baseY = SectionPos.sectionToBlockCoord(sy);
+                    int baseZ = SectionPos.sectionToBlockCoord(sz);
+                    int maxX = Math.min(15, center.getX() + horizontal - baseX);
+                    int maxY = Math.min(15, center.getY() + vertical - baseY);
+                    int maxZ = Math.min(15, center.getZ() + horizontal - baseZ);
+                    for (int x = Math.max(0, center.getX() - horizontal - baseX); x <= maxX; x++) {
+                        for (int y = Math.max(0, center.getY() - vertical - baseY); y <= maxY; y++) {
+                            for (int z = Math.max(0, center.getZ() - horizontal - baseZ); z <= maxZ; z++) {
+                                if (matches.test(section.getBlockState(x, y, z))) {
+                                    found.accept(new BlockPos(baseX + x, baseY + y, baseZ + z));
                                 }
                             }
                         }
