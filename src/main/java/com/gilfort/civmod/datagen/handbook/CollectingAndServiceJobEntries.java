@@ -554,14 +554,14 @@ final class CollectingAndServiceJobEntries {
                 new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
                         The record of the settlement, newest line first, each with its day: the founding, every settler
                         who joins, is born, grows up, dies or is brought back, and the first masterwork, the first
-                        level 100 and the first successful mission of a settler in a Job.
+                        level %d and the first successful mission of a settler in a Job.
 
                         It shows %d lines. "Load more" adds %d older ones.
 
                         It is written without an Administrator too, and it is lost when the settlement dissolves. Day 1
                         is the day of the founding.
                         """,
-                        ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
+                        SkillRules.MAX_LEVEL, ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
                 new HandbookPage.Text("settlement", "Settlement tab", HandbookChapter.text("""
                         The numbers: settlers, children, and the births and deaths since the founding.
 
