@@ -3,6 +3,7 @@ package com.gilfort.civmod.settlement;
 import java.util.List;
 import java.util.stream.Stream;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
 
@@ -42,6 +43,21 @@ public final class SettlementColors {
      */
     public static List<Integer> selectable() {
         return SELECTABLE;
+    }
+
+    /**
+     * @param rgb a colour of {@link #selectable()}
+     * @return its name: the dye's name, or "Palette colour N" for one of the {@link #PALETTE}
+     * @throws IllegalArgumentException if the colour is not selectable
+     */
+    public static Component nameOf(int rgb) {
+        int palette = PALETTE.indexOf(rgb);
+        if (palette >= 0) {
+            return Component.translatable("civmod.settlement.colour.palette", palette + 1);
+        }
+        return Stream.of(DyeColor.values()).filter(dye -> (dye.getTextureDiffuseColor() & 0xFFFFFF) == rgb).findFirst()
+                .<Component>map(dye -> Component.translatable("color.minecraft." + dye.getName()))
+                .orElseThrow(() -> new IllegalArgumentException("Not a selectable settlement colour: " + Integer.toHexString(rgb)));
     }
 
     /**

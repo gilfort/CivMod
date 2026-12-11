@@ -2,6 +2,7 @@ package com.gilfort.civmod.client.gui;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +18,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
@@ -39,8 +41,8 @@ final class SettlementTabView {
     private static final int SWATCH_GAP = 2;
     private static final int SWATCHES_PER_ROW = 10;
     private static final int BUTTON_HEIGHT = 20;
-    private static final int OUTLINE_COLOR = 0xFFFFFFFF;
-    private static final int SWATCH_FRAME = 0xFF000000;
+    /** {@link SettlementTabData.Report#color()} while no answer has arrived: matches no swatch. */
+    private static final int NO_COLOUR = -1;
 
     private final AdministratorScreen screen;
     private final AdministratorMenu menu;
@@ -107,8 +109,10 @@ final class SettlementTabView {
      * Draws the numbers, the labels and the colours (panel coordinates).
      *
      * @param graphics the graphics extractor
+     * @param mouseX   the mouse's x on the screen
+     * @param mouseY   the mouse's y on the screen
      */
-    void extractLabels(GuiGraphicsExtractor graphics) {
+    void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var font = screen.getFont();
         menu.settlementTab().shown().ifPresent(report -> {
             graphics.text(font, Component.translatable("civmod.gui.administrator.settlement.settlers", report.settlers(), report.children()),
@@ -126,18 +130,20 @@ final class SettlementTabView {
         graphics.text(font, Component.translatable("civmod.gui.administrator.settlement.colour"), CivGui.PADDING, COLOUR_LABEL_Y,
                 CivGui.LABEL_COLOR, false);
         extractSwatches(graphics);
+        swatchAt(mouseX - screen.left(), mouseY - screen.top()).ifPresent(index -> CivGui.tooltip(graphics, font,
+                SettlementColors.nameOf(SettlementColors.selectable().get(index)), mouseX, mouseY));
     }
 
     private void extractSwatches(GuiGraphicsExtractor graphics) {
-        int chosen = menu.settlementTab().shown().map(SettlementTabData.Report::color).orElse(-1);
+        int chosen = menu.settlementTab().shown().map(SettlementTabData.Report::color).orElse(NO_COLOUR);
         List<Integer> colours = SettlementColors.selectable();
         for (int i = 0; i < colours.size(); i++) {
             int x = swatchX(i);
             int y = swatchY(i);
-            graphics.fill(x - 1, y - 1, x + SWATCH_SIZE + 1, y + SWATCH_SIZE + 1, SWATCH_FRAME);
-            graphics.fill(x, y, x + SWATCH_SIZE, y + SWATCH_SIZE, 0xFF000000 | colours.get(i));
+            graphics.fill(x - 1, y - 1, x + SWATCH_SIZE + 1, y + SWATCH_SIZE + 1, CivGui.INSET_DARK);
+            graphics.fill(x, y, x + SWATCH_SIZE, y + SWATCH_SIZE, ARGB.opaque(colours.get(i)));
             if (colours.get(i) == chosen) {
-                graphics.outline(x - 2, y - 2, SWATCH_SIZE + 4, SWATCH_SIZE + 4, OUTLINE_COLOR);
+                graphics.outline(x - 2, y - 2, SWATCH_SIZE + 4, SWATCH_SIZE + 4, CivGui.SELECTED_COLOR);
             }
         }
     }
@@ -160,15 +166,27 @@ final class SettlementTabView {
         }
         double x = event.x() - screen.left();
         double y = event.y() - screen.top();
-        List<Integer> colours = SettlementColors.selectable();
-        for (int i = 0; i < colours.size(); i++) {
+        OptionalInt swatch = swatchAt(x, y);
+        if (swatch.isEmpty()) {
+            return false;
+        }
+        screen.clickSound();
+        ClientPacketDistributor.sendToServer(new SettlementTabData.Recolor(menu.containerId, SettlementColors.selectable().get(swatch.getAsInt())));
+        return true;
+    }
+
+    /** The swatch under a point of the panel, empty if there is none or the tab is not shown. */
+    private OptionalInt swatchAt(double x, double y) {
+        if (!isActive()) {
+            return OptionalInt.empty();
+        }
+        int count = SettlementColors.selectable().size();
+        for (int i = 0; i < count; i++) {
             if (x >= swatchX(i) && x < swatchX(i) + SWATCH_SIZE && y >= swatchY(i) && y < swatchY(i) + SWATCH_SIZE) {
-                screen.clickSound();
-                ClientPacketDistributor.sendToServer(new SettlementTabData.Recolor(menu.containerId, colours.get(i)));
-                return true;
+                return OptionalInt.of(i);
             }
         }
-        return false;
+        return OptionalInt.empty();
     }
 
     /** Enter in the name field renames, like the button. Other keys go to the field, so none of them closes the window. */

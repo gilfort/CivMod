@@ -95,7 +95,7 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
         if (tab == AdministratorMenu.TAB_CHRONICLE) {
             chronicle.extractLabels(graphics);
         } else if (tab == AdministratorMenu.TAB_SETTLEMENT) {
-            settlement.extractLabels(graphics);
+            settlement.extractLabels(graphics, mouseX, mouseY);
         } else if (tab == AdministratorMenu.TAB_ROSTER) {
             roster.extractLabels(graphics);
         }

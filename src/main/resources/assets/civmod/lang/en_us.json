@@ -1094,6 +1094,7 @@
   "civmod.gui.administrator.settlement.name": "Name",
   "civmod.gui.administrator.settlement.rename": "Rename",
   "civmod.gui.administrator.settlement.colour": "Colour",
+  "civmod.settlement.colour.palette": "Palette colour %s",
   "civmod.gui.administrator.settlement.try_again": "Try again",
   "civmod.gui.administrator.settlement.retried": "Settlers that waited: %s",
   "civmod.gui.settler.help.visitor_hire": "Right-click it with its price to hire it",
