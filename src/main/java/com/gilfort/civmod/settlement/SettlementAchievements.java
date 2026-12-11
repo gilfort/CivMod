@@ -2,6 +2,7 @@ package com.gilfort.civmod.settlement;
 
 import java.util.List;
 
+import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.SettlementEntryType;
 import com.gilfort.civmod.npc.Settler;
@@ -18,6 +19,9 @@ import net.minecraft.resources.Identifier;
  * after a revival or in another settlement. The parameters of such a line are the settler's name and the Job's id.
  */
 public final class SettlementAchievements {
+
+    /** The settler's name and the Job's id. */
+    private static final int PARAMS = 2;
 
     private SettlementAchievements() {
     }
@@ -44,6 +48,12 @@ public final class SettlementAchievements {
      */
     public static SettlementEntryType entryType(Identifier type) {
         String key = type.toLanguageKey("settlement_chronicle");
-        return new SettlementEntryType(params -> Component.translatable(key, params.getFirst(), ModJobs.indefiniteName(params.get(1))));
+        return new SettlementEntryType(params -> {
+            if (params.size() < PARAMS) {
+                CivMod.LOGGER.warn("Settlement entry {} needs {} parameters, found {}: {}", type, PARAMS, params.size(), params);
+                return Component.literal(String.join(" ", params));
+            }
+            return Component.translatable(key, params.getFirst(), ModJobs.indefiniteName(params.get(1)));
+        });
     }
 }

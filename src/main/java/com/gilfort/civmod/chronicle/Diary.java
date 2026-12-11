@@ -182,7 +182,9 @@ public final class Diary {
 
     /** The days the settler's settlement has existed: none on the day of its founding, empty for a settler that counts from none. */
     private static String settlementAge(Settler settler) {
-        ServerLevel level = (ServerLevel) settler.level();
+        if (!(settler.level() instanceof ServerLevel level)) {
+            return "";
+        }
         return settler.getPast().chronicle().settlementDay(settler.getWork().eventDay(level)).map(day -> Long.toString(day - 1)).orElse("");
     }
 
