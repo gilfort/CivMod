@@ -37,7 +37,6 @@ import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Pickups;
 import com.gilfort.civmod.logistics.Stock;
-import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -161,9 +160,10 @@ public final class SettlerWork {
     /** Whether the settler is in a work break whose sitting was already decided (not saved: it sits again after loading). */
     private boolean breakStarted;
     private @Nullable SettlerJob activeJob;
-    private @Nullable BlockPos target;
-    private double bestDistance = Double.MAX_VALUE;
-    private long lastProgressTick;
+    /** Walking and anti-stuck: the target and the progress towards it. */
+    private final SettlerMovement movement;
+    /** Builds the Schedule snapshot for live decisions and catch-up. */
+    private final SettlerSnapshots snapshots;
     private long lastClock = -1;
     /** Meals: carries out the meal intents of the Schedule. */
     private final SettlerMeals meals;
@@ -185,8 +185,6 @@ public final class SettlerWork {
     private ClerkStorage.@Nullable Visit deliveryVisit;
     /** Clerk JobBlocks whose counter this settler found unreachable, with the day (a Clerk gives nothing out to it that day). */
     private final Map<BlockPos, Long> unreachableCounters = new HashMap<>();
-    /** Reach of the current walking target (for a job step: the reach of its {@link JobStep.Walk}). */
-    private double targetReach = REACH;
     /** Thought bubbles: sent when what the settler does changes. */
     private final SettlerThoughts thoughts;
     /** What the held item was last chosen for: it changes with the activity (vault Systems/Thought Bubbles.md). */
@@ -230,6 +228,8 @@ public final class SettlerWork {
         thoughts = new SettlerThoughts(settler);
         meals = new SettlerMeals(this);
         resting = new SettlerRest(settler);
+        movement = new SettlerMovement(settler, resting);
+        snapshots = new SettlerSnapshots(this, meals);
         bedRest = new InfirmaryBedRest(this);
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
@@ -829,8 +829,8 @@ public final class SettlerWork {
     public boolean worksAt(BlockPos pos) {
         SettlerJob job = activeJob;
         CategoryLoop loop = job == null ? null : loop(job);
-        return activity == Activity.JOB && loop != null && target != null && isAtTarget() && loop.usesTarget(job)
-                && (pos.equals(target) || loop.usesPlace(job, pos));
+        return activity == Activity.JOB && loop != null && movement.isAtTarget() && loop.usesTarget(job)
+                && (pos.equals(movement.target()) || loop.usesPlace(job, pos));
     }
 
     /**
@@ -1013,7 +1013,7 @@ public final class SettlerWork {
         }
         // The body first: stay asleep, wake, return to the rest place after a skipped night, keep foraging.
         boolean woke = false;
-        Optional<Intent> body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime),
+        Optional<Intent> body = Schedule.wakeUp(snapshots.of(level, day, dayTime, meals.lookup(level, dayTime),
                 liveFacts(level, jumped, false)));
         while (body.isPresent()) {
             Intent intent = body.get();
@@ -1039,7 +1039,7 @@ public final class SettlerWork {
                     settler.getNavigation().stop();
                 });
             }
-            body = Schedule.wakeUp(snapshot(level, day, dayTime, meals.lookup(level, dayTime), liveFacts(level, false, woke)));
+            body = Schedule.wakeUp(snapshots.of(level, day, dayTime, meals.lookup(level, dayTime), liveFacts(level, false, woke)));
         }
         meals.checkHunger();
         checkStuck(level);
@@ -1055,7 +1055,7 @@ public final class SettlerWork {
             // back to its step.
             return;
         }
-        Decision decision = Schedule.next(snapshot(level, day, dayTime, foodLookup, liveFacts(level, false, woke)));
+        Decision decision = Schedule.next(snapshots.of(level, day, dayTime, foodLookup, liveFacts(level, false, woke)));
         act(level, decision, foodLookup, day, dayTime);
     }
 
@@ -1089,7 +1089,7 @@ public final class SettlerWork {
      */
     boolean mealDue(ServerLevel level, long day, long dayTime) {
         // The facts of a catch-up decision say just that: awake, idle, nothing to deliver, no job step that holds it.
-        Decision decision = Schedule.next(snapshot(level, day, dayTime, meals.lookup(level, dayTime), SnapshotFacts.catchUp(false)));
+        Decision decision = Schedule.next(snapshots.of(level, day, dayTime, meals.lookup(level, dayTime), SettlerSnapshots.Facts.catchUp(false)));
         if (decision.complain()) {
             meals.complain(level, day);
         }
@@ -1122,7 +1122,7 @@ public final class SettlerWork {
 
     /** The patient gets up from the bed it was sent to, or stops walking there. */
     void leaveBed(BlockPos bed) {
-        if (bed.equals(target) && (activity == Activity.SLEEP || activity == Activity.GO_TO_BED)) {
+        if (bed.equals(movement.target()) && (activity == Activity.SLEEP || activity == Activity.GO_TO_BED)) {
             wake();
             settler.getNavigation().stop();
         }
@@ -1141,7 +1141,7 @@ public final class SettlerWork {
     boolean interruptible(ServerLevel level) {
         // A conversation would break off a treatment, a waiting patient would lose its place and a pupil would leave its class.
         boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
-                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && isAtTarget()
+                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && movement.isAtTarget()
                 || school.sitsAtSeat(activity);
         return SocialRules.interruptible(new SocialRules.Situation(asleep(), unseen(), missions.departed(), missions.leading(), serving,
                 activity == Activity.EATING, playing(), social.inConversation(), threatened()));
@@ -1238,12 +1238,12 @@ public final class SettlerWork {
      * @return what to go back to
      */
     Resume interruptForTalk(ServerLevel level, @Nullable BlockPos walkTo) {
-        Resume before = new Resume(activity, target, targetReach);
+        Resume before = new Resume(activity, movement.target(), movement.reach());
         endBreak();
         settler.getNavigation().stop();
         if (walkTo == null) {
             activity = Activity.TALK;
-            target = null;
+            movement.clear();
         } else {
             moveTo(level, Activity.TALK, walkTo, SettlerSocial.TALK_DISTANCE);
         }
@@ -1262,14 +1262,9 @@ public final class SettlerWork {
             return;
         }
         activity = before.activity();
-        target = before.target();
-        targetReach = before.reach();
-        bestDistance = Double.MAX_VALUE;
-        lastProgressTick = level.getGameTime();
-        settler.getNavigation().stop();
-        BlockPos back = target;
-        if (back != null && activity != Activity.SLEEP && !isAtTarget()) {
-            settler.getNavigation().moveTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0.6);
+        movement.resume(level, before.target(), before.reach());
+        if (activity != Activity.SLEEP) {
+            movement.walkBackIfAway();
         }
         observe();
     }
@@ -1327,52 +1322,19 @@ public final class SettlerWork {
     }
 
     /**
-     * The facts of a Schedule snapshot in which a live decision and a simulated catch-up hour differ; everything else
-     * is read from the settler the same way for both ({@link #snapshot}).
-     *
-     * @param nightSkipped    whether the night was skipped since the last decision
-     * @param sleeping        whether the settler is asleep
-     * @param activity        the current activity
-     * @param jobStepHolds    whether the current job step holds the decision
-     * @param deliveryPending whether a job has items to deliver to a drop-off that is not full, looked up once when asked
-     * @param noFood          whether a meal just found nothing to take, so no food point or pocket food counts for
-     *                        this decision
-     * @param tavern          whether the settler goes to the Tavern this evening
-     */
-    private record SnapshotFacts(boolean nightSkipped, boolean sleeping, Activity activity, BooleanSupplier jobStepHolds,
-            BooleanSupplier deliveryPending, boolean noFood, BooleanSupplier tavern) {
-
-        /**
-         * Catch-up: awake, no skipped night (catch-up runs whole hours of the day), idle, no job step holding the
-         * decision (work is simulated per hour), nothing left to deliver (output goes straight to the drop-off), no walk
-         * to the Tavern (a missed Tavern evening is simulated apart, {@link Tavern#catchUp}).
-         *
-         * @param noFood whether a meal just found nothing to take
-         */
-        static SnapshotFacts catchUp(boolean noFood) {
-            boolean nightSkipped = false;
-            boolean sleeping = false;
-            Activity activity = Activity.IDLE;
-            BooleanSupplier jobStepHolds = () -> false;
-            BooleanSupplier deliveryPending = () -> false;
-            return new SnapshotFacts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending, noFood, () -> false);
-        }
-    }
-
-    /**
      * The snapshot facts of a live decision: the settler as it is now.
      *
      * @param nightSkipped whether the night was skipped since the last decision
      * @param woke         whether the settler was just woken in this decision (it counts as awake)
      */
-    private SnapshotFacts liveFacts(ServerLevel level, boolean nightSkipped, boolean woke) {
+    private SettlerSnapshots.Facts liveFacts(ServerLevel level, boolean nightSkipped, boolean woke) {
         boolean sleeping = settler.isSleeping() && !woke;
         BooleanSupplier jobStepHolds = () -> jobStepHolds(level);
         Schedule.Moment now = moment(level.getOverworldClockTime());
         long day = now.day();
         Supplier<Boolean> deliveryPending = Suppliers.memoize(() -> workJobs(level).stream().anyMatch(job -> deliveryDue(job, day)));
         boolean noFood = false;
-        return new SnapshotFacts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending::get, noFood,
+        return new SettlerSnapshots.Facts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending::get, noFood,
                 () -> tavern.attends(level, day, now.dayTime()));
     }
 
@@ -1397,24 +1359,6 @@ public final class SettlerWork {
      */
     private boolean deliveryDue(SettlerJob job, long day) {
         return deliverable(job) && existingWorkplace(job.jobBlock()).filter(workplace -> workplace.fullAfterWork(day)).isEmpty();
-    }
-
-    /**
-     * Builds the Schedule snapshot, for live play and catch-up alike. Food points are looked up (once) only if a rule
-     * asks; the job step is asked only during a job step.
-     *
-     * @param facts what differs between a live decision ({@link #liveFacts}) and catch-up ({@link SnapshotFacts#catchUp})
-     */
-    private Schedule.Snapshot snapshot(ServerLevel level, long day, long dayTime, SettlerMeals.FoodLookup foodLookup, SnapshotFacts facts) {
-        SettlerFood food = settler.getFood();
-        boolean noFood = facts.noFood();
-        return new Schedule.Snapshot(day, dayTime, food.level(), meals.provisions(),
-                CivModConfig.PROVISION_NUTRITION.get(), !noFood && meals.hasPocketMeal(),
-                () -> !noFood && foodLookup.get().isPresent(), () -> meals.pantryToWaitAt(level).isPresent(), settler.isHomeless(),
-                facts.sleeping(), food.forageDay(), facts.nightSkipped(), facts.activity(), facts.jobStepHolds(),
-                food.morningDay() == day, food.eatenDay() == day, meals.waitStart(day), facts.deliveryPending(), facts.tavern(),
-                dayTimes(day), settler.getFlight().recentlyThreatened(level.getGameTime()),
-                Participation.FORAGING.includes(settler));
     }
 
     private boolean jobStepHolds(ServerLevel level) {
@@ -1701,7 +1645,7 @@ public final class SettlerWork {
                 }
             }
             case BodyStep.Walk walk -> {
-                if (activity != walk.activity() || !walk.target().equals(target)) {
+                if (activity != walk.activity() || !walk.target().equals(movement.target())) {
                     stop();
                     moveTo(level, walk.activity(), walk.target(), walk.reach());
                 }
@@ -1803,10 +1747,10 @@ public final class SettlerWork {
         return switch (step) {
             case JobStep.Walk walk -> {
                 activeJob = job;
-                if (activity != Activity.JOB || !walk.target().equals(target)) {
+                if (activity != Activity.JOB || !walk.target().equals(movement.target())) {
                     moveTo(level, Activity.JOB, walk.target(), walk.reach());
                 }
-                targetReach = walk.reach();
+                movement.setReach(walk.reach());
                 walk.subject().ifPresentOrElse(subject -> setStatus(jobBlock, walk.status(), subject),
                         () -> setStatus(jobBlock, walk.status()));
                 yield true;
@@ -1968,7 +1912,7 @@ public final class SettlerWork {
             visit = reachableVisit(level, dropOff, ClerkStorage.visit(level, dropOff, DayClock.dayTime(level)));
             setStatus(job.jobBlock(), JobStatus.DELIVERING);
         }
-        if (activity != Activity.DELIVER || !visit.target().equals(target)) {
+        if (activity != Activity.DELIVER || !visit.target().equals(movement.target())) {
             deliveryVisit = visit;
             moveTo(level, Activity.DELIVER, visit.target(), visit.reach());
         }
@@ -2007,7 +1951,7 @@ public final class SettlerWork {
     private void sleep(ServerLevel level) {
         settler.getNavigation().stop();
         activity = Activity.SLEEP;
-        if (!bedRest.lieDown(level, target)) {
+        if (!bedRest.lieDown(level, movement.target())) {
             resting.lieDown(level);
         }
     }
@@ -2016,7 +1960,7 @@ public final class SettlerWork {
     private void wake() {
         resting.wake();
         activity = Activity.IDLE;
-        target = null;
+        movement.clear();
     }
 
     /**
@@ -2038,48 +1982,20 @@ public final class SettlerWork {
         endBreak();
         activity = Activity.IDLE;
         activeJob = null;
-        target = null;
+        movement.clear();
         settler.getNavigation().stop();
         settler.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
     }
 
-    private void moveTo(ServerLevel level, Activity next, BlockPos pos) {
-        moveTo(level, next, pos, REACH);
-    }
-
     private void moveTo(ServerLevel level, Activity next, BlockPos pos, double reach) {
-        targetReach = reach;
-        stepOffBed(level);
         activity = next;
-        target = pos.immutable();
-        bestDistance = Double.MAX_VALUE;
-        lastProgressTick = level.getGameTime();
-        settler.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.6);
+        movement.walkTo(level, pos, reach);
     }
 
+    /** Keeps a walk going ({@link SettlerMovement#checkStuck}); an idle settler walks nowhere. */
     private void checkStuck(ServerLevel level) {
-        if (activity == Activity.IDLE || target == null) {
-            return;
-        }
-        double distance = settler.position().distanceTo(Vec3.atCenterOf(target));
-        if (isAtTarget()) {
-            // Being there is progress: a settler that stood at its target for long (a Clerk at its counter, a customer
-            // in the queue) and is pushed away walks back instead of being teleported at once.
-            bestDistance = distance;
-            lastProgressTick = level.getGameTime();
-            return;
-        }
-        if (distance < bestDistance - 1.0) {
-            bestDistance = distance;
-            lastProgressTick = level.getGameTime();
-        } else if (level.getGameTime() - lastProgressTick > CivModConfig.antiStuckTicks() && teleportsWhenStuck()) {
-            Vec3 spot = StandingSpots.standingSpot(level, target, reach());
-            settler.teleportTo(spot.x, spot.y, spot.z);
-            settler.getNavigation().stop();
-            lastProgressTick = level.getGameTime();
-        } else if (settler.getNavigation().isDone()) {
-            stepOffBed(level);
-            settler.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 0.6);
+        if (activity != Activity.IDLE) {
+            movement.checkStuck(level, this::teleportsWhenStuck);
         }
     }
 
@@ -2093,29 +2009,6 @@ public final class SettlerWork {
         SettlerJob job = activeJob;
         CategoryLoop loop = job == null || activity != Activity.JOB ? null : loop(job);
         return loop == null || loop.teleportsWhenStuck(job);
-    }
-
-    /** Gets down from a bed the settler stands on before it walks ({@link SettlerRest#offBedSpot}). */
-    private void stepOffBed(ServerLevel level) {
-        resting.offBedSpot(level).ifPresent(spot -> settler.teleportTo(spot.x, spot.y, spot.z));
-    }
-
-    private boolean isAtTarget() {
-        if (target == null) {
-            return false;
-        }
-        double reach = reach();
-        Vec3 center = Vec3.atCenterOf(target);
-        double dx = settler.getX() - center.x;
-        double dz = settler.getZ() - center.z;
-        return dx * dx + dz * dz <= reach * reach && Math.abs(settler.getY() - target.getY()) <= 3.0;
-    }
-
-    /**
-     * @return the reach for the current target (a job step's walk brings its own)
-     */
-    private double reach() {
-        return targetReach;
     }
 
     // ---------------------------------------------------------------- catch-up
@@ -2370,7 +2263,7 @@ public final class SettlerWork {
         try {
             for (int step = 0; step < CATCH_UP_DECISIONS; step++) {
                 SettlerMeals.FoodLookup foodLookup = meals.lookup(level, dayTime);
-                Schedule.Snapshot snapshot = snapshot(level, day, dayTime, foodLookup, SnapshotFacts.catchUp(noFood));
+                Schedule.Snapshot snapshot = snapshots.of(level, day, dayTime, foodLookup, SettlerSnapshots.Facts.catchUp(noFood));
                 Optional<Intent> body = Schedule.wakeUp(snapshot);
                 if (body.isPresent()) {
                     // Only foraging settles the body in catch-up (awake, no skipped night).
@@ -2646,7 +2539,7 @@ public final class SettlerWork {
     Optional<Integer> teachingLevel(BlockPos desk) {
         SettlerJob job = activeJob;
         boolean teaching = activity == Activity.JOB && job != null && job.jobType() == ModJobs.TEACHER.get() && job.jobBlock().equals(desk)
-                && isAtTarget();
+                && movement.isAtTarget();
         return teaching ? Optional.of(effectiveLevel(job)) : Optional.empty();
     }
 
@@ -2756,16 +2649,16 @@ public final class SettlerWork {
         if (settler.getFood().isAway()) {
             return;
         }
-        if (activity != Activity.FORAGE || target == null) {
+        if (activity != Activity.FORAGE || movement.target() == null) {
             // The walk out starts again (e.g. after loading) without ending what came before.
             BodyStep.Walk walk = meals.walkOut(level);
             moveTo(level, walk.activity(), walk.target(), walk.reach());
         }
         checkStuck(level);
-        if (meals.vanishes(level, isAtTarget())) {
+        if (meals.vanishes(level, movement.isAtTarget())) {
             settler.getNavigation().stop();
             setAway(true);
-            target = null;
+            movement.clear();
         }
     }
 
@@ -3222,10 +3115,11 @@ public final class SettlerWork {
             bedRest.waitForDoctor(level);
             return;
         }
+        BlockPos target = movement.target();
         if (activity == Activity.IDLE || target == null) {
             return;
         }
-        if (!isAtTarget()) {
+        if (!movement.isAtTarget()) {
             return;
         }
         if (activity == Activity.GO_TO_BED) {
@@ -3344,9 +3238,8 @@ public final class SettlerWork {
          */
         @Override
         public void start() {
-            BlockPos current = target;
-            if (current != null && activity != Activity.SLEEP && settler.getNavigation().isDone() && !isAtTarget()) {
-                settler.getNavigation().moveTo(current.getX() + 0.5, current.getY(), current.getZ() + 0.5, 0.6);
+            if (activity != Activity.SLEEP && settler.getNavigation().isDone()) {
+                movement.walkBackIfAway();
             }
         }
 
