@@ -10,6 +10,8 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
+import com.gilfort.civmod.settlement.SettlementAchievements;
 import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.network.chat.Component;
@@ -22,8 +24,8 @@ import net.minecraft.resources.Identifier;
  * confirms the talent to the player. Whether the player may see it is the {@link com.gilfort.civmod.chronicle.Chronicle}'s flag.
  * A settler without an origin has no talent.
  * <p>
- * {@link #gainExp} is the one place where a settler gains skill EXP, so the talent bonus, the {@link Education} bonus and the
- * confirmation apply to every EXP path, live and caught up.
+ * {@link #gainExp} is the one place where a settler gains skill EXP, so the talent bonus, the {@link Education} bonus, the
+ * confirmation and the chronicle line of level 100 apply to every EXP path, live and caught up.
  */
 public final class Talent {
 
@@ -85,6 +87,9 @@ public final class Talent {
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         if (added.levels() > 0) {
             SettlementRoster.record(settler);
+            if (settler.getSkills().get(job).level() == SkillRules.MAX_LEVEL) {
+                SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.LEVEL_100.get(), job);
+            }
         }
         return new Gain(added.levels(), added.exp(), added.levels() > 0 && favoured && confirm(settler, job));
     }
@@ -96,10 +101,7 @@ public final class Talent {
      * @return the text
      */
     public static Component confirmationText(List<String> params) {
-        String saved = params.isEmpty() ? "" : params.get(0);
-        Component job = Optional.ofNullable(Identifier.tryParse(saved)).flatMap(ModJobs.REGISTRY::getOptional).<Component>map(Job::indefiniteName)
-                .orElseGet(() -> Component.literal(saved));
-        return Component.translatable("diary.civmod.talent", job);
+        return Component.translatable("diary.civmod.talent", ModJobs.indefiniteName(params.isEmpty() ? "" : params.get(0)));
     }
 
     private static boolean confirm(Settler settler, Job job) {

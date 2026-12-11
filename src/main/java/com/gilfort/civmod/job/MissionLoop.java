@@ -20,9 +20,11 @@ import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerDeath;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.MissionOffers;
+import com.gilfort.civmod.settlement.SettlementAchievements;
 import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
@@ -388,6 +390,9 @@ final class MissionLoop implements CategoryLoop {
                 JobBuffer buffer = shell.workplace(site.pos()).buffer();
                 loot.forEach(buffer::add);
             }
+        }
+        if (outcome == MissionRules.Outcome.SUCCESS) {
+            SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.FIRST_MISSION.get(), job.jobType());
         }
         shell.storeXp(level, MissionRules.xp(outcome, mission));
         shell.announce(level, message, RETURN_RANGE);
