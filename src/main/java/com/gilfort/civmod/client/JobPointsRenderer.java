@@ -67,7 +67,7 @@ public final class JobPointsRenderer {
     private static Optional<java.util.UUID> boundSettler = Optional.empty();
     private static Optional<Vec3> settlerPos = Optional.empty();
     /** The markers of the last payload; {@code null} until they are drawn again. */
-    private static @Nullable List<Marker> built;
+    private static @Nullable List<Marker> cachedMarkers;
     private static List<Marker> frame = List.of();
     private static float rotation;
 
@@ -90,11 +90,11 @@ public final class JobPointsRenderer {
         beds = payload.beds();
         ownBed = payload.ownBed();
         boundSettler = payload.settler();
-        built = null;
+        cachedMarkers = null;
     }
 
     static void clearCache() {
-        built = null;
+        cachedMarkers = null;
     }
 
     @SubscribeEvent
@@ -108,11 +108,11 @@ public final class JobPointsRenderer {
         }
         float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         rotation = (event.getLevel().getGameTime() + partialTick) * DEGREES_PER_TICK;
-        if (built == null) {
-            built = build(minecraft);
+        if (cachedMarkers == null) {
+            cachedMarkers = build(minecraft);
         }
         settlerPos = boundSettler.map(event.getLevel()::getEntity).map(settler -> settler.getPosition(partialTick).add(0, 1.0, 0));
-        frame = built;
+        frame = cachedMarkers;
     }
 
     private static List<Marker> build(Minecraft minecraft) {
