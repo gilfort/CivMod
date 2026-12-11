@@ -5,8 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
-import org.jspecify.annotations.Nullable;
+import java.util.function.Function;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
@@ -48,7 +47,7 @@ public final class SettlementRoster {
      * @param settler the settler
      */
     public static void record(Settler settler) {
-        write(settler, null);
+        write(settler, settlement -> settlement.rosterEntry(settler.getUUID()).map(RosterEntry::missing).orElse(List.of()));
     }
 
     /**
@@ -58,17 +57,15 @@ public final class SettlementRoster {
      * @param missing the names of the needs it misses
      */
     public static void record(Settler settler, List<Component> missing) {
-        write(settler, missing);
+        write(settler, settlement -> missing);
     }
 
-    private static void write(Settler settler, @Nullable List<Component> missing) {
+    private static void write(Settler settler, Function<Settlement, List<Component>> missing) {
         if (settler.level() instanceof ServerLevel level) {
             SettlementData data = SettlementData.get(level);
             data.settlement(settler.getSettlementId()).filter(settlement -> settlement.members().contains(settler.getUUID()))
                     .ifPresent(settlement -> {
-                        List<Component> needs = missing != null ? missing
-                                : settlement.rosterEntry(settler.getUUID()).map(RosterEntry::missing).orElse(List.of());
-                        if (settlement.putRosterEntry(settler.getUUID(), new RosterEntry(settler.getName(), jobs(settler), needs))) {
+                        if (settlement.putRosterEntry(settler.getUUID(), new RosterEntry(settler.getName(), jobs(settler), missing.apply(settlement)))) {
                             data.setDirty();
                         }
                     });
