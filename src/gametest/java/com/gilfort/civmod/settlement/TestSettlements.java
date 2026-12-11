@@ -41,7 +41,7 @@ public final class TestSettlements {
      * @param day        the day it was founded on
      */
     public static void foundedOn(Settlement settlement, long day) {
-        settlement.setHistory(new SettlementHistory(Optional.of(day)));
+        settlement.setHistory(settlement.history().withFoundingDay(day));
     }
 
     /**

@@ -317,6 +317,7 @@ public final class SettlementManager {
         if (owner == null) {
             Settlement settlement = data.create(gameTime, SettlementColors.random(random), gameTime + SETTLER_DELAY_TICKS);
             data.addBlock(settlement, center);
+            SettlementChronicle.founded(data, settlement);
             listener.blockChanged(pos, settlement.id(), true);
             connectChain(data, settlement, listener);
             return new Placement(Optional.of(settlement), Outcome.FOUNDED, 0, 0);

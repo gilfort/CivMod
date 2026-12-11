@@ -377,7 +377,7 @@ public final class SettlementData extends SavedData {
      */
     public long foundingDay(Settlement settlement, long today) {
         if (settlement.foundingDay().isEmpty()) {
-            settlement.setHistory(new SettlementHistory(Optional.of(today)));
+            settlement.setHistory(settlement.history().withFoundingDay(today));
             setDirty();
         }
         return settlement.foundingDay().orElseThrow();

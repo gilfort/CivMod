@@ -10,6 +10,7 @@ import com.gilfort.civmod.block.StarterTools;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.settlement.SettlementChronicle;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -46,6 +47,10 @@ public final class CivModApi {
     public static final ResourceKey<Registry<DiaryEntryType>> DIARY_ENTRY_TYPE_REGISTRY = ResourceKey
             .createRegistryKey(Identifier.fromNamespaceAndPath(MOD_ID, "diary_entry_type"));
 
+    /** Key of the {@code civmod:settlement_entry_type} registry: static, filled at mod load and synced to clients. */
+    public static final ResourceKey<Registry<SettlementEntryType>> SETTLEMENT_ENTRY_TYPE_REGISTRY = ResourceKey
+            .createRegistryKey(Identifier.fromNamespaceAndPath(MOD_ID, "settlement_entry_type"));
+
     private CivModApi() {
     }
 
@@ -66,6 +71,14 @@ public final class CivModApi {
     }
 
     /**
+     * @param namespace the namespace of the settlement entry types (the addon's mod id)
+     * @return a deferred register for settlement entry types in that namespace; attach it to the mod event bus
+     */
+    public static DeferredRegister<SettlementEntryType> settlementEntryTypes(String namespace) {
+        return DeferredRegister.create(SETTLEMENT_ENTRY_TYPE_REGISTRY, namespace);
+    }
+
+    /**
      * Writes an entry into the diary of a settler (vault {@code Systems/Chronicle.md}), dated with the settlement day of now. A diary
      * holds 20 entries; when it is full the oldest entry that is not {@link DiaryEntryType#asPermanent() permanent} drops out. It
      * works on a loaded settler on the server; a settler that is not loaded keeps its diary as it is.
@@ -77,6 +90,20 @@ public final class CivModApi {
      */
     public static boolean addDiaryEntry(Entity entity, Supplier<? extends DiaryEntryType> type, List<String> params) {
         return entity instanceof Settler settler && Diary.add(settler, type.get(), params);
+    }
+
+    /**
+     * Writes a line into the Settlement Chronicle of a settler's settlement (vault {@code Systems/Chronicle.md}), dated with the
+     * settlement day of now. The chronicle keeps every line, so write only milestones. It works on a loaded settler on the
+     * server.
+     *
+     * @param entity a settler of the settlement the line is about (another entity has no settlement)
+     * @param type   the type of the line, registered in {@link #settlementEntryTypes}
+     * @param params the text parameters the type builds its words from
+     * @return whether the line was written: not for a settler without a settlement
+     */
+    public static boolean addSettlementEntry(Entity entity, Supplier<? extends SettlementEntryType> type, List<String> params) {
+        return entity instanceof Settler settler && SettlementChronicle.write(settler, type.get(), params);
     }
 
     /**

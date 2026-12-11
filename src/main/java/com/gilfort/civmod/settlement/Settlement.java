@@ -236,6 +236,17 @@ public final class Settlement {
         return history.foundingDay();
     }
 
+    /**
+     * @return the lines of the Settlement Chronicle by their day, oldest first (read-only; a later line is not added to this list)
+     */
+    public List<SettlementEntry> chronicle() {
+        return history.chronicle();
+    }
+
+    SettlementHistory history() {
+        return history;
+    }
+
     void setHistory(SettlementHistory history) {
         this.history = history;
     }

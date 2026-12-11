@@ -1,0 +1,131 @@
+package com.gilfort.civmod.menu;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
+
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.registry.ModMenuTypes;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * The window of a settlement's Administrator (vault {@code Jobs/Administrator.md}): the tabs Chronicle, Settlement and Roster, no
+ * slots. It is opened at the settler that holds the Administrator job and closes when that settler loses the job or dies. A server
+ * action of a tab goes through {@link #settlement}, which is empty once the window is no longer valid.
+ */
+public class AdministratorMenu extends CivMenu {
+
+    /** Chronicle tab: the Settlement Chronicle. */
+    public static final int TAB_CHRONICLE = 0;
+    /** Settlement tab. */
+    public static final int TAB_SETTLEMENT = 1;
+    /** Roster tab. */
+    public static final int TAB_ROSTER = 2;
+    private static final int TABS = 3;
+
+    private final @Nullable Settler administrator;
+    /** The JobBlock the settler window was opened from, as in {@link SettlerMenu}. */
+    private final Optional<BlockPos> anchor;
+    private final ChronicleTabData chronicle = new ChronicleTabData();
+
+    /**
+     * Client constructor.
+     *
+     * @param containerId the container id
+     * @param inventory   the player inventory
+     */
+    public AdministratorMenu(int containerId, Inventory inventory) {
+        this(containerId, (Settler) null, Optional.empty());
+    }
+
+    private AdministratorMenu(int containerId, @Nullable Settler administrator, Optional<BlockPos> anchor) {
+        super(ModMenuTypes.ADMINISTRATOR.get(), containerId, TABS);
+        this.administrator = administrator;
+        this.anchor = anchor;
+    }
+
+    /**
+     * @param jobs the jobs of a settler
+     * @return whether it holds the Administrator job
+     */
+    public static boolean holdsJob(List<SettlerJob> jobs) {
+        return jobs.stream().anyMatch(job -> job.jobType() == ModJobs.ADMINISTRATOR.get());
+    }
+
+    /**
+     * Opens the window for a player, if the settler is an Administrator of a settlement. The caller checks that the player is in
+     * reach.
+     *
+     * @param player        the player
+     * @param administrator the settler
+     * @param anchor        the JobBlock the settler window was opened from: the window then also stays open while the player
+     *                      stays at that block; empty when opened at the settler
+     * @return whether the window was opened
+     */
+    public static boolean open(ServerPlayer player, Settler administrator, Optional<BlockPos> anchor) {
+        Optional<Settlement> settlement = officeOf(administrator);
+        settlement.ifPresent(office -> {
+            Component title = office.name().<Component>map(Component::literal)
+                    .orElseGet(() -> Component.translatable("civmod.settlement.unnamed"));
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new AdministratorMenu(id, administrator, anchor), title));
+        });
+        return settlement.isPresent();
+    }
+
+    /** The settlement the settler administers: its own, while it holds the job. */
+    private static Optional<Settlement> officeOf(Settler settler) {
+        return settler.level() instanceof ServerLevel level && holdsJob(settler.getJobs())
+                ? SettlementData.get(level).settlement(settler.getSettlementId()) : Optional.empty();
+    }
+
+    /**
+     * Server: the settlement this window shows and changes.
+     *
+     * @param player the player using the window
+     * @return the settlement, empty once the window is no longer valid
+     */
+    Optional<Settlement> settlement(Player player) {
+        return administrator != null && stillValid(player) ? officeOf(administrator) : Optional.empty();
+    }
+
+    /**
+     * @return what the Chronicle tab shows
+     */
+    public ChronicleTabData chronicle() {
+        return chronicle;
+    }
+
+    /**
+     * Server: a page of the Settlement Chronicle ({@link ChronicleTabData}).
+     *
+     * @param player the player using the window
+     * @param before {@link ChronicleTabData#NEWEST}, or {@link ChronicleTabData.Page#older()} of the page before
+     * @return the page, empty once the window is no longer valid
+     */
+    public Optional<ChronicleTabData.Page> chroniclePage(Player player, int before) {
+        return settlement(player).map(office -> chronicle.page(containerId, office.chronicle(), before));
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return administrator == null || SettlerMenu.inReach(player, administrator, anchor) && officeOf(administrator).isPresent();
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int slotIndex) {
+        return ItemStack.EMPTY;
+    }
+}
