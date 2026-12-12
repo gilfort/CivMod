@@ -1332,7 +1332,7 @@ public final class ProducingLoop implements CategoryLoop {
         round.addRemainders(produced.stream().filter(stack -> !plan.product().test(stack)).map(ItemStack::copy).toList());
         ItemStack shown = produced.isEmpty() ? ItemStack.EMPTY : produced.getFirst().copy();
         produced.forEach(buffer::add);
-        shell.collectXp(level, xp, ItemStack.EMPTY);
+        shell.collectXp(level, job, xp, ItemStack.EMPTY, moment.span());
         shell.gainExp(level, job, job.jobType().baseExp() * site.level(), site.skillCap());
         round.crafted++;
         if (moment.live() && !shown.isEmpty()) {
