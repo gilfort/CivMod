@@ -51,6 +51,7 @@
   "civmod.settlement.revived": "%s has a Center Block again",
   "civmod.settlement.center_refused": "This settlement already has a Center Block",
   "civmod.ownership.refused": "This settlement is managed by %s and their team",
+  "civmod.ownership.managed_by": "Managed by %s",
   "civmod.gui.job_block.tab.storage": "Storage",
   "civmod.gui.job_block.tab.workers": "Workers",
   "civmod.gui.clerk.tab.stock": "Stock",

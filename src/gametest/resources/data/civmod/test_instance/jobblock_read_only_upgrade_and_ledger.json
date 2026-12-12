@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:jobblock_read_only_upgrade_and_ledger",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

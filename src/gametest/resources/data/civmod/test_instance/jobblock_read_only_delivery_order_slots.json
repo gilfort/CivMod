@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:jobblock_read_only_delivery_order_slots",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

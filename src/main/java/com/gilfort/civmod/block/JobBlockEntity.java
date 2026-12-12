@@ -7,6 +7,8 @@ import com.gilfort.civmod.food.TavernDrinks;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.JobBlockInfo;
 import com.gilfort.civmod.menu.JobBlockMenu;
+import com.gilfort.civmod.ownership.JobBlockAccess;
+import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModJobs;
@@ -353,6 +355,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
         if (!(getBlockState().getBlock() instanceof JobBlock jobBlock)) {
             return null;
         }
-        return new JobBlockMenu(containerId, inventory, this, JobBlockInfo.of(jobBlock.getJobType(), jobLevel));
+        WindowAccess access = getLevel() instanceof ServerLevel serverLevel ? JobBlockAccess.of(serverLevel, getBlockPos(), inventory.player) : WindowAccess.FULL;
+        return new JobBlockMenu(containerId, inventory, this, JobBlockInfo.of(jobBlock.getJobType(), jobLevel, access));
     }
 }

@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -95,6 +96,7 @@ public class JobBlockMenu extends CivMenu {
         this.container = container;
         this.player = inventory.player;
         this.info = info;
+        setAccess(info.access());
         this.tabs = List.copyOf(tabs);
         this.synced = this.tabs.stream().flatMap(tab -> tab.synced().stream()).distinct().toList();
         int button = 0;
@@ -259,20 +261,59 @@ public class JobBlockMenu extends CivMenu {
     }
 
     /**
-     * @param player      the player
-     * @param containerId the container id a packet named
-     * @return the JobBlock window the player has open under that id, while it is still valid for the player
+     * The window a payload may change: the JobBlock window the player has open under that id, while it is still valid for the
+     * player and the player may change the block. A stranger gets an action bar message and nothing else, so a handler that
+     * starts here cannot change anything for a stranger, whatever the client sends. A payload that only looks (and changes
+     * nothing) asks {@link #look} instead.
+     *
+     * @param player      the player who sent the payload
+     * @param containerId the container id the payload named
+     * @return the window, empty when there is none or the player is a stranger
      */
     public static Optional<JobBlockMenu> open(Player player, int containerId) {
+        return look(player, containerId).filter(menu -> menu.mayChange(player));
+    }
+
+    /**
+     * Like {@link #open}, for a payload that changes nothing in the JobBlock (opening a settler's window): a stranger may send
+     * it too.
+     *
+     * @param player      the player who sent the payload
+     * @param containerId the container id the payload named
+     * @return the window, empty when there is none
+     */
+    public static Optional<JobBlockMenu> look(Player player, int containerId) {
         return player.containerMenu instanceof JobBlockMenu menu && menu.containerId == containerId && menu.stillValid(player)
                 ? Optional.of(menu) : Optional.empty();
+    }
+
+    /**
+     * Server: asks whether the player may change this block now and tells a stranger no. A window on the client, or one that
+     * shows no JobBlock of the world, has no owner to ask and lets everything through.
+     *
+     * @param player the player who acts
+     * @return whether the player may change what the window shows
+     */
+    boolean mayChange(Player player) {
+        return site().map(found -> JobBlockAccess.mayChangeOrTell(found.level(), found.pos(), player)).orElse(true);
+    }
+
+    @Override
+    protected void refreshAccess(ServerPlayer player) {
+        site().ifPresent(found -> setAccess(JobBlockAccess.of(found.level(), found.pos(), player)));
+    }
+
+    @Override
+    protected void tellRefused(ServerPlayer player) {
+        mayChange(player);
     }
 
     @Override
     public boolean clickMenuButton(Player player, int buttonId) {
         for (JobBlockTab tab : tabs) {
             if (tab.ownsButton(buttonId)) {
-                return tab.clickButton(player, buttonId - tab.buttonId(0));
+                // Selecting a tab (below) stays free: a stranger may look at every tab. The tab's own buttons change the block.
+                return mayChange(player) && tab.clickButton(player, buttonId - tab.buttonId(0));
             }
         }
         if (buttonId >= tabButtonId(0) && buttonId < tabButtonId(getTabCount())) {
@@ -292,7 +333,7 @@ public class JobBlockMenu extends CivMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         Slot slot = slots.get(slotIndex);
-        if (!slot.hasItem()) {
+        if (!slot.hasItem() || refusesChange(player)) {
             return ItemStack.EMPTY;
         }
         if (!(activeTab() instanceof StorageTab)) {

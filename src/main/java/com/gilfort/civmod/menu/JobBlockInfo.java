@@ -3,6 +3,7 @@ package com.gilfort.civmod.menu;
 import java.util.List;
 
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.ownership.WindowAccess;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -18,20 +19,23 @@ import net.minecraft.network.codec.StreamCodec;
  * @param jobType  the offered job
  * @param level    the JobBlock level
  * @param overview the "?" overview of the Job's biome bonuses ({@link BiomeBonusText#overview}), static for the Job
+ * @param access   what the viewer may do in the window (a stranger gets a read-only window)
  */
-public record JobBlockInfo(Job jobType, int level, List<Component> overview) {
+public record JobBlockInfo(Job jobType, int level, List<Component> overview, WindowAccess access) {
 
     /** Network codec. */
     public static final StreamCodec<RegistryFriendlyByteBuf, JobBlockInfo> STREAM_CODEC = StreamCodec.composite(
             Job.STREAM_CODEC, JobBlockInfo::jobType,
             ByteBufCodecs.VAR_INT, JobBlockInfo::level,
             ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list()), JobBlockInfo::overview,
+            WindowAccess.STREAM_CODEC, JobBlockInfo::access,
             JobBlockInfo::new);
 
     /**
      * @param jobType  the offered job
      * @param level    the JobBlock level
      * @param overview the biome bonus overview
+     * @param access   the viewer's access
      */
     public JobBlockInfo {
         overview = List.copyOf(overview);
@@ -40,9 +44,19 @@ public record JobBlockInfo(Job jobType, int level, List<Component> overview) {
     /**
      * @param jobType  the offered job
      * @param jobLevel the JobBlock level
-     * @return the info of a JobBlock of that Job and level
+     * @return the info of a JobBlock of that Job and level, for a viewer who may change everything
      */
     public static JobBlockInfo of(Job jobType, int jobLevel) {
-        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(jobType));
+        return of(jobType, jobLevel, WindowAccess.FULL);
+    }
+
+    /**
+     * @param jobType  the offered job
+     * @param jobLevel the JobBlock level
+     * @param access   what the viewer may do in the window
+     * @return the info of a JobBlock of that Job and level
+     */
+    public static JobBlockInfo of(Job jobType, int jobLevel, WindowAccess access) {
+        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(jobType), access);
     }
 }
