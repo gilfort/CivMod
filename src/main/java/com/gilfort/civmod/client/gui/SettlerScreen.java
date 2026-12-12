@@ -18,6 +18,7 @@ import com.gilfort.civmod.npc.SettlerJobs;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -461,6 +462,18 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     @Override
     public boolean keyPressed(KeyEvent event) {
         return onStorageTab() && storage.keyPressed(event) || super.keyPressed(event);
+    }
+
+    /** A stranger still searches and sorts the Storage tab: both only change what the window shows. */
+    @Override
+    protected boolean staysActiveReadOnly(AbstractWidget widget) {
+        return storage.onlyLooks(widget);
+    }
+
+    /** The Storage tab's grid takes clicks that take and store items, so a stranger's window greys it out. */
+    @Override
+    protected List<Rect2i> readOnlyAreas() {
+        return onStorageTab() ? List.of(storage.grid()) : List.of();
     }
 
     @Override

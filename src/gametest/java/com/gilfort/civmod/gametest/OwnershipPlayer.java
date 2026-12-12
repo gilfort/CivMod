@@ -23,13 +23,14 @@ import net.minecraft.world.level.GameType;
 
 /**
  * A server player for the ownership tests: its own name and id (so scoreboard teams can tell players apart), a game mode, an
- * operator switch and the action bar messages it received. Its connection goes nowhere.
+ * operator switch, and the action bar messages and chat lines it received. Its connection goes nowhere.
  */
 final class OwnershipPlayer extends ServerPlayer {
 
     private final GameType gameType;
     private final boolean operator;
     private final List<Component> overlays = new ArrayList<>();
+    private final List<Component> chat = new ArrayList<>();
 
     private OwnershipPlayer(GameTestHelper helper, GameProfile profile, GameType gameType, boolean operator) {
         super(helper.getLevel().getServer(), helper.getLevel(), profile, ClientInformation.createDefault());
@@ -64,6 +65,11 @@ final class OwnershipPlayer extends ServerPlayer {
         return overlays;
     }
 
+    /** The chat lines (system messages that are no action bar message) the player received, oldest first. */
+    List<Component> chat() {
+        return chat;
+    }
+
     @Override
     public GameType gameMode() {
         return gameType;
@@ -83,6 +89,8 @@ final class OwnershipPlayer extends ServerPlayer {
     public void sendSystemMessage(Component message, boolean overlay) {
         if (overlay) {
             overlays.add(message);
+        } else {
+            chat.add(message);
         }
     }
 }

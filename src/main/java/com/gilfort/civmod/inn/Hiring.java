@@ -6,6 +6,7 @@ import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerSpawner;
+import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementChronicle;
@@ -24,7 +25,8 @@ import net.minecraft.world.item.ItemStack;
  * needs a free village bed (a guest bed does not count) and a settlement below {@code maxSettlersPerSettlement}. Then it takes the
  * price, the same entity becomes a settler of the settlement, moves into the free bed nearest to the Pantry and leaves its guest bed
  * free. If it cannot, it shakes its head, the action bar names the reason and the stack stays with the player. The price is worked
- * out on a click and nothing here ticks.
+ * out on a click and nothing here ticks. A stranger of the inn's settlement (spec #490) hires nobody: the action bar names the
+ * founder and the stack stays with the player.
  */
 public final class Hiring {
 
@@ -32,6 +34,8 @@ public final class Hiring {
     public enum Outcome {
         /** The stack does not hold the item of the price; nothing happened. */
         WRONG_ITEM,
+        /** The player is a stranger of the visitor's settlement and may not hire into it; the action bar names the founder. */
+        NOT_ALLOWED,
         /** The stack holds fewer items than the price asks for. */
         NOT_ENOUGH,
         /** The settlement is at {@code maxSettlersPerSettlement}. */
@@ -61,6 +65,9 @@ public final class Hiring {
             return Outcome.WRONG_ITEM;
         }
         ServerLevel level = player.level();
+        if (!SettlerAccess.mayChangeOrTell(level, visitor, player)) {
+            return Outcome.NOT_ALLOWED;
+        }
         SettlementData data = SettlementData.get(level);
         Optional<Settlement> settlement = data.settlement(visitor.getVisitedSettlementId());
         Optional<Visit> visit = settlement.flatMap(found -> found.inn().visit(visitor.getUUID()));

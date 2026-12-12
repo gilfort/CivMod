@@ -287,7 +287,7 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
         if (menu.isReadOnly()) {
             // Every frame: a view may switch a button on again whenever its data changes.
             for (GuiEventListener child : children()) {
-                if (child instanceof AbstractWidget widget) {
+                if (child instanceof AbstractWidget widget && !staysActiveReadOnly(widget)) {
                     widget.active = false;
                 }
             }
@@ -309,6 +309,16 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
         }
         menu.access().header().ifPresent(header -> graphics.text(font, header, leftPos,
                 topPos - (tabBar == null ? 0 : TabBar.TAB_OFFSET) - font.lineHeight - READ_ONLY_GAP, CivGui.HEADER_COLOR, true));
+    }
+
+    /**
+     * A widget that only looks (a search field, a sort button) works in a read-only window too.
+     *
+     * @param widget a widget of the screen
+     * @return whether the widget stays active for a stranger
+     */
+    protected boolean staysActiveReadOnly(AbstractWidget widget) {
+        return false;
     }
 
     /**

@@ -21,6 +21,8 @@ import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.origin.SettlerPast;
+import com.gilfort.civmod.ownership.SettlerAccess;
+import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -1067,8 +1069,10 @@ public class Settler extends PathfinderMob {
      */
     public void openWindow(ServerPlayer player, Optional<BlockPos> anchor) {
         SettlerInfo info = SettlerInfo.of(this);
+        // What the viewer may do: the window greys itself out for a stranger of the settlement (spec #490); the server decides again on every change.
+        WindowAccess access = SettlerAccess.of(player.level(), this, player);
         player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new SettlerMenu(id, inventory, this, info, anchor), getName()),
-                buffer -> SettlerInfo.STREAM_CODEC.encode(buffer, info));
+                buffer -> SettlerMenu.writeOpeningData(buffer, info, access));
     }
 
     /**

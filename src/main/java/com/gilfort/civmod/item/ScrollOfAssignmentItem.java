@@ -19,6 +19,9 @@ import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.BiomeBonusText;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
+import com.gilfort.civmod.ownership.JobBlockAccess;
+import com.gilfort.civmod.ownership.Ownership;
+import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
@@ -185,6 +188,9 @@ public class ScrollOfAssignmentItem extends Item {
         SettlementData data = SettlementData.get(level);
         Optional<com.gilfort.civmod.settlement.Settlement> settlement = data.settlements().stream()
                 .filter(s -> s.members().contains(settler)).findFirst();
+        if (settlement.isPresent() && !Ownership.mayManageOrTell(level, settlement.get(), player)) {
+            return;
+        }
         Optional<java.util.UUID> previous = SettlerBeds.head(level, clicked)
                 .flatMap(head -> settlement.map(s -> s.beds().get(head)));
         String label = binding(stack).map(ScrollBinding::label).orElse("?");
@@ -275,6 +281,10 @@ public class ScrollOfAssignmentItem extends Item {
             return;
         }
         ServerLevel level = player.level();
+        // Every point, bed and link below changes the JobBlock's settlement: a stranger's scroll changes nothing (spec #490).
+        if (!JobBlockAccess.mayChangeOrTell(level, jobBlock, player)) {
+            return;
+        }
         Job jobType = block.get().jobType();
         if (ClerkStorage.isPantry(block.get()) && SettlerBeds.head(level, target).isPresent()) {
             toggleGuestBed(player, jobBlock, target);
@@ -470,7 +480,7 @@ public class ScrollOfAssignmentItem extends Item {
     /** Bound to a JobBlock, right-click a settler: opens the job picker if the settler may join the block. */
     private static void assign(ItemStack stack, ServerPlayer player, BlockPos jobBlock, Settler settler) {
         Optional<SettlementBlock> block = boundBlock(stack, player, jobBlock);
-        if (block.isEmpty()) {
+        if (block.isEmpty() || !mayAssign(player, jobBlock, settler)) {
             return;
         }
         JobAssignments.AssignResult result = JobAssignments.check(SettlementData.get(player.level()), jobBlock, settler.getUUID(),
@@ -491,6 +501,9 @@ public class ScrollOfAssignmentItem extends Item {
      * @param job      the chosen Job
      */
     static void assign(ServerPlayer player, BlockPos jobBlock, Settler settler, Job job) {
+        if (!mayAssign(player, jobBlock, settler)) {
+            return;
+        }
         Optional<SettlementBlock> block = JobBlockSite.blockAt(player.level(), jobBlock);
         if (block.isEmpty()) {
             player.sendOverlayMessage(Component.translatable("civmod.scroll.binding_lost").withStyle(ChatFormatting.RED));
@@ -516,6 +529,9 @@ public class ScrollOfAssignmentItem extends Item {
      * @param holder   the UUID of the holder to replace
      */
     static void replace(ServerPlayer player, BlockPos jobBlock, Settler settler, Job job, UUID holder) {
+        if (!mayAssign(player, jobBlock, settler)) {
+            return;
+        }
         Optional<SettlementBlock> block = JobBlockSite.blockAt(player.level(), jobBlock);
         if (block.isEmpty()) {
             player.sendOverlayMessage(Component.translatable("civmod.scroll.binding_lost").withStyle(ChatFormatting.RED));
@@ -527,6 +543,12 @@ public class ScrollOfAssignmentItem extends Item {
         player.sendOverlayMessage(result == JobAssignments.AssignResult.OK
                 ? Component.translatable("civmod.scroll.replaced", settler.getName(), holderName, job.displayName())
                 : message(result, block.get(), settler, job));
+    }
+
+    /** An assignment changes the JobBlock and the settler: a stranger of either settlement is refused and told (spec #490). */
+    private static boolean mayAssign(ServerPlayer player, BlockPos jobBlock, Settler settler) {
+        ServerLevel level = player.level();
+        return JobBlockAccess.mayChangeOrTell(level, jobBlock, player) && SettlerAccess.mayChangeOrTell(level, settler, player);
     }
 
     private static Component message(JobAssignments.AssignResult result, SettlementBlock block, Settler settler, Job job) {
