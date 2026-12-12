@@ -36,9 +36,9 @@ public final class ModMenuTypes {
     public static final Supplier<MenuType<SettlerMenu>> SETTLER = MENU_TYPES.register(
             "settler", () -> IMenuTypeExtension.create(SettlerMenu::new));
 
-    /** The window of a settlement's Administrator; its lines come page by page, so it opens with no data. */
+    /** The window of a settlement's Administrator; its lines come page by page, so it opens with the viewer's access only. */
     public static final Supplier<MenuType<AdministratorMenu>> ADMINISTRATOR = MENU_TYPES.register(
-            "administrator", () -> new MenuType<>(AdministratorMenu::new, FeatureFlags.VANILLA_SET));
+            "administrator", () -> IMenuTypeExtension.create(AdministratorMenu::new));
 
     /** The window of a Delivery Slip. */
     public static final Supplier<MenuType<DeliverySlipMenu>> DELIVERY_SLIP = MENU_TYPES.register(

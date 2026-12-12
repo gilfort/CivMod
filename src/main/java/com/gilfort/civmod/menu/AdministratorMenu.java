@@ -7,6 +7,8 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.ownership.Ownership;
+import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
@@ -18,6 +20,7 @@ import com.gilfort.civmod.settlement.SettlementRetry;
 import com.gilfort.civmod.settlement.SettlementRoster;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +35,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * The window of a settlement's Administrator (vault {@code Jobs/Administrator.md}): the tabs Chronicle, Settlement and Roster, no
  * slots. It is opened at the settler that holds the Administrator job and closes when that settler loses the job or dies. A server
  * action of a tab goes through {@link #settlement}, which is empty once the window is no longer valid.
+ * <p>
+ * Every player may open it and read the three tabs. Renaming, recolouring and "Try again" are for the members of the settlement
+ * (spec #490, ticket #495; {@link Ownership}): a stranger gets a read-only window that names the founder, and the server refuses
+ * the three payloads from a stranger and tells them so.
  */
 public class AdministratorMenu extends CivMenu {
 
@@ -55,15 +62,17 @@ public class AdministratorMenu extends CivMenu {
      *
      * @param containerId the container id
      * @param inventory   the player inventory
+     * @param buffer      extra data written by the server: what the viewer may do ({@link WindowAccess})
      */
-    public AdministratorMenu(int containerId, Inventory inventory) {
-        this(containerId, (Settler) null, Optional.empty());
+    public AdministratorMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
+        this(containerId, (Settler) null, Optional.empty(), WindowAccess.STREAM_CODEC.decode(buffer));
     }
 
-    private AdministratorMenu(int containerId, @Nullable Settler administrator, Optional<BlockPos> anchor) {
+    private AdministratorMenu(int containerId, @Nullable Settler administrator, Optional<BlockPos> anchor, WindowAccess access) {
         super(ModMenuTypes.ADMINISTRATOR.get(), containerId, TABS);
         this.administrator = administrator;
         this.anchor = anchor;
+        setAccess(access);
     }
 
     /**
@@ -89,7 +98,9 @@ public class AdministratorMenu extends CivMenu {
         settlement.ifPresent(office -> {
             Component title = office.name().<Component>map(Component::literal)
                     .orElseGet(() -> Component.translatable("civmod.settlement.unnamed"));
-            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new AdministratorMenu(id, administrator, anchor), title));
+            WindowAccess access = WindowAccess.of(player.level(), office, player);
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new AdministratorMenu(id, administrator, anchor, access), title),
+                    buffer -> WindowAccess.STREAM_CODEC.encode(buffer, access));
         });
         return settlement.isPresent();
     }
@@ -162,32 +173,34 @@ public class AdministratorMenu extends CivMenu {
     }
 
     /**
-     * Server: renames the settlement. Every player at the window may; the old chronicle and diary lines keep the old name, as they
-     * store their text.
+     * Server: renames the settlement. Only a member may (a stranger is told so); the old chronicle and diary lines keep the old name,
+     * as they store their text.
      *
      * @param player the player using the window
      * @param typed  the name as typed; see {@link SettlementNaming#clean}
-     * @return the report with the name the settlement now has (the old one if the typed name was refused), empty once the window is
-     *         no longer valid
+     * @return the report with the name the settlement now has (the old one if the typed name or the player was refused), empty once
+     *         the window is no longer valid
      */
     public Optional<SettlementTabData.Report> rename(Player player, String typed) {
         return settlement(player).map(office -> {
-            SettlementNaming.clean(typed).ifPresent(name -> data(player).setName(office, name));
+            if (mayChange(player, office)) {
+                SettlementNaming.clean(typed).ifPresent(name -> data(player).setName(office, name));
+            }
             return report(player, office, SettlementTabData.NOT_ASKED);
         });
     }
 
     /**
-     * Server: recolours the settlement. Every player at the window may.
+     * Server: recolours the settlement. Only a member may (a stranger is told so).
      *
      * @param player the player using the window
      * @param color  the colour as RGB, one of {@link SettlementColors#selectable()}
-     * @return the report with the colour the settlement now has (the old one if the colour was refused), empty once the window is
-     *         no longer valid
+     * @return the report with the colour the settlement now has (the old one if the colour or the player was refused), empty once the
+     *         window is no longer valid
      */
     public Optional<SettlementTabData.Report> recolor(Player player, int color) {
         return settlement(player).map(office -> {
-            if (SettlementColors.isSelectable(color)) {
+            if (mayChange(player, office) && SettlementColors.isSelectable(color)) {
                 data(player).setColor(office, color);
             }
             return report(player, office, SettlementTabData.NOT_ASKED);
@@ -195,13 +208,22 @@ public class AdministratorMenu extends CivMenu {
     }
 
     /**
-     * Server: every loaded settler of the settlement checks again what its jobs wait on.
+     * Server: every loaded settler of the settlement checks again what its jobs wait on. Only a member may (a stranger is told so).
      *
      * @param player the player using the window
-     * @return the report with the number of settlers that waited, empty once the window is no longer valid
+     * @return the report with the number of settlers that waited ({@link SettlementTabData#NOT_ASKED} when the player was refused),
+     *         empty once the window is no longer valid
      */
     public Optional<SettlementTabData.Report> tryAgainAll(Player player) {
-        return settlement(player).map(office -> report(player, office, SettlementRetry.all((ServerLevel) player.level(), office)));
+        return settlement(player).map(office -> report(player, office,
+                mayChange(player, office) ? SettlementRetry.all((ServerLevel) player.level(), office) : SettlementTabData.NOT_ASKED));
+    }
+
+    /** Server: asks whether the player may change the settlement and tells a stranger no. */
+    private static boolean mayChange(Player player, Settlement office) {
+        ServerLevel level = (ServerLevel) player.level();
+        return player instanceof ServerPlayer serverPlayer ? Ownership.mayManageOrTell(level, office, serverPlayer)
+                : Ownership.mayManage(level, office, player);
     }
 
     private static SettlementData data(Player player) {

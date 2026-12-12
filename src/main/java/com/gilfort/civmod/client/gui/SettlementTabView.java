@@ -13,10 +13,12 @@ import com.gilfort.civmod.settlement.SettlementNaming;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -47,6 +49,8 @@ final class SettlementTabView {
     private final AdministratorScreen screen;
     private final AdministratorMenu menu;
     private @Nullable EditBox nameBox;
+    private @Nullable Button renameButton;
+    private @Nullable Button tryAgainButton;
     /** What was typed but not sent yet; kept over a rebuild of the screen. */
     private String typed = "";
     private int panelHeight;
@@ -91,10 +95,30 @@ final class SettlementTabView {
         Button rename = Button.builder(Component.translatable("civmod.gui.administrator.settlement.rename"), pressed -> rename())
                 .bounds(screen.left() + width - CivGui.PADDING - RENAME_WIDTH, screen.top() + NAME_BOX_Y, RENAME_WIDTH, FIELD_HEIGHT).build();
         screen.addTabWidget(AdministratorMenu.TAB_SETTLEMENT, rename);
+        renameButton = rename;
         Button tryAgain = Button.builder(Component.translatable("civmod.gui.administrator.settlement.try_again"), pressed -> tryAgain())
                 .bounds(screen.left() + CivGui.PADDING, screen.top() + height - CivGui.PADDING - BUTTON_HEIGHT,
                         width - 2 * CivGui.PADDING, BUTTON_HEIGHT).build();
         screen.addTabWidget(AdministratorMenu.TAB_SETTLEMENT, tryAgain);
+        tryAgainButton = tryAgain;
+    }
+
+    /**
+     * @param widget a widget of the window
+     * @return whether it is one of the tab's controls that change the settlement (the field and both buttons)
+     */
+    boolean changes(AbstractWidget widget) {
+        return widget == nameBox || widget == renameButton || widget == tryAgainButton;
+    }
+
+    /**
+     * @return the colour swatches in screen coordinates, for the read-only look
+     */
+    List<Rect2i> swatchArea() {
+        int count = SettlementColors.selectable().size();
+        int rows = (count + SWATCHES_PER_ROW - 1) / SWATCHES_PER_ROW;
+        return List.of(new Rect2i(screen.left() + CivGui.PADDING, screen.top() + SWATCH_Y,
+                SWATCHES_PER_ROW * (SWATCH_SIZE + SWATCH_GAP) + 2, rows * (SWATCH_SIZE + SWATCH_GAP) + 2));
     }
 
     private void rename() {
@@ -161,7 +185,7 @@ final class SettlementTabView {
     }
 
     boolean mouseClicked(MouseButtonEvent event) {
-        if (!isActive() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+        if (!isActive() || menu.isReadOnly() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         double x = event.x() - screen.left();
@@ -191,7 +215,7 @@ final class SettlementTabView {
 
     /** Enter in the name field renames, like the button. Other keys go to the field, so none of them closes the window. */
     boolean keyPressed(KeyEvent event) {
-        if (!isActive() || nameBox == null || !nameBox.isFocused()) {
+        if (!isActive() || menu.isReadOnly() || nameBox == null || !nameBox.isFocused()) {
             return false;
         }
         if (event.isConfirmation()) {

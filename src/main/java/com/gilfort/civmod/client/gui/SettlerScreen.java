@@ -466,8 +466,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
 
     /** A stranger still searches and sorts the Storage tab: both only change what the window shows. */
     @Override
-    protected boolean staysActiveReadOnly(AbstractWidget widget) {
-        return storage.onlyLooks(widget);
+    protected boolean greyedWhenReadOnly(AbstractWidget widget) {
+        return !storage.onlyLooks(widget);
     }
 
     /** The Storage tab's grid takes clicks that take and store items, so a stranger's window greys it out. */
