@@ -1092,7 +1092,7 @@
   "civmod.gui.administrator.roster.no_job": "No Job",
   "civmod.gui.administrator.roster.missing": "Missing: %s",
   "civmod.gui.administrator.roster.places": "%1$s: %2$s/%3$s",
-  "civmod.gui.administrator.help.settlement": "Only the members of the settlement may rename and recolour it. Everybody else can look",
+  "civmod.gui.administrator.help.settlement": "Only members may rename and recolour",
   "civmod.gui.administrator.help.try_again": "Try again: waiting settlers check again",
   "civmod.gui.administrator.settlement.settlers": "Settlers: %1$s, of them %2$s children",
   "civmod.gui.administrator.settlement.history": "Births: %1$s   Deaths: %2$s",
