@@ -108,6 +108,13 @@ public final class ModItems {
     public static final DeferredItem<Item> LEDGER = ITEMS.registerSimpleItem("ledger");
 
     /**
+     * The Experience Nugget (vault {@code Systems/Settler XP.md}): carries settler XP, in the tag {@code civmod:xp_items}. A right
+     * click gives the player its points ({@code XpItemUse}); the points per item come from {@code civmod_xp_items/rules.json}.
+     * It has no recipe.
+     */
+    public static final DeferredItem<Item> EXPERIENCE_NUGGET = ITEMS.registerSimpleItem("experience_nugget");
+
+    /**
      * Beer, the Brewer's product (vault {@code Jobs/Brewer.md}): a drink that gives nausea for 3 seconds and regeneration for 10
      * seconds and leaves a glass bottle. Tagged {@code civmod:settler_inedible}, so settlers never eat it.
      */
