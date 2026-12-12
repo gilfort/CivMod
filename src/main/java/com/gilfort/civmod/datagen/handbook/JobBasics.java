@@ -95,6 +95,7 @@ final class JobBasics {
                         Use a JobBlock Upgrade on a JobBlock to raise it one level, up to level %d.
 
                         First a settler with a Job there must reach the block's skill cap. The Center Block needs no one.
+                        Only a member of the settlement can upgrade a block.
 
                         You craft each Upgrade around your scroll and keep the scroll.
                         """,

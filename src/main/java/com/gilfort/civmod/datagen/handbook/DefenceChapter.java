@@ -422,7 +422,8 @@ final class DefenceChapter extends HandbookChapter {
                         Use a Totem of Undying (default) on the corpse. The Totem is used up, and the settler stands up
                         with its gear and %d health.
 
-                        An Undertaker can do this with a Totem from its Mortuary.
+                        Anyone can do this, a stranger of the settlement too. An Undertaker can do it with a Totem from
+                        its Mortuary.
                         """,
                         Math.round(ThreatRules.REVIVED_HEALTH))),
                 new HandbookPage.Text("return", "Coming home", """
@@ -458,7 +459,7 @@ final class DefenceChapter extends HandbookChapter {
                 new HandbookPage.Text("memorial", "Memorial", """
                         When the days are up, the grave is a memorial. You can still read it, but nobody comes back.
 
-                        Breaking a Gravestone loses the settler for good. Explosions and pistons leave it standing.
+                        Breaking a Gravestone loses the settler for good. A stranger cannot break it, and explosions and pistons leave it standing.
                         """));
     }
 

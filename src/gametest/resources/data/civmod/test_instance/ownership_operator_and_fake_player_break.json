@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:ownership_operator_and_fake_player_break",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -189,7 +189,7 @@ public final class ShiftClickGameTests {
     }
 
     /** A slip with a source and a target, so it counts as an order; {@code seed} makes it differ from the others. */
-    private static ItemStack filledSlip(BlockPos source, int seed) {
+    static ItemStack filledSlip(BlockPos source, int seed) {
         DeliverySlip slip = new DeliverySlip(new UUID(0L, seed), Optional.of(source), List.of(source.above(seed)), false, List.of(),
                 DeliverySlip.Variant.NEAREST, 0, 0, DeliverySlip.Status.OK);
         ItemStack stack = new ItemStack(ModItems.DELIVERY_SLIP.get());

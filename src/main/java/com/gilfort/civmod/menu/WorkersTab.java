@@ -261,7 +261,9 @@ public final class WorkersTab extends JobBlockTab {
          * @param player the player
          */
         public void handle(ServerPlayer player) {
-            JobBlockMenu.open(player, containerId).flatMap(menu -> menu.tab(WorkersTab.class)).ifPresent(tab -> {
+            // Opening a settler's window only looks, so a stranger may; ✕ changes the block.
+            Optional<JobBlockMenu> window = open ? JobBlockMenu.look(player, containerId) : JobBlockMenu.open(player, containerId);
+            window.flatMap(menu -> menu.tab(WorkersTab.class)).ifPresent(tab -> {
                 if (open) {
                     tab.open(player, settler);
                 } else {

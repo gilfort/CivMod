@@ -1,17 +1,27 @@
 package com.gilfort.civmod.command;
 
+import java.util.Collection;
+
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.menu.DebugMenu;
+import com.gilfort.civmod.ownership.Ownership;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementOutline;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.SimpleMenuProvider;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,6 +38,11 @@ public final class CivModCommand {
 
     /** Root literal of the command tree. */
     public static final String ROOT = "civmod";
+
+    private static final SimpleCommandExceptionType NO_SETTLEMENT_HERE = new SimpleCommandExceptionType(
+            Component.translatable("civmod.command.founder.outside"));
+    private static final SimpleCommandExceptionType TOO_MANY_PLAYERS = new SimpleCommandExceptionType(
+            Component.translatable("civmod.command.founder.one_player"));
 
     private CivModCommand() {
     }
@@ -68,6 +83,10 @@ public final class CivModCommand {
                                 return 1;
                             }))));
         }
+        root.then(Commands.literal("settlement")
+                .then(Commands.literal("founder")
+                        .then(Commands.argument("player", GameProfileArgument.gameProfile())
+                                .executes(context -> setFounder(context.getSource(), GameProfileArgument.getGameProfiles(context, "player"))))));
         event.getDispatcher().register(root);
     }
 
@@ -86,6 +105,23 @@ public final class CivModCommand {
     public static void openDebugMenu(ServerPlayer player) {
         player.openMenu(new SimpleMenuProvider((containerId, inventory, p) -> new DebugMenu(containerId, inventory),
                 Component.translatable("civmod.gui.debug.title")));
+    }
+
+    /**
+     * Makes a player the founder of the settlement whose zone the sender stands in: the settlement then follows that player's team
+     * (vault {@code Systems/Settlement.md}, "Ownership follows existing teams"). The player may be offline.
+     */
+    private static int setFounder(CommandSourceStack source, Collection<NameAndId> players) throws CommandSyntaxException {
+        if (players.size() != 1) {
+            throw TOO_MANY_PLAYERS.create();
+        }
+        NameAndId founder = players.iterator().next();
+        ServerLevel level = source.getLevel();
+        Settlement settlement = SettlementManager.settlementZoneAt(SettlementData.get(level), BlockPos.containing(source.getPosition()))
+                .orElseThrow(() -> NO_SETTLEMENT_HERE.create());
+        Ownership.appoint(level, settlement, founder.id(), founder.name());
+        source.sendSuccess(() -> Component.translatable("civmod.command.founder.set", founder.name(), settlement.displayName()), true);
+        return 1;
     }
 
     private static int listSettlements(CommandSourceStack source) {

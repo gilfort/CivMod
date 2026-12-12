@@ -6,6 +6,7 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.Hiring;
 import com.gilfort.civmod.item.DeliverySlipItem;
 import com.gilfort.civmod.job.PlayerTalk;
+import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -23,6 +24,9 @@ import net.minecraft.world.item.ItemStack;
  * Slip goes into the post of a Clerk, food in the hand feeds it, a piece of clothing in the hand puts it on, Shift with an
  * empty hand talks to it ({@link PlayerTalk}), anything else opens its window. A visitor of an inn ignores food, is hired
  * with the price stack ({@link Hiring}) and is asked to stay longer in its window.
+ * <p>
+ * A stranger of the settler's settlement (spec #490) may heal, feed and talk to it and open its window. Handing over a slip, hiring
+ * a visitor and dressing change the settlement, so the server refuses them with an action bar message ({@link SettlerAccess}).
  */
 final class SettlerInteraction {
 
@@ -69,6 +73,9 @@ final class SettlerInteraction {
         if (post.isEmpty()) {
             return false;
         }
+        if (!SettlerAccess.mayChangeOrTell(player.level(), settler, player)) {
+            return true;
+        }
         // A creative player keeps the slip, so the post gets a second one.
         ItemStack handed = player.hasInfiniteMaterials() ? DeliverySlipItem.duplicate(held) : held;
         switch (SlipOrders.handIn(player.level(), post.get(), handed)) {
@@ -89,6 +96,12 @@ final class SettlerInteraction {
 
     /** A piece of clothing in the hand goes into its slot and the piece worn there goes back to the player. */
     private static boolean dress(Settler settler, ServerPlayer player, ItemStack held) {
+        if (!settler.getClothing().accepts(held)) {
+            return false;
+        }
+        if (!SettlerAccess.mayChangeOrTell(player.level(), settler, player)) {
+            return true;
+        }
         Optional<ItemStack> old = settler.getClothing().equip(held.copyWithCount(1));
         if (old.isEmpty()) {
             return false;

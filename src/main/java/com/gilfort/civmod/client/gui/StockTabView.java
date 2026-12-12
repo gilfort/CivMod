@@ -387,6 +387,13 @@ final class StockTabView implements JobBlockTabView {
         return column >= 0 && column < columns() && row >= 0 && row < GRID_ROWS ? slotAt(row, column) : -1;
     }
 
+    /** The scrollbar of the grid view; every other click on a rule changes it. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        return !editing() && event.button() == InputConstants.MOUSE_BUTTON_LEFT
+                && scroller.press(event.x(), event.y(), scrollbarX(), GRID_Y, GRID_ROWS * SLOT, maxOffset());
+    }
+
     /**
      * In the grid view a click on a rule slot: with an item on the cursor it becomes the rule's item (not consumed);
      * otherwise a left click on a rule opens its editor, a right click deletes it; a click on the scrollbar drags it.
@@ -396,8 +403,7 @@ final class StockTabView implements JobBlockTabView {
         if (editing()) {
             return false;
         }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && scroller.press(event.x(), event.y(), scrollbarX(), GRID_Y, GRID_ROWS * SLOT, maxOffset())) {
+        if (mouseClickedReadOnly(event)) {
             return true;
         }
         int slot = ghostTargetAt(event.x(), event.y());

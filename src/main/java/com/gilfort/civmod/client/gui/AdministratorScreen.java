@@ -11,8 +11,10 @@ import com.gilfort.civmod.menu.SettlerMenu;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -109,6 +111,17 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
         } else if (tab == AdministratorMenu.TAB_ROSTER) {
             roster.open();
         }
+    }
+
+    /** A stranger reads all three tabs: only the widgets of the Settlement tab that change something are greyed out. */
+    @Override
+    protected boolean greyedWhenReadOnly(AbstractWidget widget) {
+        return settlement.changes(widget);
+    }
+
+    @Override
+    protected List<Rect2i> readOnlyAreas() {
+        return menu.getActiveTab() == AdministratorMenu.TAB_SETTLEMENT ? settlement.swatchArea() : List.of();
     }
 
     @Override

@@ -27,6 +27,9 @@ public final class CivGui {
     /** Default label colour of vanilla container screens (dark grey). */
     public static final int LABEL_COLOR = 0xFF404040;
 
+    /** Colour of a line drawn outside the panel, on the dimmed world (the "Managed by ..." line of a read-only window). */
+    public static final int HEADER_COLOR = 0xFFFFFFFF;
+
     /** Colour for hint texts on disabled / unavailable content. */
     public static final int HINT_COLOR = 0xFF707070;
 
@@ -116,7 +119,20 @@ public final class CivGui {
      * @param itemY    the y position of the item (slot position)
      */
     public static void slotInactive(GuiGraphicsExtractor graphics, int itemX, int itemY) {
-        graphics.fill(itemX, itemY, itemX + 16, itemY + 16, INACTIVE_TINT);
+        greyOut(graphics, itemX, itemY, 16, 16);
+    }
+
+    /**
+     * Greys out an area that cannot be used: a slot, or a button of a read-only window.
+     *
+     * @param graphics the graphics extractor
+     * @param x        the left edge
+     * @param y        the top edge
+     * @param width    the width
+     * @param height   the height
+     */
+    public static void greyOut(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        graphics.fill(x, y, x + width, y + height, INACTIVE_TINT);
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.gilfort.civmod.menu;
 
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,10 +28,22 @@ public class CivSlot extends Slot {
         this.tabs = tabs.clone();
     }
 
-    /** The container decides what it takes (a Pantry takes food only), as it does for hoppers. */
+    /** The container decides what it takes (a Pantry takes food only), as it does for hoppers; a read-only window takes nothing. */
     @Override
     public boolean mayPlace(ItemStack stack) {
-        return container.canPlaceItem(getContainerSlot(), stack);
+        return !menu.isLocked(this) && container.canPlaceItem(getContainerSlot(), stack);
+    }
+
+    /** A read-only window gives nothing: no click, double click or number key takes an item out. */
+    @Override
+    public boolean mayPickup(Player player) {
+        return !menu.isLocked(this) && super.mayPickup(player);
+    }
+
+    /** A locked slot of a read-only window gets no hover highlight, as it cannot be used. */
+    @Override
+    public boolean isHighlightable() {
+        return !menu.isLocked(this) && super.isHighlightable();
     }
 
     @Override

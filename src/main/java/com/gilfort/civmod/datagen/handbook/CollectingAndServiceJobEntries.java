@@ -566,8 +566,8 @@ final class CollectingAndServiceJobEntries {
                         The numbers: settlers, children, and the births and deaths since the founding.
 
                         Name the settlement with 1 to %d characters, and pick its colour from %d swatches: red and black
-                        are not offered. The outline and the names change at once. Old lines keep the old name. Anyone
-                        at the window may do both.
+                        are not offered. The outline and the names change at once. Old lines keep the old name. Only
+                        members of the settlement may do both.
 
                         "Try again" makes every loaded settler whose Job is waiting check again at once, and the window
                         says how many there were. The others check when they load.

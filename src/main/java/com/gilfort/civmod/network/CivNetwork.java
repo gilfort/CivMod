@@ -9,21 +9,15 @@ import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
-import com.gilfort.civmod.menu.FoundTab;
 import com.gilfort.civmod.menu.FoundTabData;
-import com.gilfort.civmod.menu.FuelTab;
 import com.gilfort.civmod.menu.FuelTabData;
-import com.gilfort.civmod.menu.JobBlockMenu;
-import com.gilfort.civmod.menu.MissionsTab;
+import com.gilfort.civmod.menu.JobBlockPayloads;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
-import com.gilfort.civmod.menu.PatternsTab;
 import com.gilfort.civmod.menu.SettlementTabData;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
-import com.gilfort.civmod.menu.StockTab;
-import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.menu.WorkersTabData;
 import com.gilfort.civmod.npc.GraveReading;
 import com.gilfort.civmod.npc.ThoughtBubble;
@@ -89,55 +83,7 @@ public final class CivNetwork {
                 CivModCommand.openDebugMenu(player);
             }
         });
-        registrar.playToServer(ClerkTabData.Edit.TYPE, ClerkTabData.Edit.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(StockTab.class))
-                    .ifPresent(tab -> tab.editRule(payload.slot(), payload.rule()));
-        });
-        registrar.playToServer(ClerkTabData.Order.TYPE, ClerkTabData.Order.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(StockTab.class))
-                    .ifPresent(tab -> tab.order(payload.item(), payload.amount()));
-        });
-        registrar.playToServer(ClerkTabData.Withdraw.TYPE, ClerkTabData.Withdraw.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(StockTab.class))
-                    .ifPresent(tab -> tab.withdrawOrder(payload.request()));
-        });
-        registrar.playToServer(PatternsTabData.Edit.TYPE, PatternsTabData.Edit.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> PatternsTab.of(menu, payload.job()))
-                    .ifPresent(tab -> tab.edit(payload));
-        });
-        registrar.playToServer(FuelTabData.Edit.TYPE, FuelTabData.Edit.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(FuelTab.class))
-                    .ifPresent(tab -> tab.edit(payload.op(), payload.slot(), payload.item()));
-        });
-        registrar.playToServer(FoundTabData.Toggle.TYPE, FoundTabData.Toggle.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(FoundTab.class))
-                    .ifPresent(tab -> tab.toggleExcluded(payload.job(), payload.resource()));
-        });
-        registrar.playToServer(WorkersTab.Worker.TYPE, WorkersTab.Worker.STREAM_CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
-                payload.handle(player);
-            }
-        });
-        registrar.playToServer(WorkersTab.WorkerAuto.TYPE, WorkersTab.WorkerAuto.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(WorkersTab.class))
-                    .ifPresent(tab -> tab.setWorkerAuto(payload.settler(), payload.on()));
-        });
-        registrar.playToServer(WorkersTabData.Auto.TYPE, WorkersTabData.Auto.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(WorkersTab.class))
-                    .ifPresent(tab -> tab.setAuto(payload.job(), payload.on()));
-        });
-        registrar.playToServer(MissionsTabData.Mark.TYPE, MissionsTabData.Mark.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(MissionsTab.class))
-                    .ifPresent(tab -> tab.mark(payload.index(), payload.mission(), payload.marked()));
-        });
-        registrar.playToServer(MissionsTabData.AutoMission.TYPE, MissionsTabData.AutoMission.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(MissionsTab.class))
-                    .ifPresent(tab -> tab.setAuto(payload.mission(), payload.enabled()));
-        });
-        registrar.playToServer(MissionsTabData.Assign.TYPE, MissionsTabData.Assign.STREAM_CODEC, (payload, context) -> {
-            JobBlockMenu.open(context.player(), payload.containerId()).flatMap(menu -> menu.tab(MissionsTab.class))
-                    .ifPresent(tab -> tab.assign(payload.index(), payload.mission(), payload.settler()));
-        });
+        JobBlockPayloads.register(registrar);
         registrar.playToServer(JobPicker.Choose.TYPE, JobPicker.Choose.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 JobPicker.choose(player, payload);

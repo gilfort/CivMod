@@ -8,7 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 
 /**
- * The player who took a settler in. Display only: it gives no control rights (vault {@code Systems/Settler Origin.md}).
+ * The player who took a settler in (vault {@code Systems/Settler Origin.md}). As the founder record of a settlement it also names who manages the settlement, see {@code Ownership}.
  *
  * @param player the player's id
  * @param name   the player's name when it happened

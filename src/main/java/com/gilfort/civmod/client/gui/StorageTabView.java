@@ -14,6 +14,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -120,6 +121,21 @@ final class StorageTabView {
      */
     Rect2i strip() {
         return new Rect2i(screen.left() - STRIP_WIDTH, screen.top() + STRIP_Y, STRIP_WIDTH, STRIP_HEIGHT);
+    }
+
+    /**
+     * @return the grid of the entries (absolute), which a read-only window greys out
+     */
+    Rect2i grid() {
+        return new Rect2i(screen.left() + GRID_X, screen.top() + GRID_Y, COLUMNS * SLOT, ROWS * SLOT);
+    }
+
+    /**
+     * @param widget a widget of the screen
+     * @return whether it is the search field or the sort button, which only change what the window shows
+     */
+    boolean onlyLooks(AbstractWidget widget) {
+        return widget == search || widget == sort;
     }
 
     /**
@@ -267,6 +283,10 @@ final class StorageTabView {
                 && scroller.press(event.x(), event.y(), SCROLLBAR_X, GRID_Y, ROWS * SLOT, maxOffset())) {
             return true;
         }
+        if (menu.isReadOnly()) {
+            // A stranger only looks: the click on the grid is taken and sends nothing, as the server would refuse it.
+            return orders.covers(event.x(), event.y()) || indexAt(event.x(), event.y()) >= 0;
+        }
         if (orders.covers(event.x(), event.y())) {
             return orders.mouseClicked(event);
         }
@@ -338,7 +358,7 @@ final class StorageTabView {
 
     /** Puts a dragged item into the order panel's ghost slot ({@link TerminalOrderPanel#acceptGhost}). */
     boolean acceptGhost(int target, ItemStack stack) {
-        return orders.acceptGhost(target, stack);
+        return !menu.isReadOnly() && orders.acceptGhost(target, stack);
     }
 
     /** The server posted an order: the panel confirms it. */

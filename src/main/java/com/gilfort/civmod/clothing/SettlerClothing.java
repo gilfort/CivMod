@@ -231,13 +231,25 @@ public final class SettlerClothing {
     }
 
     /**
+     * @param piece a stack
+     * @return whether it is a piece of the settler's outfit that {@link #equip} puts on
+     */
+    public boolean accepts(ItemStack piece) {
+        return slotFor(piece).isPresent();
+    }
+
+    private Optional<EquipmentSlot> slotFor(ItemStack piece) {
+        return ClothingRules.slotOf(piece).filter(found -> outfit().isPart(piece));
+    }
+
+    /**
      * Puts a piece on by hand (a player's right-click): it goes into its slot whatever is worn there.
      *
      * @param piece the piece to put on (it is copied)
      * @return the piece that was worn there, empty for none; no value if the stack is not a piece of clothing
      */
     public Optional<ItemStack> equip(ItemStack piece) {
-        Optional<EquipmentSlot> slot = ClothingRules.slotOf(piece).filter(found -> outfit().isPart(piece));
+        Optional<EquipmentSlot> slot = slotFor(piece);
         if (slot.isEmpty()) {
             return Optional.empty();
         }

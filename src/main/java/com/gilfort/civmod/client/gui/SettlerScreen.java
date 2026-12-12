@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.JobBuffer;
@@ -18,6 +20,7 @@ import com.gilfort.civmod.npc.SettlerJobs;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -81,6 +84,9 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private final StorageTabView storage;
     private final ChronicleTabView chronicle;
     private final NeedsTabView needs;
+    /** The "Manage settlement" button of the Overview tab, null without one: it only opens a window, so a stranger may press it. */
+    @Nullable
+    private Button administratorButton;
 
     /**
      * @param menu      the menu
@@ -141,6 +147,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         chronicle.init(imageWidth, imageHeight);
         needs.init(imageWidth, imageHeight);
         SettlerInfo info = menu.getInfo();
+        administratorButton = null;
         if (info.dismissable()) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
         }
@@ -150,7 +157,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         // A homeless settler and a visitor, who have the buttons above, hold no job.
         if (AdministratorMenu.holdsJob(info.jobs())) {
             // Only the server opens the window, so the click is not applied here.
-            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.administrator",
+            administratorButton = addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.administrator",
                     button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, SettlerMenu.BUTTON_ADMINISTRATOR)));
         }
         List<SettlerJob> jobs = info.jobs();
@@ -461,6 +468,21 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     @Override
     public boolean keyPressed(KeyEvent event) {
         return onStorageTab() && storage.keyPressed(event) || super.keyPressed(event);
+    }
+
+    /**
+     * A stranger still searches and sorts the Storage tab (both only change what the window shows) and opens the Administrator
+     * window, which is read-only for him as well.
+     */
+    @Override
+    protected boolean greyedWhenReadOnly(AbstractWidget widget) {
+        return widget != administratorButton && !storage.onlyLooks(widget);
+    }
+
+    /** The Storage tab's grid takes clicks that take and store items, so a stranger's window greys it out. */
+    @Override
+    protected List<Rect2i> readOnlyAreas() {
+        return onStorageTab() ? List.of(storage.grid()) : List.of();
     }
 
     @Override

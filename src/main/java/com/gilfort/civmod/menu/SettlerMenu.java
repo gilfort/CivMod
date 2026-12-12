@@ -15,6 +15,8 @@ import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 
 import com.gilfort.civmod.npc.SettlerJobs;
+import com.gilfort.civmod.ownership.SettlerAccess;
+import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.SettlementWorld;
@@ -44,6 +46,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * (the settler's one Mission Job).
  * <p>
  * Job edits and dismissal are menu button clicks; job edits are applied identically on client and server.
+ * <p>
+ * A stranger of the settler's settlement (spec #490, ticket #496) may look at every tab and nothing else: every change here asks
+ * {@link #mayChange} first, which refuses it with an action bar message, and the settler's slots are locked ({@link CivMenu#isLocked}).
  */
 public class SettlerMenu extends CivMenu {
 
@@ -115,6 +120,20 @@ public class SettlerMenu extends CivMenu {
      */
     public SettlerMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(containerId, inventory, null, new SimpleContainer(Settler.INVENTORY_SIZE), SettlerInfo.STREAM_CODEC.decode(buffer), Optional.empty());
+        setAccess(WindowAccess.STREAM_CODEC.decode(buffer));
+    }
+
+    /**
+     * Server: writes the opening data of a settler window, which the client constructor reads: the info snapshot and what the viewer
+     * may do.
+     *
+     * @param buffer the buffer
+     * @param info   the info snapshot
+     * @param access what the viewer may do
+     */
+    public static void writeOpeningData(RegistryFriendlyByteBuf buffer, SettlerInfo info, WindowAccess access) {
+        SettlerInfo.STREAM_CODEC.encode(buffer, info);
+        WindowAccess.STREAM_CODEC.encode(buffer, access);
     }
 
     /**
@@ -151,13 +170,16 @@ public class SettlerMenu extends CivMenu {
         this.anchor = anchor;
         this.player = inventory.player;
         this.terminal = new StorageTerminal(StorageTerminal.clerkOf(info.jobs()).isPresent());
+        if (settler != null && settler.level() instanceof ServerLevel level) {
+            setAccess(SettlerAccess.of(level, settler, player));
+        }
         // A Clerk's window opens on its storage.
         setActiveTab(terminal.available() ? TAB_STORAGE : TAB_OVERVIEW);
         for (int i = 0; i < Settler.BELT_SIZE; i++) {
             addSlot(new CivSlot(this, container, Settler.BELT_START + i, 8 + i * 18, BELT_Y, TAB_INVENTORY) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return stack.is(SETTLER_TOOLS);
+                    return super.mayPlace(stack) && stack.is(SETTLER_TOOLS);
                 }
 
                 @Override
@@ -213,6 +235,9 @@ public class SettlerMenu extends CivMenu {
      * @param action what the click does
      */
     void terminalClick(ServerPlayer player, ItemStack icon, StorageTerminal.Action action) {
+        if (!mayChange(player)) {
+            return;
+        }
         storageLevel(player).ifPresent(level -> terminal.click(player, level, DayClock.dayTime(level), icon, action));
     }
 
@@ -232,12 +257,15 @@ public class SettlerMenu extends CivMenu {
      * @return whether the order was posted
      */
     public boolean terminalOrder(Player player, ItemKey item, int amount) {
-        return storageLevel(player).filter(level -> terminal.order(level, DayClock.dayTime(level), item, amount)).isPresent();
+        return mayChange(player) && storageLevel(player).filter(level -> terminal.order(level, DayClock.dayTime(level), item, amount)).isPresent();
     }
 
     @Override
     public boolean clickMenuButton(Player player, int buttonId) {
         if (buttonId >= SettlerJobs.MOVE_UP && buttonId < SettlerJobs.END) {
+            if (!mayChange(player)) {
+                return false;
+            }
             info = info.withJobs(SettlerJobs.apply(info.jobs(), buttonId));
             if (settler != null && settler.level() instanceof ServerLevel level) {
                 // Frees the JobBlocks of removed jobs.
@@ -246,6 +274,9 @@ public class SettlerMenu extends CivMenu {
             return true;
         }
         if (buttonId == BUTTON_DISMISS) {
+            if (!mayChange(player)) {
+                return false;
+            }
             if (settler != null && Participation.canBeDismissed(settler) && player instanceof ServerPlayer serverPlayer) {
                 settler.dismiss();
                 serverPlayer.closeContainer();
@@ -253,6 +284,9 @@ public class SettlerMenu extends CivMenu {
             return true;
         }
         if (buttonId == BUTTON_ASK_STAY) {
+            if (!mayChange(player)) {
+                return false;
+            }
             askToStay(player);
             return true;
         }
@@ -286,6 +320,9 @@ public class SettlerMenu extends CivMenu {
      * @return whether the job was switched
      */
     public boolean switchJob(Player player, int index, Job job) {
+        if (!mayChange(player)) {
+            return false;
+        }
         if (index < 0 || index >= info.jobs().size() || index >= info.jobStates().size() || !info.jobStates().get(index).switchTo().contains(job)) {
             return false;
         }
@@ -347,6 +384,9 @@ public class SettlerMenu extends CivMenu {
      * @return whether the job waited and was cleared; false for a job that does not wait, and for a player out of reach
      */
     public boolean tryAgain(Player player, int index) {
+        if (!mayChange(player)) {
+            return false;
+        }
         if (settler == null || index < 0 || index >= info.jobs().size() || !(settler.level() instanceof ServerLevel level) || !stillValid(player)
                 || !settler.getWork().tryAgain(info.jobs().get(index).jobBlock())) {
             return false;
@@ -445,7 +485,7 @@ public class SettlerMenu extends CivMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
         Slot slot = slots.get(slotIndex);
-        if (!slot.hasItem()) {
+        if (!slot.hasItem() || refusesChange(player)) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
@@ -484,6 +524,35 @@ public class SettlerMenu extends CivMenu {
         });
         // Never loops: vanilla repeats a shift-click while the slot keeps the same item.
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * Asks whether the player may change the settler through this window. On the server a stranger of the settler's settlement
+     * gets the refusal message and no; on the client, and for a window that shows no settler of the world, the access the window
+     * opened with decides.
+     *
+     * @param player the player who acts
+     * @return whether the change may go on
+     */
+    private boolean mayChange(Player player) {
+        if (settler != null && settler.level() instanceof ServerLevel level) {
+            return SettlerAccess.mayChangeOrTell(level, settler, player);
+        }
+        return !isReadOnly();
+    }
+
+    @Override
+    protected void refreshAccess(ServerPlayer player) {
+        if (settler != null && settler.level() instanceof ServerLevel level) {
+            setAccess(SettlerAccess.of(level, settler, player));
+        }
+    }
+
+    @Override
+    protected void tellRefused(ServerPlayer player) {
+        if (settler != null && settler.level() instanceof ServerLevel level) {
+            SettlerAccess.tellRefused(level, settler, player);
+        }
     }
 
     /**

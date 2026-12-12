@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:ownership_creative_gives_no_right_to_break",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

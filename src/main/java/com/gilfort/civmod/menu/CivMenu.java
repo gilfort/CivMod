@@ -1,10 +1,14 @@
 package com.gilfort.civmod.menu;
 
+import com.gilfort.civmod.ownership.WindowAccess;
+
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 
@@ -28,6 +32,7 @@ public abstract class CivMenu extends AbstractContainerMenu {
 
     private final int tabCount;
     private int activeTab;
+    private WindowAccess access = WindowAccess.FULL;
 
     /**
      * @param type        the menu type
@@ -37,6 +42,92 @@ public abstract class CivMenu extends AbstractContainerMenu {
     protected CivMenu(MenuType<?> type, int containerId, int tabCount) {
         super(type, containerId);
         this.tabCount = Math.max(1, tabCount);
+    }
+
+    /**
+     * @return what the viewer may do in this window: the server's decision on the server, what it sent on the client
+     */
+    public WindowAccess access() {
+        return access;
+    }
+
+    /**
+     * @return whether the viewer may only look: a stranger of the settlement the window belongs to (spec #490)
+     */
+    public boolean isReadOnly() {
+        return access.readOnly();
+    }
+
+    /**
+     * Sets what the viewer may do; a window calls it when it opens and, on the server, again before it acts on a click.
+     *
+     * @param access the viewer's access
+     */
+    protected final void setAccess(WindowAccess access) {
+        this.access = access;
+    }
+
+    /**
+     * Whether a read-only window keeps a slot from taking and giving items: every slot that is not the player's own inventory.
+     * That includes a settler's belt and a JobBlock's slots, which sit in containers of their own.
+     *
+     * @param slot a slot of the window
+     * @return whether the slot is locked while the window is read only
+     */
+    public boolean isLocked(Slot slot) {
+        return isReadOnly() && !(slot.container instanceof Inventory);
+    }
+
+    /**
+     * Server: reads again what the player may do in the window. Called before every click on a slot, so a change of team
+     * while the window is open counts at once. The default keeps the access the window opened with.
+     *
+     * @param player the player who clicks
+     */
+    protected void refreshAccess(ServerPlayer player) {
+    }
+
+    /**
+     * Server: tells a stranger that the window refused a change.
+     *
+     * @param player the player
+     */
+    protected void tellRefused(ServerPlayer player) {
+    }
+
+    /**
+     * For a move that is a change whatever slot it starts at ({@link #quickMoveStack}): reads the access again and, in a
+     * read-only window, refuses it (the server also tells the stranger).
+     *
+     * @param player the player who clicks
+     * @return whether the window is read only and the move must not happen
+     */
+    protected final boolean refusesChange(Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            refreshAccess(serverPlayer);
+            if (isReadOnly()) {
+                tellRefused(serverPlayer);
+            }
+        }
+        return isReadOnly();
+    }
+
+    /**
+     * A click on a locked slot of a read-only window does nothing (the server also tells the stranger); a click that names
+     * another slot but moves items (shift-click) is refused by the window's {@link #quickMoveStack}.
+     */
+    @Override
+    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            refreshAccess(serverPlayer);
+        }
+        if (slotIndex >= 0 && slotIndex < slots.size() && isLocked(slots.get(slotIndex))) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                tellRefused(serverPlayer);
+            }
+            return;
+        }
+        super.clicked(slotIndex, buttonNum, containerInput, player);
     }
 
     /**

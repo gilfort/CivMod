@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.item.JobBlockUpgradeItem;
+import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.SettlementRules;
@@ -72,6 +73,7 @@ public class JobBlock extends BaseEntityBlock {
      * from there on an upgrade ({@link InteractionResult#SUCCESS_SERVER}, the client does not predict a swing) and not on
      * a refusal ({@link InteractionResult#CONSUME}). Sneaking skips this (vanilla), so the item does nothing then. A
      * Ledger on a Clerk JobBlock works the same way ({@link Ledgers}); other JobBlocks do not take it.
+     * A stranger of the settlement gets the refusal message of {@link JobBlockAccess} first, and the item is kept.
      */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
@@ -79,6 +81,9 @@ public class JobBlock extends BaseEntityBlock {
         if (stack.is(ModItems.LEDGER.get()) && getJobType() == ModJobs.CLERK.get()) {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return InteractionResult.SUCCESS_SERVER;
+            }
+            if (!JobBlockAccess.mayChangeOrTell(serverLevel, pos, player)) {
+                return InteractionResult.CONSUME;
             }
             boolean added = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock && Ledgers.use(serverLevel, pos, jobBlock, player, stack);
             return added ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
@@ -88,6 +93,9 @@ public class JobBlock extends BaseEntityBlock {
         }
         if (!(level instanceof ServerLevel serverLevel)) {
             return InteractionResult.SUCCESS_SERVER;
+        }
+        if (!JobBlockAccess.mayChangeOrTell(serverLevel, pos, player)) {
+            return InteractionResult.CONSUME;
         }
         boolean upgraded = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
                 && JobBlockUpgrade.use(serverLevel, pos, jobBlock, player, stack, upgrade.targetLevel());

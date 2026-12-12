@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:ownership_follows_the_founder_to_a_new_team",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

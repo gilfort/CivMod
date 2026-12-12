@@ -53,7 +53,7 @@ public final class DeliveryOrdersTab extends JobBlockTab {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return getContainerSlot() < slots() && DeliveryOrders.slip(stack).isPresent();
+            return super.mayPlace(stack) && getContainerSlot() < slots() && DeliveryOrders.slip(stack).isPresent();
         }
 
         @Override

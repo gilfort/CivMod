@@ -87,6 +87,12 @@ final class TasksTabView implements JobBlockTabView {
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             return withdrawAt(event.x(), event.y());
         }
+        return mouseClickedReadOnly(event);
+    }
+
+    /** The scrollbar; withdrawing an order is a change. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
         return event.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && scroller.press(event.x(), event.y(), scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
     }

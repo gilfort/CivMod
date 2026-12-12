@@ -58,7 +58,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class WorkersTabGameTests {
 
-    private static final BlockPos CLERK = new BlockPos(1, 1, 1);
+    static final BlockPos CLERK = new BlockPos(1, 1, 1);
 
     private WorkersTabGameTests() {
     }
@@ -84,7 +84,7 @@ public final class WorkersTabGameTests {
     }
 
     /** A Clerk JobBlock at level 2 (1 Clerk, 2 Deliverymen) on a stone floor; returns its settlement. */
-    private static Settlement clerkBlock(GameTestHelper helper) {
+    static Settlement clerkBlock(GameTestHelper helper) {
         for (int x = 0; x < 9; x++) {
             for (int z = 0; z < 9; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
@@ -95,7 +95,7 @@ public final class WorkersTabGameTests {
         return SettlementData.get(helper.getLevel()).settlementAt(helper.absolutePos(CLERK)).orElseThrow();
     }
 
-    private static Settler settler(GameTestHelper helper, Settlement settlement, String name, BlockPos at) {
+    static Settler settler(GameTestHelper helper, Settlement settlement, String name, BlockPos at) {
         ServerLevel level = helper.getLevel();
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         Vec3 spawn = Vec3.atBottomCenterOf(helper.absolutePos(at));
@@ -106,7 +106,7 @@ public final class WorkersTabGameTests {
         return settler;
     }
 
-    private static void hire(GameTestHelper helper, Settler settler, Job job) {
+    static void hire(GameTestHelper helper, Settler settler, Job job) {
         SettlementWorld.assign(helper.getLevel(), helper.absolutePos(CLERK), settler, job);
     }
 
