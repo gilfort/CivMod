@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:xp_item_right_click_without_points",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
