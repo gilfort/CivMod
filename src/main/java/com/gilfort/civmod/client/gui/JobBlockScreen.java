@@ -204,13 +204,14 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
     }
 
     /**
-     * In a read-only window (a stranger's) only the tab bar and the scroll wheel work: a click goes to the base class (tab bar,
-     * and widgets, which are inactive) and never to a view.
+     * In a read-only window (a stranger's) a click reaches the view only as far as it changes nothing but what the window shows
+     * ({@link JobBlockTabView#mouseClickedReadOnly}: the scrollbar, a settler row that opens its window). The rest goes to the
+     * base class (tab bar, and widgets, which are inactive).
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (menu.isReadOnly()) {
-            return super.mouseClicked(event, doubleClick);
+            return activeView().mouseClickedReadOnly(event) || super.mouseClicked(event, doubleClick);
         }
         return quickMoveInput(event) || activeView().mouseClicked(event) || super.mouseClicked(event, doubleClick);
     }

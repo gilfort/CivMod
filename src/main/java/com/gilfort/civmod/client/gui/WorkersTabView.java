@@ -421,9 +421,28 @@ final class WorkersTabView implements JobBlockTabView {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
+        return click(event, ClickScope.ALL);
+    }
+
+    /** The scrollbar and the settler rows that open a window: a stranger looks at the workers and may open them. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        return click(event, ClickScope.VIEW_ONLY);
+    }
+
+    /** Which clicks of the list are taken. */
+    private enum ClickScope {
+        /** Every click, including the automatic assignment icons. */
+        ALL,
+        /** Only the clicks that change nothing but what the window shows. */
+        VIEW_ONLY
+    }
+
+    private boolean click(MouseButtonEvent event, ClickScope scope) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
+        boolean changes = scope == ClickScope.ALL;
         WorkersTabData info = menu.workers();
         List<Row> rows = rows(info);
         int max = maxOffset(rows);
@@ -438,13 +457,16 @@ final class WorkersTabView implements JobBlockTabView {
             Row row = rows.get(i);
             int y = rowY(i - before);
             if (row.worker() < 0) {
-                if (info.inSettlement() && over(right - ICON, y + 1, ICON, ICON, event.x(), event.y())) {
+                if (changes && info.inSettlement() && over(right - ICON, y + 1, ICON, ICON, event.x(), event.y())) {
                     JobPlaces.Line line = info.places().get(row.line());
                     ClientPacketDistributor.sendToServer(new WorkersTabData.Auto(menu.containerId, line.job(), !line.auto()));
                     screen.clickSound();
                     return true;
                 }
             } else if (isDeliveryman(info.workers().get(row.worker())) && over(autoX(right), y + 1, ICON, ICON, event.x(), event.y())) {
+                if (!changes) {
+                    return false;
+                }
                 WorkersTabData.Worker worker = info.workers().get(row.worker());
                 ClientPacketDistributor.sendToServer(new WorkersTab.WorkerAuto(menu.containerId, worker.assignee().id(), !worker.auto()));
                 screen.clickSound();

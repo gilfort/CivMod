@@ -97,7 +97,7 @@ final class StationTypesTabView implements JobBlockTabView {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
-        if (scroller.press(event.x(), event.y(), scrollbarX(), BLOCKS_TOP, BLOCKS_BOTTOM - BLOCKS_TOP, maxOffset())) {
+        if (mouseClickedReadOnly(event)) {
             return true;
         }
         int slot = slotAt(event.x(), event.y());
@@ -119,6 +119,12 @@ final class StationTypesTabView implements JobBlockTabView {
             screen.clickSound();
         }
         return true;
+    }
+
+    /** The scrollbar; putting an item in is a change. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        return scroller.press(event.x(), event.y(), scrollbarX(), BLOCKS_TOP, BLOCKS_BOTTOM - BLOCKS_TOP, maxOffset());
     }
 
     /**

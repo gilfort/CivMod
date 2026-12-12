@@ -75,6 +75,18 @@ interface JobBlockTabView {
     }
 
     /**
+     * A click in a read-only window (a stranger's, spec #490): the screen asks the view only for the clicks that change nothing
+     * but what the window shows, such as a press on the scrollbar or on a settler row that opens the settler's window. Every
+     * other click stays with the screen, which swallows it. The server decides again on everything the view sends.
+     *
+     * @param event the click
+     * @return whether the click was taken
+     */
+    default boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        return false;
+    }
+
+    /**
      * @param mouseX  the mouse x position
      * @param mouseY  the mouse y position
      * @param scrollY the wheel movement

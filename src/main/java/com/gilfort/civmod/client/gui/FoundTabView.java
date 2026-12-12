@@ -277,12 +277,10 @@ final class FoundTabView implements JobBlockTabView {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
-        FoundTabData tab = found.data().get();
-        if (overScrollbar(tab, event.x(), event.y())) {
-            dragging = true;
-            dragTo(tab, event.y());
+        if (mouseClickedReadOnly(event)) {
             return true;
         }
+        FoundTabData tab = found.data().get();
         Hit hit = entryAt(tab, event.x(), event.y());
         if (hit == null) {
             return false;
@@ -290,6 +288,18 @@ final class FoundTabView implements JobBlockTabView {
         FoundTabData.Section section = tab.sections().get(hit.section());
         ClientPacketDistributor.sendToServer(new FoundTabData.Toggle(menu.containerId, section.job(), section.entries().get(hit.index()).type()));
         screen.clickSound();
+        return true;
+    }
+
+    /** The scrollbar; excluding an entry is a change. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        FoundTabData tab = found.data().get();
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !overScrollbar(tab, event.x(), event.y())) {
+            return false;
+        }
+        dragging = true;
+        dragTo(tab, event.y());
         return true;
     }
 

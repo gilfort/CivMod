@@ -86,6 +86,12 @@ final class DeadTabView implements JobBlockTabView {
                 && scroller.press(event.x(), event.y(), scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
     }
 
+    /** The tab's only click is the scrollbar. */
+    @Override
+    public boolean mouseClickedReadOnly(MouseButtonEvent event) {
+        return mouseClicked(event);
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         return scroller.wheel(scrollY, maxOffset());
