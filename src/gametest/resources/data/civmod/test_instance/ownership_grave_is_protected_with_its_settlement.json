@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:ownership_grave_is_protected_with_its_settlement",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

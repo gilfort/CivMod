@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:ownership_other_blocks_stay_breakable",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -34,6 +34,16 @@ public final class SettlementManager {
     /**
      * @param data the dimension's settlement data
      * @param pos  a position
+     * @return the settlement whose zone covers the position: the join radius of its nearest block, else the exclusion zone, else the
+     *         zone around the last Center Block of a settlement that has none; empty outside every zone
+     */
+    public static Optional<Settlement> settlementZoneAt(SettlementData data, BlockPos pos) {
+        return Optional.ofNullable(zoneOwner(data, pos));
+    }
+
+    /**
+     * @param data the dimension's settlement data
+     * @param pos  a position
      * @return whether a Center Block placed there would found a new settlement (outside every exclusion zone)
      */
     public static boolean wouldFound(SettlementData data, BlockPos pos) {
