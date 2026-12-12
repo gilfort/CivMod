@@ -397,6 +397,35 @@ public final class ProducingLoop implements CategoryLoop {
         fuel.ifPresent(supply -> fuelNeed(level, job, supply, plan, workplace.buffer().counts(), supplies.available()).takes()
                 .forEach((item, count) -> ItemCounts.add(takes, item, count)));
         workplace.setMissingFuel(Optional.empty());
+        Fetching fetching = fetching(level, job, site, request, takes, supplies);
+        List<BlockPos> sources = fetching.sources();
+        List<UUID> inputs = fetching.inputs();
+        // Tools of innate recipes not on the belt are fetched at the collect inventory first.
+        List<Ingredient> tools = plan.steps().stream().map(step -> InnateRecipes.tool(level, step.pattern()))
+                .flatMap(Optional::stream).filter(tool -> SettlerTools.best(settler, tool).isEmpty()).distinct().toList();
+        if (!tools.isEmpty() && !sources.contains(site.collect())) {
+            sources = new ArrayList<>(sources);
+            sources.addFirst(site.collect());
+        }
+        return new Round(request, plan.item(), plan, takes, sources, inputs, tools);
+    }
+
+    /**
+     * Where a round fetches its inputs.
+     *
+     * @param sources the places to fetch from, in order (empty: everything is held already)
+     * @param inputs  the input deliveries bringing the inputs to the collect inventory first (empty: none)
+     */
+    private record Fetching(List<BlockPos> sources, List<UUID> inputs) {
+    }
+
+    /**
+     * Where the inputs of a round come from: the collect inventory first, then the Clerk; on "Deliveryman" input deliveries
+     * from the stores, which are posted here, reserving nothing for an always-produce round.
+     *
+     * @param takes the inputs (and fuel) to fetch, by item
+     */
+    private Fetching fetching(ServerLevel level, SettlerJob job, JobBlockSite site, Optional<UUID> request, Map<ItemKey, Integer> takes, Supplies supplies) {
         List<BlockPos> sources = new ArrayList<>();
         Map<ItemKey, Integer> rest = new HashMap<>(takes);
         if (!allot(rest, supplies.collect()).isEmpty()) {
@@ -421,14 +450,7 @@ public final class ProducingLoop implements CategoryLoop {
                 sources = List.of(site.collect());
             }
         }
-        // Tools of innate recipes not on the belt are fetched at the collect inventory first.
-        List<Ingredient> tools = plan.steps().stream().map(step -> InnateRecipes.tool(level, step.pattern()))
-                .flatMap(Optional::stream).filter(tool -> SettlerTools.best(settler, tool).isEmpty()).distinct().toList();
-        if (!tools.isEmpty() && !sources.contains(site.collect())) {
-            sources = new ArrayList<>(sources);
-            sources.addFirst(site.collect());
-        }
-        return new Round(request, plan.item(), plan, takes, sources, inputs, tools);
+        return new Fetching(sources, inputs);
     }
 
     /**
