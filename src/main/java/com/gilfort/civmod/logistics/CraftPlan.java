@@ -158,11 +158,16 @@ public record CraftPlan(ItemKey item, int amount, List<Step> steps, Map<ItemKey,
             }
         }
 
-        /** Takes up to {@code amount} matching items out of a store, the biggest stack of a kind first. */
+        /**
+         * Takes up to {@code amount} matching items out of a store, the biggest stack of a kind first. An enchanted piece
+         * is a kind of its own: only an exact ingredient takes it, a recipe's own ingredient leaves it alone (its result
+         * would keep the enchantments and no longer be the item that was asked for).
+         */
         private static int use(Map<ItemKey, Integer> store, Ingredient input, int amount, Map<ItemKey, Integer> record) {
             int rest = amount;
+            boolean exact = input.getCustomIngredient() instanceof ItemKeyIngredient;
             List<Map.Entry<ItemKey, Integer>> matching = store.entrySet().stream()
-                    .filter(entry -> entry.getValue() > 0 && input.test(entry.getKey().toStack()))
+                    .filter(entry -> entry.getValue() > 0 && (exact || !entry.getKey().enchanted()) && input.test(entry.getKey().toStack()))
                     .sorted(Comparator.comparingInt((Map.Entry<ItemKey, Integer> entry) -> entry.getValue()).reversed()).toList();
             for (Map.Entry<ItemKey, Integer> entry : matching) {
                 if (rest <= 0) {

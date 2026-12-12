@@ -40,7 +40,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -183,17 +182,19 @@ public final class SmithGameTests {
     }
 
     /**
-     * A netherite upgrade (template, diamond sword, netherite ingot) at the smithing table keeps the sword's enchantments
-     * and damage like the vanilla smithing table.
+     * A netherite upgrade (template, diamond sword, netherite ingot) at the smithing table keeps the sword's damage like
+     * the vanilla smithing table. An enchanted diamond sword in the store is a kind of its own: the plain sword is the
+     * one that is used, the enchanted one stays where it is.
      */
     private static void netheriteUpgrade(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Holder<Enchantment> sharpness = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(sharpness, 3);
         sword.setDamageValue(10);
-        Setup setup = setup(helper, List.of(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), sword, new ItemStack(Items.NETHERITE_INGOT)),
-                Items.NETHERITE_SWORD);
+        ItemStack enchantedSword = new ItemStack(Items.DIAMOND_SWORD);
+        enchantedSword.enchant(sharpness, 3);
+        Setup setup = setup(helper, List.of(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), enchantedSword, sword,
+                new ItemStack(Items.NETHERITE_INGOT)), Items.NETHERITE_SWORD);
         BlockPos craft = smithy(helper, new BlockPos(1, 1, 5));
         helper.setBlock(new BlockPos(3, 1, 5), Blocks.SMITHING_TABLE);
         Settler settler = worker(helper, setup, craft);
@@ -202,8 +203,10 @@ public final class SmithGameTests {
         ItemStack made = ClerkStorage.stock(level, setup.clerk(), true).contents().stream().filter(stack -> stack.is(Items.NETHERITE_SWORD))
                 .findFirst().orElse(ItemStack.EMPTY);
         helper.assertTrue(!made.isEmpty(), "The netherite sword arrived (status " + settler.getWork().status(craft) + ")");
-        helper.assertTrue(EnchantmentHelper.getItemEnchantmentLevel(sharpness, made) == 3 && made.getDamageValue() == 10,
-                "Enchantments and damage kept: " + made.getEnchantments() + ", damage " + made.getDamageValue());
+        helper.assertTrue(made.getDamageValue() == 10 && made.getEnchantments().isEmpty(),
+                "The plain sword was used and its damage kept: " + made.getEnchantments() + ", damage " + made.getDamageValue());
+        helper.assertTrue(ClerkStorage.stock(level, setup.clerk(), true).count(ItemKey.of(enchantedSword)) == 1,
+                "The enchanted sword stays in the store");
         cleanUp(setup, settler);
         helper.succeed();
     }

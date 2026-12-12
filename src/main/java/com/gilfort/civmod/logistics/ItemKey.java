@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -89,6 +90,13 @@ public record ItemKey(Item item, DataComponentPatch components) {
      */
     public boolean isEmpty() {
         return item == Items.AIR;
+    }
+
+    /**
+     * @return whether the key carries enchantments (an enchanted piece, or a book with stored enchantments)
+     */
+    public boolean enchanted() {
+        return components.isPatched(DataComponents.ENCHANTMENTS) || components.isPatched(DataComponents.STORED_ENCHANTMENTS);
     }
 
     /**

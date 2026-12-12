@@ -115,6 +115,7 @@ public final class ItemKeyGameTests {
         ItemKey plain = ItemKey.of(new ItemStack(Items.DIAMOND_PICKAXE));
         ItemKey sharp = ItemKey.of(enchanted(level, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 3));
         helper.assertTrue(!plain.equals(sharp), "An enchanted pickaxe and a plain one are two keys");
+        helper.assertTrue(sharp.enchanted() && !plain.enchanted() && ItemKey.of(book(level, Enchantments.SHARPNESS, 1)).enchanted(), "Only enchanted keys say so");
         helper.assertTrue(!plain.matches(enchanted(level, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 3)), "A plain key does not match an enchanted piece");
         helper.assertTrue(sharp.matches(enchanted(level, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 3)), "The enchanted key matches an equal piece");
         helper.assertTrue(!sharp.equals(ItemKey.of(enchanted(level, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 4))), "Another rank is another key");

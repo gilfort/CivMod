@@ -257,7 +257,7 @@ The base mod registers three components: `potion_contents`, `enchantments` and `
 RelevantComponents.register(MyComponents.TIER.get());
 ```
 
-What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
+What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept, except an enchanted piece or book: those are a kind of their own and only an exact pattern takes them); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
 
 `RelevantComponents` is experimental like the rest of the API.
 
