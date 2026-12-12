@@ -296,7 +296,7 @@
   "civmod.gui.settler.bed.none": "none yet",
   "civmod.gui.settler.bed.straw": "straw bed",
   "civmod.gui.settler.xp": "XP %s",
-  "civmod.gui.settler.xp.tooltip": "Collected XP. The Enchanter will use it later.",
+  "civmod.gui.settler.xp.tooltip": "XP that does not make a whole XP item yet. Each full item goes to the store with the other results.",
   "civmod.scroll.bed.assigned": "Bed assigned to %s",
   "civmod.scroll.bed.transferred": "Bed assigned to %s – taken from %s",
   "civmod.scroll.bed.released": "Bed released – will choose automatically",
