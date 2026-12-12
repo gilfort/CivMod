@@ -54,7 +54,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <p>
  * The {@link SettlerWork} holds one Workplace per JobBlock; forgetting the job drops the whole Workplace, so nothing of
  * it survives. Buffer, work place of the day (with the biome read there) and scan are saved with the settler
- * ({@link SettlerWork.BuffersSnapshot}, the biome since #104); status, blocked time and the fractional production of the
+ * ({@link WorkSave.BuffersSnapshot}, the biome since #104); status, blocked time and the fractional production of the
  * {@link WorkRules}, the round and the skipped requests are not.
  */
 final class Workplace {
@@ -754,7 +754,7 @@ final class Workplace {
     /**
      * @return the saved form of the work place of the day, empty if none was chosen
      */
-    Optional<SettlerWork.WorkPlaceEntry> savedWorkPlace() {
+    Optional<WorkSave.WorkPlaceEntry> savedWorkPlace() {
         BlockPos current = workPlaceOfDay;
         if (current == null) {
             return Optional.empty();
@@ -762,7 +762,7 @@ final class Workplace {
         BiomeOfDay biome = biomeOfDay;
         Optional<ResourceKey<Biome>> read = biome != null && biome.day() == workPlaceDay && biome.place().equals(current)
                 ? Optional.of(biome.biome()) : Optional.empty();
-        return Optional.of(new SettlerWork.WorkPlaceEntry(jobBlock, current, workPlaceDay, read));
+        return Optional.of(new WorkSave.WorkPlaceEntry(jobBlock, current, workPlaceDay, read));
     }
 
     /**
@@ -819,7 +819,7 @@ final class Workplace {
     /**
      * @param saved the saved work place of the day
      */
-    void restoreWorkPlace(SettlerWork.WorkPlaceEntry saved) {
+    void restoreWorkPlace(WorkSave.WorkPlaceEntry saved) {
         workPlaceOfDay = saved.poi();
         workPlaceDay = saved.day();
         // The day's biome stays (a reload on the same day keeps it); the bonuses are resolved again from the loaded files.

@@ -210,7 +210,7 @@ final class BurialWork {
         if (windowOver(level, current)) {
             return JobStep.skip(JobStatus.IDLE);
         }
-        if (shell.deliverable(job)) {
+        if (shell.delivery().deliverable(job)) {
             return JobStep.DELIVER;
         }
         List<WorkPoint> spots = freeSpots(level, site);

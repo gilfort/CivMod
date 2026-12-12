@@ -8,7 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.MissionTrip;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.TestDoctor;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.mission.MissionOffer;
@@ -292,7 +292,7 @@ public final class HealingGameTests {
         settler.getFood().setLevel(20);
         settler.getFood().setMorningDay(DayClock.day(level));
         settler.setHealth(ONE_POINT_MISSING);
-        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(new MissionTrip(board, mission, -1L))));
         helper.startSequence()
                 .thenIdle(300)

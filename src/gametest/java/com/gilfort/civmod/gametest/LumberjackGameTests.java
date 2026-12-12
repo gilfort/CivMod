@@ -16,7 +16,7 @@ import com.gilfort.civmod.job.Fatigue;
 import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.LumberjackOutput;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.ToolTiers;
 import com.gilfort.civmod.job.WoodScan;
 import com.gilfort.civmod.menu.FoundTabData;
@@ -400,16 +400,16 @@ public final class LumberjackGameTests {
         JobBuffer buffer = new JobBuffer();
         buffer.add(new ItemStack(Items.OAK_LOG, 12));
         BlockPos jobBlock = new BlockPos(1, 2, 3);
-        SettlerWork.BuffersSnapshot snapshot = new SettlerWork.BuffersSnapshot(java.util.List.of(new SettlerWork.BufferEntry(jobBlock, buffer)),
-                java.util.List.of(new SettlerWork.WorkPlaceEntry(jobBlock, new BlockPos(4, 5, 6), 7L)));
+        WorkSave.BuffersSnapshot snapshot = new WorkSave.BuffersSnapshot(java.util.List.of(new WorkSave.BufferEntry(jobBlock, buffer)),
+                java.util.List.of(new WorkSave.WorkPlaceEntry(jobBlock, new BlockPos(4, 5, 6), 7L)));
         var ops = helper.getLevel().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        var json = SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow();
-        SettlerWork.BuffersSnapshot loaded = SettlerWork.BuffersSnapshot.CODEC.parse(ops, json).getOrThrow();
+        var json = WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow();
+        WorkSave.BuffersSnapshot loaded = WorkSave.BuffersSnapshot.CODEC.parse(ops, json).getOrThrow();
         helper.assertTrue(loaded.entries().get(0).buffer().count() == 12, "Buffer lost");
         helper.assertTrue(loaded.workPlaces().get(0).poi().equals(new BlockPos(4, 5, 6)) && loaded.workPlaces().get(0).day() == 7L,
                 "Work place of the day lost");
-        var legacy = SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow().getAsJsonObject().get("buffers");
-        SettlerWork.BuffersSnapshot fromLegacy = SettlerWork.BuffersSnapshot.CODEC.parse(ops, legacy).getOrThrow();
+        var legacy = WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow().getAsJsonObject().get("buffers");
+        WorkSave.BuffersSnapshot fromLegacy = WorkSave.BuffersSnapshot.CODEC.parse(ops, legacy).getOrThrow();
         helper.assertTrue(fromLegacy.entries().get(0).buffer().count() == 12, "Earlier save format (plain buffer list) not readable");
         helper.succeed();
     }

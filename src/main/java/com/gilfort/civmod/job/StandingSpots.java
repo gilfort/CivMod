@@ -1,17 +1,26 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
+
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModEntityTypes;
+import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import com.gilfort.civmod.registry.ModEntityTypes;
 
 /** Static standing geometry: where a settler can stand next to a target. */
 public final class StandingSpots {
+
+    /** How far beyond the join radius a spot outside the settlement lies, in blocks. */
+    private static final double OUTSIDE_MARGIN = 4.0;
 
     private StandingSpots() {
     }
@@ -77,5 +86,30 @@ public final class StandingSpots {
                 && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
                 && level.getFluidState(pos).isEmpty()
                 && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP);
+    }
+
+    /**
+     * @param level   the level
+     * @param settler the settler
+     * @return a spot just outside the settler's settlement, away from its anchor (foraging, leaving for a mission); the
+     *         settler's own position without an anchor or in an unloaded column
+     */
+    static BlockPos outsideSettlement(ServerLevel level, Settler settler) {
+        Optional<SettlementBlock> anchor = SettlementData.get(level).settlement(settler.getSettlementId()).flatMap(s -> s.anchor());
+        if (anchor.isEmpty()) {
+            return settler.blockPosition();
+        }
+        Vec3 center = Vec3.atCenterOf(anchor.get().pos());
+        Vec3 direction = settler.position().subtract(center).multiply(1.0, 0.0, 1.0);
+        if (direction.lengthSqr() < 1.0) {
+            double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
+            direction = new Vec3(Math.cos(angle), 0.0, Math.sin(angle));
+        }
+        direction = direction.normalize().scale(SettlementRules.joinRadius(anchor.get()) + OUTSIDE_MARGIN);
+        BlockPos column = BlockPos.containing(center.x + direction.x, center.y, center.z + direction.z);
+        if (!level.isLoaded(column)) {
+            return settler.blockPosition();
+        }
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
     }
 }

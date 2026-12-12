@@ -10,7 +10,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.MissionTrip;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.MissionVillagers;
@@ -233,7 +233,7 @@ public final class MissionVillagerGameTests {
         long day = Math.floorDiv(level.getOverworldClockTime(), DAY);
         MissionTrip trip = new MissionTrip(board, CivMod.id("invite_villagers_plains"), MissionRules.returnTime(day, 1))
                 .withExit(exit);
-        adventurer.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        adventurer.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(trip)));
         boolean[] leading = new boolean[1];
         helper.onEachTick(() -> leading[0] |= adventurer.getWork().status(board) == JobStatus.BRINGING_VILLAGERS);

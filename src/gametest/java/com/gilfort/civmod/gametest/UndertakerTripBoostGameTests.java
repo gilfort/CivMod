@@ -4,7 +4,6 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.SettlerSkills;
-import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;

@@ -8,7 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.job.SettlerSkills;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.Corpse;
@@ -309,7 +309,7 @@ public final class AchievementGameTests {
         ServerLevel level = helper.getLevel();
         MissionTrip trip = new MissionTrip(board, mission, MissionRules.returnTime(today(helper) + 2, 1))
                 .withExit(helper.absolutePos(new BlockPos(1, 2, 1)));
-        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(trip)));
         settler.getWork().forceMissionOutcome(outcome);
         helper.assertTrue(settler.getWork().returnFromMission(level, trip.returnTime()), "Back from the mission");

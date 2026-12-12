@@ -66,9 +66,9 @@ public final class CatchUp {
             day = Long.MAX_VALUE;
             lastDay = Long.MIN_VALUE;
             for (Settler settler : settlers) {
-                settler.getWork().startCatchUp();
-                day = Math.min(day, DayClock.day(settler.getWork().catchUpFrom()));
-                lastDay = Math.max(lastDay, DayClock.day(settler.getWork().catchUpTo() - 1));
+                settler.getWork().catchUp().start();
+                day = Math.min(day, DayClock.day(settler.getWork().catchUp().from()));
+                lastDay = Math.max(lastDay, DayClock.day(settler.getWork().catchUp().to() - 1));
             }
         }
 
@@ -84,9 +84,9 @@ public final class CatchUp {
                     AutoAssignment.catchUpMorning(level, settlers.stream().filter(settler -> !settler.isRemoved()).toList(), day);
                     // The shrine's glow of that day: one prayer chain per assigned Priest, without walking.
                     for (Settler settler : order(settlers, day)) {
-                        if (!settler.isRemoved() && day * DayClock.DAY_TICKS + Shrine.glowStart(settler.getSettlementId(), day) >= settler.getWork().catchUpFrom()) {
+                        if (!settler.isRemoved() && day * DayClock.DAY_TICKS + Shrine.glowStart(settler.getSettlementId(), day) >= settler.getWork().catchUp().from()) {
                             settler.getWork().onDay(day,
-                                    () -> PriestLoop.catchUpDay(level, settler, day, settler.getWork().catchUpTo(), level.getRandom()));
+                                    () -> PriestLoop.catchUpDay(level, settler, day, settler.getWork().catchUp().to(), level.getRandom()));
                         }
                     }
                 }
@@ -98,7 +98,7 @@ public final class CatchUp {
                         }
                         Settler settler = order.get(index++);
                         if (!settler.isRemoved()) {
-                            used += settler.getWork().simulateHour(level, day, hour);
+                            used += settler.getWork().catchUp().simulateHour(level, day, hour);
                         }
                     }
                     index = 0;
@@ -107,7 +107,7 @@ public final class CatchUp {
                 hour = 0;
                 day++;
             }
-            settlers.stream().filter(settler -> !settler.isRemoved()).forEach(settler -> settler.getWork().finishCatchUp(level));
+            settlers.stream().filter(settler -> !settler.isRemoved()).forEach(settler -> settler.getWork().catchUp().finish(level));
             return -1;
         }
     }

@@ -15,7 +15,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.job.SettlerSkills;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.MissionRules;
@@ -28,7 +28,6 @@ import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
-import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.gilfort.civmod.settlement.TestSettlements;
@@ -202,7 +201,7 @@ public final class MissionAssignmentGameTests {
             Optional<MissionTrip> trip = settler.getWork().missionTrip();
             helper.assertTrue(trip.filter(t -> t.mission().equals(mineshaft) && t.assigned()).isPresent(),
                     "Skill 1 takes its assigned Lv 20 mission first: " + trip);
-            settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+            settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                     Optional.of(new MissionTrip(board, mineshaft, -1L, Optional.empty(), true))));
             SettlementWorld.unassign(level, board);
             Optional<MissionOffer.Entry> back = MissionRunGameTests.offer(helper).stream()

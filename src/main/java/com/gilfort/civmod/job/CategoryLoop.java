@@ -1,7 +1,5 @@
 package com.gilfort.civmod.job;
 
-import java.util.List;
-
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
@@ -104,7 +102,7 @@ interface CategoryLoop {
     }
 
     /**
-     * Simulates work of a job during catch-up. A job that cannot go on is ended with {@link SettlerWork#endCatchUpJob}.
+     * Simulates work of a job during catch-up. A job that cannot go on is ended with {@link SettlerCatchUp#endJob}.
      *
      * @param level     the level
      * @param job       the job
@@ -175,7 +173,7 @@ interface CategoryLoop {
      *
      * @param snapshot the saved work state of the settler
      */
-    default void restore(SettlerWork.BuffersSnapshot snapshot) {
+    default void restore(WorkSave.BuffersSnapshot snapshot) {
     }
 
     /**

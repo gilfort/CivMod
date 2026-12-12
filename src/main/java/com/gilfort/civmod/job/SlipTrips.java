@@ -111,7 +111,7 @@ final class SlipTrips {
      */
     void skipUnreachableLeg(ServerLevel level) {
         currentLeg(level).filter(leg -> settler.position().distanceTo(Vec3.atCenterOf(leg.target())) <= DeliverymanLoop.PATH_CHECK
-                && shell.pathEndsShort(leg.target(), SettlerWork.REACH)).ifPresent(leg -> {
+                && shell.counters().pathEndsShort(leg.target(), SettlerWork.REACH)).ifPresent(leg -> {
                     unreachable.add(leg.target());
                     legs.remove(leg);
                 });

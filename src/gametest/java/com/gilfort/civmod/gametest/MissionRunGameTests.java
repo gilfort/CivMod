@@ -21,6 +21,7 @@ import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionOffer;
@@ -425,7 +426,7 @@ public final class MissionRunGameTests {
         long clock = level.getOverworldClockTime();
         MissionTrip leaving = new MissionTrip(helper.absolutePos(BOARD), CivMod.id("dungeon_raid"),
                 MissionRules.returnTime(Math.floorDiv(clock, DAY), 1));
-        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(leaving)));
         helper.succeedWhen(() -> {
             helper.assertTrue(settler.getWork().isAway() && settler.isInvisible(), "The settler should go on leaving and vanish");
@@ -527,7 +528,7 @@ public final class MissionRunGameTests {
         long ownWorkEnd = settler.getWork().dayTimes(day).workEnd();
         MissionTrip trip = new MissionTrip(helper.absolutePos(BOARD), CivMod.id("dungeon_raid"), MissionRules.returnTime(day, 1))
                 .withExit(helper.absolutePos(new BlockPos(1, 2, 1)));
-        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(trip)));
         helper.assertTrue(settler.getWork().dayTimes(day).workEnd() == ownWorkEnd, "Away: its own end of work " + ownWorkEnd);
         helper.assertTrue(settler.getWork().returnFromMission(level, trip.returnTime()), "Back at the return time");
@@ -544,17 +545,17 @@ public final class MissionRunGameTests {
     private static void persistence(GameTestHelper helper) {
         MissionTrip trip = new MissionTrip(new BlockPos(1, 2, 3), CivMod.id("dungeon_raid"), 5 * DAY + SettlerWork.WORK_END)
                 .withExit(new BlockPos(30, 2, 3));
-        SettlerWork.BuffersSnapshot snapshot = new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        WorkSave.BuffersSnapshot snapshot = new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(trip));
         var ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        SettlerWork.BuffersSnapshot loaded = SettlerWork.BuffersSnapshot.CODEC.parse(ops,
-                SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
+        WorkSave.BuffersSnapshot loaded = WorkSave.BuffersSnapshot.CODEC.parse(ops,
+                WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
         helper.assertTrue(loaded.trip().equals(Optional.of(trip)), "Mission saved: " + loaded.trip());
         Settler settler = ModEntityTypes.SETTLER.get().create(helper.getLevel(), EntitySpawnReason.EVENT);
         settler.getWork().restore(loaded);
         helper.assertTrue(settler.getWork().isAway() && settler.isAway(), "Restored settler is away");
         MissionTrip reserved = new MissionTrip(new BlockPos(1, 2, 3), CivMod.id("dungeon_raid"), -1L);
-        settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(reserved)));
         helper.assertFalse(settler.getWork().isAway(), "A reserved mission is not away");
         helper.assertTrue(settler.getWork().missionTrip().equals(Optional.of(reserved)), "Reservation restored");

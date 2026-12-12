@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.job.JobStatus;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.Burial;
 import com.gilfort.civmod.npc.FallenSettler;
@@ -39,7 +39,6 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -652,10 +651,10 @@ public final class UndertakerUnburiesGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.ceremonyStart(undertaker) != UndertakerFetchGameTests.NO_CEREMONY,
                         "The ceremony starts"))
                 .thenExecute(() -> {
-                    SettlerWork.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
+                    WorkSave.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
                     JsonOps ops = JsonOps.INSTANCE;
-                    undertaker.getWork().restore(SettlerWork.BuffersSnapshot.CODEC
-                            .parse(ops, SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow());
+                    undertaker.getWork().restore(WorkSave.BuffersSnapshot.CODEC
+                            .parse(ops, WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow());
                     helper.assertFalse(visiting(undertaker), "Nothing of the visit was saved");
                     helper.assertTrue(TestUndertaker.ceremonyStart(undertaker) == UndertakerFetchGameTests.NO_CEREMONY, "No ceremony runs");
                     helper.assertTrue(stoneStands(helper, GRAVE_NEAR), "The Gravestone stands");

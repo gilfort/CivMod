@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import com.gilfort.civmod.CivMod;
@@ -13,7 +12,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.SettlerSkills;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.npc.Races;
@@ -308,10 +307,10 @@ public final class CorpseGameTests {
         helper.assertTrue(saved.getFood().level() == FOOD_LEVEL, "Its food: " + saved.getFood().level());
         helper.assertTrue(saved.getWork().needState().equals(needs), "Its needs: " + saved.getWork().needState());
         helper.assertTrue(same(saved.getInventory().getItems(), gear), "Its gear: " + saved.getInventory().getItems());
-        SettlerWork.BuffersSnapshot work = SettlerWork.BuffersSnapshot.CODEC
+        WorkSave.BuffersSnapshot work = WorkSave.BuffersSnapshot.CODEC
                 .parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), savedSettler.get("buffers"))
                 .getOrThrow();
-        helper.assertTrue(work.catchUp().equals(SettlerWork.CatchUpState.NONE), "No time to catch up: " + work.catchUp());
+        helper.assertTrue(work.catchUp().equals(WorkSave.CatchUpState.NONE), "No time to catch up: " + work.catchUp());
 
         onlyCorpse(helper, helper.absolutePos(LYING)).discard();
         ServiceGameTests.cleanUp(level, scene);

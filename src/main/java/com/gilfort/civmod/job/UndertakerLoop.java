@@ -208,7 +208,7 @@ final class UndertakerLoop implements CategoryLoop {
     }
 
     @Override
-    public void restore(SettlerWork.BuffersSnapshot snapshot) {
+    public void restore(WorkSave.BuffersSnapshot snapshot) {
         Optional<CarriedDead> saved = snapshot.carried();
         carry = saved.filter(held -> !held.burying()).map(held -> new Carry(held.dead(), held.mortuary())).orElse(null);
         saved.filter(CarriedDead::burying).ifPresentOrElse(burial::restore, burial::clear);

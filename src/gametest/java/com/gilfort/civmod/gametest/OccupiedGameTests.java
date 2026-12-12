@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.JobStatus;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.WorkPlaceLock;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.npc.Settler;
@@ -285,6 +285,6 @@ public final class OccupiedGameTests {
     /** The work place of the day a settler chose for a job, as saved with it. */
     static Optional<BlockPos> workPlace(Settler settler, BlockPos jobBlock) {
         return settler.getWork().snapshot().workPlaces().stream().filter(entry -> entry.jobBlock().equals(jobBlock))
-                .map(SettlerWork.WorkPlaceEntry::poi).findFirst();
+                .map(WorkSave.WorkPlaceEntry::poi).findFirst();
     }
 }

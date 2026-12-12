@@ -97,7 +97,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
             return JobStep.skip();
         }
         ResourceCollectionProfile profile = found.get();
-        Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
+        Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counters().counterUnreachable(level, site.collect()));
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, profile, site, collect);
         if (missing.isPresent() && SettlerTools.takeFromBuffer(settler, workplace.buffer(), missing.get().kind(), settler.getWork().toolRule(job, ToolKind.of(profile)))) {
             // A tool the job collected itself goes straight onto the belt.
@@ -105,7 +105,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         }
         if (missing.isPresent()) {
             // Delivered first: nothing else would deliver a small harvest.
-            return shell.deliverable(job) ? JobStep.DELIVER : fetchTool(level, site, missing.get(), dayTime, JobStatus.FETCHING_TOOL);
+            return shell.delivery().deliverable(job) ? JobStep.DELIVER : fetchTool(level, site, missing.get(), dayTime, JobStatus.FETCHING_TOOL);
         }
         BlockPos poi = placeOfDay(level, job, profile, site, workplace, day);
         if (poi == null) {
@@ -187,7 +187,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         if (!tool.inCollect()) {
             return JobStep.blocked(JobStatus.NO_TOOL);
         }
-        ClerkStorage.Visit visit = shell.reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
+        ClerkStorage.Visit visit = shell.counters().reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
         // Walking on to the same place keeps how it is reached.
         if (step != Step.FETCH_TOOL || toolVisit == null || !toolVisit.target().equals(visit.target())) {
             step = Step.FETCH_TOOL;
@@ -272,7 +272,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         if (profile.isPresent() && site.isPresent()) {
             BlockPos collect = site.get().collect();
             boolean counter = toolVisit != null && toolVisit.counter();
-            if (counter && !shell.waitAtCounter(level, collect)) {
+            if (counter && !shell.counters().waitAtCounter(level, collect)) {
                 // Waiting for the Clerk.
                 return JobStep.STAY;
             }
@@ -334,7 +334,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
                     return !buffer.isFull();
                 }));
         if (result.levelUp()) {
-            shell.showLevelUp(level, job, result.talentConfirmed());
+            shell.exp().showLevelUp(level, job, result.talentConfirmed());
         }
         // A job that ended (no tool, buffer full, no resources) is re-planned at the next decision.
         jobEnded = result.end() != WorkRules.End.NONE;
@@ -386,7 +386,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         BlockPos poi = found.isEmpty() || profile.isEmpty() || workplace.scan() == null ? null
                 : placeOfDay(level, job, profile.get(), found.get(), workplace, day);
         if (poi == null) {
-            shell.endCatchUpJob(job.jobBlock());
+            shell.catchUp().endJob(job.jobBlock());
             return new SimulatedWork(0, workTicks);
         }
         JobBlockSite site = found.get();
@@ -395,11 +395,11 @@ final class ResourceCollectionLoop implements CategoryLoop {
         WorkRules.Result result = WorkRules.work(new WorkRules.Setup(level, settler, job, profile.get(), site, workplace,
                 WorkRules.ToolSupply.beltAnd(ClerkStorage.stock(level, site.collect(), span.dayTime(), true),
                         () -> ClerkCounter.handOut(level, site.collect(), false), simulatedGameTime(level, day, span))),
-                poi, workTicks * speed, span, new BufferOutput(workplace.buffer(), stacks -> shell.deliverDirect(level, site, stacks, span.dayTime())));
+                poi, workTicks * speed, span, new BufferOutput(workplace.buffer(), stacks -> shell.catchUp().deliverDirect(level, site, stacks, span.dayTime())));
         if (result.end() == WorkRules.End.NONE) {
             return new SimulatedWork(result.rolls(), 0.0);
         }
-        shell.endCatchUpJob(job.jobBlock());
+        shell.catchUp().endJob(job.jobBlock());
         // The next job takes over the rest of the time.
         return new SimulatedWork(result.rolls(), result.ticksLeft() / speed);
     }

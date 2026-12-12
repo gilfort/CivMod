@@ -99,7 +99,7 @@ public final class Laborer {
         if (helping != null) {
             extra.add(helping);
         }
-        for (BlockPos block : shell.workplaceBlocks()) {
+        for (BlockPos block : shell.workplaces().blocks()) {
             boolean helped = helping != null && helping.jobBlock().equals(block);
             if (!helped && settler.jobAt(block).isEmpty() && !shell.workplace(block).buffer().isEmpty()) {
                 site(level, block).ifPresent(site -> extra.add(job(site)));
@@ -298,7 +298,7 @@ public final class Laborer {
             if (others >= JobBlockSettlers.laborers(block.jobType()) || helped(block).profile(ResourceCollectionProfile.class).isEmpty()) {
                 continue;
             }
-            boolean unavailable = catchUp ? !loaded(level, block) || shell.existingWorkplace(block.pos()).filter(Workplace::catchUpEnded).isPresent()
+            boolean unavailable = catchUp ? !loaded(level, block) || shell.workplaces().existing(block.pos()).filter(Workplace::catchUpEnded).isPresent()
                     : blocked(block.pos(), now);
             if (unavailable) {
                 continue;
@@ -337,7 +337,7 @@ public final class Laborer {
     }
 
     private boolean blocked(BlockPos block, long now) {
-        return shell.existingWorkplace(block).filter(workplace -> workplace.isBlocked(now)).isPresent();
+        return shell.workplaces().existing(block).filter(workplace -> workplace.isBlocked(now)).isPresent();
     }
 
     /** Whether the settler can still help the job: its block is there, nobody gave the settler a job at it, and the Job is the same. */

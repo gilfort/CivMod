@@ -11,7 +11,7 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.GuestBeds;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.MissionTrip;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
@@ -404,7 +404,7 @@ public final class InfirmaryBedGameTests {
         adventurer.getFood().setLevel(20);
         adventurer.getFood().setMorningDay(DayClock.day(level));
         adventurer.setHealth(10.0F);
-        adventurer.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        adventurer.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 Optional.of(new MissionTrip(board, mission, -1L))));
         helper.assertTrue(InfirmaryBeds.assign(level, infirmary, adventurer.getUUID()).equals(Optional.of(bed)), "It gets the bed");
         helper.startSequence()

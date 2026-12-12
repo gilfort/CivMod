@@ -8,7 +8,7 @@ import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.Fatigue;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SavedScan;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.WaterScan;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -80,12 +80,12 @@ public final class CatchUpGameTests {
 
     /** Scan results and the missed time survive saving. */
     private static void persistence(GameTestHelper helper) {
-        SettlerWork.BuffersSnapshot snapshot = new SettlerWork.BuffersSnapshot(List.of(), List.of(),
+        WorkSave.BuffersSnapshot snapshot = new WorkSave.BuffersSnapshot(List.of(), List.of(),
                 List.of(SavedScan.of(new BlockPos(1, 2, 3), new BlockPos(4, 5, 6), 10, -1L, new WaterScan.Result(77)).orElseThrow()),
-                new SettlerWork.CatchUpState(5000L, 100L, 4000L));
+                new WorkSave.CatchUpState(5000L, 100L, 4000L));
         var ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        SettlerWork.BuffersSnapshot loaded = SettlerWork.BuffersSnapshot.CODEC.parse(ops,
-                SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
+        WorkSave.BuffersSnapshot loaded = WorkSave.BuffersSnapshot.CODEC.parse(ops,
+                WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
         helper.assertTrue(loaded.scans().size() == 1 && loaded.scans().get(0).result() instanceof WaterScan.Result water && water.water() == 77,
                 "Scan result saved");
         helper.assertTrue(loaded.catchUp().equals(snapshot.catchUp()), "Catch-up state saved");

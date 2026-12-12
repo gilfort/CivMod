@@ -97,7 +97,7 @@ public final class SettlerDrinks {
         @Override
         public void finished(ServerLevel level, BlockPos pantry, long day) {
             if (Tavern.conditionHolds(level, pantry)) {
-                shell.countDrinkDrunk(EntertainmentRules.get().drinkPoints(ClerkCounter.clerkSkill(level, pantry)), day);
+                shell.needs().countDrinkDrunk(EntertainmentRules.get().drinkPoints(ClerkCounter.clerkSkill(level, pantry)), day);
             }
             shell.observe();
         }
@@ -225,7 +225,7 @@ public final class SettlerDrinks {
             noDrinkUntil = now + NO_DRINK_WAIT_TICKS;
             return Optional.empty();
         }
-        ClerkStorage.Visit visit = shell.reachableVisit(level, pantry, ClerkStorage.visit(level, pantry, dayTime));
+        ClerkStorage.Visit visit = shell.counters().reachableVisit(level, pantry, ClerkStorage.visit(level, pantry, dayTime));
         if (!visit.counter()) {
             return Optional.empty();
         }
@@ -239,7 +239,7 @@ public final class SettlerDrinks {
 
     private boolean mayOrder(ServerLevel level, BlockPos pantry, long now, long dayTime) {
         return now >= noDrinkUntil && Tavern.ordersOpen(dayTime) && ClerkStorage.working(level, pantry, dayTime)
-                && shell.drinksOn(DayClock.day(level)) < EntertainmentRules.get().drinks().maxPerEvening();
+                && shell.needs().drinksOn(DayClock.day(level)) < EntertainmentRules.get().drinks().maxPerEvening();
     }
 
     /**
@@ -254,7 +254,7 @@ public final class SettlerDrinks {
         if (trip == null) {
             return Counter.NO_ORDER;
         }
-        if (!shell.waitAtCounter(level, trip.pantry())) {
+        if (!shell.counters().waitAtCounter(level, trip.pantry())) {
             return Counter.WAIT;
         }
         order = null;
@@ -266,7 +266,7 @@ public final class SettlerDrinks {
             return Counter.EMPTY_HANDED;
         }
         long day = DayClock.day(level);
-        shell.countDrinkTaken(day);
+        shell.needs().countDrinkTaken(day);
         ClerkCounter.handOut(level, trip.pantry(), true);
         drink = new Drink(taken, trip.pantry(), day, EntertainmentRules.get().drinks().sipCount(level.getRandom()));
         return Counter.SERVED;
@@ -358,7 +358,7 @@ public final class SettlerDrinks {
      */
     void catchUp(ServerLevel level, BlockPos pantry, long day) {
         EntertainmentRules rules = EntertainmentRules.get();
-        int wanted = Math.min(rules.drinks().catchup(), rules.drinks().maxPerEvening() - shell.drinksOn(day));
+        int wanted = Math.min(rules.drinks().catchup(), rules.drinks().maxPerEvening() - shell.needs().drinksOn(day));
         if (wanted <= 0) {
             return;
         }
@@ -370,8 +370,8 @@ public final class SettlerDrinks {
                 return;
             }
             ClerkCounter.handOut(level, pantry, false);
-            shell.countDrinkTaken(day);
-            shell.countDrinkDrunk(points, day);
+            shell.needs().countDrinkTaken(day);
+            shell.needs().countDrinkDrunk(points, day);
             spill(level, shell.meals().addToPockets(stock.insert(SettlerFood.remainder(taken))));
         }
     }

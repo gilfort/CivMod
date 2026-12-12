@@ -8,7 +8,6 @@ import java.util.UUID;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementBlock;
 
@@ -100,7 +99,7 @@ final class ClerkCounter {
      * @param effects whether to show the arm swing and sound (not in catch-up)
      */
     static void handOut(ServerLevel level, BlockPos clerk, boolean effects) {
-        clerkSettler(level, clerk).ifPresent(settler -> settler.getWork().handedOut(level, clerk, effects));
+        clerkSettler(level, clerk).ifPresent(settler -> settler.getWork().exp().handedOut(level, clerk, effects));
     }
 
     /**
