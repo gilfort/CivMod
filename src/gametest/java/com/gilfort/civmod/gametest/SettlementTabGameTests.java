@@ -104,7 +104,7 @@ public final class SettlementTabGameTests {
             Settler administrator = member(helper, settlement, "Ada", new BlockPos(2, 1, 4));
             SettlerJob desk = new SettlerJob(ModJobs.ADMINISTRATOR.get(), helper.absolutePos(LUMBERJACK_BLOCK));
             administrator.addJob(desk);
-            return new Office(administrator, TestPlayers.add(helper, administrator.position()), desk);
+            return new Office(administrator, TestPlayers.addDeaf(helper, administrator.position()), desk);
         }
 
         AdministratorMenu window(GameTestHelper helper) {

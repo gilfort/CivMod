@@ -15,6 +15,7 @@ import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
@@ -236,7 +237,7 @@ public final class SettlementChronicleGameTests {
             Settlement settlement = VillagerConversionGameTests.settlement(helper);
             Settler settler = handBuilt(helper);
             settler.joinSettlement(SettlementData.get(helper.getLevel()), settlement);
-            ServerPlayer player = TestPlayers.add(helper, helper.absoluteVec(SETTLER_AT));
+            ServerPlayer player = TestPlayers.addDeaf(helper, helper.absoluteVec(SETTLER_AT));
             return new Office(settlement, settler, player, helper.absolutePos(ANCHOR));
         }
 
@@ -331,7 +332,10 @@ public final class SettlementChronicleGameTests {
                 SettlementChronicle.write(data, office.settlement(), testType(), List.of(Integer.toString(i)), i);
             }
             AdministratorMenu menu = office.window(helper);
-            AdministratorMenu client = new AdministratorMenu(menu.containerId, office.player().getInventory());
+            RegistryFriendlyByteBuf access = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(),
+                    ConnectionType.NEOFORGE);
+            WindowAccess.STREAM_CODEC.encode(access, menu.access());
+            AdministratorMenu client = new AdministratorMenu(menu.containerId, office.player().getInventory(), access);
 
             ChronicleTabData.Page first = menu.chroniclePage(office.player(), ChronicleTabData.NEWEST).orElseThrow();
             helper.assertTrue(days(first).equals(range(45, 26)), "The newest 20, newest first: " + days(first));

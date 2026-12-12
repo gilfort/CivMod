@@ -107,7 +107,7 @@ public final class SettlementRosterGameTests {
         static Office of(GameTestHelper helper, Settlement settlement) {
             Settler administrator = member(helper, settlement, "Ada", new BlockPos(2, 1, 4));
             administrator.addJob(new SettlerJob(ModJobs.ADMINISTRATOR.get(), helper.absolutePos(CLERK)));
-            ServerPlayer player = TestPlayers.add(helper, administrator.position());
+            ServerPlayer player = TestPlayers.addDeaf(helper, administrator.position());
             return new Office(administrator, player);
         }
 

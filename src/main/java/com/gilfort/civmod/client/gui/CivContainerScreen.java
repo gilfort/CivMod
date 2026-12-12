@@ -287,7 +287,7 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
         if (menu.isReadOnly()) {
             // Every frame: a view may switch a button on again whenever its data changes.
             for (GuiEventListener child : children()) {
-                if (child instanceof AbstractWidget widget) {
+                if (child instanceof AbstractWidget widget && greyedWhenReadOnly(widget)) {
                     widget.active = false;
                 }
             }
@@ -300,6 +300,17 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
             tabBar.extractTooltip(graphics, font, mouseX, mouseY);
         }
         CivGui.help(graphics, font, leftPos, topPos, imageWidth, mouseX, mouseY, helpLines(menu.getActiveTab()));
+    }
+
+    /**
+     * Whether a read-only window switches a widget off. A widget that only changes what the viewer sees (a button that shows
+     * more lines or another list) keeps working for a stranger: it returns false here.
+     *
+     * @param widget a widget of the screen
+     * @return whether the widget changes the settlement and is greyed out for a stranger; true unless a subclass says otherwise
+     */
+    protected boolean greyedWhenReadOnly(AbstractWidget widget) {
+        return true;
     }
 
     /** The "Managed by ..." line above the tab row, and the areas of the subclass greyed out. */
