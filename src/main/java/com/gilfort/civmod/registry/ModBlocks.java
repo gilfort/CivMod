@@ -93,7 +93,7 @@ public final class ModBlocks {
      */
     public static final DeferredBlock<GravestoneBlock> GRAVESTONE = BLOCKS.registerBlock("gravestone", GravestoneBlock::new,
             properties -> properties.mapColor(MapColor.STONE).instrument(NoteBlockInstrument.BASEDRUM).sound(SoundType.STONE)
-                    .strength(GRAVESTONE_HARDNESS, GRAVESTONE_BLAST_RESISTANCE).pushReaction(PushReaction.IMMOVEABLE));
+                    .strength(GRAVESTONE_HARDNESS, GRAVESTONE_BLAST_RESISTANCE).pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
 
     /**
      * The Center Block of the humans: founds a settlement. One block per race is planned (vault
