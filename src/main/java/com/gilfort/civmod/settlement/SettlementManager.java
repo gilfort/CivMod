@@ -44,6 +44,21 @@ public final class SettlementManager {
     /**
      * @param data the dimension's settlement data
      * @param pos  a position
+     * @return the settlement a JobBlock placed there would wait in or join (see {@link #place}): the one whose join radius covers
+     *         the position, else the one whose exclusion zone does; empty outside every zone. The zone of a settlement in its Center
+     *         grace does not count here, as it does not for {@link #place}.
+     */
+    public static Optional<Settlement> settlementForJobBlock(SettlementData data, BlockPos pos) {
+        Nearest nearest = nearestInReach(data, pos);
+        if (nearest == null) {
+            nearest = nearestInExclusion(data, pos);
+        }
+        return nearest == null ? Optional.empty() : Optional.of(nearest.settlement());
+    }
+
+    /**
+     * @param data the dimension's settlement data
+     * @param pos  a position
      * @return whether a Center Block placed there would found a new settlement (outside every exclusion zone)
      */
     public static boolean wouldFound(SettlementData data, BlockPos pos) {

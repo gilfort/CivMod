@@ -2,6 +2,7 @@ package com.gilfort.civmod;
 
 import org.slf4j.Logger;
 
+import com.gilfort.civmod.compat.ftbteams.FtbTeamsCompat;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.registry.ModAttachments;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
@@ -71,6 +72,9 @@ public final class CivMod {
      */
     private void commonSetup(FMLCommonSetupEvent event) {
         LOGGER.info("CivMod common setup");
+        if (FtbTeamsCompat.registerIfLoaded()) {
+            LOGGER.info("FTB Teams found: its teams make settlement members");
+        }
     }
 
     /**

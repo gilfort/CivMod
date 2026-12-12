@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.GravestoneBlockEntity;
+import com.gilfort.civmod.compat.ftbteams.FtbTeamsCompat;
 import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.origin.Rescuer;
 import com.gilfort.civmod.ownership.Ownership;
@@ -36,6 +37,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -64,6 +66,7 @@ public final class OwnershipGameTests {
             TestFunctions.register(helper, "ownership_renamed_founder_keeps_the_team", OwnershipGameTests::renamedFounder);
             TestFunctions.register(helper, "ownership_fake_player_is_exempt", OwnershipGameTests::fakePlayerIsExempt);
             TestFunctions.register(helper, "ownership_team_source_plugs_in", OwnershipGameTests::teamSourcePlugsIn);
+            TestFunctions.register(helper, "ownership_ftb_teams_stay_optional", OwnershipGameTests::ftbTeamsStayOptional);
             TestFunctions.register(helper, "ownership_refusal_names_the_founder", OwnershipGameTests::refusalNamesTheFounder);
             TestFunctions.register(helper, "ownership_stranger_cannot_break_protected_blocks", OwnershipGameTests::strangerCannotBreak);
             TestFunctions.register(helper, "ownership_other_blocks_stay_breakable", OwnershipGameTests::otherBlocksStayBreakable);
@@ -290,6 +293,26 @@ public final class OwnershipGameTests {
 
         helper.assertTrue(manages(site, friend), "The friend is in the founder's team of the added source");
         helper.assertTrue(!manages(site, stranger), "Everybody else is still a stranger");
+        helper.succeed();
+    }
+
+    /**
+     * FTB Teams is an optional mod: without it nothing registers, nothing loads, and the vanilla teams still decide. The test run
+     * has no FTB Teams, so this is the case every player without the mod gets.
+     */
+    private static void ftbTeamsStayOptional(GameTestHelper helper) {
+        helper.assertTrue(!ModList.get().isLoaded(FtbTeamsCompat.MOD_ID), "The test run has no FTB Teams");
+        helper.assertTrue(!FtbTeamsCompat.registerIfLoaded(), "Nothing is registered without FTB Teams");
+
+        Site site = site(helper);
+        OwnershipPlayer founder = OwnershipPlayer.of(helper, "founder");
+        OwnershipPlayer mate = OwnershipPlayer.of(helper, "mate");
+        OwnershipPlayer stranger = OwnershipPlayer.of(helper, "stranger");
+        site.foundedBy(founder);
+        PlayerTeam team = team(helper, founder, mate);
+        helper.assertTrue(manages(site, mate), "The vanilla team still makes a member");
+        helper.assertTrue(!manages(site, stranger), "Everybody else is a stranger");
+        dropTeams(helper, team);
         helper.succeed();
     }
 
