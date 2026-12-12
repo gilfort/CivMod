@@ -1,5 +1,7 @@
 package com.gilfort.civmod.job;
 
+import java.util.OptionalLong;
+
 /**
  * The time a catch-up hour simulates, handed down to the loops and the work rules: the day time of the hour (at which Clerk
  * access is checked) and the clock span of its work, over which the speed bonuses are averaged. Live play passes
@@ -22,5 +24,12 @@ record SimulatedSpan(long dayTime, long workFrom, long workTo) {
      */
     boolean simulated() {
         return workFrom != NOT_SIMULATING;
+    }
+
+    /**
+     * @return the day time at which catch-up delivers straight into a drop-off; empty live (output goes into the buffer)
+     */
+    OptionalLong catchUpDayTime() {
+        return simulated() ? OptionalLong.of(dayTime) : OptionalLong.empty();
     }
 }

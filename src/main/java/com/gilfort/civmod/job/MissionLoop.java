@@ -394,7 +394,7 @@ final class MissionLoop implements CategoryLoop {
         if (outcome == MissionRules.Outcome.SUCCESS) {
             SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.FIRST_MISSION.get(), job.jobType());
         }
-        shell.storeXp(level, MissionRules.xp(outcome, mission));
+        shell.storeXp(level, job, MissionRules.xp(outcome, mission), catchUpDayTime);
         shell.announce(level, message, RETURN_RANGE);
         shell.gainExp(level, job, MissionRules.exp(outcome, rules, job.jobType().baseExp(), site.level(), mission.recommendedLevel()), cap);
         return outcome;
