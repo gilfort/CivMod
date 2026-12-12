@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:ownership_placement",
+  "function": "civmod:ownership_placement_outside_the_zone_is_free",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:ownership_placement_alone",
+  "function": "civmod:ownership_placement_new_settlement_outside_every_zone",
+  "max_ticks": 200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
