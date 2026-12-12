@@ -74,10 +74,47 @@ and the lang keys `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` an
 | `execute(level, recipe, result, consumed, rest)` | the same for a Job that keeps points between executions: `rest` (`RestPoints`, saved with the JobBlock, in hundredths) is read and set by the Job. The Composter adds a compost chance to it and makes a bone meal per 7 points | calls the four-argument `execute` |
 | `toolWear(produced)` | the durability an innate recipe's tool loses for one execution, given what the execution put into the buffer | 1 (the Composter: 1 per bone meal made) |
 | `xp(level, recipe)` | the XP one execution earns (`XpGain`, independent of EXP); it repairs Mending tools on the belt, the rest goes into the settler's counter; a pack's `xp` list replaces it | none |
+| `ownStep()` | a work step of the Job's own for requests no pattern serves (see [Own work step](#own-work-step)) | none: patterns only |
 
 `ItemFilter.allow(tag)`, `ItemFilter.deny(tag)` and `ItemFilter.ANY` build filters. The Craftsperson is a profile with `crafting` and its crafting-table station, without filters: it crafts everything, slowly (job factor 0.3).
 
 **Occupied stations:** the station of the day and every station of another type a settler crafts at are occupied by it for the day; other settlers of the same or another JobBlock take the next free one ("No free work place" if none). While the settler crafts at a station, players cannot open its GUI (action bar "In use by <name>"). Your Job needs no code for this.
+
+## Own work step
+
+A Job that does not craft from a pattern for some of its requests returns an `OwnStep` from `ownStep()`. It is for work a recipe cannot describe, such as enchanting. The Job keeps its recipe types and its station: the step is worked at the station of the day.
+
+```java
+final class EnchantingStep implements OwnStep {
+    @Override
+    public boolean claims(ServerLevel level, Request request) {
+        return request.item().is(Items.ENCHANTED_BOOK);
+    }
+
+    @Override
+    public Plan plan(Context context, Request request, Map<ItemKey, Integer> have) {
+        // two inputs per execution, as many executions as asked for; an execution takes 3 operations
+        return new Plan(stack -> stack.is(Items.ENCHANTED_BOOK), List.of(ItemKey.of(Items.BOOK), ItemKey.of(Items.LAPIS_LAZULI)), request.amount(), 3.0);
+    }
+
+    @Override
+    public List<ItemStack> execute(Context context, BlockPos station, List<ItemStack> consumed) {
+        return List.of(enchantedBook(context));
+    }
+}
+```
+
+| Method | Meaning | Default |
+|---|---|---|
+| `claims(level, request)` | whether the step makes the request. A claimed request is never crafted from a pattern, even if the library holds one for the item | required |
+| `plan(context, request, have)` | what to make for a claimed request: a `Plan` with the `product` (what counts as the made thing), the `inputs` of one execution, the number of `executions` at most, and the `workTime` of one execution in operations. `have` counts what the settler can reach (its buffer and the stock) | required |
+| `idle(context, have)` | the same without a request, taken up when no request is open that the Job can serve (like [Always produce](#always-produce)); the result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs" with the first missing input | no idle work |
+| `execute(context, station, consumed)` | what one execution puts into the buffer; the inputs are already taken out. What does not match the plan's `product` (inputs the step did not use up) is delivered with the product | required |
+| `xp(context, produced)` | the XP one execution earns, replaced by a pack's `xp` list | none |
+
+`Context` holds the level, the settler's effective skill in the Job, its random source and whether this is catch-up (take the mean instead of rolling). One execution makes one item of the request.
+
+What the loop does for the step, as for a pattern: it picks the request by priority, limits the executions to what the inputs cover and the buffer holds, claims them, fetches the inputs (or waits for input deliveries on "Delivery: Deliveryman"), works them over the shared work time (the speed formula, the Job factor, fatigue), gives EXP and XP, delivers the product to the posting Clerk and runs the same in catch-up. If not even one execution is covered, the request shows "Missing: ..." with the inputs one execution lacks, the settlement is asked for them with [sub-requests](#not-part-of-the-profile) and the Job works its next priority; the status "Missing inputs" shows as the thought bubble. A step runs no Mastery roll, burns no fuel and has no tool.
 
 ## Domains
 
