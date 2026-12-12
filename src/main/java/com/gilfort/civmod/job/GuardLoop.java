@@ -212,7 +212,7 @@ final class GuardLoop implements CategoryLoop {
         if (deliveryDue(job, duty, GuardPosts.period(day, dayTime))) {
             return JobStep.DELIVER;
         }
-        Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counterUnreachable(level, site.collect()));
+        Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counters().counterUnreachable(level, site.collect()));
         GuardSpecializationProfile specialization = GuardSpecializationProfile.of(job);
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, specialization.weapon(), site, collect);
         // Asked in every case: a missing shield is ordered while the Guard goes for its weapon.
@@ -378,7 +378,7 @@ final class GuardLoop implements CategoryLoop {
             duty.period = period;
             duty.deliveryAtChange = true;
         }
-        if (!shell.deliverable(job)) {
+        if (!shell.delivery().deliverable(job)) {
             duty.deliveryAtChange = false;
             return false;
         }
@@ -388,7 +388,7 @@ final class GuardLoop implements CategoryLoop {
     }
 
     private JobStep fetchGear(ServerLevel level, JobBlockSite site, Duty duty, long dayTime) {
-        ClerkStorage.Visit visit = shell.reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
+        ClerkStorage.Visit visit = shell.counters().reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
         // Walking on to the same place keeps how it is reached.
         if (!duty.fetching || duty.gearVisit == null || !duty.gearVisit.target().equals(visit.target())) {
             duty.fetching = true;
@@ -407,7 +407,7 @@ final class GuardLoop implements CategoryLoop {
         if (site.isPresent()) {
             BlockPos collect = site.get().collect();
             boolean counter = duty.gearVisit != null && duty.gearVisit.counter();
-            if (counter && !shell.waitAtCounter(level, collect)) {
+            if (counter && !shell.counters().waitAtCounter(level, collect)) {
                 return JobStep.STAY;
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
@@ -502,7 +502,7 @@ final class GuardLoop implements CategoryLoop {
             return true;
         }
         route.markWayChecked(stop);
-        return !shell.pathEndsShort(stop, SettlerWork.REACH);
+        return !shell.counters().pathEndsShort(stop, SettlerWork.REACH);
     }
 
     /**

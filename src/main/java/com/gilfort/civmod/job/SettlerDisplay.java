@@ -117,7 +117,7 @@ final class SettlerDisplay {
                 case MISSING_INPUTS, MISSING_FUEL -> on.putIfAbsent(ThoughtBubble.MISSING_INPUTS,
                         SettlerThoughts.problemIcon(ThoughtBubble.MISSING_INPUTS));
                 case BLOCKED -> on.putIfAbsent(ThoughtBubble.BLOCKED,
-                        shell.existingWorkplace(job.jobBlock()).flatMap(Workplace::statusIcon).orElse(Items.BARRIER));
+                        shell.workplaces().existing(job.jobBlock()).flatMap(Workplace::statusIcon).orElse(Items.BARRIER));
                 default -> {
                 }
             }

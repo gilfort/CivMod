@@ -15,7 +15,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.FishTable;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.StockRule;
@@ -272,9 +272,9 @@ public final class BiomeBonusGameTests {
                 .thenExecute(() -> {
                     // The work place and its biome were chosen yesterday: the bonus stays until the next decision
                     // chooses the work place for today.
-                    SettlerWork.BuffersSnapshot saved = settler.getWork().snapshot();
-                    settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), saved.workPlaces().stream()
-                            .map(entry -> new SettlerWork.WorkPlaceEntry(entry.jobBlock(), entry.poi(), entry.day() - 1, entry.biome())).toList(),
+                    WorkSave.BuffersSnapshot saved = settler.getWork().snapshot();
+                    settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), saved.workPlaces().stream()
+                            .map(entry -> new WorkSave.WorkPlaceEntry(entry.jobBlock(), entry.poi(), entry.day() - 1, entry.biome())).toList(),
                             saved.scans(), saved.catchUp()));
                     helper.assertTrue(CivModApi.biomeBonus(settler, jobBlock).biome().equals(Optional.of(Biomes.MUSHROOM_FIELDS)),
                             "Yesterday's biome until today's choice: " + CivModApi.biomeBonus(settler, jobBlock));

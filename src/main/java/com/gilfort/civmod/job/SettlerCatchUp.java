@@ -114,14 +114,14 @@ final class SettlerCatchUp {
      * @param clock the clock at saving
      * @return the catch-up bookkeeping to save
      */
-    SettlerWork.CatchUpState save(long clock) {
+    WorkSave.CatchUpState save(long clock) {
         return window.save(clock);
     }
 
     /**
      * @param saved the saved catch-up bookkeeping
      */
-    void restore(SettlerWork.CatchUpState saved) {
+    void restore(WorkSave.CatchUpState saved) {
         window.restore(saved);
     }
 
@@ -198,7 +198,7 @@ final class SettlerCatchUp {
         counters = CatchUpCounters.start(Math.max(0, window.to() - from()) / (double) DayClock.DAY_TICKS);
         quiet = true;
         shell.allLoops().forEach(CategoryLoop::startCatchUp);
-        shell.workplaces().forEach(workplace -> workplace.setCatchUpEnded(false));
+        shell.workplaces().all().forEach(workplace -> workplace.setCatchUpEnded(false));
     }
 
     /**
@@ -216,7 +216,7 @@ final class SettlerCatchUp {
         quiet = false;
         // Live play chooses anew.
         shell.laborer().interrupt(level);
-        shell.workplaces().stream().filter(Workplace::catchUpEnded).forEach(workplace -> {
+        shell.workplaces().all().stream().filter(Workplace::catchUpEnded).forEach(workplace -> {
             workplace.setStatus(JobStatus.DROP_OFF_FULL);
             workplace.setCatchUpEnded(false);
         });
@@ -365,7 +365,7 @@ final class SettlerCatchUp {
                     case WAIT_FOR_FOOD -> {
                         // Waiting at a Pantry's queue: no work this hour (a Tavern Host waits at its own counter, at work);
                         // the Schedule sends it foraging once the 2 hours are over.
-                        return shell.ownPantry().isPresent() ? Intent.WORK : Intent.IDLE;
+                        return shell.counters().ownPantry().isPresent() ? Intent.WORK : Intent.IDLE;
                     }
                     default -> {
                         return decision.intent();
@@ -422,7 +422,7 @@ final class SettlerCatchUp {
     }
 
     private boolean ended(SettlerJob job) {
-        return shell.existingWorkplace(job.jobBlock()).map(Workplace::catchUpEnded).orElse(false);
+        return shell.workplaces().existing(job.jobBlock()).map(Workplace::catchUpEnded).orElse(false);
     }
 
     /**

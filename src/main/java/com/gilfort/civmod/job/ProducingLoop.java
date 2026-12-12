@@ -163,7 +163,7 @@ public final class ProducingLoop implements CategoryLoop {
         Patterns.enforceLimit(level, jobBlock, job.jobType(), settler.getUUID(), profile(job).checkLimit(shell.effectiveLevel(job)));
         Workplace workplace = shell.workplace(jobBlock);
         if (workplace.round() == null) {
-            if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.deliverable(job))) {
+            if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.delivery().deliverable(job))) {
                 workplace.setDropOffPending(false);
                 return JobStep.DELIVER;
             }
@@ -195,7 +195,7 @@ public final class ProducingLoop implements CategoryLoop {
             // WAIT: the inputs arrived (above), the round fetches them at the collect inventory.
             case WAIT, FETCH -> {
                 BlockPos source = round.sources.getFirst();
-                yield walk(shell.reachableVisit(level, source, ClerkStorage.visit(level, source, dayTime)), JobStatus.FETCHING_INPUTS);
+                yield walk(shell.counters().reachableVisit(level, source, ClerkStorage.visit(level, source, dayTime)), JobStatus.FETCHING_INPUTS);
             }
             case CRAFT -> {
                 BlockPos station = stepStation(level, job, site, round, day);
@@ -208,7 +208,7 @@ public final class ProducingLoop implements CategoryLoop {
             }
             case DELIVER -> {
                 BlockPos target = site.block().byDeliveryman() ? site.dropOff() : target(SettlementData.get(level), Optional.of(site), round).orElse(site.dropOff());
-                yield walk(shell.reachableVisit(level, target, ClerkStorage.visit(level, target, dayTime)), JobStatus.DELIVERING);
+                yield walk(shell.counters().reachableVisit(level, target, ClerkStorage.visit(level, target, dayTime)), JobStatus.DELIVERING);
             }
         };
     }
@@ -776,7 +776,7 @@ public final class ProducingLoop implements CategoryLoop {
     }
 
     private Stock stock(ServerLevel level, BlockPos pos, long dayTime, boolean catchUp) {
-        return ClerkStorage.stock(level, pos, dayTime, catchUp || !shell.counterUnreachable(level, pos));
+        return ClerkStorage.stock(level, pos, dayTime, catchUp || !shell.counters().counterUnreachable(level, pos));
     }
 
     @Override
@@ -792,7 +792,7 @@ public final class ProducingLoop implements CategoryLoop {
     /** Releases the claim; the fetched inputs go to the own drop-off before the next round. */
     private void releaseToDropOff(ServerLevel level, SettlerJob job) {
         Workplace workplace = shell.workplace(job.jobBlock());
-        if (release(level, job.jobBlock()) && shell.deliverable(job)) {
+        if (release(level, job.jobBlock()) && shell.delivery().deliverable(job)) {
             workplace.setDropOffPending(true);
         }
     }
@@ -843,7 +843,7 @@ public final class ProducingLoop implements CategoryLoop {
             case FETCH -> {
                 boolean counter = visit != null && visit.counter();
                 BlockPos source = round.sources.getFirst();
-                if (counter && !shell.waitAtCounter(level, source)) {
+                if (counter && !shell.counters().waitAtCounter(level, source)) {
                     // Waiting for the Clerk.
                     yield JobStep.STAY;
                 }
@@ -1584,7 +1584,7 @@ public final class ProducingLoop implements CategoryLoop {
         int operations = 0;
         while (ticks > 0.0) {
             if (workplace.round() == null) {
-                if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.deliverable(job))) {
+                if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.delivery().deliverable(job))) {
                     workplace.setDropOffPending(false);
                     if (!deliverToDropOff(level, site, span.dayTime())) {
                         shell.catchUp().endJob(jobBlock);
@@ -1723,7 +1723,7 @@ public final class ProducingLoop implements CategoryLoop {
     }
 
     @Override
-    public void restore(SettlerWork.BuffersSnapshot snapshot) {
+    public void restore(WorkSave.BuffersSnapshot snapshot) {
         // The Workplaces dropped their rounds; the claims are released at the next decision.
         releasePending = true;
     }

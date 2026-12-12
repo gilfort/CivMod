@@ -1,6 +1,6 @@
 package com.gilfort.civmod.job;
 
-import com.gilfort.civmod.job.SettlerWork.CatchUpState;
+import com.gilfort.civmod.job.WorkSave.CatchUpState;
 import com.gilfort.civmod.settlement.DayClock;
 
 /**

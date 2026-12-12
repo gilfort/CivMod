@@ -10,7 +10,7 @@ import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerSkills;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -152,7 +152,7 @@ public final class LaborerGameTests {
 
     private static Optional<BlockPos> workPlace(Settler settler, BlockPos jobBlock) {
         return settler.getWork().snapshot().workPlaces().stream().filter(entry -> entry.jobBlock().equals(jobBlock))
-                .map(SettlerWork.WorkPlaceEntry::poi).findFirst();
+                .map(WorkSave.WorkPlaceEntry::poi).findFirst();
     }
 
     private static void discard(List<Settler> settlers) {

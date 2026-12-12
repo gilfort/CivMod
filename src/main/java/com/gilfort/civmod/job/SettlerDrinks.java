@@ -225,7 +225,7 @@ public final class SettlerDrinks {
             noDrinkUntil = now + NO_DRINK_WAIT_TICKS;
             return Optional.empty();
         }
-        ClerkStorage.Visit visit = shell.reachableVisit(level, pantry, ClerkStorage.visit(level, pantry, dayTime));
+        ClerkStorage.Visit visit = shell.counters().reachableVisit(level, pantry, ClerkStorage.visit(level, pantry, dayTime));
         if (!visit.counter()) {
             return Optional.empty();
         }
@@ -254,7 +254,7 @@ public final class SettlerDrinks {
         if (trip == null) {
             return Counter.NO_ORDER;
         }
-        if (!shell.waitAtCounter(level, trip.pantry())) {
+        if (!shell.counters().waitAtCounter(level, trip.pantry())) {
             return Counter.WAIT;
         }
         order = null;

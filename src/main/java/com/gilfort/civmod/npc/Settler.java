@@ -19,6 +19,7 @@ import com.gilfort.civmod.job.GuardStride;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -1144,7 +1145,7 @@ public class Settler extends PathfinderMob {
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         super.addAdditionalSaveData(output);
         setItemSlot(EquipmentSlot.MAINHAND, held);
-        output.store("buffers", SettlerWork.BuffersSnapshot.CODEC, work.snapshot());
+        output.store("buffers", WorkSave.BuffersSnapshot.CODEC, work.snapshot());
         output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
         output.putString("race", race.toString());
         output.putInt("skin", getSkin());
@@ -1176,7 +1177,7 @@ public class Settler extends PathfinderMob {
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());
         GuardStride.apply(this);
-        input.read("buffers", SettlerWork.BuffersSnapshot.CODEC).ifPresent(work::restore);
+        input.read("buffers", WorkSave.BuffersSnapshot.CODEC).ifPresent(work::restore);
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, inventory.getItems());
         clothing.showWorn();

@@ -1,7 +1,5 @@
 package com.gilfort.civmod.job;
 
-import java.util.List;
-
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
@@ -175,7 +173,7 @@ interface CategoryLoop {
      *
      * @param snapshot the saved work state of the settler
      */
-    default void restore(SettlerWork.BuffersSnapshot snapshot) {
+    default void restore(WorkSave.BuffersSnapshot snapshot) {
     }
 
     /**

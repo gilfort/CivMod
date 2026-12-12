@@ -128,7 +128,7 @@ public final class DeliverymanLoop implements CategoryLoop {
             if (reachable(source)) {
                 visiting = source;
                 ClerkStorage.Visit next = staff(settlement, job, source) ? new ClerkStorage.Visit(source, SettlerWork.REACH, false)
-                        : shell.reachableVisit(level, source, ClerkStorage.visit(level, source, dayTime));
+                        : shell.counters().reachableVisit(level, source, ClerkStorage.visit(level, source, dayTime));
                 visit = next;
                 return JobStep.walk(next.target(), next.reach(), JobStatus.COLLECTING, sourceName(settlement, task));
             }
@@ -193,7 +193,7 @@ public final class DeliverymanLoop implements CategoryLoop {
             return true;
         }
         checked = source;
-        return !shell.pathEndsShort(source, SettlerWork.REACH);
+        return !shell.counters().pathEndsShort(source, SettlerWork.REACH);
     }
 
     /** How many stacks a task would carry: what a pickup's drop-off holds, a result's count, an input delivery's items. */
@@ -230,7 +230,7 @@ public final class DeliverymanLoop implements CategoryLoop {
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         BlockPos source = visiting != null ? visiting : target;
         boolean counter = visit != null && visit.counter();
-        if (counter && !shell.waitAtCounter(level, source)) {
+        if (counter && !shell.counters().waitAtCounter(level, source)) {
             // Waiting for the Clerk.
             return JobStep.STAY;
         }

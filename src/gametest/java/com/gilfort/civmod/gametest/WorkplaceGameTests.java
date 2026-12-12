@@ -8,6 +8,7 @@ import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SavedScan;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.WoodScan;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -65,17 +66,17 @@ public final class WorkplaceGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertFalse(LumberjackGameTests.foundNothing(settler, job), "Never scanned"))
                 .thenExecute(() -> {
-                    SettlerWork.BuffersSnapshot saved = settler.getWork().snapshot();
+                    WorkSave.BuffersSnapshot saved = settler.getWork().snapshot();
                     SavedScan scan = saved.scans().stream().filter(entry -> entry.jobBlock().equals(jobBlock)).findFirst().orElseThrow();
                     // Without a scan the next decision asks for one again (same centre, radius and day).
-                    settler.getWork().restore(new SettlerWork.BuffersSnapshot(saved.entries(), saved.workPlaces(), List.of(),
-                            SettlerWork.CatchUpState.NONE));
+                    settler.getWork().restore(new WorkSave.BuffersSnapshot(saved.entries(), saved.workPlaces(), List.of(),
+                            WorkSave.CatchUpState.NONE));
                     settler.tickCount = Math.floorMod(-settler.getId(), SettlerWork.DECISION_INTERVAL);
                     settler.getWork().aiStep(level);
                     // Restored while that scan is in flight: the same scan key, but nothing found.
                     SavedScan empty = SavedScan.of(jobBlock, scan.center(), scan.radius(), scan.day(), WoodScan.Result.EMPTY).orElseThrow();
-                    settler.getWork().restore(new SettlerWork.BuffersSnapshot(saved.entries(), saved.workPlaces(), List.of(empty),
-                            SettlerWork.CatchUpState.NONE));
+                    settler.getWork().restore(new WorkSave.BuffersSnapshot(saved.entries(), saved.workPlaces(), List.of(empty),
+                            WorkSave.CatchUpState.NONE));
                 })
                 .thenExecuteAfter(200, () -> {
                     helper.assertTrue(LumberjackGameTests.foundNothing(settler, job), "The stale scan landed: " + settler.getWork().scan(jobBlock));
@@ -186,10 +187,10 @@ public final class WorkplaceGameTests {
         save.put("catch_up", catchUp);
 
         var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
-        settler.getWork().restore(SettlerWork.BuffersSnapshot.CODEC.parse(ops, save).getOrThrow());
-        SettlerWork.BuffersSnapshot loaded = settler.getWork().snapshot();
+        settler.getWork().restore(WorkSave.BuffersSnapshot.CODEC.parse(ops, save).getOrThrow());
+        WorkSave.BuffersSnapshot loaded = settler.getWork().snapshot();
         helper.assertTrue(settler.getWork().buffer(jobBlock).count() == 12, "Buffer lost: " + settler.getWork().buffer(jobBlock).count());
-        helper.assertTrue(loaded.workPlaces().equals(List.of(new SettlerWork.WorkPlaceEntry(jobBlock, workPoint, today))),
+        helper.assertTrue(loaded.workPlaces().equals(List.of(new WorkSave.WorkPlaceEntry(jobBlock, workPoint, today))),
                 "Work place of the day lost: " + loaded.workPlaces());
         helper.assertFalse(LumberjackGameTests.foundNothing(settler, settler.getJobs().get(0)), "Scan lost");
         // The test clock may be below one day, so the missed time is checked as saved rather than through hasPendingCatchUp.
@@ -209,7 +210,7 @@ public final class WorkplaceGameTests {
                 .thenSucceed();
     }
 
-    private static boolean hasTrace(SettlerWork.BuffersSnapshot snapshot, BlockPos jobBlock) {
+    private static boolean hasTrace(WorkSave.BuffersSnapshot snapshot, BlockPos jobBlock) {
         return snapshot.entries().stream().anyMatch(entry -> entry.jobBlock().equals(jobBlock))
                 || snapshot.workPlaces().stream().anyMatch(entry -> entry.jobBlock().equals(jobBlock))
                 || snapshot.scans().stream().anyMatch(entry -> entry.jobBlock().equals(jobBlock));

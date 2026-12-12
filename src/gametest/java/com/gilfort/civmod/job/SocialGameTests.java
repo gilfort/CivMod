@@ -343,12 +343,12 @@ public final class SocialGameTests {
         UUID noCustomer = UUID.randomUUID();
         MissionTrip leaving = new MissionTrip(board, CivMod.id("invite_villagers_plains"), 100_000L);
         Settler walkingOut = settler(helper, pantry, 2, 4, rolls);
-        walkingOut.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        walkingOut.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 java.util.Optional.of(leaving)));
         helper.assertFalse(walkingOut.getWork().interruptible(level), "Walking out to a Mission cannot be interrupted");
         end(walkingOut);
         Settler away = settler(helper, pantry, 2, 4, rolls);
-        away.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        away.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 java.util.Optional.of(leaving.withExit(helper.absolutePos(new BlockPos(2, 1, 4))))));
         helper.assertTrue(away.getWork().isAway() && !away.getWork().interruptible(level), "Away on a Mission cannot be interrupted");
         int before = rolls.calls;

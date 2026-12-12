@@ -1,12 +1,8 @@
 package com.gilfort.civmod.job;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -23,7 +19,6 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.api.ScanResult;
-import com.gilfort.civmod.api.ServiceProfile;
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
@@ -32,8 +27,6 @@ import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
 import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.logistics.ClerkStorage;
-import com.gilfort.civmod.logistics.Pickups;
-import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -46,23 +39,16 @@ import com.gilfort.civmod.settlement.OccupiedPlaces;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
-import com.gilfort.civmod.settlement.StockRules;
-import com.gilfort.civmod.social.SocialRules;
 import com.google.common.base.Suppliers;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -103,40 +89,14 @@ public final class SettlerWork {
     public record RestPlace(BlockPos pos, boolean bed, SettlerBeds.@Nullable StrawSpot straw) {
     }
 
-    /** Save codec of the per-job buffers. */
-    private static final Codec<List<BufferEntry>> BUFFERS_CODEC = RecordCodecBuilder.<BufferEntry>create(instance -> instance.group(
-            BlockPos.CODEC.fieldOf("job_block").forGetter(BufferEntry::jobBlock),
-            JobBuffer.CODEC.fieldOf("items").forGetter(BufferEntry::buffer)
-    ).apply(instance, BufferEntry::new)).listOf();
-
-    /**
-     * A saved buffer.
-     *
-     * @param jobBlock the JobBlock of the job
-     * @param buffer   the buffer
-     */
-    public record BufferEntry(BlockPos jobBlock, JobBuffer buffer) {
-    }
-
     private final Settler settler;
     /** One Workplace per JobBlock the settler works for. */
-    private final Map<BlockPos, Workplace> jobWorkplaces = new HashMap<>();
-    /** The work loop of each implemented Job Category. */
-    private final Map<JobCategory, CategoryLoop> loops = new EnumMap<>(JobCategory.class);
-    private final MissionLoop missions;
-    private final ClerkLoop clerks;
-    private final GuardLoop guards;
-    private final ProducingLoop producing;
-    /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
-    private final DeliverymanLoop deliverymen;
-    private final PriestLoop priests;
+    private final Workplaces workplaces;
+    /** The work loops and which job each one runs. */
+    private final SettlerLoops loops;
     private final EventDay eventDay = new EventDay();
-    private final TeacherLoop teachers;
-    private final DoctorLoop doctors;
-    private final UndertakerLoop undertakers;
     /** The visit of a hurt settler to an Infirmary. */
     private final SettlerPatient patient;
-    private final ServiceLoop services;
     /** The timed speed boost from a {@code WorkSpeed} effect (saved with the settler). */
     private SpeedBoost speedBoost = SpeedBoost.NONE;
     /** The Control of the day (saved with the settler). */
@@ -170,12 +130,14 @@ public final class SettlerWork {
     private final SettlerNeeds needs;
     /** Social life: the meeting check, the greetings and the conversations it leads to. */
     private final SettlerSocial social;
+    /** What the meeting check reads of the settler: asleep, unseen, threatened, busy. */
+    private final SocialSituation situation;
     /** Natural healing: one health an hour while not hungry, none when severely injured. */
     private final SettlerHealing healing;
-    /** Where the settler delivers to (a Clerk drop-off takes at its counter). */
-    private ClerkStorage.@Nullable Visit deliveryVisit;
-    /** Clerk JobBlocks whose counter this settler found unreachable, with the day (a Clerk gives nothing out to it that day). */
-    private final Map<BlockPos, Long> unreachableCounters = new HashMap<>();
+    /** What this settler can reach of the Clerk counters and Pantries. */
+    private final CounterAccess counters;
+    /** Delivering a job's buffer to its drop-off. */
+    private final SettlerDelivery delivery;
     /** Thought bubbles: sent when what the settler does changes. */
     private final SettlerThoughts thoughts;
     /** What the settler shows: thought bubbles and the held item. */
@@ -186,30 +148,15 @@ public final class SettlerWork {
     /** Catch-up: the missed time while unloaded and its simulation; quiet while it runs. */
     private final SettlerCatchUp catchUp;
 
-    /**
-     * @param settler the settler
-     */
+    /** @param settler the settler */
     public SettlerWork(Settler settler) {
         this.settler = settler;
+        workplaces = new Workplaces(settler);
         catchUp = new SettlerCatchUp(this);
-        loops.put(JobCategory.RESOURCE_COLLECTION, new ResourceCollectionLoop(this));
-        missions = new MissionLoop(this);
-        loops.put(JobCategory.MISSION, missions);
-        clerks = new ClerkLoop(this);
-        loops.put(JobCategory.LOGISTICS, clerks);
-        // All Producing Jobs work through this one loop.
-        producing = new ProducingLoop(this);
-        loops.put(JobCategory.PRODUCING, producing);
-        deliverymen = new DeliverymanLoop(this);
-        priests = new PriestLoop(this);
-        teachers = new TeacherLoop(this);
-        doctors = new DoctorLoop(this);
-        undertakers = new UndertakerLoop(this);
-        services = new ServiceLoop(this);
-        loops.put(JobCategory.SERVICE, services);
-        guards = new GuardLoop(this);
-        loops.put(JobCategory.GUARD, guards);
-        patient = new SettlerPatient(this, guards);
+        counters = new CounterAccess(settler);
+        loops = new SettlerLoops(this);
+        delivery = new SettlerDelivery(this, loops, counters);
+        patient = new SettlerPatient(this, loops.guards());
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
         display = new SettlerDisplay(this, thoughts);
@@ -224,51 +171,32 @@ public final class SettlerWork {
         school = new SettlerSchool(this);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
+        situation = new SocialSituation(this, loops, movement, school, social);
         healing = new SettlerHealing(settler, meals, resting, bedRest);
         controlTrades = new ControlTrades(settler);
     }
 
-    /**
-     * @return every work loop of this settler (the category loops and the Deliveryman's)
-     */
+    /** @return every work loop of this settler (the category loops and the Deliveryman's) */
     List<CategoryLoop> allLoops() {
-        List<CategoryLoop> all = new ArrayList<>(loops.values());
-        all.add(deliverymen);
-        all.add(priests);
-        all.add(teachers);
-        all.add(doctors);
-        all.add(undertakers);
-        return all;
+        return loops.all();
     }
 
-    /**
-     * Runs one decision now (for tests; live decisions run every {@value #DECISION_INTERVAL} ticks).
-     *
-     * @param level the level
-     */
+    /** Runs one decision now (for tests; live decisions run every {@value #DECISION_INTERVAL} ticks). */
     public void decideNow(ServerLevel level) {
         decide(level);
     }
 
-    /**
-     * Decides once as while catching up: effects, messages and thought bubbles are held back (tests).
-     *
-     * @param level the level
-     */
+    /** Decides once as while catching up: effects, messages and thought bubbles are held back (tests). */
     public void decideQuietly(ServerLevel level) {
         catchUp.quietly(() -> decide(level));
     }
 
-    /**
-     * @return whether the settler is caught up (no effects, messages or sounds)
-     */
+    /** @return whether the settler is caught up (no effects, messages or sounds) */
     boolean quiet() {
         return catchUp.quiet();
     }
 
-    /**
-     * @return the catch-up runner of this settler
-     */
+    /** @return the catch-up runner of this settler */
     SettlerCatchUp catchUp() {
         return catchUp;
     }
@@ -300,29 +228,17 @@ public final class SettlerWork {
         return all;
     }
 
-    /**
-     * @return the Laborer fallback of the settler
-     */
+    /** @return the Laborer fallback of the settler */
     Laborer laborer() {
         return laborer;
     }
 
-    /**
-     * @return the block and Job the settler helps as a Laborer now, empty while it does not
-     */
+    /** @return the block and Job the settler helps as a Laborer now, empty while it does not */
     public Optional<SettlerJob> helping() {
         return laborer.helping();
     }
 
     /**
-     * @return the JobBlocks the settler has a Workplace for (its jobs, and the blocks it helped)
-     */
-    List<BlockPos> workplaceBlocks() {
-        return List.copyOf(jobWorkplaces.keySet());
-    }
-
-    /**
-     * @param day the day
      * @return this settler's waking, end of work and bed times on that day (daily offsets inside the Schedule windows);
      *         a Clerk wakes early (05:30–06:00, its shift opens then) and its work ends with its shift at 18:00 (a Tavern Host: 20:00), a
      *         Bard has its stage act as the evening appointment ({@link ServiceActs#dayTimes}), a settler back from a mission
@@ -337,7 +253,7 @@ public final class SettlerWork {
         // A Service Job's windows: one that ends after the end of work keeps the settler at work, a stationary act that
         // opens after it is the evening appointment (the Bard's stage act).
         times = ServiceActs.dayTimes(settler.getJobs().stream().map(SettlerJob::jobType).toList(), times);
-        OptionalLong returned = missions.returnedOn(day);
+        OptionalLong returned = loops.missions().returnedOn(day);
         if (returned.isPresent() && returned.getAsLong() < times.workEnd()) {
             times = times.withWorkEnd(returned.getAsLong());
         }
@@ -345,66 +261,32 @@ public final class SettlerWork {
         return GuardDuty.dayTimes(settler, times);
     }
 
-    /**
-     * @return whether this settler is a Clerk on a fatigue break (its counter starts no new service)
-     */
+    /** @return whether this settler is a Clerk on a fatigue break (its counter starts no new service) */
     boolean clerkOnBreak() {
-        return clerks.onBreak();
+        return loops.clerks().onBreak();
     }
 
-    /**
-     * A hand-out at the counter of this settler's Clerk JobBlock: EXP (base EXP × JobBlock level), in live play with an
-     * arm swing and a sound.
-     *
-     * @param level   the level
-     * @param clerk   the Clerk JobBlock
-     * @param effects whether to show the swing and sound
-     */
-    void handedOut(ServerLevel level, BlockPos clerk, boolean effects) {
-        Optional<SettlerJob> job = settler.getJobs().stream().filter(found -> found.jobBlock().equals(clerk)).findFirst();
-        if (job.isEmpty()) {
-            return;
-        }
-        int jobBlockLevel = jobBlockLevel(job.get());
-        gainExp(level, job.get(), job.get().jobType().baseExp() * jobBlockLevel, SettlementRules.skillCap(jobBlockLevel));
-        if (effects && !quiet()) {
-            settler.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
-            level.playSound(null, settler.getX(), settler.getY(), settler.getZ(), net.minecraft.sounds.SoundEvents.ITEM_PICKUP,
-                    net.minecraft.sounds.SoundSource.NEUTRAL, 0.4F, 1.0F);
-        }
-    }
-
-    /**
-     * @return the Mission loop (reserved or current mission)
-     */
+    /** @return the Mission loop (reserved or current mission) */
     MissionLoop missions() {
-        return missions;
+        return loops.missions();
     }
 
-    /**
-     * @return the Priest's loop
-     */
+    /** @return the Priest's loop */
     PriestLoop priests() {
-        return priests;
+        return loops.priests();
     }
 
-    /**
-     * @return the Doctor loop (shift and patient of a Doctor)
-     */
+    /** @return the Doctor loop (shift and patient of a Doctor) */
     DoctorLoop doctors() {
-        return doctors;
+        return loops.doctors();
     }
 
-    /**
-     * @return the settler as a patient in bed
-     */
+    /** @return the settler as a patient in bed */
     InfirmaryBedRest bedRest() {
         return bedRest;
     }
 
-    /**
-     * @return the settler as a patient of an Infirmary
-     */
+    /** @return the settler as a patient of an Infirmary */
     SettlerPatient patient() {
         return patient;
     }
@@ -416,75 +298,36 @@ public final class SettlerWork {
     boolean delivering() {
         SettlerJob job = activeJob;
         return activity == Activity.DELIVER || activity == Activity.JOB && job != null
-                && (status(job.jobBlock()) == JobStatus.DELIVERING || loop(job) == deliverymen && deliverable(job));
+                && (status(job.jobBlock()) == JobStatus.DELIVERING || loop(job) == loops.deliverymen() && delivery.deliverable(job));
     }
 
-    /**
-     * @return the settler
-     */
+    /** @return the settler */
     Settler settler() {
         return settler;
     }
 
-    /**
-     * @param job a job
-     * @return the work loop of the job's category (null if the category is not implemented)
-     */
+    /** @return the work loop of the job's category (null if the category is not implemented) */
     @Nullable CategoryLoop loop(SettlerJob job) {
-        if (job.jobType() == ModJobs.DELIVERYMAN.get()) {
-            return deliverymen;
-        }
-        if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk; the Doctor stays at its
-            // Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the acts of its profile; the
-            // Administrator has none and no work.
-            if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
-                return clerks;
-            }
-            if (job.jobType() == ModJobs.PRIEST.get()) {
-                return priests;
-            }
-            if (job.jobType() == ModJobs.TEACHER.get()) {
-                return teachers;
-            }
-            if (job.jobType() == ModJobs.DOCTOR.get()) {
-                return doctors;
-            }
-            if (job.jobType() == ModJobs.UNDERTAKER.get()) {
-                return undertakers;
-            }
-            return job.jobType().profile(ServiceProfile.class).isPresent() ? services : null;
-        }
-        CategoryLoop loop = loops.get(job.jobType().category());
-        // The Logistics category has two loops: the Clerk's (here) and the Deliveryman's (above).
-        return loop == clerks && job.jobType() != ModJobs.CLERK.get() ? null : loop;
+        return loops.of(job);
     }
 
-    /**
-     * @return the goal that drives movement and work while the settler has something to do
-     */
+    /** @return the goal that drives movement and work while the settler has something to do */
     public Goal goal() {
         return new WorkGoal();
     }
 
-    /**
-     * @return the goal that fights the enemies of a Guard; it outranks {@link #goal()} while a fight lasts
-     */
+    /** @return the goal that fights the enemies of a Guard; it outranks {@link #goal()} while a fight lasts */
     public Goal guardGoal() {
-        return guards.fightGoal();
+        return loops.guards().fightGoal();
     }
 
-    /**
-     * @return the retreat and the help call of a Guard: its goal walks it to the post or to a call, and it tells the status
-     */
+    /** @return the retreat and the help call of a Guard: its goal walks it to the post or to a call, and it tells the status */
     public GuardRetreat guardRetreat() {
-        return guards.retreat();
+        return loops.guards().retreat();
     }
 
-    /**
-     * @return what the settler window says while the settler is a patient, empty while it is none
-     */
-    public Optional<net.minecraft.network.chat.Component> patientStatus() {
+    /** @return what the settler window says while the settler is a patient, empty while it is none */
+    public Optional<Component> patientStatus() {
         return patient.statusText();
     }
 
@@ -494,171 +337,44 @@ public final class SettlerWork {
         getOutOfBed();
         if (activity != Activity.JOB && activity != Activity.IDLE && activity != Activity.TALK) {
             stop();
-            deliveryVisit = null;
         }
     }
 
-    /**
-     * @param jobBlock the Guard Post of a Guard job
-     * @return the mode the Guard acts on: the one of its last decision outside a fight
-     */
+    /** @return the mode the Guard acts on: the one of its last decision outside a fight */
     public Optional<GuardMode> appliedGuardMode(BlockPos jobBlock) {
-        return guards.appliedMode(jobBlock);
+        return loops.guards().appliedMode(jobBlock);
     }
 
-    /**
-     * @param jobBlock the Guard Post of a Guard job
-     * @return where the Guard's route in Patrol or Roam mode leads now (a guard point or a JobBlock), empty in Guard mode
-     */
+    /** @return where the Guard's route in Patrol or Roam mode leads now (a guard point or a JobBlock), empty in Guard mode */
     public Optional<BlockPos> guardStop(BlockPos jobBlock) {
-        return guards.stopOf(jobBlock);
+        return loops.guards().stopOf(jobBlock);
     }
 
-    /**
-     * @return whether the settler is a Guard that stands at a stop right now ({@link GuardDuty#standsAtStop})
-     */
+    /** @return whether the settler is a Guard that stands at a stop right now ({@link GuardDuty#standsAtStop}) */
     public boolean standsAtGuardStop() {
-        return guards.standsAtStop();
+        return loops.guards().standsAtStop();
     }
 
-    /**
-     * @return the Control trades the settler makes as a Guard
-     */
+    /** @return the Control trades the settler makes as a Guard */
     public ControlTrades controlTrades() {
         return controlTrades;
     }
 
-    /**
-     * @param job a job
-     * @return whether the settler is on a job step of that job, walking to its work or working
-     */
+    /** @return whether the settler is on a job step of that job, walking to its work or working */
     boolean isWorking(SettlerJob job) {
         return activity == Activity.JOB && job.equals(activeJob);
     }
 
     // ---------------------------------------------------------------- persistence
 
-    /**
-     * @return the codec value of the buffers
-     */
-    public BuffersSnapshot snapshot() {
-        List<BufferEntry> buffers = new ArrayList<>();
-        List<WorkPlaceEntry> workPlaces = new ArrayList<>();
+    /** @return the work state to save ({@link WorkSave}) */
+    public WorkSave.BuffersSnapshot snapshot() {
+        List<WorkSave.BufferEntry> buffers = new ArrayList<>();
+        List<WorkSave.WorkPlaceEntry> workPlaces = new ArrayList<>();
         List<SavedScan> saved = new ArrayList<>();
-        jobWorkplaces.forEach((jobBlock, workplace) -> {
-            if (!workplace.buffer().isEmpty()) {
-                buffers.add(new BufferEntry(jobBlock, workplace.buffer()));
-            }
-            workplace.savedWorkPlace().ifPresent(workPlaces::add);
-            workplace.savedScan().ifPresent(saved::add);
-        });
+        workplaces.save(buffers, workPlaces, saved);
         long clock = settler.level() instanceof ServerLevel level ? level.getOverworldClockTime() : -1L;
-        return new BuffersSnapshot(buffers, workPlaces, saved, catchUp.save(clock), missions.trip(), undertakers.carried());
-    }
-
-    /**
-     * Catch-up bookkeeping saved with the settler.
-     *
-     * @param activeClock the clock at saving (the settler was active until then)
-     * @param from        start of missed time not caught up yet, -1 if none
-     * @param to          end of that missed time
-     */
-    public record CatchUpState(long activeClock, long from, long to) {
-        /** Save codec. */
-        public static final Codec<CatchUpState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.LONG.fieldOf("active_clock").forGetter(CatchUpState::activeClock),
-                Codec.LONG.optionalFieldOf("from", -1L).forGetter(CatchUpState::from),
-                Codec.LONG.optionalFieldOf("to", -1L).forGetter(CatchUpState::to)
-        ).apply(instance, CatchUpState::new));
-
-        /** No catch-up information (older saves). */
-        public static final CatchUpState NONE = new CatchUpState(-1L, -1L, -1L);
-    }
-
-    /**
-     * The work place of the day of a job.
-     *
-     * @param jobBlock the JobBlock of the job
-     * @param poi      the work place
-     * @param day      the day it was chosen for
-     * @param biome    the biome its biome bonuses were read at that day, empty if they were not read yet
-     */
-    public record WorkPlaceEntry(BlockPos jobBlock, BlockPos poi, long day, Optional<ResourceKey<Biome>> biome) {
-        /** Save codec. */
-        public static final Codec<WorkPlaceEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                BlockPos.CODEC.fieldOf("job_block").forGetter(WorkPlaceEntry::jobBlock),
-                BlockPos.CODEC.fieldOf("poi").forGetter(WorkPlaceEntry::poi),
-                Codec.LONG.fieldOf("day").forGetter(WorkPlaceEntry::day),
-                ResourceKey.codec(Registries.BIOME).optionalFieldOf("biome").forGetter(WorkPlaceEntry::biome)
-        ).apply(instance, WorkPlaceEntry::new));
-
-        /**
-         * A work place whose biome was not read yet.
-         *
-         * @param jobBlock the JobBlock of the job
-         * @param poi      the work place
-         * @param day      the day it was chosen for
-         */
-        public WorkPlaceEntry(BlockPos jobBlock, BlockPos poi, long day) {
-            this(jobBlock, poi, day, Optional.empty());
-        }
-    }
-
-    /**
-     * Saved work state: buffers, the work places of the day, scans, catch-up and the reserved or current mission.
-     *
-     * @param entries    the buffers
-     * @param workPlaces the work places of the day
-     * @param scans      the scans
-     * @param catchUp    the catch-up bookkeeping
-     * @param trip       the reserved or current mission
-     * @param carried    the dead settler an Undertaker carries
-     */
-    public record BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
-            Optional<MissionTrip> trip, Optional<CarriedDead> carried) {
-
-        /**
-         * @param entries    the buffers
-         * @param workPlaces the work places of the day
-         * @param scans      the scans
-         * @param catchUp    the catch-up bookkeeping
-         * @param trip       the reserved or current mission
-         */
-        public BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
-                Optional<MissionTrip> trip) {
-            this(entries, workPlaces, scans, catchUp, trip, Optional.empty());
-        }
-
-        /**
-         * @param entries    the buffers
-         * @param workPlaces the work places of the day
-         */
-        public BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces) {
-            this(entries, workPlaces, List.of(), CatchUpState.NONE);
-        }
-
-        /**
-         * @param entries    the buffers
-         * @param workPlaces the work places of the day
-         * @param scans      the scans
-         * @param catchUp    the catch-up bookkeeping
-         */
-        public BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp) {
-            this(entries, workPlaces, scans, catchUp, Optional.empty());
-        }
-
-        private static final Codec<BuffersSnapshot> CURRENT = RecordCodecBuilder.create(instance -> instance.group(
-                BUFFERS_CODEC.optionalFieldOf("buffers", List.of()).forGetter(BuffersSnapshot::entries),
-                WorkPlaceEntry.CODEC.listOf().optionalFieldOf("work_places", List.of()).forGetter(BuffersSnapshot::workPlaces),
-                SavedScan.CODEC.listOf().optionalFieldOf("scans", List.of()).forGetter(BuffersSnapshot::scans),
-                CatchUpState.CODEC.optionalFieldOf("catch_up", CatchUpState.NONE).forGetter(BuffersSnapshot::catchUp),
-                MissionTrip.CODEC.optionalFieldOf("mission").forGetter(BuffersSnapshot::trip),
-                CarriedDead.CODEC.optionalFieldOf("carried").forGetter(BuffersSnapshot::carried)
-        ).apply(instance, BuffersSnapshot::new));
-
-        /** Save codec; also reads the earlier format (a plain list of buffers). */
-        public static final Codec<BuffersSnapshot> CODEC = Codec.withAlternative(CURRENT,
-                BUFFERS_CODEC.xmap(entries -> new BuffersSnapshot(entries, List.of()), BuffersSnapshot::entries));
+        return new WorkSave.BuffersSnapshot(buffers, workPlaces, saved, catchUp.save(clock), loops.missions().trip(), loops.undertakers().carried());
     }
 
     /**
@@ -666,132 +382,72 @@ public final class SettlerWork {
      *
      * @param snapshot the saved work state
      */
-    public void restore(BuffersSnapshot snapshot) {
-        if (settler.level() instanceof ServerLevel level) {
-            // The dropped work places of the day are free again until the next decision occupies the restored ones.
-            SettlementData data = SettlementData.get(level);
-            jobWorkplaces.keySet().forEach(jobBlock -> OccupiedPlaces.releaseJob(data, settler.getUUID(), jobBlock));
-        }
-        jobWorkplaces.values().forEach(Workplace::clearSaved);
-        snapshot.entries().forEach(entry -> workplace(entry.jobBlock()).restoreBuffer(entry.buffer()));
-        snapshot.workPlaces().forEach(entry -> workplace(entry.jobBlock()).restoreWorkPlace(entry));
-        snapshot.scans().forEach(scan -> workplace(scan.jobBlock()).restoreScan(scan));
+    public void restore(WorkSave.BuffersSnapshot snapshot) {
+        workplaces.restore(snapshot);
         allLoops().forEach(loop -> loop.restore(snapshot));
         catchUp.restore(snapshot.catchUp());
     }
 
     // ---------------------------------------------------------------- queries for the GUI
 
-    /**
-     * @param jobBlock a JobBlock position
-     * @return the status of that job
-     */
+    /** @return the status of that job */
     public JobStatus status(BlockPos jobBlock) {
-        return existingWorkplace(jobBlock).map(Workplace::status).orElse(JobStatus.IDLE);
+        return workplaces.status(jobBlock);
     }
 
-    /**
-     * The biome bonuses acting on the settler's job at a JobBlock today (vault {@code Systems/JobBlock.md}): read at
-     * the Job's biome position once per day and place.
-     *
-     * @param level    the level
-     * @param jobBlock a JobBlock position
-     * @return the bonuses, {@link BiomeBonus#NONE} if the settler holds no job there or has no work place yet
-     */
+    /** @return the biome bonuses acting on the settler's job at a JobBlock today ({@link Workplaces#biomeBonus}) */
     public BiomeBonus biomeBonus(ServerLevel level, BlockPos jobBlock) {
-        Optional<SettlerJob> job = settler.jobAt(jobBlock);
-        if (job.isEmpty()) {
-            return BiomeBonus.NONE;
-        }
-        Job type = job.get().jobType();
-        return existingWorkplace(jobBlock).map(workplace -> workplace.biomeBonus(level, type))
-                .orElseGet(() -> BiomeBonuses.today(level, type, jobBlock, null));
+        return workplaces.biomeBonus(level, jobBlock);
     }
 
-    /**
-     * The base job factor acting on the settler's job at a JobBlock today ({@link StationExtras}): the highest matching
-     * station extra at the station of the day, read once per day and station, else the Job's job factor.
-     *
-     * @param level    the level
-     * @param jobBlock a JobBlock position
-     * @return the base job factor (the Job's own if the settler has no work place there yet; 1 without a job there)
-     */
+    /** @return the base job factor acting on the settler's job at a JobBlock today ({@link Workplaces#jobFactor}) */
     public double jobFactor(ServerLevel level, BlockPos jobBlock) {
-        return settler.jobAt(jobBlock).map(job -> existingWorkplace(jobBlock).map(workplace -> workplace.jobFactor(level, job.jobType()))
-                .orElseGet(() -> job.jobType().jobFactor())).orElse(1.0);
+        return workplaces.jobFactor(level, jobBlock);
     }
 
-    /**
-     * @param jobBlock a JobBlock position
-     * @return the status of that job as text, naming what it is about (e.g. "Collecting – Lumberjack")
-     */
-    public net.minecraft.network.chat.Component statusText(BlockPos jobBlock) {
-        return existingWorkplace(jobBlock).map(workplace -> workplace.status().displayName(workplace.statusSubject()))
-                .orElseGet(JobStatus.IDLE::displayName);
+    /** @return the status of that job as text, naming what it is about (e.g. "Collecting – Lumberjack") */
+    public Component statusText(BlockPos jobBlock) {
+        return workplaces.statusText(jobBlock);
     }
 
-    /**
-     * @param job a job
-     * @return a Deliveryman's carry capacity in stacks (9 at skill level 1 to 27 at 100), 0 for other jobs
-     */
+    /** @return a Deliveryman's carry capacity in stacks (9 at skill level 1 to 27 at 100), 0 for other jobs */
     public int carryStacks(SettlerJob job) {
-        return loop(job) == deliverymen ? DeliverymanLoop.carryStacks(effectiveLevel(job)) : 0;
+        return loop(job) == loops.deliverymen() ? DeliverymanLoop.carryStacks(effectiveLevel(job)) : 0;
     }
 
-    /**
-     * @param jobBlock a JobBlock position
-     * @return the buffer of that job (empty if none)
-     */
+    /** @return the buffer of that job (empty if none) */
     public JobBuffer buffer(BlockPos jobBlock) {
-        return existingWorkplace(jobBlock).map(Workplace::buffer).orElseGet(JobBuffer::new);
+        return workplaces.existing(jobBlock).map(Workplace::buffer).orElseGet(JobBuffer::new);
     }
 
-    /**
-     * @return whether the settler is away on a mission (invisible, no AI, no hunger)
-     */
+    /** @return whether the settler is away on a mission (invisible, no AI, no hunger) */
     public boolean isAway() {
-        return missions.isAway();
+        return loops.missions().isAway();
     }
 
-    /**
-     * @return whether the settler is on a job step, walking to its work or working (the Bard's round looks for such settlers)
-     */
+    /** @return whether the settler is on a job step, walking to its work or working (the Bard's round looks for such settlers) */
     public boolean atWork() {
         return activity == Activity.JOB && activeJob != null;
     }
 
-    /**
-     * @return the mission the settler is away on or waits to leave for, for the GUI
-     */
-    public Optional<net.minecraft.network.chat.Component> missionStatus() {
-        return settler.level() instanceof ServerLevel level ? missions.status(level) : Optional.empty();
+    /** @return the mission the settler is away on or waits to leave for, for the GUI */
+    public Optional<Component> missionStatus() {
+        return settler.level() instanceof ServerLevel level ? loops.missions().status(level) : Optional.empty();
     }
 
-    /**
-     * @return the reserved or current mission
-     */
+    /** @return the reserved or current mission */
     public Optional<MissionTrip> missionTrip() {
-        return missions.trip();
+        return loops.missions().trip();
     }
 
-    /**
-     * Ends the mission if its return time has passed (called at every decision; public for tests).
-     *
-     * @param level the level
-     * @param clock the world time
-     * @return whether the settler returned
-     */
+    /** Ends the mission if its return time has passed (called at every decision; public for tests). @return whether the settler returned */
     public boolean returnFromMission(ServerLevel level, long clock) {
-        return missions.returnIfDue(level, clock);
+        return loops.missions().returnIfDue(level, clock);
     }
 
-    /**
-     * Fixes the outcome of every following mission instead of rolling it (for tests).
-     *
-     * @param outcome the outcome
-     */
+    /** Fixes the outcome of every following mission instead of rolling it (for tests). */
     public void forceMissionOutcome(com.gilfort.civmod.mission.MissionRules.Outcome outcome) {
-        missions.forceOutcome(outcome);
+        loops.missions().forceOutcome(outcome);
     }
 
     /**
@@ -802,15 +458,12 @@ public final class SettlerWork {
         return activity == Activity.JOB || activity == Activity.DELIVER ? activeJob() : Optional.empty();
     }
 
-    /**
-     * @return the job the settler currently works on
-     */
+    /** @return the job the settler currently works on */
     public Optional<SettlerJob> activeJob() {
         return Optional.ofNullable(activeJob);
     }
 
     /**
-     * @param pos a block
      * @return whether the settler works the block now and players must not open it (it stands at its target and its job
      *         uses the block: the target, see {@link CategoryLoop#usesTarget}, or a further one, see
      *         {@link CategoryLoop#usesPlace})
@@ -825,22 +478,17 @@ public final class SettlerWork {
     /**
      * A JobBlock the settler works at is about to leave its settlement. It is still on record, which it is not any more
      * when {@link #forget} follows.
-     *
-     * @param level the level
-     * @param site  the JobBlock
      */
     public void jobBlockClosing(ServerLevel level, JobBlockSite site) {
-        doctors.closing(level, site);
+        loops.doctors().closing(level, site);
     }
 
     /**
      * The settler dies or is removed for good: an Undertaker puts down the dead settler it carries where it stands and frees the
      * corpse it was on its way to. Call before the settler is saved for its own corpse.
-     *
-     * @param level the level
      */
     public void settlerGone(ServerLevel level) {
-        undertakers.settlerGone(level);
+        loops.undertakers().settlerGone(level);
     }
 
     /**
@@ -852,7 +500,7 @@ public final class SettlerWork {
         laborer.forgotten(jobBlock);
         // The loops first: they still see the Workplace (a Producing Job empties its buffer into the drop-off).
         allLoops().forEach(loop -> loop.forget(jobBlock));
-        Workplace workplace = jobWorkplaces.remove(jobBlock);
+        Workplace workplace = workplaces.remove(jobBlock);
         if (settler.level() instanceof ServerLevel level) {
             // Its work places are free for the other settlers again.
             OccupiedPlaces.releaseJob(SettlementData.get(level), settler.getUUID(), jobBlock);
@@ -860,17 +508,12 @@ public final class SettlerWork {
                 workplace.buffer().stacks().forEach(stack -> settler.spawnAtLocation(level, stack.copy()));
             }
         }
-        if (activeJob != null && activeJob.jobBlock().equals(jobBlock)) {
-            stop();
-        }
+        stopIfActive(jobBlock);
     }
 
-    /**
-     * Empties the buffers of every job without dropping or delivering them: a settler that perished loses what it
-     * carried. Call before its jobs are forgotten.
-     */
+    /** Empties the buffers of every job without dropping or delivering them (a settler that perished); before its jobs are forgotten. */
     public void loseBuffers() {
-        jobWorkplaces.values().forEach(workplace -> workplace.buffer().takeAll(stack -> true));
+        workplaces.loseBuffers();
     }
 
     // ---------------------------------------------------------------- decisions
@@ -893,9 +536,7 @@ public final class SettlerWork {
         controlTrades.step(level);
     }
 
-    /**
-     * @return where the settler spends (or spent) the night, if already decided
-     */
+    /** @return where the settler spends (or spent) the night, if already decided */
     public Optional<RestPlace> restPlace() {
         return resting.restPlace();
     }
@@ -903,7 +544,7 @@ public final class SettlerWork {
     /** Decides the next step, then shows what changed (pose, thought bubble, held item). */
     private void decide(ServerLevel level) {
         // A settler loaded without the job it carried a dead settler for puts it down first.
-        undertakers.putDownWithoutJob(level);
+        loops.undertakers().putDownWithoutJob(level);
         startDecision();
         decideStep(level);
         endDecision();
@@ -949,14 +590,14 @@ public final class SettlerWork {
         lastClock = clock;
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
-        if (missions.departed() && (catchUp.pending() || !missions.returnIfDue(level, clock))) {
-            if (missions.isAway()) {
+        if (loops.missions().departed() && (catchUp.pending() || !loops.missions().returnIfDue(level, clock))) {
+            if (loops.missions().isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
                 return;
             }
             if (activity != Activity.JOB) {
                 // Walking out was interrupted (loaded again, or not started): it goes on before anything else.
-                missions.resumeLeaving().ifPresent(job -> apply(level, job, missions.leave(level)));
+                loops.missions().resumeLeaving().ifPresent(job -> apply(level, job, loops.missions().leave(level)));
                 return;
             }
         }
@@ -967,8 +608,8 @@ public final class SettlerWork {
         if (activity != Activity.JOB) {
             // Back from a Villager mission (its return ended the work day): leading the Villagers to the board goes
             // first; from then on the job step holds the decision.
-            Optional<SettlerJob> leading = missions.leadingJob(level);
-            if (leading.isPresent() && apply(level, leading.get(), missions.lead(level))) {
+            Optional<SettlerJob> leading = loops.missions().leadingJob(level);
+            if (leading.isPresent() && apply(level, leading.get(), loops.missions().lead(level))) {
                 return;
             }
         }
@@ -981,11 +622,11 @@ public final class SettlerWork {
             // Fleeing from a mob: nothing is decided until it is gone, as during a Guard's fight.
             return;
         }
-        if (guards.retreat().takesOverDecision(level)) {
+        if (loops.guards().retreat().takesOverDecision(level)) {
             // A Guard on its way to its post, or to a help call: its goal walks it, nothing is decided meanwhile.
             return;
         }
-        if (guards.fighting() && (activity == Activity.PATIENT || bedRest.holdsInfirmaryBed())) {
+        if (loops.guards().fighting() && (activity == Activity.PATIENT || bedRest.holdsInfirmaryBed())) {
             // A Guard that hits back on its visit to a Doctor, or from its bed there, goes on once the fight is over.
             return;
         }
@@ -1060,7 +701,7 @@ public final class SettlerWork {
         }
         checkNeeds(level, day, dayTime, meals.lookup(level, dayTime));
         // A Guard in bed knows its post and weapon, to hit back and to answer a call.
-        guards.visitsDoctor(level);
+        loops.guards().visitsDoctor(level);
         go(level, step.get());
         return true;
     }
@@ -1086,11 +727,11 @@ public final class SettlerWork {
      * shows idle. A full drop-off stays shown, and a Doctor keeps showing what it misses.
      */
     void dropOtherPlans(ServerLevel level) {
-        doctors.goOffShift();
+        loops.doctors().goOffShift();
         laborer.interrupt(level);
         tavern.leave();
         SettlerJob job = activeJob;
-        if (job != null && !status(job.jobBlock()).waitsForRoom() && !doctors.lacksMaterial(job.jobBlock())) {
+        if (job != null && !status(job.jobBlock()).waitsForRoom() && !loops.doctors().lacksMaterial(job.jobBlock())) {
             setStatus(job.jobBlock(), JobStatus.IDLE);
         }
     }
@@ -1110,49 +751,19 @@ public final class SettlerWork {
         }
     }
 
-    /**
-     * Whether the settler may be interrupted by company (vault {@code Systems/Entertainment.md}): awake and visible, and
-     * not away on a Mission, leading Villagers, serving a customer, treating a patient or waiting at an Infirmary, eating,
-     * playing as a Bard or {@link #threatened}.
-     * Walking, working (a Bard on its round included), a work break and sitting (also a seated Tavern guest) can be
-     * interrupted. A new state that must not be interrupted is one more component of {@link SocialRules.Situation}.
-     *
-     * @param level the level
-     * @return whether the meeting check may run for this settler
-     */
+    /** Whether the settler may be interrupted by company ({@link SocialSituation#interruptible}). */
     boolean interruptible(ServerLevel level) {
-        // A conversation would break off a treatment, a waiting patient would lose its place and a pupil would leave its class.
-        boolean serving = settler.getJobs().stream().anyMatch(job -> loop(job) == clerks && ClerkCounter.busy(level, job.jobBlock()))
-                || doctors.treating(level.getGameTime()) || undertakers.busy() || activity == Activity.PATIENT && movement.isAtTarget()
-                || school.sitsAtSeat(activity);
-        return SocialRules.interruptible(new SocialRules.Situation(asleep(), unseen(), missions.departed(), missions.leading(), serving,
-                activity == Activity.EATING, playing(), social.inConversation(), threatened()));
+        return situation.interruptible(level);
     }
 
-    /**
-     * @return whether the settler is awake and not on a mission, as the meeting check reads it: what a Guard's Control trade asks
-     */
+    /** @return whether the settler is awake and not on a mission, as the meeting check reads it */
     boolean awakeAndNotOnMission() {
-        return !(asleep() || unseen() || missions.departed() || missions.leading());
+        return situation.awakeAndNotOnMission();
     }
 
-    private boolean asleep() {
-        return settler.isSleeping() || activity == Activity.SLEEP;
-    }
-
-    /** Invisible: away on a Mission, or foraging. */
-    private boolean unseen() {
-        return settler.isAway() || settler.isInvisible();
-    }
-
-    /**
-     * Whether a threat has the settler (vault {@code Systems/Health.md}): it flees from a mob, or it is a Guard that
-     * fights, retreats, recovers or answers a help call. A threatened settler neither talks nor greets. Reads the state of
-     * the flight and of the Guard, nothing is scanned.
-     */
+    /** Whether a threat has the settler: it flees from a mob or fights as a Guard ({@link SocialSituation#threatened}). */
     boolean threatened() {
-        long now = settler.level().getGameTime();
-        return settler.getFlight().holdsSettler(now) || guards.threatened(now);
+        return situation.threatened();
     }
 
     /**
@@ -1163,15 +774,7 @@ public final class SettlerWork {
         social.breakOff();
     }
 
-    /** Whether the settler is a Bard whose status says it plays now (at a stop of its round, or on its Stage). */
-    private boolean playing() {
-        SettlerJob job = activeJob;
-        return job != null && activity == Activity.JOB && status(job.jobBlock()) == JobStatus.PLAYING;
-    }
-
-    /**
-     * @return the social life of this settler
-     */
+    /** @return the social life of this settler */
     SettlerSocial social() {
         return social;
     }
@@ -1186,9 +789,7 @@ public final class SettlerWork {
         }
     }
 
-    /**
-     * @return whether a conversation holds the settler's decisions: it stands still or walks to its partner
-     */
+    /** @return whether a conversation holds the settler's decisions: it stands still or walks to its partner */
     public boolean talkHoldsDecision() {
         return social.holdsDecision();
     }
@@ -1197,8 +798,6 @@ public final class SettlerWork {
      * The meeting check of a visitor, with the rules of a settler's (vault {@code Systems/Entertainment.md}). A visitor has no work
      * decision, so its own decision step runs the check. Nothing happens while it is in a conversation or the config
      * {@code socialLife} is off.
-     *
-     * @param level the level
      */
     public void meetAsVisitor(ServerLevel level) {
         if (CivModConfig.SOCIAL_LIFE.get() && !social.holdsDecision()) {
@@ -1251,41 +850,27 @@ public final class SettlerWork {
         observe();
     }
 
-    /**
-     * Replaces the random rolls of the meeting check (tests).
-     *
-     * @param rolls the numbers to roll, null for random ones
-     */
+    /** Replaces the random rolls of the meeting check (tests). */
     public void scriptSocialRolls(@Nullable DoubleSupplier rolls) {
         social.script(rolls);
     }
 
-    /**
-     * Replaces the random source of the Mastery rolls of the Producing Jobs (tests).
-     *
-     * @param random the source to roll with, null for the settler's own
-     */
+    /** Replaces the random source of the Mastery rolls of the Producing Jobs (tests). */
     public void scriptMasteryRandom(@Nullable RandomSource random) {
-        producing.scriptMastery(random);
+        loops.producing().scriptMastery(random);
     }
 
-    /**
-     * @return what the settler is doing now
-     */
+    /** @return what the settler is doing now */
     Activity activity() {
         return activity;
     }
 
-    /**
-     * @return whether the settler is in the activity of a conversation (stopped, or walking to its partner)
-     */
+    /** @return whether the settler is in the activity of a conversation (stopped, or walking to its partner) */
     boolean talking() {
         return activity == Activity.TALK;
     }
 
-    /**
-     * @return whether the settler sits at its Tavern seat
-     */
+    /** @return whether the settler sits at its Tavern seat */
     boolean seatedGuest() {
         return tavern.sitsAtSeat(activity);
     }
@@ -1295,10 +880,7 @@ public final class SettlerWork {
         thoughts.conversation(!quiet());
     }
 
-    /**
-     * @param clock a clock value
-     * @return this settler's day and day time then: a Clerk's day begins at its early waking time before 06:00
-     */
+    /** @return this settler's day and day time then: a Clerk's day begins at its early waking time before 06:00 */
     Schedule.Moment moment(long clock) {
         return Schedule.moment(clock, dayTimes(DayClock.day(clock) + 1));
     }
@@ -1314,33 +896,10 @@ public final class SettlerWork {
         BooleanSupplier jobStepHolds = () -> jobStepHolds(level);
         Schedule.Moment now = moment(level.getOverworldClockTime());
         long day = now.day();
-        Supplier<Boolean> deliveryPending = Suppliers.memoize(() -> workJobs(level).stream().anyMatch(job -> deliveryDue(job, day)));
+        Supplier<Boolean> deliveryPending = Suppliers.memoize(() -> workJobs(level).stream().anyMatch(job -> delivery.due(job, day)));
         boolean noFood = false;
         return new SettlerSnapshots.Facts(nightSkipped, sleeping, activity, jobStepHolds, deliveryPending::get, noFood,
                 () -> tavern.attends(level, day, now.dayTime()));
-    }
-
-    /**
-     * @param job a job
-     * @return whether its buffer holds something that goes to the drop-off (not only what its loop keeps)
-     */
-    boolean deliverable(SettlerJob job) {
-        return buffer(job.jobBlock()).stacks().stream().anyMatch(stack -> !kept(job, stack));
-    }
-
-    /** Whether an item stays in the job's buffer when it is delivered ({@link CategoryLoop#keeps}). */
-    private boolean kept(SettlerJob job, ItemStack stack) {
-        CategoryLoop loop = loop(job);
-        return loop != null && loop.keeps(job, stack);
-    }
-
-    /**
-     * Whether a job has something to deliver after work: each drop-off is tried once, a full one waits for the next day.
-     *
-     * @param day the day
-     */
-    private boolean deliveryDue(SettlerJob job, long day) {
-        return deliverable(job) && existingWorkplace(job.jobBlock()).filter(workplace -> workplace.fullAfterWork(day)).isEmpty();
     }
 
     private boolean jobStepHolds(ServerLevel level) {
@@ -1355,27 +914,17 @@ public final class SettlerWork {
 
     // ---------------------------------------------------------------- thought bubbles and held item
 
-    /**
-     * @return the last thought bubbles this settler sent (bubbles and problem on / off), oldest first
-     */
+    /** @return the last thought bubbles this settler sent (bubbles and problem on / off), oldest first */
     public List<ThoughtBubble.Show> recentThoughts() {
         return thoughts.recent();
     }
 
-    /**
-     * Shows the Job's thought bubble after an automatic assignment.
-     *
-     * @param job the job the settler was automatically assigned to
-     */
+    /** Shows the Job's thought bubble after an automatic assignment. */
     public void assigned(SettlerJob job) {
         thoughts.assigned(job, !quiet());
     }
 
-    /**
-     * Sends the problems that are on to a player that starts seeing the settler.
-     *
-     * @param player the player
-     */
+    /** Sends the problems that are on to a player that starts seeing the settler. */
     public void showProblemsTo(net.minecraft.server.level.ServerPlayer player) {
         thoughts.showProblemsTo(player);
     }
@@ -1390,9 +939,7 @@ public final class SettlerWork {
         display.spendStoryToday(level);
     }
 
-    /**
-     * @return what the settler shows: thought bubbles and the held item
-     */
+    /** @return what the settler shows: thought bubbles and the held item */
     SettlerDisplay display() {
         return display;
     }
@@ -1415,13 +962,13 @@ public final class SettlerWork {
         if (decision.complain()) {
             meals.complain(level, day);
         }
-        SettlerJob delivery = null;
+        SettlerJob toDeliver = null;
         if (decision.afterWork()) {
             endDay(level);
             // Jobs show idle after work, except the first one with something to deliver and any with a full drop-off.
             for (SettlerJob job : workJobs(level)) {
-                if (deliveryDue(job, day)) {
-                    delivery = job;
+                if (delivery.due(job, day)) {
+                    toDeliver = job;
                     break;
                 }
                 if (!status(job.jobBlock()).waitsForRoom()) {
@@ -1448,7 +995,7 @@ public final class SettlerWork {
                 stop();
                 go(level, meals.startForaging(level, day));
             }
-            case DELIVER -> startDelivery(level, Objects.requireNonNull(delivery));
+            case DELIVER -> startDelivery(level, Objects.requireNonNull(toDeliver));
             case REST, GO_TO_BED -> go(level, resting.evening(level, day, decision.intent() == Intent.GO_TO_BED, activity));
             case GO_TO_TAVERN -> go(level, tavern.evening(level));
             case GO_TO_APPOINTMENT -> keepAppointment(level, day, dayTime);
@@ -1468,7 +1015,7 @@ public final class SettlerWork {
         visit.ifPresent(step -> {
             // A settler that leaves its break does not sit down again.
             breakApplied = false;
-            guards.visitsDoctor(level);
+            loops.guards().visitsDoctor(level);
             dropOtherPlans(level);
             go(level, step);
         });
@@ -1518,7 +1065,7 @@ public final class SettlerWork {
     private void keepAppointment(ServerLevel level, long day, long dayTime) {
         tavern.leave();
         for (SettlerJob job : settler.getJobs()) {
-            if (loop(job) == services && !workplace(job.jobBlock()).isBlocked(level.getGameTime()) && plan(level, job, day, dayTime)) {
+            if (loop(job) == loops.services() && !workplace(job.jobBlock()).isBlocked(level.getGameTime()) && plan(level, job, day, dayTime)) {
                 return;
             }
         }
@@ -1672,99 +1219,69 @@ public final class SettlerWork {
         workplace(jobBlock).setStatus(status);
     }
 
-    /**
-     * Sets a job's status naming what it is about ({@link #setStatus(BlockPos, JobStatus)}).
-     *
-     * @param jobBlock the job's JobBlock
-     * @param status   the new status
-     * @param subject  what the status is about
-     */
-    void setStatus(BlockPos jobBlock, JobStatus status, net.minecraft.network.chat.Component subject) {
+    /** Sets a job's status naming what it is about ({@link #setStatus(BlockPos, JobStatus)}). */
+    void setStatus(BlockPos jobBlock, JobStatus status, Component subject) {
         workplace(jobBlock).setStatus(status, subject);
     }
 
-    /**
-     * Sets a job's status, naming what it is about if there is a subject.
-     *
-     * @param jobBlock the job's JobBlock
-     * @param status   the new status
-     * @param subject  what the status is about, if it names something
-     */
-    void setStatus(BlockPos jobBlock, JobStatus status, Optional<net.minecraft.network.chat.Component> subject) {
+    /** Sets a job's status, naming what it is about if there is a subject. */
+    void setStatus(BlockPos jobBlock, JobStatus status, Optional<Component> subject) {
         subject.ifPresentOrElse(found -> setStatus(jobBlock, status, found), () -> setStatus(jobBlock, status));
     }
 
-    /**
-     * @param jobBlock a JobBlock position
-     * @return the Workplace of that job (created if missing)
-     */
+    /** @return the Workplace of that job (created if missing) */
     Workplace workplace(BlockPos jobBlock) {
-        return jobWorkplaces.computeIfAbsent(jobBlock, Workplace::new);
+        return workplaces.of(jobBlock);
     }
 
-    /**
-     * @param jobBlock a JobBlock position
-     * @return the Workplace of that job, empty if it has none (for queries that must not create one)
-     */
-    Optional<Workplace> existingWorkplace(BlockPos jobBlock) {
-        return Optional.ofNullable(jobWorkplaces.get(jobBlock));
+    /** @return delivering a job's buffer to its drop-off */
+    SettlerDelivery delivery() {
+        return delivery;
     }
 
-    /**
-     * @return every Workplace of the settler
-     */
-    Collection<Workplace> workplaces() {
-        return jobWorkplaces.values();
+    /** @return the Workplaces of the settler, one per JobBlock */
+    Workplaces workplaces() {
+        return workplaces;
     }
 
-    /**
-     * @return the Schedule snapshot builder
-     */
+    /** @return the Schedule snapshot builder */
     SettlerSnapshots snapshots() {
         return snapshots;
     }
 
-    /**
-     * @return the Tavern evenings of the settler
-     */
+    /** @return what this settler can reach of the Clerk counters and Pantries */
+    CounterAccess counters() {
+        return counters;
+    }
+
+    /** @return the Tavern evenings of the settler */
     SettlerTavern tavern() {
         return tavern;
     }
 
-    /**
-     * @return the Guard loop
-     */
+    /** @return the Guard loop */
     GuardLoop guards() {
-        return guards;
+        return loops.guards();
     }
 
-    /**
-     * @return the needs of the settler
-     */
+    /** @return the needs of the settler */
     SettlerNeeds needs() {
         return needs;
     }
 
-    /**
-     * @return the natural healing of the settler
-     */
+    /** @return the natural healing of the settler */
     SettlerHealing healing() {
         return healing;
     }
 
-    /**
-     * @param level the level
-     * @return the job of the highest priority that is not blocked now
-     */
+    /** @return the job of the highest priority that is not blocked now */
     Optional<SettlerJob> firstOpenJob(ServerLevel level) {
         return jobs().stream()
-                .filter(job -> existingWorkplace(job.jobBlock()).filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
+                .filter(job -> workplaces.existing(job.jobBlock()).filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
                 .findFirst();
     }
 
-    /**
-     * @return the settler's jobs in priority order
-     */
+    /** @return the settler's jobs in priority order */
     List<SettlerJob> jobs() {
         return settler.getJobs();
     }
@@ -1780,9 +1297,7 @@ public final class SettlerWork {
         }
     }
 
-    /**
-     * @param away whether the settler is away outside the settlement (invisible) or back
-     */
+    /** @param away whether the settler is away outside the settlement (invisible) or back */
     void setAway(boolean away) {
         settler.setInvisible(away);
     }
@@ -1792,55 +1307,29 @@ public final class SettlerWork {
         meals.countWorkTick(job);
     }
 
-    /**
-     * Starts delivering the buffer of a job to its drop-off (or JobBlock).
-     *
-     * @param level the level
-     * @param job   the job
-     * @return true (the settler is busy with it)
-     */
+    /** Starts delivering the buffer of a job to its drop-off (or JobBlock); true (the settler is busy with it). */
     private boolean startDelivery(ServerLevel level, SettlerJob job) {
-        ClerkStorage.Visit visit;
         activeJob = job;
-        if (loop(job) == deliverymen) {
-            // A Deliveryman unloads into its store as staff: at the block, no counter.
-            visit = ClerkStorage.blockVisit(deliverymen.unloadTarget(level, job));
-            setStatus(job.jobBlock(), JobStatus.UNLOADING, deliverymen.unloadName(level, job));
-        } else {
-            BlockPos dropOff = JobBlockSite.at(level, job.jobBlock()).map(JobBlockSite::dropOff).orElse(job.jobBlock());
-            visit = reachableVisit(level, dropOff, ClerkStorage.visit(level, dropOff, DayClock.dayTime(level)));
-            setStatus(job.jobBlock(), JobStatus.DELIVERING);
-        }
+        ClerkStorage.Visit visit = delivery.start(level, job);
         if (activity != Activity.DELIVER || !visit.target().equals(movement.target())) {
-            deliveryVisit = visit;
             moveTo(level, Activity.DELIVER, visit.target(), visit.reach());
         }
         return true;
     }
 
-    /**
-     * Blocks a job for a while with a status.
-     *
-     * @param level    the level
-     * @param jobBlock the JobBlock position
-     * @param status   the status explaining why
-     */
-    private void block(ServerLevel level, BlockPos jobBlock, JobStatus status) {
+    /** Blocks a job for a while with a status (the settler stops if it works that job). */
+    void block(ServerLevel level, BlockPos jobBlock, JobStatus status) {
         workplace(jobBlock).block(status, level.getGameTime());
-        if (activeJob != null && activeJob.jobBlock().equals(jobBlock)) {
-            stop();
-        }
+        stopIfActive(jobBlock);
     }
 
-    /**
-     * Blocks a job for a while with its profile's reason (status {@link JobStatus#BLOCKED}).
-     *
-     * @param level    the level
-     * @param jobBlock the JobBlock position
-     * @param reason   the reason
-     */
+    /** Blocks a job for a while with its profile's reason (status {@link JobStatus#BLOCKED}). */
     private void block(ServerLevel level, BlockPos jobBlock, BlockingReason reason) {
         workplace(jobBlock).block(reason, level.getGameTime());
+        stopIfActive(jobBlock);
+    }
+
+    private void stopIfActive(BlockPos jobBlock) {
         if (activeJob != null && activeJob.jobBlock().equals(jobBlock)) {
             stop();
         }
@@ -1862,16 +1351,12 @@ public final class SettlerWork {
         movement.clear();
     }
 
-    /**
-     * @return the area to stroll in during the evening (bed / straw bed spot), if any
-     */
+    /** @return the area to stroll in during the evening (bed / straw bed spot), if any */
     public Optional<BlockPos> restArea() {
         return resting.restArea();
     }
 
-    /**
-     * @return the stroll radius around the rest area
-     */
+    /** @return the stroll radius around the rest area */
     public static int restRadius() {
         return SettlerRest.REST_RADIUS;
     }
@@ -1900,7 +1385,7 @@ public final class SettlerWork {
 
     /** @return the Undertaker loop of the settler, which also holds a carry whose job is gone (for GameTests) */
     UndertakerLoop undertakerLoop() {
-        return undertakers;
+        return loops.undertakers();
     }
 
     /** Whether the loop of the job the settler walks for lets the shell teleport it when stuck ({@link CategoryLoop#teleportsWhenStuck}). */
@@ -1945,12 +1430,7 @@ public final class SettlerWork {
         catchUp.start();
     }
 
-    /**
-     * The day of what happens to the settler now, which its diary dates by: the missed day while it is caught up, else today.
-     *
-     * @param level the level
-     * @return the day of the overworld clock
-     */
+    /** The day of what happens to the settler now, which its diary dates by: the missed day while it is caught up, else today. */
     public long eventDay(ServerLevel level) {
         return eventDay.of(level);
     }
@@ -1958,148 +1438,59 @@ public final class SettlerWork {
     /**
      * Dates what happens to the settler with a given day, for what is worked out for it by somebody else, such as the arrival of
      * the settler that a Priest's prayer of a missed day brings.
-     *
-     * @param day    the day of the overworld clock on which it happens
-     * @param events what happens
      */
     public void onDay(long day, Runnable events) {
         eventDay.run(day, events);
     }
 
-    /**
-     * Like {@link #onDay(long, Runnable)} for events that return a result.
-     *
-     * @param day    the day of the overworld clock on which it happens
-     * @param events what happens
-     * @param <T>    the result type
-     * @return what {@code events} returns
-     */
+    /** Like {@link #onDay(long, Runnable)} for events that return a result. */
     <T> T onDayResult(long day, Supplier<T> events) {
         return eventDay.during(day, events);
     }
 
-    /**
-     * @return the settler's Entertainment value, the input of the work speed ({@link SettlerSpeed})
-     */
+    /** @return the settler's Entertainment value, the input of the work speed ({@link SettlerSpeed}) */
     double entertainmentValue() {
         return needs.entertainment().value();
     }
 
-    /**
-     * Gives the settler a work speed boost ({@link SpeedBoost#start}).
-     *
-     * @param percent how much faster it works, in percent
-     * @param from    the clock value at which the boost begins
-     * @param end     the clock value at which it ends
-     */
+    /** Gives the settler a work speed boost ({@link SpeedBoost#start}). */
     public void startSpeedBoost(double percent, long from, long end) {
         speedBoost = speedBoost.start(percent, from, end);
     }
 
-    /**
-     * @return the settler's work speed boost (saved with it)
-     */
+    /** @return the settler's work speed boost (saved with it) */
     public SpeedBoost speedBoost() {
         return speedBoost;
     }
 
-    /**
-     * @param boost the boost to keep: loaded from a save
-     */
+    /** @param boost the boost to keep: loaded from a save */
     public void setSpeedBoost(SpeedBoost boost) {
         speedBoost = boost;
     }
 
-    /**
-     * @return the settler's Control (saved with it)
-     */
+    /** @return the settler's Control (saved with it) */
     public Control control() {
         return control;
     }
 
-    /**
-     * @param control the Control to keep
-     */
+    /** @param control the Control to keep */
     public void setControl(Control control) {
         this.control = control;
     }
 
     // ---------------------------------------------------------------- food (carried out by SettlerMeals)
 
-    /**
-     * @return a food-related status that replaces the job status, if any
-     */
-    public Optional<net.minecraft.network.chat.Component> foodStatus() {
+    /** @return a food-related status that replaces the job status, if any */
+    public Optional<Component> foodStatus() {
         return meals.foodStatus(activity);
     }
 
-    /**
-     * Counters further away than this are assumed reachable: a path search only ends conclusively well within the
-     * follow range (32). Further away it is cut off (search range, node budget) and would make a reachable counter
-     * unreachable for the whole day, leaving a Clerk giving nothing out. Loops that decide again on the way check
-     * once the settler comes this close.
-     */
-    private static final double COUNTER_PATH_CHECK = 16.0;
-
-    /**
-     * A visit as this settler can make it: a counter it cannot walk to offers nothing of a Clerk (checked
-     * with one path search when the walk starts, remembered for the day).
-     *
-     * @param level the level
-     * @param pos   the Clerk JobBlock or container visited
-     * @param visit the visit by the access rule
-     * @return the visit the settler makes
-     */
-    ClerkStorage.Visit reachableVisit(ServerLevel level, BlockPos pos, ClerkStorage.Visit visit) {
-        if (!visit.counter() || ownPantry().filter(pos::equals).isPresent()) {
-            return visit;
-        }
-        if (counterUnreachable(level, pos)) {
-            return ClerkStorage.blockVisit(pos);
-        }
-        // Only a searched path that ends short of the counter makes it unreachable for the day.
-        if (settler.position().distanceTo(Vec3.atCenterOf(visit.target())) <= COUNTER_PATH_CHECK
-                && pathEndsShort(visit.target(), visit.reach())) {
-            unreachableCounters.put(pos.immutable(), DayClock.day(level));
-            return ClerkStorage.blockVisit(pos);
-        }
-        return visit;
-    }
-
-    /**
-     * One path search from the settler to a target. A path search is costly: call it once per walk, not per tick.
-     *
-     * @param target the target
-     * @param reach  how close the settler has to come
-     * @return whether a searched path ends short of the target; false when none was searched, which says nothing
-     *         (vanilla searches none while the settler is in the air, e.g. a jump on its walk)
-     */
-    boolean pathEndsShort(BlockPos target, double reach) {
-        net.minecraft.world.level.pathfinder.Path path = settler.getNavigation().createPath(target, (int) reach);
-        return path != null && !path.canReach();
-    }
-
-    /**
-     * @param level the level
-     * @param clerk a Clerk JobBlock
-     * @return whether this settler found its counter unreachable today
-     */
-    boolean counterUnreachable(ServerLevel level, BlockPos clerk) {
-        Long day = unreachableCounters.get(clerk);
-        return day != null && day == DayClock.day(level);
-    }
-
-    /**
-     * @param day a day
-     * @return the key of the seat this child has booked in class that day ({@link com.gilfort.civmod.entertainment.TavernSeats})
-     */
+    /** @return the key of the seat this child has booked in class that day ({@link com.gilfort.civmod.entertainment.TavernSeats}) */
     public Optional<String> schoolSeat(long day) {
         return school.bookedSeat(day);
     }
 
-    /**
-     * @return the school days of a child
-     */
+    /** @return the school days of a child */
     SettlerSchool school() {
         return school;
     }
@@ -2107,25 +1498,17 @@ public final class SettlerWork {
     /**
      * Judges the school day of a child now, as its evening does: it counts if the child sat in class with its Teacher for at
      * least half of the Teacher's work day and misses nothing. A day is judged once.
-     *
-     * @param level  the level
-     * @param random the random source of what a counted day gives
-     * @return whether the day counts now
      */
     public boolean endSchoolDay(ServerLevel level, RandomSource random) {
         return school.endDay(level, moment(level.getOverworldClockTime()).day(), random);
     }
 
-    /**
-     * @return what to save of school
-     */
+    /** @return what to save of school */
     public SchoolRecord schoolRecord() {
         return school.record();
     }
 
-    /**
-     * @param saved the saved school record
-     */
+    /** @param saved the saved school record */
     public void setSchoolRecord(SchoolRecord saved) {
         school.restore(saved);
     }
@@ -2146,29 +1529,17 @@ public final class SettlerWork {
         eventDay.run(day, () -> school.pay(level, desk, day));
     }
 
-    /**
-     * @param day the day of an evening
-     * @return the key of the Tavern seat this settler has booked that evening ({@link com.gilfort.civmod.entertainment.TavernSeats})
-     */
+    /** @return the key of the Tavern seat this settler has booked that evening ({@link com.gilfort.civmod.entertainment.TavernSeats}) */
     public Optional<String> tavernSeat(long day) {
         return tavern.bookedSeat(day);
     }
 
-    /**
-     * @param pantry the Pantry
-     * @param day    the day of an evening
-     * @return whether this settler has booked a seat at that Pantry for that evening: only such guests are paid by its Tavern
-     */
+    /** @return whether this settler has booked a seat at that Pantry for that evening: only such guests are paid by its Tavern */
     public boolean holdsTavernSeat(BlockPos pantry, long day) {
         return tavern.bookedAt(pantry, day);
     }
 
-    /**
-     * @param pantry   the Pantry whose count asks
-     * @param day      the day of an evening
-     * @param gameTime the game time
-     * @return whether this settler sits in the Tavern of that Pantry as a guest and its record bubble of that evening is due
-     */
+    /** @return whether this settler sits in the Tavern of that Pantry as a guest and its record bubble of that evening is due */
     public boolean recordBubbleDue(BlockPos pantry, long day, long gameTime) {
         return tavern.recordDue(pantry, day, gameTime);
     }
@@ -2176,10 +1547,6 @@ public final class SettlerWork {
     /**
      * The drinks of a missed Tavern evening whose condition holds (vault {@code Systems/Entertainment.md}): from the stock of the
      * Pantry, if it is loaded; the points are written.
-     *
-     * @param level  the level
-     * @param pantry the Pantry
-     * @param day    the day of the missed evening
      */
     public void drinkInCatchUp(ServerLevel level, BlockPos pantry, long day) {
         drinks.catchUp(level, pantry, day);
@@ -2188,23 +1555,12 @@ public final class SettlerWork {
     /**
      * Settles the record bubble of an evening: marks it (saved with the settler's Entertainment) and, if there is no music,
      * shows it. Nothing is sent while caught up.
-     *
-     * @param day  the day of the evening
-     * @param show whether the guest misses music and the bubble shows
      */
     public void settleRecordBubble(long day, boolean show) {
         needs.markRecord(day);
         if (show) {
             thoughts.record(!quiet());
         }
-    }
-
-    /**
-     * @return the Pantry this settler works as Tavern Host, if any (a Tavern Host eats from its Pantry without queueing)
-     */
-    Optional<BlockPos> ownPantry() {
-        return settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.TAVERN_HOST.get()).map(SettlerJob::jobBlock)
-                .findFirst();
     }
 
     /**
@@ -2215,26 +1571,7 @@ public final class SettlerWork {
         return settler.getJobs().stream().map(SettlerJob::jobType).flatMapToLong(type -> ClerkStorage.shiftEnd(type).stream()).max();
     }
 
-    /**
-     * Waits at the counter of a working Clerk until it is this settler's turn and the service time is over.
-     *
-     * @param level the level
-     * @param clerk the Clerk JobBlock
-     * @return whether the settler is served now
-     */
-    boolean waitAtCounter(ServerLevel level, BlockPos clerk) {
-        settler.getNavigation().stop();
-        settler.getLookControl().setLookAt(Vec3.atCenterOf(clerk));
-        return ClerkCounter.serve(level, clerk, settler.getUUID());
-    }
-
-    /**
-     * Feeds the settler one item by a player: eaten if allowed, otherwise stored as provisions.
-     *
-     * @param level the level
-     * @param item  one food item
-     * @return what is left of the item (not eaten and not stored), plus any leftover container
-     */
+    /** Feeds the settler one item by a player: eaten if allowed, otherwise stored as provisions. */
     public ItemStack feed(ServerLevel level, ItemStack item) {
         return meals.feed(level, item);
     }
@@ -2270,83 +1607,41 @@ public final class SettlerWork {
         }
     }
 
-    /**
-     * @param level the level
-     * @return a spot just outside the settlement, away from its anchor (foraging, leaving for a mission)
-     */
-    BlockPos outsideTarget(ServerLevel level) {
-        Optional<SettlementBlock> anchor = SettlementData.get(level).settlement(settler.getSettlementId()).flatMap(s -> s.anchor());
-        if (anchor.isEmpty()) {
-            return settler.blockPosition();
-        }
-        Vec3 center = Vec3.atCenterOf(anchor.get().pos());
-        Vec3 direction = settler.position().subtract(center).multiply(1.0, 0.0, 1.0);
-        if (direction.lengthSqr() < 1.0) {
-            double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
-            direction = new Vec3(Math.cos(angle), 0.0, Math.sin(angle));
-        }
-        direction = direction.normalize().scale(SettlementRules.joinRadius(anchor.get()) + 4.0);
-        BlockPos column = BlockPos.containing(center.x + direction.x, center.y, center.z + direction.z);
-        if (!level.isLoaded(column)) {
-            return settler.blockPosition();
-        }
-        return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
-    }
-
     // ---------------------------------------------------------------- jobs and EXP
 
-    /**
-     * @param jobBlock a JobBlock of one of the settler's jobs
-     * @return the latest scan of that job, empty before the first scan is ready (or without that job)
-     */
+    /** @return the latest scan of that job, empty before the first scan is ready (or without that job) */
     public Optional<ScanResult> scan(BlockPos jobBlock) {
-        return existingWorkplace(jobBlock).map(Workplace::scan);
+        return workplaces.scan(jobBlock);
     }
 
-    /**
-     * @param jobBlock a JobBlock of one of the settler's Resource Collection jobs
-     * @return the settler as the Found tab of that JobBlock sees it (best tool, effective skill level), empty without
-     *         that job
-     */
+    /** @return the settler as the Found tab of that JobBlock sees it (best tool, effective skill level), empty without that job */
     public Optional<ResourceCollectionProfile.Worker> worker(BlockPos jobBlock) {
         return settler.getJobs().stream().filter(job -> job.jobBlock().equals(jobBlock)).findFirst()
                 .flatMap(job -> job.jobType().profile(ResourceCollectionProfile.class).map(profile -> new ResourceCollectionProfile.Worker(
                         tool(job, ToolKind.of(profile)).map(ItemStack::copy).orElse(ItemStack.EMPTY), effectiveLevel(job))));
     }
 
-    /**
-     * A found resource of a JobBlock was included again: a job paused with "All resources excluded" or "Nothing to
-     * produce" checks again at the next decision instead of after its 30 s.
-     *
-     * @param jobBlock the JobBlock
-     */
+    /** A found resource of a JobBlock was included again: a paused job checks again at the next decision ({@link Workplaces#recheckExcluded}). */
     public void recheckExcluded(BlockPos jobBlock) {
-        existingWorkplace(jobBlock).filter(workplace -> workplace.status() == JobStatus.ALL_EXCLUDED
-                || workplace.status() == JobStatus.NOTHING_TO_PRODUCE).ifPresent(Workplace::unblock);
+        workplaces.recheckExcluded(jobBlock);
     }
 
     /**
      * "Try again" of the settler window (vault {@code Systems/GUI.md}): a job that waits on something ({@link
      * JobStatus#isWaiting}) forgets its block timer, the requests and patterns it skips and the wait after a fruitless
      * tool search, so the next decision checks it again.
-     *
-     * @param jobBlock the JobBlock of the job
-     * @return whether the job waited and was cleared; false (and nothing changed) for a job with another status
      */
     public boolean tryAgain(BlockPos jobBlock) {
         if (!status(jobBlock).isWaiting()) {
             return false;
         }
-        existingWorkplace(jobBlock).ifPresent(Workplace::forgetWaits);
+        workplaces.existing(jobBlock).ifPresent(Workplace::forgetWaits);
         needs.tools().forgetSearch(jobBlock);
-        doctors.forgetShortage(jobBlock);
+        loops.doctors().forgetShortage(jobBlock);
         return true;
     }
 
-    /**
-     * @param job a job
-     * @return the level of the JobBlock of that job (1 if unknown)
-     */
+    /** @return the level of the JobBlock of that job (1 if unknown) */
     public int jobBlockLevel(SettlerJob job) {
         if (!(settler.level() instanceof ServerLevel level)) {
             return SettlementRules.MIN_LEVEL;
@@ -2354,16 +1649,12 @@ public final class SettlerWork {
         return JobBlockSite.levelAt(level, job.jobBlock());
     }
 
-    /**
-     * @param job a job
-     * @return the level the settler works at in that job (its skill, at most the JobBlock cap and what its needs allow)
-     */
+    /** @return the level the settler works at in that job (its skill, at most the JobBlock cap and what its needs allow) */
     public int effectiveLevel(SettlerJob job) {
         return needs.limit(job, cappedLevel(job));
     }
 
     /**
-     * @param job a job
      * @return the level the settler's tool allows it to work at in that job: its capped level, lower while the tool need
      *         of that job is unmet (the other needs are not part of it)
      */
@@ -2372,8 +1663,6 @@ public final class SettlerWork {
     }
 
     /**
-     * @param job  a job
-     * @param kind the kind of the job's tool
      * @return what the settler's skill in that job allows and requires of its tool ({@link ToolStaircase.Rule#NONE} for a
      *         job outside the staircase)
      */
@@ -2381,191 +1670,122 @@ public final class SettlerWork {
         return kind.ruleOf().apply(cappedLevel(job));
     }
 
-    /**
-     * @param job a job
-     * @return the best tool on the belt that the settler's skill in that job allows, empty if the job has no profile or
-     *         no such tool
-     */
+    /** @return the best tool on the belt that the settler's skill in that job allows, empty if the job has no profile or no such tool */
     public Optional<ItemStack> tool(SettlerJob job) {
         return ToolKind.of(job).flatMap(kind -> tool(job, kind));
     }
 
-    /**
-     * @param job  a job
-     * @param kind the kind of the job's tool
-     * @return the best tool on the belt that the settler's skill in that job allows
-     */
+    /** @return the best tool on the belt that the settler's skill in that job allows */
     Optional<ItemStack> tool(SettlerJob job, ToolKind kind) {
         return kind.best(SettlerTools.belt(settler), toolRule(job, kind), () -> effectiveLevel(job));
     }
 
-    /**
-     * @param job a job
-     * @return the tool band (1-5) of the settler's skill in that job if it follows the tool staircase, else 0
-     */
+    /** @return the tool band (1-5) of the settler's skill in that job if it follows the tool staircase, else 0 */
     public int toolBand(SettlerJob job) {
         return needs.tools().band(job);
     }
 
-    /**
-     * @return the tool need rows of the Needs tab, one per tool job
-     */
+    /** @return the tool need rows of the Needs tab, one per tool job */
     public List<NeedsReport.Row> toolRows() {
         return needs.tools().rows();
     }
 
-    /**
-     * @return the tool needs of the settler's tool jobs
-     */
+    /** @return the tool needs of the settler's tool jobs */
     ToolNeeds toolNeeds() {
         return needs.tools();
     }
 
-    /**
-     * @return the tool need states to save, one per tool job
-     */
+    /** @return the tool need states to save, one per tool job */
     public List<ToolNeeds.Saved> toolNeedStates() {
         return needs.tools().snapshot();
     }
 
-    /**
-     * @param saved the saved tool need states
-     */
+    /** @param saved the saved tool need states */
     public void restoreToolNeeds(List<ToolNeeds.Saved> saved) {
         needs.tools().restore(saved);
     }
 
-    /**
-     * @param job a job
-     * @return the capped target level of that job: its skill, at most the JobBlock cap
-     */
+    /** @return the capped target level of that job: its skill, at most the JobBlock cap */
     int cappedLevel(SettlerJob job) {
         return settler.getSkills().effectiveLevel(job.jobType(), SettlementRules.skillCap(jobBlockLevel(job)));
     }
 
-    /**
-     * @param job a job
-     * @return whether unmet needs keep the settler below its capped target level in that job
-     */
+    /** @return whether unmet needs keep the settler below its capped target level in that job */
     public boolean limitedByNeeds(SettlerJob job) {
         return effectiveLevel(job) < cappedLevel(job);
     }
 
-    /**
-     * @return the settler's need tier, from its current jobs
-     */
+    /** @return the settler's need tier, from its current jobs */
     public int needTier() {
         return needs.tier();
     }
 
-    /**
-     * @return where the settler stands on the need tiers (saved with it)
-     */
+    /** @return where the settler stands on the need tiers (saved with it) */
     public NeedState needState() {
         return needs.state();
     }
 
-    /**
-     * @param saved the saved state
-     */
+    /** @param saved the saved state */
     public void restoreNeeds(NeedState saved) {
         needs.restore(saved);
     }
 
-    /**
-     * @return the settler's Entertainment (saved with it)
-     */
+    /** @return the settler's Entertainment (saved with it) */
     public Entertainment entertainment() {
         return needs.entertainment();
     }
 
-    /**
-     * @param entertainment the Entertainment to keep: loaded from a save, or set by a source of Entertainment
-     */
+    /** @param entertainment the Entertainment to keep: loaded from a save, or set by a source of Entertainment */
     public void setEntertainment(Entertainment entertainment) {
         needs.setEntertainment(entertainment);
     }
 
-    /**
-     * Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}).
-     *
-     * @param points the points to add
-     * @param cap    the daily cap of the act's kind
-     * @param day    the settler day of the act
-     */
+    /** Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}). */
     public void entertain(double points, Entertain.Cap cap, long day) {
         needs.entertain(points, cap, day);
     }
 
-    /**
-     * @param level the level
-     * @return how many of the needs that count for the reputation of the settlement are met now
-     */
+    /** @return how many of the needs that count for the reputation of the settlement are met now */
     public NeedTally needTally(ServerLevel level) {
         return needs.tally(level);
     }
 
-    /**
-     * @param level the level
-     * @return the needs as the Needs tab shows them now
-     */
+    /** @return the needs as the Needs tab shows them now */
     public NeedsReport needsReport(ServerLevel level) {
         return needs.report(level);
     }
 
-    /**
-     * @param level the level
-     * @return the names of the needs the Roster lists as missing now: those of the settler's tier and below, and its tool needs
-     */
+    /** @return the names of the needs the Roster lists as missing now: those of the settler's tier and below, and its tool needs */
     public List<Component> missingNeeds(ServerLevel level) {
         return needs.missing(level);
     }
 
-    /**
-     * @param level the level
-     * @return whether a need of the settler's tier or below is unmet now, tool needs aside
-     */
+    /** @return whether a need of the settler's tier or below is unmet now, tool needs aside */
     public boolean missesNeed(ServerLevel level) {
         return needs.missesNeed(level);
     }
 
-    /**
-     * @param level the level
-     * @return whether the settler sleeps in its own real bed, not at the camp
-     */
+    /** @return whether the settler sleeps in its own real bed, not at the camp */
     public boolean sleepsInOwnBed(ServerLevel level) {
         return resting.sleepsInOwnBed(level);
     }
 
-    /**
-     * Goes to bed now, as at the start of the going-to-bed window (for tests; live the Schedule asks for it).
-     *
-     * @param level the level
-     */
+    /** Goes to bed now, as at the start of the going-to-bed window (for tests; live the Schedule asks for it). */
     public void goToBedNow(ServerLevel level) {
         go(level, resting.evening(level, moment(level.getOverworldClockTime()).day(), true, activity));
     }
 
-    /**
-     * Runs the need check of a decision on a given day (for tests; live it runs in every decision).
-     *
-     * @param level the level
-     * @param day   the day
-     */
+    /** Runs the need check of a decision on a given day (for tests; live it runs in every decision). */
     public void checkNeedsNow(ServerLevel level, long day) {
         needs.checkNow(level, day);
     }
 
-    /**
-     * @return the meals of this settler
-     */
+    /** @return the meals of this settler */
     SettlerMeals meals() {
         return meals;
     }
 
-    /**
-     * @return the rest of this settler
-     */
+    /** @return the rest of this settler */
     SettlerRest rest() {
         return resting;
     }
@@ -2585,30 +1805,18 @@ public final class SettlerWork {
         exp.storeXp(level, gain);
     }
 
-    /**
-     * @return EXP per job and the XP counter of the settler
-     */
+    /** @return EXP per job and the XP counter of the settler */
     SettlerExp exp() {
         return exp;
     }
 
-    /**
-     * Shows the thought bubble of the first favourite meal.
-     *
-     * @param meal the favourite meal
-     */
+    /** Shows the thought bubble of the first favourite meal. */
     void showFavouriteMeal(Item meal) {
         thoughts.favouriteMeal(meal, !quiet());
     }
 
-    /**
-     * Sends a chat message to the players near the settler (not during catch-up).
-     *
-     * @param level   the level
-     * @param message the message
-     * @param range   the distance
-     */
-    void announce(ServerLevel level, net.minecraft.network.chat.Component message, double range) {
+    /** Sends a chat message to the players near the settler (not during catch-up). */
+    void announce(ServerLevel level, Component message, double range) {
         if (quiet()) {
             return;
         }
@@ -2642,61 +1850,39 @@ public final class SettlerWork {
         if (!movement.isAtTarget()) {
             return;
         }
-        if (activity == Activity.GO_TO_BED) {
-            sleep(level);
-            return;
-        }
-        if (activity == Activity.FETCH_FOOD) {
-            go(level, meals.atFoodPoint(level));
-            return;
-        }
-        if (activity == Activity.TAVERN) {
-            go(level, tavern.arrived(level));
-            return;
-        }
-        if (activity == Activity.SCHOOL) {
-            go(level, school.arrived(level));
-            return;
-        }
-        if (activity == Activity.ORDER_DRINK) {
-            BodyStep step = tavern.atCounter(level);
-            go(level, step);
-            if (step instanceof BodyStep.Walk) {
-                // On the way back to the seat with the drink: it shows in the hand at once, not at the next decision.
-                observe();
+        switch (activity) {
+            case GO_TO_BED -> sleep(level);
+            case FETCH_FOOD -> go(level, meals.atFoodPoint(level));
+            case TAVERN -> go(level, tavern.arrived(level));
+            case SCHOOL -> go(level, school.arrived(level));
+            case ORDER_DRINK -> {
+                BodyStep step = tavern.atCounter(level);
+                go(level, step);
+                if (step instanceof BodyStep.Walk) {
+                    // On the way back to the seat with the drink: it shows in the hand at once, not at the next decision.
+                    observe();
+                }
             }
-            return;
+            case FORAGE -> {
+            }
+            case PATIENT -> patient.waitAt(level, target);
+            case WAIT_FOR_FOOD -> {
+                // In the queue: stand and face the counter until food arrives or the wait is over (Schedule).
+                settler.getNavigation().stop();
+                settler.getLookControl().setLookAt(Vec3.atCenterOf(target));
+            }
+            default -> workAtTarget(level, target);
         }
-        if (activity == Activity.FORAGE) {
-            return;
-        }
-        if (activity == Activity.PATIENT) {
-            patient.waitAt(level, target);
-            return;
-        }
-        if (activity == Activity.WAIT_FOR_FOOD) {
-            // In the queue: stand and face the counter until food arrives or the wait is over (Schedule).
-            settler.getNavigation().stop();
-            settler.getLookControl().setLookAt(Vec3.atCenterOf(target));
-            return;
-        }
+    }
+
+    /** At the target of a delivery or a job step. */
+    private void workAtTarget(ServerLevel level, BlockPos target) {
         if (activeJob == null) {
             return;
         }
         if (activity == Activity.DELIVER) {
-            SettlerJob job = activeJob;
-            if (loop(job) == deliverymen) {
-                if (!deliverymen.unload(level, job)) {
-                    block(level, job.jobBlock(), JobStatus.STORAGE_FULL);
-                }
-            } else {
-                deliver(level, job);
-            }
-            if (status(job.jobBlock()).waitsForRoom()) {
-                markFullAfterWork(level, job);
-            }
+            delivery.arrive(level, activeJob);
             activity = Activity.IDLE;
-            deliveryVisit = null;
             decide(level);
         } else if (activity == Activity.JOB) {
             SettlerJob job = activeJob;
@@ -2706,36 +1892,6 @@ public final class SettlerWork {
                 apply(level, job, loop.tickAtTarget(level, job, target));
             }
         }
-    }
-
-    /** A delivery after work that found the drop-off full is not tried again that evening. */
-    private void markFullAfterWork(ServerLevel level, SettlerJob job) {
-        Schedule.Moment now = moment(level.getOverworldClockTime());
-        if (now.dayTime() >= dayTimes(now.day()).workEnd()) {
-            workplace(job.jobBlock()).setFullAfterWork(now.day());
-        }
-    }
-
-    /**
-     * Delivers the buffer of a job into its drop-off (a Clerk takes it into its linked containers at any time).
-     *
-     * @param job       the job (what its loop keeps stays in the buffer)
-     */
-    private void deliver(ServerLevel level, SettlerJob job) {
-        BlockPos jobBlock = job.jobBlock();
-        JobBuffer buffer = buffer(jobBlock);
-        Optional<JobBlockSite> site = JobBlockSite.at(level, jobBlock);
-        BlockPos dropOff = site.map(JobBlockSite::dropOff).orElse(jobBlock);
-        Stock stock = ClerkStorage.dropOff(level, dropOff);
-        boolean all = !stock.isEmpty() && buffer.deliver(stack -> stack.getCount() - stock.insert(stack).getCount(),
-                stack -> kept(job, stack));
-        if (!all) {
-            block(level, jobBlock, JobStatus.DROP_OFF_FULL);
-        }
-        // A harvest in a drop-off: a pickup for the Deliverymen if it is full enough.
-        site.ifPresent(found -> Pickups.delivered(level, found, !all && !stock.isEmpty()));
-        // A delivery into a Clerk: its stock rules are checked right away.
-        StockRules.check(level, dropOff, DayClock.dayTime(level));
     }
 
     /**

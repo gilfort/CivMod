@@ -10,7 +10,7 @@ import com.gilfort.civmod.block.GravestoneBlockEntity;
 import com.gilfort.civmod.gametest.UndertakerFetchGameTests.Fixture;
 import com.gilfort.civmod.job.CarriedDead;
 import com.gilfort.civmod.job.JobStatus;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.CorpseRules;
 import com.gilfort.civmod.npc.FallenSettler;
@@ -459,19 +459,19 @@ public final class UndertakerBurialGameTests {
         Settler undertaker = yard.undertaker();
         ServerLevel level = yard.level();
         BlockPos grave = stoneAt(helper, SPOT_A);
-        SettlerWork.BuffersSnapshot[] saved = new SettlerWork.BuffersSnapshot[1];
+        WorkSave.BuffersSnapshot[] saved = new WorkSave.BuffersSnapshot[1];
         helper.startSequence()
                 .thenExecute(() -> UndertakerFetchGameTests.decide(undertaker))
                 .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.burying(undertaker), "It buries the dead settler"))
                 .thenExecute(() -> {
                     JsonOps ops = JsonOps.INSTANCE;
-                    SettlerWork.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
-                    saved[0] = SettlerWork.BuffersSnapshot.CODEC.parse(ops, SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
+                    WorkSave.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
+                    saved[0] = WorkSave.BuffersSnapshot.CODEC.parse(ops, WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow()).getOrThrow();
                     CarriedDead carried = saved[0].carried().orElseThrow(() -> helper.assertionException("The burial is saved"));
                     helper.assertTrue(carried.burying() && carried.dead().settlerId().equals(fixture.victim().id())
                             && carried.mortuary().equals(fixture.mortuary()), "It is saved as a burial of the dead settler");
                     helper.assertTrue(carried.dead().gear(level).stream().allMatch(ItemStack::isEmpty), "The saved dead settler has no gear any more");
-                    undertaker.getWork().restore(new SettlerWork.BuffersSnapshot(snapshot.entries(), snapshot.workPlaces(), snapshot.scans(),
+                    undertaker.getWork().restore(new WorkSave.BuffersSnapshot(snapshot.entries(), snapshot.workPlaces(), snapshot.scans(),
                             snapshot.catchUp(), snapshot.trip(), Optional.empty()));
                     helper.assertFalse(TestUndertaker.burying(undertaker), "Nothing to bury without the save");
                     undertaker.getWork().restore(saved[0]);

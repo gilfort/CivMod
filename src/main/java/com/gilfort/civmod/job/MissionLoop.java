@@ -156,7 +156,7 @@ final class MissionLoop implements CategoryLoop {
     // ---------------------------------------------------------------- persistence
 
     @Override
-    public void restore(SettlerWork.BuffersSnapshot snapshot) {
+    public void restore(WorkSave.BuffersSnapshot snapshot) {
         trip = snapshot.trip().orElse(null);
     }
 
@@ -251,7 +251,7 @@ final class MissionLoop implements CategoryLoop {
     JobStep leave(ServerLevel level) {
         BlockPos target = leaveTarget;
         if (target == null) {
-            target = shell.outsideTarget(level);
+            target = StandingSpots.outsideSettlement(level, shell.settler());
             leaveTarget = target;
             leaveStart = level.getGameTime();
         }

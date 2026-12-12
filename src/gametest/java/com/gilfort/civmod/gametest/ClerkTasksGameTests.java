@@ -6,7 +6,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.JobBuffer;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Pickups;
 import com.gilfort.civmod.logistics.Request;
@@ -149,7 +149,7 @@ public final class ClerkTasksGameTests {
         dora.addJob(new SettlerJob(ModJobs.DELIVERYMAN.get(), clerk));
         JobBuffer load = new JobBuffer();
         load.add(new ItemStack(Items.BIRCH_LOG, 20));
-        dora.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(new SettlerWork.BufferEntry(clerk, load)), List.of()));
+        dora.getWork().restore(new WorkSave.BuffersSnapshot(List.of(new WorkSave.BufferEntry(clerk, load)), List.of()));
         Deliveries.take(data, settlement, dropOff, dora.getUUID(), "Dora", DayClock.day(level));
         chest.setItem(0, ItemStack.EMPTY);
         helper.assertValueEqual(icons(ClerkTabData.of(level, clerk).tasks()), List.of(Items.BIRCH_LOG), "Carried away: the first carried item");

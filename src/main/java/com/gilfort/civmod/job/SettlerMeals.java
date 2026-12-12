@@ -260,7 +260,7 @@ final class SettlerMeals {
      *         settlement has none
      */
     Optional<BlockPos> pantryToWaitAt(ServerLevel level) {
-        Optional<BlockPos> own = shell.ownPantry();
+        Optional<BlockPos> own = shell.counters().ownPantry();
         if (own.isPresent()) {
             return own;
         }
@@ -309,8 +309,8 @@ final class SettlerMeals {
     private Optional<ClerkStorage.FoodPoint> foodPointWithFood(ServerLevel level, long dayTime) {
         SettlementData data = SettlementData.get(level);
         return data.settlement(settler.getSettlementId())
-                .flatMap(settlement -> ClerkStorage.nearestFood(level, settlement, settler.blockPosition(), dayTime, shell.ownPantry(),
-                        pantry -> !shell.counterUnreachable(level, pantry)));
+                .flatMap(settlement -> ClerkStorage.nearestFood(level, settlement, settler.blockPosition(), dayTime, shell.counters().ownPantry(),
+                        pantry -> !shell.counters().counterUnreachable(level, pantry)));
     }
 
     // ---------------------------------------------------------------- meal intents
@@ -406,7 +406,7 @@ final class SettlerMeals {
      * @return walk to the food point
      */
     BodyStep fetchFood(ServerLevel level, ClerkStorage.FoodPoint found, MealPurpose purpose) {
-        ClerkStorage.FoodPoint point = new ClerkStorage.FoodPoint(found.clerk(), shell.reachableVisit(level, found.clerk(), found.visit()));
+        ClerkStorage.FoodPoint point = new ClerkStorage.FoodPoint(found.clerk(), shell.counters().reachableVisit(level, found.clerk(), found.visit()));
         mealPurpose = purpose;
         foodPoint = point;
         hungryNoFood = false;
@@ -425,8 +425,8 @@ final class SettlerMeals {
         ClerkStorage.FoodPoint point = foodPoint;
         BodyStep step = BodyStep.DONE;
         if (point != null) {
-            boolean counter = point.visit().counter() && shell.ownPantry().filter(point.clerk()::equals).isEmpty();
-            if (counter && !shell.waitAtCounter(level, point.clerk())) {
+            boolean counter = point.visit().counter() && shell.counters().ownPantry().filter(point.clerk()::equals).isEmpty();
+            if (counter && !shell.counters().waitAtCounter(level, point.clerk())) {
                 return BodyStep.STAY;
             }
             step = takeFood(level, point, today(level), DayClock.dayTime(level));
@@ -444,14 +444,14 @@ final class SettlerMeals {
      * @return work (a Tavern Host), walk to the queue, or stand still without a Pantry
      */
     BodyStep waitForFood(ServerLevel level) {
-        if (shell.ownPantry().isPresent()) {
+        if (shell.counters().ownPantry().isPresent()) {
             return BodyStep.WORK;
         }
         Optional<BlockPos> pantry = pantryToWaitAt(level);
         if (pantry.isEmpty()) {
             return BodyStep.STOP;
         }
-        ClerkStorage.Visit visit = shell.reachableVisit(level, pantry.get(), ClerkStorage.visit(level, pantry.get(), DayClock.dayTime(level)));
+        ClerkStorage.Visit visit = shell.counters().reachableVisit(level, pantry.get(), ClerkStorage.visit(level, pantry.get(), DayClock.dayTime(level)));
         return new BodyStep.Walk(Activity.WAIT_FOR_FOOD, visit.target(), visit.reach());
     }
 
@@ -484,7 +484,7 @@ final class SettlerMeals {
      */
     BodyStep.Walk walkOut(ServerLevel level) {
         forageStart = level.getGameTime();
-        return new BodyStep.Walk(Activity.FORAGE, shell.outsideTarget(level), SettlerWork.REACH);
+        return new BodyStep.Walk(Activity.FORAGE, StandingSpots.outsideSettlement(level, shell.settler()), SettlerWork.REACH);
     }
 
     /**
@@ -605,7 +605,7 @@ final class SettlerMeals {
 
     /** A working Tavern Host serves a customer at its counter; its meals carry the bonus, provisions do not. */
     private boolean servedAtCounter(ServerLevel level, ClerkStorage.FoodPoint point, long dayTime, boolean atCounter) {
-        return atCounter && shell.ownPantry().filter(point.clerk()::equals).isEmpty() && ClerkStorage.working(level, point.clerk(), dayTime);
+        return atCounter && shell.counters().ownPantry().filter(point.clerk()::equals).isEmpty() && ClerkStorage.working(level, point.clerk(), dayTime);
     }
 
     private double bonusAtCounter(ServerLevel level, ClerkStorage.FoodPoint point, boolean served) {

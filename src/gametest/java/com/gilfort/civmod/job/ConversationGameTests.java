@@ -383,13 +383,13 @@ public final class ConversationGameTests {
         BlockPos board = helper.absolutePos(new BlockPos(10, 1, 10));
         MissionTrip leaving = new MissionTrip(board, CivMod.id("invite_villagers_plains"), 100_000L);
         Settler walkingOut = SocialGameTests.settler(helper, pantry, 5, 4, rolls);
-        walkingOut.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        walkingOut.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 java.util.Optional.of(leaving)));
         awake.getWork().decideNow(level);
         helper.assertTrue(free(awake, walkingOut), "Nobody talks to a settler walking out to a Mission");
         SocialGameTests.end(walkingOut);
         Settler away = SocialGameTests.settler(helper, pantry, 5, 4, rolls);
-        away.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        away.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 java.util.Optional.of(leaving.withExit(helper.absolutePos(new BlockPos(5, 1, 4))))));
         awake.getWork().decideNow(level);
         helper.assertTrue(free(awake, away), "Nobody talks to a settler away on a Mission");
@@ -446,7 +446,7 @@ public final class ConversationGameTests {
         BlockPos exit = helper.absolutePos(new BlockPos(4, 1, 4));
         long day = Math.floorDiv(level.getOverworldClockTime(), DayClock.DAY_TICKS);
         MissionTrip trip = new MissionTrip(board, CivMod.id("invite_villagers_plains"), MissionRules.returnTime(day, 1)).withExit(exit);
-        leader.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE,
+        leader.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
                 java.util.Optional.of(trip)));
         helper.assertTrue(leader.getWork().isAway(), "Setup: away on the mission");
         helper.assertTrue(leader.getWork().returnFromMission(level, trip.returnTime()), "The Adventurer is back");

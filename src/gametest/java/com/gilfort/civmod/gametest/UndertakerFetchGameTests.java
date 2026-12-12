@@ -10,7 +10,7 @@ import java.util.function.UnaryOperator;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.job.JobStatus;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.TestUndertaker;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.CorpseCarry;
@@ -584,19 +584,19 @@ public final class UndertakerFetchGameTests {
     private static void resumesAfterARestart(GameTestHelper helper) {
         Fixture fixture = fixture(helper, NEAR, TOTEMS);
         Settler undertaker = fixture.undertaker();
-        SettlerWork.BuffersSnapshot[] saved = new SettlerWork.BuffersSnapshot[1];
+        WorkSave.BuffersSnapshot[] saved = new WorkSave.BuffersSnapshot[1];
         helper.startSequence()
                 .thenExecute(() -> decide(undertaker))
                 .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.carrying(undertaker), "It carries the dead settler"))
                 .thenExecute(() -> {
-                    SettlerWork.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
+                    WorkSave.BuffersSnapshot snapshot = undertaker.getWork().snapshot();
                     JsonOps ops = JsonOps.INSTANCE;
-                    saved[0] = SettlerWork.BuffersSnapshot.CODEC.parse(ops, SettlerWork.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow())
+                    saved[0] = WorkSave.BuffersSnapshot.CODEC.parse(ops, WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, snapshot).getOrThrow())
                             .getOrThrow();
                     helper.assertTrue(saved[0].carried().map(carried -> carried.dead().settlerId()).equals(Optional.of(fixture.victim().id()))
                             && saved[0].carried().map(carried -> carried.mortuary()).equals(Optional.of(fixture.mortuary())), "The carry is saved");
                     // A settler loaded without it carries nothing; loaded with it, it carries on.
-                    undertaker.getWork().restore(new SettlerWork.BuffersSnapshot(snapshot.entries(), snapshot.workPlaces(), snapshot.scans(),
+                    undertaker.getWork().restore(new WorkSave.BuffersSnapshot(snapshot.entries(), snapshot.workPlaces(), snapshot.scans(),
                             snapshot.catchUp(), snapshot.trip(), Optional.empty()));
                     helper.assertFalse(TestUndertaker.carrying(undertaker), "Nothing carried without the save");
                     undertaker.getWork().restore(saved[0]);

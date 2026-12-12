@@ -13,7 +13,7 @@ import com.gilfort.civmod.inn.InnRules;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.job.PlayerTalk;
 import com.gilfort.civmod.job.Schedule;
-import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.StoryShare;
 import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.npc.Settler;
@@ -299,12 +299,12 @@ public final class StoryShareGameTests {
             BlockPos board = helper.absolutePos(new BlockPos(1, 1, 1));
             MissionTrip away = new MissionTrip(board, CivMod.id("dungeon_raid"), level.getOverworldClockTime() + DayClock.HOUR_TICKS)
                     .withExit(board.east(20));
-            settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE, Optional.of(away)));
+            settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE, Optional.of(away)));
             helper.assertTrue(settler.getWork().isAway(), "The settler is away");
             settler.getWork().decideNow(level);
             helper.assertTrue(story(settler).equals(List.of(storyShow(settler, true), storyShow(settler, false))),
                     "The bubble is gone while it is away: " + story(settler));
-            settler.getWork().restore(new SettlerWork.BuffersSnapshot(List.of(), List.of(), List.of(), SettlerWork.CatchUpState.NONE, Optional.empty()));
+            settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE, Optional.empty()));
             settler.getWork().decideNow(level);
             helper.assertTrue(story(settler).size() == 3 && story(settler).get(2).on(), "Back before bedtime, the chance is still there: " + story(settler));
             helper.succeed();

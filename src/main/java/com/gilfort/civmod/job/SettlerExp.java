@@ -1,19 +1,25 @@
 package com.gilfort.civmod.job;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.SettlementRules;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * EXP and XP of a settler (vault {@code Systems/JobSkill Level.md}, {@code Systems/Settler XP.md}): skill EXP per job with
@@ -54,6 +60,27 @@ final class SettlerExp {
         Talent.Gain gain = Talent.gainExp(settler, job.jobType(), amount, cap);
         if (gain.levels() > 0 && !catchUp.quiet()) {
             showLevelUp(level, job, gain.confirmed());
+        }
+    }
+
+    /**
+     * A hand-out at the counter of this settler's Clerk JobBlock: EXP (base EXP × JobBlock level), in live play with an
+     * arm swing and a sound.
+     *
+     * @param level   the level
+     * @param clerk   the Clerk JobBlock
+     * @param effects whether to show the swing and sound
+     */
+    void handedOut(ServerLevel level, BlockPos clerk, boolean effects) {
+        Optional<SettlerJob> job = settler.getJobs().stream().filter(found -> found.jobBlock().equals(clerk)).findFirst();
+        if (job.isEmpty()) {
+            return;
+        }
+        int jobBlockLevel = JobBlockSite.levelAt(level, clerk);
+        gain(level, job.get(), job.get().jobType().baseExp() * jobBlockLevel, SettlementRules.skillCap(jobBlockLevel));
+        if (effects && !catchUp.quiet()) {
+            settler.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+            level.playSound(null, settler.getX(), settler.getY(), settler.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.NEUTRAL, 0.4F, 1.0F);
         }
     }
 
