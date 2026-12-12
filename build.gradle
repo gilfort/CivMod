@@ -154,6 +154,14 @@ repositories {
             includeGroup 'github.buaichizy'
         }
     }
+    // Soft compat only: the FTB Teams API is compile-only, CivMod runs without it.
+    maven {
+        name = 'FTB'
+        url = 'https://maven.ftb.dev/releases/'
+        content {
+            includeGroup 'dev.ftb.mods'
+        }
+    }
     maven {
         name = 'shedaniel (REI)'
         url = 'https://maven.shedaniel.me/'
@@ -175,6 +183,10 @@ dependencies {
     compileOnly('dev.architectury:architectury-neoforge:22.0.3') { transitive = false }
     // REI's display widgets take its Point / Rectangle (the "Job Recipes" category).
     compileOnly('me.shedaniel.cloth:basic-math:0.6.1') { transitive = false }
+
+    // FTB Teams as a source of teams for the ownership rule (soft compat, see compat/ftbteams). There is no build for 26.3 yet; the
+    // newest, 26.1.2.5, declares the Minecraft range [26.1,27). Only the API jar is needed, and only a few calls of it are used.
+    compileOnly('dev.ftb.mods:ftb-teams:26.1.2.5') { transitive = false }
 
     // The Settler's Handbook is a Modonomicon book. Optional for players, but loaded in every dev run (the data run and
     // the GameTests in CI included), so it is not one of the devMods. Its libraries are inside its jar.

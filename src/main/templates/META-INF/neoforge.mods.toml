@@ -38,3 +38,11 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[${modonomicon_version},)"
     ordering="AFTER"
     side="BOTH"
+
+# FTB Teams: its teams count as settlement teams. Without it only the vanilla teams count.
+[[dependencies.${mod_id}]]
+    modId="ftbteams"
+    type="optional"
+    versionRange="[26.1,)"
+    ordering="NONE"
+    side="BOTH"
