@@ -3,9 +3,9 @@ package com.gilfort.civmod.gametest;
 import java.util.UUID;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.origin.Rescuer;
 import com.gilfort.civmod.ownership.PlacementGuard;
-import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;

@@ -7,9 +7,9 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.ownership.Ownership;
 import com.gilfort.civmod.ownership.WindowAccess;
-import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.Settlement;
@@ -222,8 +222,7 @@ public class AdministratorMenu extends CivMenu {
     /** Server: asks whether the player may change the settlement and tells a stranger no. */
     private static boolean mayChange(Player player, Settlement office) {
         ServerLevel level = (ServerLevel) player.level();
-        return player instanceof ServerPlayer serverPlayer ? Ownership.mayManageOrTell(level, office, serverPlayer)
-                : Ownership.mayManage(level, office, player);
+        return Ownership.mayManageOrTell(level, office, player);
     }
 
     private static SettlementData data(Player player) {

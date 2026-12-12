@@ -46,6 +46,18 @@ public record WindowAccess(Optional<String> managedBy) {
     }
 
     /**
+     * Server: the access of a viewer to the windows of something that may belong to no settlement.
+     *
+     * @param level      the dimension
+     * @param settlement the settlement the window's subject belongs to, empty for a subject that belongs to none
+     * @param viewer     the player who has the window open
+     * @return {@link #FULL} without a settlement (it is open to everyone), else as {@link #of(ServerLevel, Settlement, Player)}
+     */
+    public static WindowAccess of(ServerLevel level, Optional<Settlement> settlement, Player viewer) {
+        return settlement.map(found -> of(level, found, viewer)).orElse(FULL);
+    }
+
+    /**
      * @return whether the viewer may only look
      */
     public boolean readOnly() {

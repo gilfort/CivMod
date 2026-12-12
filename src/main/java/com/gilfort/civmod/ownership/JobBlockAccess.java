@@ -31,7 +31,18 @@ public final class JobBlockAccess {
      * @return the access of the player to the windows of the block
      */
     public static WindowAccess of(ServerLevel level, BlockPos jobBlock, Player viewer) {
-        return settlementOf(level, jobBlock).map(settlement -> WindowAccess.of(level, settlement, viewer)).orElse(WindowAccess.FULL);
+        return WindowAccess.of(level, settlementOf(level, jobBlock), viewer);
+    }
+
+    /**
+     * Tells a stranger that the block's settlement is managed by its founder; nothing for a block without a settlement.
+     *
+     * @param level    the dimension
+     * @param jobBlock the JobBlock position
+     * @param player   the player whose change was refused
+     */
+    public static void tellRefused(ServerLevel level, BlockPos jobBlock, ServerPlayer player) {
+        settlementOf(level, jobBlock).ifPresent(settlement -> Ownership.tellRefused(level, settlement, player));
     }
 
     /**
@@ -43,13 +54,6 @@ public final class JobBlockAccess {
      * @return whether the player may; when not, a player of a connection has been told with an action bar message
      */
     public static boolean mayChangeOrTell(ServerLevel level, BlockPos jobBlock, Player player) {
-        Optional<Settlement> settlement = settlementOf(level, jobBlock);
-        if (settlement.isEmpty()) {
-            return true;
-        }
-        if (player instanceof ServerPlayer serverPlayer) {
-            return Ownership.mayManageOrTell(level, settlement.get(), serverPlayer);
-        }
-        return Ownership.mayManage(level, settlement.get(), player);
+        return settlementOf(level, jobBlock).map(settlement -> Ownership.mayManageOrTell(level, settlement, player)).orElse(true);
     }
 }

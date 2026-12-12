@@ -69,7 +69,7 @@ public abstract class CivMenu extends AbstractContainerMenu {
 
     /**
      * Whether a read-only window keeps a slot from taking and giving items: every slot that is not the player's own inventory.
-     * A window whose own inventory slots belong to the settlement (a settler's belt) overrides it.
+     * That includes a settler's belt and a JobBlock's slots, which sit in containers of their own.
      *
      * @param slot a slot of the window
      * @return whether the slot is locked while the window is read only

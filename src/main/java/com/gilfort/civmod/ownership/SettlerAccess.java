@@ -1,6 +1,7 @@
 package com.gilfort.civmod.ownership;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.Settlement;
@@ -38,7 +39,18 @@ public final class SettlerAccess {
      * @return the access of the player to the settler's windows
      */
     public static WindowAccess of(ServerLevel level, Settler settler, Player viewer) {
-        return settlementOf(level, settler).map(settlement -> WindowAccess.of(level, settlement, viewer)).orElse(WindowAccess.FULL);
+        return WindowAccess.of(level, settlementOf(level, settler), viewer);
+    }
+
+    /**
+     * Tells a stranger that the settler's settlement is managed by its founder; nothing for a homeless settler.
+     *
+     * @param level   the dimension
+     * @param settler the settler
+     * @param player  the player whose change was refused
+     */
+    public static void tellRefused(ServerLevel level, Settler settler, ServerPlayer player) {
+        settlementOf(level, settler).ifPresent(settlement -> Ownership.tellRefused(level, settlement, player));
     }
 
     /**
@@ -51,13 +63,24 @@ public final class SettlerAccess {
      * @return whether the player may; when not, a player of a connection has been told with an action bar message
      */
     public static boolean mayChangeOrTell(ServerLevel level, Settler settler, Player player) {
-        Optional<Settlement> settlement = settlementOf(level, settler);
-        if (settlement.isEmpty()) {
-            return true;
+        return settlementOf(level, settler).map(settlement -> Ownership.mayManageOrTell(level, settlement, player)).orElse(true);
+    }
+
+    /**
+     * Like {@link #mayChangeOrTell(ServerLevel, Settler, Player)} for a settler that is known by its id only (a bound Scroll of
+     * Assignment) and may be far away. A loaded settler is asked as usual; for an unloaded one the settlement that lists it as a
+     * member decides.
+     *
+     * @param level     the dimension
+     * @param settlerId the settler's id
+     * @param player    the player who acts
+     * @return whether the player may; when not, a player of a connection has been told with an action bar message
+     */
+    public static boolean mayChangeOrTell(ServerLevel level, UUID settlerId, Player player) {
+        if (level.getEntity(settlerId) instanceof Settler settler) {
+            return mayChangeOrTell(level, settler, player);
         }
-        if (player instanceof ServerPlayer serverPlayer) {
-            return Ownership.mayManageOrTell(level, settlement.get(), serverPlayer);
-        }
-        return Ownership.mayManage(level, settlement.get(), player);
+        return SettlementData.get(level).settlements().stream().filter(settlement -> settlement.members().contains(settlerId)).findFirst()
+                .map(settlement -> Ownership.mayManageOrTell(level, settlement, player)).orElse(true);
     }
 }

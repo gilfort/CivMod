@@ -550,7 +550,9 @@ public class SettlerMenu extends CivMenu {
 
     @Override
     protected void tellRefused(ServerPlayer player) {
-        mayChange(player);
+        if (settler != null && settler.level() instanceof ServerLevel level) {
+            SettlerAccess.tellRefused(level, settler, player);
+        }
     }
 
     /**

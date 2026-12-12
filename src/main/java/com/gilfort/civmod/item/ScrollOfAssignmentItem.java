@@ -20,7 +20,6 @@ import com.gilfort.civmod.menu.BiomeBonusText;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.ownership.JobBlockAccess;
-import com.gilfort.civmod.ownership.Ownership;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.settlement.GraveSpots;
@@ -188,7 +187,7 @@ public class ScrollOfAssignmentItem extends Item {
         SettlementData data = SettlementData.get(level);
         Optional<com.gilfort.civmod.settlement.Settlement> settlement = data.settlements().stream()
                 .filter(s -> s.members().contains(settler)).findFirst();
-        if (settlement.isPresent() && !Ownership.mayManageOrTell(level, settlement.get(), player)) {
+        if (!SettlerAccess.mayChangeOrTell(level, settler, player)) {
             return;
         }
         Optional<java.util.UUID> previous = SettlerBeds.head(level, clicked)

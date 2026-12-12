@@ -307,7 +307,7 @@ public class JobBlockMenu extends CivMenu {
 
     @Override
     protected void tellRefused(ServerPlayer player) {
-        mayChange(player);
+        site().ifPresent(found -> JobBlockAccess.tellRefused(found.level(), found.pos(), player));
     }
 
     @Override

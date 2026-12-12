@@ -72,20 +72,34 @@ public final class Ownership {
     }
 
     /**
-     * Like {@link #mayManage}, and tells a stranger why nothing happens: an action bar message that names the founder.
+     * Like {@link #mayManage}, and tells a stranger why nothing happens: an action bar message that names the founder. A player
+     * without a connection (a fake player) is a member anyway, so nobody is left to tell.
      *
      * @param level      the dimension of the settlement
      * @param settlement the settlement
      * @param player     the player who wants to change it
-     * @return whether the player may; when not, the player has been told
+     * @return whether the player may; when not, a player of a connection has been told
      */
-    public static boolean mayManageOrTell(ServerLevel level, Settlement settlement, ServerPlayer player) {
+    public static boolean mayManageOrTell(ServerLevel level, Settlement settlement, Player player) {
         if (mayManage(level, settlement, player)) {
             return true;
         }
+        if (player instanceof ServerPlayer serverPlayer) {
+            tellRefused(level, settlement, serverPlayer);
+        }
+        return false;
+    }
+
+    /**
+     * Tells a player that the settlement's founder manages it, with the action bar message every refusal uses.
+     *
+     * @param level      the dimension of the settlement
+     * @param settlement the settlement
+     * @param player     the player who was refused
+     */
+    public static void tellRefused(ServerLevel level, Settlement settlement, ServerPlayer player) {
         player.sendOverlayMessage(Component.translatable(REFUSED_KEY, founderName(level, settlement).orElse("?"))
                 .withStyle(ChatFormatting.RED));
-        return false;
     }
 
     /**
