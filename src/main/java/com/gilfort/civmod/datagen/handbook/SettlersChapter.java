@@ -86,7 +86,8 @@ final class SettlersChapter extends HandbookChapter {
                         Sneak while you do it to talk to the settler.
                         """),
                 new HandbookPage.Text("hands", "Lend a hand", """
-                        Right-click a settler with food to feed it, or with a piece of cloth to dress it.
+                        Right-click a settler with food to feed it, or with a piece of cloth to dress it. Anyone can
+                        feed a settler. Only a member of the settlement can dress it.
 
                         A settler without a Job helps out as a Laborer. The Jobs chapter has more on that.
                         """));
@@ -544,7 +545,8 @@ final class SettlersChapter extends HandbookChapter {
 
     private static HandbookPage.Text hiringPage() {
         return new HandbookPage.Text("hire", "Hiring", """
-                Talk to a visitor to hear its trade and price. Right-click it with the price to hire it.
+                Talk to a visitor to hear its trade and price. Right-click it with the price to hire it. Only a member of the
+                settlement can.
 
                 The free bed it needs cannot be a guest bed. The more skilled the visitor, the more it asks.
                 """);

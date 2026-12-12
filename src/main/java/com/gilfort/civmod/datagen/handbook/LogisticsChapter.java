@@ -118,6 +118,8 @@ final class LogisticsChapter extends HandbookChapter {
                         Right-click your Clerk and open the Storage tab to take and store items from one list, while the
                         Clerk is on shift. Its + button orders an item once, like the Stock tab's Once area.
 
+                        A stranger can look at the list and search and sort it, but cannot take, store or order.
+
                         Stock rules pause while the tab is open, so a wrong click cannot start a big order.
                         """),
                 new HandbookPage.Text("supply", "Auto supply", """
@@ -153,7 +155,8 @@ final class LogisticsChapter extends HandbookChapter {
                         seconds(StockRules.CHECK_INTERVAL), clock(ClerkStorage.SHIFT_END),
                         StockRule.MIN_PRIORITY, StockRule.MAX_PRIORITY)),
                 new HandbookPage.Text("ledgers", "Ledgers", text("""
-                        A Clerk Block has %d rules per level. A Ledger used on the block adds %d more.
+                        A Clerk Block has %d rules per level. A Ledger used on the block adds %d more, if you manage the
+                        settlement.
 
                         One block takes up to %d Ledgers.
                         """,
@@ -325,7 +328,7 @@ final class LogisticsChapter extends HandbookChapter {
                         """,
                         StockRule.RULES_PER_ROW, StockRule.RULES_PER_ROW)),
                 new HandbookPage.Text("hand_over", "Handing it over", """
-                        Right-click a Clerk with a filled slip to put it into the first free slot of its Delivery Orders. This works at any time, and you hear a page turn.
+                        Right-click a Clerk with a filled slip to put it into the first free slot of its Delivery Orders. This works at any time, and you hear a page turn. A stranger of the settlement cannot do it.
 
                         Using the slip on the Clerk Block still sets a source or a target.
                         """),

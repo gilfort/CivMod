@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:getting_started",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/getting_started_assign_settlers",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.getting_started.assign_settlers.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:name_tag"
+  },
+  "id": "civmod:getting_started/ownership",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.getting_started.ownership.name",
+  "parents": [
+    {
+      "entry": "civmod:getting_started/assign_settlers"
+    }
+  ],
+  "sort_number": 3,
+  "x": 6,
+  "y": 0
+}

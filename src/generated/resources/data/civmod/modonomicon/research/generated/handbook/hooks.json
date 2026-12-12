@@ -12,6 +12,12 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers_hook",
+    "trigger_target": "civmod:getting_started/assign_settlers",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day_hook",
     "trigger_target": "civmod:settlers/day",
@@ -63,12 +69,6 @@
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_school",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_school_hook",
     "trigger_target": "civmod:settlers/school",
-    "trigger_type": "modonomicon:entry_viewed_once"
-  },
-  {
-    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers",
-    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers_hook",
-    "trigger_target": "civmod:getting_started/assign_settlers",
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {

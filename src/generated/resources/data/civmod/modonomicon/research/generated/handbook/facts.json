@@ -6,6 +6,9 @@
     "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_found_settlement"
   },
   {
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
+  },
+  {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_day"
   },
   {
@@ -31,9 +34,6 @@
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_school"
-  },
-  {
-    "id": "civmod:generated/handbook/facts/entry_viewed_once/getting_started_assign_settlers"
   },
   {
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"

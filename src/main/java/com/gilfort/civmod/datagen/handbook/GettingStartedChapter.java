@@ -44,6 +44,7 @@ final class GettingStartedChapter extends HandbookChapter {
         BookEntryModel about = about().withLocation(0, 0);
         BookEntryModel found = foundSettlement().withLocation(2, 0).withParent(about);
         lastEntry = assignSettlers().withLocation(4, 0).withParent(found);
+        ownership().withLocation(6, 0).withParent(lastEntry);
     }
 
     private BookEntryModel about() {
@@ -112,10 +113,63 @@ final class GettingStartedChapter extends HandbookChapter {
                 new HandbookPage.Text("lost", "Losing the Center Block", text("""
                         Without its Center Block nothing in the settlement is connected, so work stops.
 
-                        Place one again nearby within %d days. Otherwise the settlement dissolves and its settlers are
-                        homeless.
+                        A member of the settlement can place one again nearby within %d days. Otherwise the settlement
+                        dissolves and its settlers are homeless.
                         """,
                         SettlementRules.CENTERLESS_DAYS)));
+    }
+
+    private BookEntryModel ownership() {
+        return node("ownership", "Who manages a settlement", Items.NAME_TAG,
+                new HandbookPage.Text("members", "Members", """
+                        The player who places the Center Block is the settlement's founder. The founder and everyone in
+                        the founder's team manage the settlement. They are its members.
+
+                        A team is a vanilla scoreboard team, or an FTB Teams team when that mod is installed. A founder
+                        in no team manages alone. Operators manage every settlement.
+
+                        The settlement follows its founder into a new team.
+                        """),
+                new HandbookPage.Text("strangers", "Strangers", """
+                        Every other player is a stranger. A stranger can open every window of the settlement and read
+                        everything. "Managed by" and the founder's name stand above the window, and everything that
+                        would change something is greyed out.
+
+                        A stranger can feed, heal and talk to the settlers, and bring a dead settler back.
+                        """),
+                new HandbookPage.Text("refused", "What a stranger cannot do", """
+                        - take items out of stores or put items in
+                        - give out Jobs, move or dismiss settlers
+                        - change patterns, fuel, stock rules and orders
+                        - upgrade a block, use a Ledger or a Scroll of Assignment
+                        - dress a settler, hand a Delivery Slip to a Clerk or hire a visitor
+                        - rename or recolour the settlement
+
+                        A message says whose settlement it is.
+                        """),
+                new HandbookPage.Text("protection", "What is protected", """
+                        A stranger cannot break the Center Block, JobBlocks, Settlement Lanterns or the Gravestone of a
+                        settler of the settlement.
+
+                        A stranger cannot place a JobBlock in reach of the settlement or anywhere in its neighbour zone,
+                        and cannot place a Center Block to bring a settlement back. Elsewhere a stranger can found a
+                        settlement of their own.
+
+                        Every other block is up to you.
+                        """),
+                new HandbookPage.Text("limits", "What it does not cover", """
+                        Only what a player does at the blocks themselves is stopped. Explosions, a removed support block,
+                        hoppers and pipes are left to a claim mod. So are your chests, beds and other buildings.
+
+                        Machines and fake players of other mods are not stopped either, so your automation keeps working.
+
+                        A settlement without a founder, placed by a command or a structure, is open to everyone.
+                        """),
+                new HandbookPage.Text("founder", "Passing it on", """
+                        A player cannot hand a settlement over. An operator can name a new founder with the command
+                        /civmod settlement founder, standing inside the settlement. The new founder's team manages it
+                        from then on.
+                        """));
     }
 
     private BookEntryModel assignSettlers() {
