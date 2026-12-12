@@ -707,7 +707,7 @@ public final class GuardCombatGameTests {
         });
     }
 
-    /** Catch-up simulates no fight: a zombie in range is not touched, the duty EXP is paid as before. */
+    /** Catch-up simulates no fight: a zombie in range is not touched, no kill XP comes, the duty EXP is paid as before. */
     private static void noKillInCatchUp(GameTestHelper helper) {
         ServiceGameTests.Scene scene = scene(helper, new ItemStack(Items.STONE_SWORD));
         ServerLevel level = helper.getLevel();
@@ -718,6 +718,7 @@ public final class GuardCombatGameTests {
         guard.getWork().setCatchUp(dayStart - DayClock.DAY_TICKS, dayStart);
         CatchUp.runNow(level, List.of(guard));
         helper.assertTrue(zombie.getHealth() == zombie.getMaxHealth() && zombie.isAlive(), "No kill while the settler was away: " + zombie.getHealth());
+        helper.assertTrue(guard.getXp().points() == 0, "And so no kill XP: " + guard.getXp().points());
         zombie.discard();
         ServiceGameTests.cleanUp(level, scene);
         helper.succeed();
