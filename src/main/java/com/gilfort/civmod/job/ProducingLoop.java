@@ -90,6 +90,10 @@ import net.minecraft.world.phys.Vec3;
  * from its Home Clerk first, then from the other Clerks of the settlement; while Deliverymen bring them into its collect
  * inventory it works its next priority ("Waiting for inputs").
  * <p>
+ * A Job whose profile has an {@link com.gilfort.civmod.api.OwnStep} runs the same round for the requests the step claims:
+ * the step plans the executions and makes the item itself, the loop does everything around it ({@link OwnWork} decides how
+ * many executions the stock covers).
+ * <p>
  * Lowest priority, only without a request: the checked patterns set to "Always produce" take turns, each round with its
  * own amount, its output going to the Home Clerk like a request's ({@link #alwaysRound}). No claim, no reservation, no
  * error status: a pattern without inputs or at its Home Clerk's Max is skipped.
@@ -1398,7 +1402,7 @@ public final class ProducingLoop implements CategoryLoop {
         rest.forEach(buffer::add);
         workplace.setRound(null);
         // Only what was made counts: a profile can make less than the round claimed, the rest of the claim stays open.
-        int delivered = product.stream().filter(stack -> round.item.matches(stack)).mapToInt(ItemStack::getCount).sum();
+        int delivered = product.stream().filter(round.product).mapToInt(ItemStack::getCount).sum();
         round.request.ifPresent(id -> settlementOf(data, id).ifPresent(found -> Requests.finish(data, found, id, settler.getUUID(), delivered)));
         if (dropOff.isPresent()) {
             // The whole result: what did not fit follows into the same drop-off with the buffer (in delivery as well).

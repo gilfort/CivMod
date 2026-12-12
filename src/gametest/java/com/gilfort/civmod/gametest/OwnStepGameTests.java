@@ -3,6 +3,7 @@ package com.gilfort.civmod.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -134,6 +135,7 @@ public final class OwnStepGameTests {
             register(helper, "own_step_serves_claimed_request", OwnStepGameTests::servesClaimedRequest);
             register(helper, "own_step_missing_inputs", OwnStepGameTests::missingInputs);
             register(helper, "own_step_idle_work", OwnStepGameTests::idleWork);
+            register(helper, "own_step_sub_request", OwnStepGameTests::subRequest);
             register(helper, "own_step_live_round", OwnStepGameTests::liveRound);
         });
     }
@@ -174,12 +176,16 @@ public final class OwnStepGameTests {
 
     /** A settler working the Whittler at the JobBlock. */
     private static Settler worker(GameTestHelper helper, Setup setup, BlockPos craft) {
-        Settler settler = ClerkGameTests.settler(helper, new BlockPos(2, 1, 7), setup.data(), setup.settlement());
-        settler.setCustomName(Component.literal("Wilma"));
+        return worker(helper, setup, craft, new BlockPos(2, 1, 7), "Wilma", whittler());
+    }
+
+    private static Settler worker(GameTestHelper helper, Setup setup, BlockPos jobBlock, BlockPos at, String name, Job job) {
+        Settler settler = ClerkGameTests.settler(helper, at, setup.data(), setup.settlement());
+        settler.setCustomName(Component.literal(name));
         settler.getFood().setMorningDay(Math.floorDiv(helper.getLevel().getOverworldClockTime(), 24000L));
-        helper.assertTrue(TestAssignments.assign(setup.data(), craft, settler.getUUID(), "Wilma", setup.settlement().id(), List.of(), whittler())
-                == JobAssignments.AssignResult.OK, "Whittler assigned");
-        settler.addJob(new SettlerJob(whittler(), craft));
+        helper.assertTrue(TestAssignments.assign(setup.data(), jobBlock, settler.getUUID(), name, setup.settlement().id(), List.of(), job)
+                == JobAssignments.AssignResult.OK, name + " assigned");
+        settler.addJob(new SettlerJob(job, jobBlock));
         return settler;
     }
 
@@ -262,6 +268,40 @@ public final class OwnStepGameTests {
         helper.assertTrue(count(level, setup.clerk(), Items.SUGAR_CANE) == 5 - PAPER_STOCK, "Sugar cane used: " + count(level, setup.clerk(), Items.SUGAR_CANE));
         helper.assertTrue(settler.getXp().points() == PAPER_STOCK * XP_PER_EXECUTION, "XP per execution: " + settler.getXp().points());
         cleanUp(setup, settler);
+        helper.succeed();
+    }
+
+    /**
+     * The shared loop asks the settlement for what the step lacks, as for a pattern: with a log in stock and no planks the
+     * Whittler posts a child request for planks, a Craftsperson makes them, they wait held at the Clerk for the bowl
+     * request, and the Whittler makes the bowl.
+     */
+    private static void subRequest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Setup setup = setup(helper, List.of(new ItemStack(Items.OAK_LOG, 1)), Optional.of(Items.BOWL), 1);
+        UUID bowl = Requests.claimable(setup.settlement()).getFirst().id();
+        BlockPos craft = workshop(helper, new BlockPos(1, 1, 5));
+        CraftspersonGameTests.placeTable(helper, new BlockPos(3, 1, 5));
+        BlockPos planker = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 9));
+        CraftspersonGameTests.placeTable(helper, new BlockPos(3, 1, 9));
+        Settler whittler = worker(helper, setup, craft);
+        Settler crafter = worker(helper, setup, planker, new BlockPos(2, 1, 11), "Carl", CraftspersonGameTests.craftJob());
+        CraftspersonGameTests.define(helper, planker, 0, Items.OAK_PLANKS);
+
+        CraftspersonGameTests.catchUp(level, whittler, WORK_TICKS);
+        List<Request> children = Requests.children(setup.settlement(), bowl);
+        helper.assertTrue(children.size() == 1 && children.getFirst().item().is(Items.OAK_PLANKS) && children.getFirst().amount() == PLANKS_PER_BOWL,
+                "A child request for the planks the step lacks: " + children);
+        helper.assertTrue(count(level, setup.clerk(), Items.BOWL) == 0, "No bowl yet");
+
+        CraftspersonGameTests.catchUp(level, crafter, WORK_TICKS);
+        CraftspersonGameTests.catchUp(level, whittler, WORK_TICKS);
+        helper.assertTrue(count(level, setup.clerk(), Items.BOWL) == 1, "The bowl arrived (status " + whittler.getWork().status(craft) + ")");
+        helper.assertTrue(Requests.byPriority(setup.settlement()).isEmpty(), "Everything done: " + Requests.byPriority(setup.settlement()));
+        TestAssignments.unassign(setup.data(), planker);
+        TestAssignments.unassign(setup.data(), craft);
+        cleanUp(setup, whittler);
+        crafter.discard();
         helper.succeed();
     }
 

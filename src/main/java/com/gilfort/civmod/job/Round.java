@@ -26,7 +26,8 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * One claimed part of one request, from fetching the inputs to the delivery (vault {@code Jobs/Craftsperson.md},
- * {@code Systems/Producing Jobs.md}), or the crafts of an always-produce pattern, without a request.
+ * {@code Systems/Producing Jobs.md}), or the crafts of an always-produce pattern, without a request. A round of the Job's
+ * own work step has no crafts: {@link #own} holds its plan.
  * Kept in the {@link Workplace} of the Producing Job; not saved (a claim lost by unloading is released at the next
  * decision).
  */
