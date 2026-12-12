@@ -33,6 +33,7 @@ import com.gilfort.civmod.menu.TasksTab;
 import com.gilfort.civmod.menu.TabData;
 import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.menu.WorkersTabData;
+import com.gilfort.civmod.ownership.Ownership;
 
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -135,7 +136,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
     /** While Shift is held, lights up the inventory slots whose item the tab takes (only a tab where not every item fits). */
     private void extractFittingItems(GuiGraphicsExtractor graphics, JobBlockTab tab) {
         Optional<Predicate<ItemStack>> accepts = tab.accepts();
-        if (accepts.isEmpty() || !minecraft.hasShiftDown()) {
+        if (accepts.isEmpty() || !minecraft.hasShiftDown() || menu.isReadOnly()) {
             return;
         }
         for (Slot slot : menu.slots) {
@@ -202,8 +203,15 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
         return views.get(menu.getActiveTab());
     }
 
+    /**
+     * In a read-only window (a stranger's) only the tab bar and the scroll wheel work: a click goes to the base class (tab bar,
+     * and widgets, which are inactive) and never to a view.
+     */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (menu.isReadOnly()) {
+            return super.mouseClicked(event, doubleClick);
+        }
         return quickMoveInput(event) || activeView().mouseClicked(event) || super.mouseClicked(event, doubleClick);
     }
 
@@ -247,7 +255,13 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return activeView().keyPressed(event) || super.keyPressed(event);
+        return !menu.isReadOnly() && activeView().keyPressed(event) || super.keyPressed(event);
+    }
+
+    /** The ghost slots of the tab (stock rules, patterns, fuel, Station Types) are drawn by the view, so the screen names them. */
+    @Override
+    protected List<Rect2i> readOnlyAreas() {
+        return List.copyOf(activeView().ghostTargets().values());
     }
 
     // ---------------------------------------------------------------- shared with the tab views
@@ -422,17 +436,17 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
      */
     @Override
     public Map<Integer, Rect2i> ghostTargets() {
-        return activeView().ghostTargets();
+        return menu.isReadOnly() ? Map.of() : activeView().ghostTargets();
     }
 
     @Override
     public int ghostTargetAt(double x, double y) {
-        return activeView().ghostTargetAt(x, y);
+        return menu.isReadOnly() ? -1 : activeView().ghostTargetAt(x, y);
     }
 
     @Override
     public boolean acceptGhost(int target, ItemStack stack) {
-        return activeView().acceptGhost(target, stack);
+        return !menu.isReadOnly() && activeView().acceptGhost(target, stack);
     }
 
     /**
@@ -446,6 +460,9 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
      * @return the reason it cannot, empty if it can
      */
     public Optional<Component> transferPattern(RecipeType<?> type, Optional<ResourceKey<Recipe<?>>> recipe, List<ItemKey> grid, boolean doTransfer) {
+        if (menu.isReadOnly()) {
+            return Optional.of(Component.translatable(Ownership.REFUSED_KEY, menu.access().managedBy().orElse("?")));
+        }
         for (JobBlockTabView view : distinct) {
             Optional<Optional<Component>> result = view.transfer(type, recipe, grid, doTransfer);
             if (result.isPresent()) {

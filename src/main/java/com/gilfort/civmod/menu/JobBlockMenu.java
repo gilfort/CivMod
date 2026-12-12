@@ -27,7 +27,9 @@ import net.minecraft.world.item.ItemStack;
  * Menu of a JobBlock: a window of tabs ({@link JobBlockTab}, chosen by {@link JobBlockTabs}). Every window has the
  * Workers tab and, except for a Clerk (no slots of its own), the Storage tab (27 slots + player inventory); the other tabs depend on the Job Category. The menu gives
  * every tab its index and its range of menu button ids, shows the player inventory on the tabs that pick items from
- * it, sends the tabs' synced data ({@link TabData}) and otherwise only iterates over its tabs.
+ * it, sends the tabs' synced data ({@link TabData}) and otherwise only iterates over its tabs. A stranger of the settlement gets a
+ * read-only window ({@link #isReadOnly}): it may look at every tab, and the window refuses every change it sends (payloads through
+ * {@link #open}, tab buttons, slot clicks and shift-clicks).
  */
 public class JobBlockMenu extends CivMenu {
 

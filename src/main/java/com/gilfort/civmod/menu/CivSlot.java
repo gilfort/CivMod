@@ -40,6 +40,12 @@ public class CivSlot extends Slot {
         return !menu.isLocked(this) && super.mayPickup(player);
     }
 
+    /** A locked slot of a read-only window gets no hover highlight, as it cannot be used. */
+    @Override
+    public boolean isHighlightable() {
+        return !menu.isLocked(this) && super.isHighlightable();
+    }
+
     @Override
     public boolean isActive() {
         for (int tab : tabs) {

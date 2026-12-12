@@ -74,7 +74,7 @@ public abstract class CivMenu extends AbstractContainerMenu {
      * @param slot a slot of the window
      * @return whether the slot is locked while the window is read only
      */
-    protected boolean isLocked(Slot slot) {
+    public boolean isLocked(Slot slot) {
         return isReadOnly() && !(slot.container instanceof Inventory);
     }
 

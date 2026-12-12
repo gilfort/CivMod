@@ -8,21 +8,33 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 /**
  * Base class for all container screens of CivMod: vanilla-style panel in any size, optional tabs, slot backgrounds
  * for every active slot and widgets bound to tabs.
+ * <p>
+ * A window of a stranger ({@link CivMenu#isReadOnly}, spec #490) looks and acts read only, with no code in the subclass:
+ * the founder is named above the panel ("Managed by ..."), every widget is inactive, the slots that are not the player's own
+ * inventory (and the areas a subclass names in {@link #readOnlyAreas}) are greyed out, and a click on them or a shift-click
+ * is not sent. The server refuses the same actions, whatever this screen does. A subclass that handles clicks itself checks
+ * {@link CivMenu#isReadOnly} before it acts.
  *
  * @param <T> the menu type
  */
 public abstract class CivContainerScreen<T extends CivMenu> extends AbstractContainerScreen<T> {
+
+    /** Pixels between the "Managed by ..." line and the tab row below it. */
+    private static final int READ_ONLY_GAP = 3;
 
     private final List<TabBar.Tab> tabs;
     private final List<TabWidget> tabWidgets = new ArrayList<>();
@@ -272,11 +284,59 @@ public abstract class CivContainerScreen<T extends CivMenu> extends AbstractCont
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        if (menu.isReadOnly()) {
+            // Every frame: a view may switch a button on again whenever its data changes.
+            for (GuiEventListener child : children()) {
+                if (child instanceof AbstractWidget widget) {
+                    widget.active = false;
+                }
+            }
+        }
         super.extractRenderState(graphics, mouseX, mouseY, a);
+        if (menu.isReadOnly()) {
+            extractReadOnlyLook(graphics);
+        }
         if (tabBar != null) {
             tabBar.extractTooltip(graphics, font, mouseX, mouseY);
         }
         CivGui.help(graphics, font, leftPos, topPos, imageWidth, mouseX, mouseY, helpLines(menu.getActiveTab()));
+    }
+
+    /** The "Managed by ..." line above the tab row, and the areas of the subclass greyed out. */
+    private void extractReadOnlyLook(GuiGraphicsExtractor graphics) {
+        for (Rect2i area : readOnlyAreas()) {
+            CivGui.greyOut(graphics, area.getX(), area.getY(), area.getWidth(), area.getHeight());
+        }
+        menu.access().header().ifPresent(header -> graphics.text(font, header, leftPos,
+                topPos - (tabBar == null ? 0 : TabBar.TAB_OFFSET) - font.lineHeight - READ_ONLY_GAP, CivGui.HEADER_COLOR, true));
+    }
+
+    /**
+     * Areas the screen draws and handles itself that a read-only window greys out, such as the ghost slots of a tab (absolute
+     * coordinates). Slots of the menu are greyed without it.
+     *
+     * @return the areas of the selected tab, empty for none
+     */
+    protected List<Rect2i> readOnlyAreas() {
+        return List.of();
+    }
+
+    /** A slot a read-only window locks shows greyed; the item stays visible. */
+    @Override
+    protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
+        super.extractSlot(graphics, slot, mouseX, mouseY);
+        if (menu.isLocked(slot)) {
+            CivGui.slotInactive(graphics, slot.x, slot.y);
+        }
+    }
+
+    /** A read-only window sends no click on its slots and no shift-click; the server would refuse them. */
+    @Override
+    protected void slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput containerInput) {
+        if (menu.isReadOnly() && (slot != null && menu.isLocked(slot) || containerInput == ContainerInput.QUICK_MOVE)) {
+            return;
+        }
+        super.slotClicked(slot, slotId, buttonNum, containerInput);
     }
 
     /**
