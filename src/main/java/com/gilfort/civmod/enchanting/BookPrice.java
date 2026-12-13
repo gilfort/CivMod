@@ -36,6 +36,8 @@ public final class BookPrice {
     private static final int WHOLE = 10_000;
     /** The chance that the discount applies, in percent. */
     private static final int CHANCE_PERCENT = 65;
+    /** The chance is rolled against a number from 0 to this minus 1, so that it reads as a percentage. */
+    private static final int PERCENT_ROLL_BOUND = 100;
     /** Mixed into the seed of a round so that the roll of the discount is not the roll of the table. */
     private static final long ROLL_SALT = 0x9E3779B97F4A7C15L;
 
@@ -69,7 +71,7 @@ public final class BookPrice {
      * @return the whole price in a failed roll, the discounted price in a successful one
      */
     public static int rolled(int points, int skill, long seed) {
-        boolean success = RandomSource.create(seed ^ ROLL_SALT).nextInt(100) < CHANCE_PERCENT;
+        boolean success = RandomSource.create(seed ^ ROLL_SALT).nextInt(PERCENT_ROLL_BOUND) < CHANCE_PERCENT;
         return success ? discounted(points, skill) : points;
     }
 
