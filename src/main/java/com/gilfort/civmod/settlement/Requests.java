@@ -2,6 +2,7 @@ package com.gilfort.civmod.settlement;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -234,7 +235,24 @@ public final class Requests {
      * @param delivered  how many of the item it delivered (a claim of at most this is delivered in full)
      */
     public static void finish(SettlementData data, Settlement settlement, UUID id, UUID settler, int delivered) {
-        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, delivered));
+        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, Map.of(found.item(), delivered)));
+        update(data, settlement, id, found -> found.withDelivered(settler, delivered));
+    }
+
+    /**
+     * Like {@link #finish(SettlementData, Settlement, UUID, UUID, int)} for a producer that knows what it made: the result is
+     * held under the keys it made, which for a request with the mark "enchanted" are the enchanted pieces and not the plain
+     * piece the request names.
+     *
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param id         the request id
+     * @param settler    the producer settler
+     * @param made       what it delivered of the request's thing, by thing (item and relevant components)
+     */
+    public static void finish(SettlementData data, Settlement settlement, UUID id, UUID settler, Map<ItemKey, Integer> made) {
+        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, made));
+        int delivered = made.values().stream().mapToInt(Integer::intValue).sum();
         update(data, settlement, id, found -> found.withDelivered(settler, delivered));
     }
 
@@ -242,11 +260,17 @@ public final class Requests {
      * The delivered part of a sub-request waits in its Clerk for the parent request, that of a request with a reservation
      * for its holder.
      */
-    private static void holdResult(Settlement settlement, Request done, UUID settler, int delivered) {
+    private static void holdResult(Settlement settlement, Request done, UUID settler, Map<ItemKey, Integer> made) {
         Optional<ReservedFor> holder = done.reservedFor().or(() -> done.parent().map(ReservedFor::request));
         if (holder.isPresent() && done.target().isPresent()) {
-            done.claimOf(settler).ifPresent(claim -> Holds.hold(settlement, done.target().get(), holder.get(), done.item(),
-                    Math.min(claim.amount(), delivered)));
+            done.claimOf(settler).ifPresent(claim -> {
+                int rest = claim.amount();
+                for (Map.Entry<ItemKey, Integer> entry : made.entrySet()) {
+                    int held = Math.min(rest, entry.getValue());
+                    Holds.hold(settlement, done.target().get(), holder.get(), entry.getKey(), held);
+                    rest -= held;
+                }
+            });
         }
     }
 

@@ -263,6 +263,8 @@ public final class ProducingLoop implements CategoryLoop {
         boolean more = false;
         // A request it can make that waits out its skip still counts: "Missing inputs", not "No request".
         boolean skipped = false;
+        // A request the own step claims waits for something the step may make itself (a book): its idle work still runs.
+        boolean ownWaits = false;
         Optional<Request.Missing> fuelLacking = Optional.empty();
         Optional<OwnStep> own = profile.ownStep();
         Optional<FuelSupply> fuel = Fuels.forJob(job.jobType(), site.block())
@@ -277,6 +279,7 @@ public final class ProducingLoop implements CategoryLoop {
             }
             if (skips.containsKey(request.id())) {
                 skipped = true;
+                ownWaits |= ownClaim;
                 continue;
             }
             if (tries >= MAX_TRIES) {
@@ -296,6 +299,7 @@ public final class ProducingLoop implements CategoryLoop {
                     return new Pick(made, true, Optional.empty(), Optional.empty());
                 }
                 fuelLacking = Optional.empty();
+                ownWaits = true;
                 continue;
             }
             int amount = CraftPlan.most(level, profile, requestable, request.item(), request.amount(), held, available, room);
@@ -344,6 +348,12 @@ public final class ProducingLoop implements CategoryLoop {
             // A request only a recipe without its tool or station serves names that need ("Needs Shears").
             Optional<Component> blocked = needs.blockedBy(open);
             return new Pick(Optional.empty(), more, Optional.of(blocked.isPresent() ? JobStatus.BLOCKED : JobStatus.NO_REQUEST), blocked);
+        }
+        if (ownWaits) {
+            Optional<Pick> idle = own.flatMap(step -> ownIdle(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
+            if (idle.isPresent() && idle.get().round().isPresent()) {
+                return idle.get();
+            }
         }
         Optional<Request.Missing> missingFuel = workplace.missingFuel();
         return new Pick(Optional.empty(), more, Optional.of(missingFuel.isPresent() ? JobStatus.MISSING_FUEL : JobStatus.MISSING_INPUTS),
@@ -1407,8 +1417,9 @@ public final class ProducingLoop implements CategoryLoop {
         rest.forEach(buffer::add);
         workplace.setRound(null);
         // Only what was made counts: a profile can make less than the round claimed, the rest of the claim stays open.
-        int delivered = product.stream().filter(round.product).mapToInt(ItemStack::getCount).sum();
-        round.request.ifPresent(id -> settlementOf(data, id).ifPresent(found -> Requests.finish(data, found, id, settler.getUUID(), delivered)));
+        Map<ItemKey, Integer> made = new LinkedHashMap<>();
+        product.stream().filter(round.product).forEach(stack -> ItemCounts.add(made, ItemKey.of(stack), stack.getCount()));
+        round.request.ifPresent(id -> settlementOf(data, id).ifPresent(found -> Requests.finish(data, found, id, settler.getUUID(), made)));
         if (dropOff.isPresent()) {
             // The whole result: what did not fit follows into the same drop-off with the buffer (in delivery as well).
             Map<ItemKey, Integer> counts = new LinkedHashMap<>();

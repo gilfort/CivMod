@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchant_piece_plain_piece_sub_request",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -179,7 +179,7 @@ public final class EnchanterGameTests {
     }
 
     /** A settler working the Enchanter at the JobBlock. */
-    private static Settler worker(GameTestHelper helper, Setup setup, BlockPos jobBlock, BlockPos at, String name, Job job) {
+    static Settler worker(GameTestHelper helper, Setup setup, BlockPos jobBlock, BlockPos at, String name, Job job) {
         Settler settler = ClerkGameTests.settler(helper, at, setup.data(), setup.settlement());
         settler.setCustomName(Component.literal(name));
         settler.getFood().setMorningDay(Math.floorDiv(helper.getLevel().getOverworldClockTime(), 24000L));
