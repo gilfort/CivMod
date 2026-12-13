@@ -149,6 +149,9 @@ public final class Requests {
      * Posts a request for an enchanted piece (or, with {@link EnchantMark#NONE}, a plain one) whose result is held for
      * someone once it is in the Clerk. The item is the plain piece; {@link Request#fulfilledBy} tells which stored piece
      * fulfils it.
+     * <p>
+     * Seven parameters: every caller names the whole identity of the request (item, amount, Clerk, holder, mark), so a record
+     * would only be built to be taken apart again in this method; the overload without the mark covers the plain case.
      *
      * @param data        the dimension's settlement data
      * @param settlement  the settlement
