@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.Settler;
@@ -27,8 +28,10 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
  * What a Guard gets for a kill (vault {@code Jobs/Guard.md}, "Loot and delivery", "EXP"): the drops of the mob go into the
  * buffer of the Guard's job, up to the buffer's capacity, and the rest falls to the ground where the mob died; the Guard takes the
  * buffer to its drop-off point like every job ({@link GuardLoop}). The EXP follows the max health of the mob. A mob is the
- * Guard's kill when the Guard's damage ends it (a hit, Thorns), or when it burns to death and vanilla credits the Guard with it
- * (Fire Aspect). Only mobs count: a player that dies by a Guard's Thorns keeps its things.
+ * Guard's kill when the Guard's damage ends it (a hit, an arrow, Thorns), or when it burns to death and vanilla credits the
+ * Guard with it (Fire Aspect). Only mobs count: a player that dies by a Guard's Thorns keeps its things. A kill also gives XP
+ * (vault {@code Systems/Settler XP.md}): the vanilla value of the mob unless {@link KillXpRules} sets another, earned through
+ * {@link SettlerWork#earnXp}, so Mending weapons on the belt come first.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class GuardKills {
@@ -46,10 +49,28 @@ public final class GuardKills {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onDeath(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
-        if (dead.level() instanceof ServerLevel level) {
-            killer(dead, event.getSource()).ifPresent(guard -> GuardDuty.guardJob(guard)
-                    .ifPresent(job -> payExp(level, guard.getWork(), job, dead)));
+        if (dead.level() instanceof ServerLevel level && dead instanceof Mob mob) {
+            killer(dead, event.getSource()).ifPresent(guard -> GuardDuty.guardJob(guard).ifPresent(job -> {
+                payExp(level, guard.getWork(), job, dead);
+                guard.getWork().earnXp(level, job, killXp(level, mob, guard), ItemStack.EMPTY, OptionalLong.empty());
+            }));
         }
+    }
+
+    /**
+     * What a kill of this mob is worth in XP points: what a pack set for its type, else the vanilla reward of the mob (a
+     * zombie 5, a baby zombie 12, a blaze 10). A mob that vanilla would not pay XP for, such as a baby animal, is worth none.
+     *
+     * @param level  the level
+     * @param dead   the killed mob
+     * @param killer the settler that killed it
+     * @return the points, 0 or more
+     */
+    public static int killXp(ServerLevel level, Mob dead, Settler killer) {
+        if (!dead.shouldDropExperience()) {
+            return 0;
+        }
+        return KillXpRules.get().pointsFor(dead.getType()).orElseGet(() -> dead.getExperienceReward(level, killer));
     }
 
     private static Optional<Settler> killer(LivingEntity dead, DamageSource source) {

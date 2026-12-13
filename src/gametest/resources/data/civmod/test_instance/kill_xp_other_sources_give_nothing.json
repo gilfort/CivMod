@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:night",
+  "function": "civmod:kill_xp_other_sources_give_nothing",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
