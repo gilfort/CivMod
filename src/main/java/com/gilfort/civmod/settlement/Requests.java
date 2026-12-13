@@ -226,23 +226,8 @@ public final class Requests {
      * items make no bone meal): the delivered part is done, the rest of the claim is open again for the next round. A
      * request with nothing open and no claim left is done and removed; the posting Clerk checks its rules right after the
      * delivery. The result of a sub-request is held at its Clerk for the parent request, that of a request with a
-     * reservation for its holder ({@link Holds}).
-     *
-     * @param data       the dimension's settlement data
-     * @param settlement the settlement
-     * @param id         the request id
-     * @param settler    the producer settler
-     * @param delivered  how many of the item it delivered (a claim of at most this is delivered in full)
-     */
-    public static void finish(SettlementData data, Settlement settlement, UUID id, UUID settler, int delivered) {
-        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, Map.of(found.item(), delivered)));
-        update(data, settlement, id, found -> found.withDelivered(settler, delivered));
-    }
-
-    /**
-     * Like {@link #finish(SettlementData, Settlement, UUID, UUID, int)} for a producer that knows what it made: the result is
-     * held under the keys it made, which for a request with the mark "enchanted" are the enchanted pieces and not the plain
-     * piece the request names.
+     * reservation for its holder ({@link Holds}). The result is held under the keys the producer made, which for a request
+     * with the mark "enchanted" are the enchanted pieces and not the plain piece the request names.
      *
      * @param data       the dimension's settlement data
      * @param settlement the settlement
