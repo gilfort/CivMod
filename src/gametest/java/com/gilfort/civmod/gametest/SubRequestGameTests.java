@@ -105,8 +105,9 @@ public final class SubRequestGameTests {
 
     /** A producer delivers the whole of its claim on a request. */
     static void finishInFull(SettlementData data, Settlement settlement, UUID id, UUID settler) {
-        int claimed = Requests.get(settlement, id).flatMap(request -> request.claimOf(settler)).map(Request.Claim::amount).orElse(0);
-        Requests.finish(data, settlement, id, settler, claimed);
+        Request request = Requests.get(settlement, id).orElseThrow();
+        int claimed = request.claimOf(settler).map(Request.Claim::amount).orElse(0);
+        Requests.finish(data, settlement, id, settler, Map.of(request.item(), claimed));
     }
 
     /** Catches up some hours of the previous workday for the settlers one after the other. */

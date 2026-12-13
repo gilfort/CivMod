@@ -9,7 +9,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
+import com.gilfort.civmod.api.OwnStep;
 import com.gilfort.civmod.logistics.CraftPlan;
 import com.gilfort.civmod.logistics.ItemKey;
 
@@ -22,7 +26,8 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * One claimed part of one request, from fetching the inputs to the delivery (vault {@code Jobs/Craftsperson.md},
- * {@code Systems/Producing Jobs.md}), or the crafts of an always-produce pattern, without a request.
+ * {@code Systems/Producing Jobs.md}), or the crafts of an always-produce pattern, without a request. A round of the Job's
+ * own work step has no crafts: {@link #own} holds its plan.
  * Kept in the {@link Workplace} of the Producing Job; not saved (a claim lost by unloading is released at the next
  * decision).
  */
@@ -34,7 +39,11 @@ final class Round {
     /** The claimed request, empty for an always-produce pattern. */
     final Optional<UUID> request;
     final ItemKey item;
+    /** What counts as the made thing: what the round delivers and counts against its request. */
+    final Predicate<ItemStack> product;
     final List<CraftPlan.Step> steps;
+    /** The plan of the Job's own work step, null for a round that crafts patterns (then {@link #steps} holds the crafts). */
+    final OwnStep.@Nullable Plan own;
     /** Inputs still to take, by thing (item and relevant components). */
     final Map<ItemKey, Integer> toTake;
     /** Places still to fetch from (collect inventory, then the Clerk; only the collect inventory after input deliveries). */
@@ -72,9 +81,30 @@ final class Round {
      * @param tools   the tools of innate recipes to take at the collect inventory (empty: none)
      */
     Round(Optional<UUID> request, ItemKey item, CraftPlan plan, Map<ItemKey, Integer> takes, List<BlockPos> sources, List<UUID> inputs, List<Ingredient> tools) {
+        this(request, item, item::matches, plan.steps(), null, takes, sources, inputs, tools);
+    }
+
+    /**
+     * A round of the Job's own work step.
+     *
+     * @param request the claimed request, empty for the step's work without a request
+     * @param item    the thing the request asks for
+     * @param own     what the step makes
+     * @param takes   the inputs to fetch, by item
+     * @param sources where the inputs are fetched (empty: everything is held already)
+     * @param inputs  the input deliveries bringing inputs to the collect inventory first (empty: none)
+     */
+    Round(Optional<UUID> request, ItemKey item, OwnStep.Plan own, Map<ItemKey, Integer> takes, List<BlockPos> sources, List<UUID> inputs) {
+        this(request, item, own.product(), List.of(), own, takes, sources, inputs, List.of());
+    }
+
+    private Round(Optional<UUID> request, ItemKey item, Predicate<ItemStack> product, List<CraftPlan.Step> steps, OwnStep.@Nullable Plan own,
+            Map<ItemKey, Integer> takes, List<BlockPos> sources, List<UUID> inputs, List<Ingredient> tools) {
         this.request = request;
         this.item = item;
-        this.steps = plan.steps();
+        this.product = product;
+        this.steps = steps;
+        this.own = own;
         this.toTake = new LinkedHashMap<>(takes);
         this.sources = new ArrayList<>(sources);
         this.inputs = List.copyOf(inputs);
@@ -99,7 +129,7 @@ final class Round {
      * @return the stacks to deliver
      */
     List<ItemStack> takeProduct(JobBuffer buffer) {
-        List<ItemStack> product = new ArrayList<>(buffer.takeAll(stack -> item.matches(stack) || drawn.contains(stack.getItem())));
+        List<ItemStack> product = new ArrayList<>(buffer.takeAll(stack -> this.product.test(stack) || drawn.contains(stack.getItem())));
         remainders.forEach((kind, count) -> {
             for (int left = count; left > 0; left--) {
                 ItemStack one = buffer.takeOne(stack -> stack.is(kind));
@@ -130,9 +160,23 @@ final class Round {
     }
 
     /**
+     * @return whether the round runs the Job's own work step instead of pattern crafts
+     */
+    boolean isOwn() {
+        return own != null;
+    }
+
+    /**
+     * @return how many executions the current step makes (an own round: the whole round)
+     */
+    int crafts() {
+        return own != null ? own.executions() : steps.get(step).crafts();
+    }
+
+    /**
      * @return whether every step is crafted
      */
     boolean crafted() {
-        return step >= steps.size();
+        return own != null ? crafted >= own.executions() : step >= steps.size();
     }
 }

@@ -74,10 +74,49 @@ and the lang keys `job.<namespace>.<job>`, `job.<namespace>.<job>.indefinite` an
 | `execute(level, recipe, result, consumed, rest)` | the same for a Job that keeps points between executions: `rest` (`RestPoints`, saved with the JobBlock, in hundredths) is read and set by the Job. The Composter adds a compost chance to it and makes a bone meal per 7 points | calls the four-argument `execute` |
 | `toolWear(produced)` | the durability an innate recipe's tool loses for one execution, given what the execution put into the buffer | 1 (the Composter: 1 per bone meal made) |
 | `xp(level, recipe)` | the XP one execution earns (`XpGain`, independent of EXP); it repairs Mending tools on the belt, the rest goes into the settler's counter; a pack's `xp` list replaces it | none |
+| `ownStep()` | a work step of the Job's own for requests no pattern serves (see [Own work step](#own-work-step)) | none: patterns only |
 
 `ItemFilter.allow(tag)`, `ItemFilter.deny(tag)` and `ItemFilter.ANY` build filters. The Craftsperson is a profile with `crafting` and its crafting-table station, without filters: it crafts everything, slowly (job factor 0.3).
 
 **Occupied stations:** the station of the day and every station of another type a settler crafts at are occupied by it for the day; other settlers of the same or another JobBlock take the next free one ("No free work place" if none). While the settler crafts at a station, players cannot open its GUI (action bar "In use by <name>"). Your Job needs no code for this.
+
+## Own work step
+
+A Job that does not craft from a pattern for some of its requests returns an `OwnStep` from `ownStep()`. It is for work a recipe cannot describe, such as enchanting. The Job keeps its recipe types and its station: the step is worked at the station of the day.
+
+```java
+final class EnchantingStep implements OwnStep {
+    @Override
+    public boolean claims(ServerLevel level, Request request) {
+        return request.item().is(Items.ENCHANTED_BOOK);
+    }
+
+    @Override
+    public Plan plan(Context context, Request request, Map<ItemKey, Integer> have) {
+        // two inputs per execution, as many executions as asked for; an execution takes 3 operations
+        return new Plan(stack -> stack.is(Items.ENCHANTED_BOOK), List.of(ItemKey.of(Items.BOOK), ItemKey.of(Items.LAPIS_LAZULI)), request.amount(), 3.0);
+    }
+
+    @Override
+    public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
+        return List.of(enchantedBook(context));
+    }
+}
+```
+
+| Method | Meaning | Default |
+|---|---|---|
+| `claims(level, request)` | whether the step makes the request. A claimed request is never crafted from a pattern, even if the library holds one for the item | required |
+| `plan(context, request, have)` | what to make for a claimed request: a `Plan` with the `product` (what counts as the made thing), the `inputs` of one execution, the number of `executions` at most, and the `workTime` of one execution in operations. `have` counts what the settler can reach (its buffer and the stock) | required |
+| `idle(context, have)` | the same without a request, taken up when no request is open that the Job can serve (like [Always produce](#always-produce)); the result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs" with the first missing input, and the settlement is asked for the missing inputs that a producer can make (a request at the Home Clerk without a parent request; an item nobody makes, such as an XP item, is not asked for) | no idle work |
+| `execute(context, plan, station, consumed)` | what one execution puts into the buffer; the inputs are already taken out, `plan` is the plan the execution was made for. What does not match the plan's `product` (inputs the step did not use up) is delivered with the product | required |
+| `xp(context, produced)` | the XP one execution earns, replaced by a pack's `xp` list | none |
+
+`Context` holds the level, the settler's effective skill in the Job, its random source, whether this is catch-up (take the mean instead of rolling), the position of the JobBlock and the station of the day (in `idle` and `plan` the station the work will be done at). One execution makes one item of the request. A `Plan` carries a `seed` (0 by default): a step that rolls something when it plans, such as a price, draws it from `context.random()`, puts it into the plan and rolls the same result again in `execute` from `plan.seed()`.
+
+A Job that works only its own step returns `false` from `craftsFromPatterns()`; its JobBlock window then has no Patterns tab for it.
+
+What the loop does for the step, as for a pattern: it picks the request by priority, limits the executions to what the inputs cover and the buffer holds, claims them, fetches the inputs (or waits for input deliveries on "Delivery: Deliveryman"), works them over the shared work time (the speed formula, the Job factor, fatigue), gives EXP and XP, delivers the product to the posting Clerk and runs the same in catch-up. If not even one execution is covered, the request shows "Missing: ..." with the inputs one execution lacks, the settlement is asked for them with [sub-requests](#not-part-of-the-profile) and the Job works its next priority; the status "Missing inputs" shows as the thought bubble. A step runs no Mastery roll, burns no fuel and has no tool.
 
 ## Domains
 
@@ -249,17 +288,48 @@ How a recipe with `drops` runs:
 
 ## Relevant components
 
-All potions are the one item `minecraft:potion`, and an enchanted book is `minecraft:enchanted_book`; what they are is in a data component. Patterns, requests, stock, stock rules, Delivery tasks and the filter of a Delivery Slip therefore name a thing by its item plus its **relevant components** (the internal value type `ItemKey`). Two stacks are the same thing when the item and those components are equal. Every other component (custom name, damage, lore) is ignored, so a renamed Potion of Healing is still a Potion of Healing, and a water bottle is not.
+All potions are the one item `minecraft:potion`, and an enchanted book is `minecraft:enchanted_book`; what they are is in a data component (and an enchanted pickaxe differs from a plain one by its enchantments). Patterns, requests, stock, stock rules, Delivery tasks and the filter of a Delivery Slip therefore name a thing by its item plus its **relevant components** (the internal value type `ItemKey`). Two stacks are the same thing when the item and those components are equal. Every other component (custom name, damage, lore) is ignored, so a renamed Potion of Healing is still a Potion of Healing, and a water bottle is not.
 
-`potion_contents` is on the list. An addon whose items differ by another component adds it once while it loads, before any pattern is read:
+The base mod registers three components: `potion_contents`, `enchantments` and `stored_enchantments`. An enchanted pickaxe and a plain pickaxe are two things, a Sharpness book and a Protection book are two things, and two books with the same enchantment and rank are one thing. Damage, a custom name, lore and the masterwork components stay ignored. An addon does not register the enchantment components. An addon whose items differ by another component adds it once while it loads, before any pattern is read:
 
 ```java
-RelevantComponents.register(DataComponents.STORED_ENCHANTMENTS);
+RelevantComponents.register(MyComponents.TIER.get());
 ```
 
-What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
+What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept, except an enchanted piece or book: those are a kind of their own and only an exact pattern takes them); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
 
 `RelevantComponents` is experimental like the rest of the API.
+
+## Enchanting table offers
+
+The Enchanter makes enchanted books at an enchanting table (a block of the tag `civmod:stations/enchanter`, next to the JobBlock). It does not calculate the offers itself: it asks for them, so the strength of a book follows the table. For a vanilla table or a table of a mod that changes shelves, costs or the choice of enchantments through NeoForge's usual ways (`getEnchantPowerBonus`, `EnchantmentLevelSetEvent`), the base mod rebuilds the vanilla menu's calculation and nothing has to be registered. A table block with a **menu of its own** cannot be read that way. Its addon registers a provider for the tables that are its own:
+
+```java
+public final class StudyTableOffers implements TableOfferProvider {
+
+    @Override
+    public boolean declares(ServerLevel level, BlockPos table) {
+        return level.getBlockState(table).is(MyBlocks.STUDY_TABLE.get());
+    }
+
+    @Override
+    public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+        // three offers, lowest slot first; the Enchanter takes the topmost one that enchants something
+        return List.of(offer(5, 1), offer(10, 2), offer(15, 3));
+    }
+}
+
+// once while the addon loads, e.g. in the mod constructor:
+CivModApi.registerOfferProvider(new StudyTableOffers());
+```
+
+- `declares` says whether the provider answers for the table at a position. The Enchanter asks the registered providers in the order they were registered and uses the first one that declares the table; a table no provider declares gets the base mod's offers. Registering a provider twice does nothing. The base mod has no code for any particular mod.
+- `offers` returns the three offers of the table to a plain book, lowest slot first (`new TableOffer(level, enchantments)`; `level` 0 and no enchantments for a slot that offers nothing). `seed` is the number the table rolls with: the same seed has to give the same offers, because the Enchanter plans a book with a seed and makes it with the same seed.
+- The Enchanter takes the topmost offer that enchants something. It pays XP points for the offered `level` (the vanilla points of three levels counted down from it: level 8 costs 57, level 30 costs 306) and puts the offer's enchantments on a book. It pays no lapis and takes no enchantment the provider does not offer.
+- Both methods run on the server thread, once per book, never per tick. A provider that throws is logged and skipped for that call; the next provider or the base mod answers.
+- The addon puts its table block into the block tag `civmod:stations/enchanter` (`data/civmod/tags/block/stations/enchanter.json`) so the Enchanter works at it. The example addon's Study Table shows both parts (`StudyTableOffers`).
+
+`TableOfferProvider`, `OfferProvider` and `TableOffer` are experimental like the rest of the API. GameTests fix the offers with `TableOffers.use(provider)` (replaces the base mod's calculation for tables no addon declares) and take an addon provider out again with `TableOffers.unregister`.
 
 ## Checkmarks
 

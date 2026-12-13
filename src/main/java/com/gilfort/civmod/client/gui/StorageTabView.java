@@ -372,7 +372,8 @@ final class StorageTabView {
                 Component.translatable("civmod.gui.storage.help.take_one"), Component.translatable("civmod.gui.storage.help.store"),
                 Component.translatable("civmod.gui.storage.help.store_one"), Component.translatable("civmod.gui.storage.help.shift"),
                 Component.translatable("civmod.gui.storage.help.order"), Component.translatable("civmod.gui.storage.help.order_slot"),
-                Component.translatable("civmod.gui.storage.help.order_slot_clear"));
+                Component.translatable("civmod.gui.storage.help.order_slot_clear"),
+                Component.translatable("civmod.gui.storage.help.order_enchanted"));
     }
 
     /**

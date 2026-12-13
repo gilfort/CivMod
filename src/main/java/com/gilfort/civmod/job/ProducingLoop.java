@@ -21,6 +21,7 @@ import com.google.common.base.Suppliers;
 
 import com.gilfort.civmod.api.BlockingReason;
 import com.gilfort.civmod.api.JobCraftingRecipe;
+import com.gilfort.civmod.api.OwnStep;
 import com.gilfort.civmod.api.ProducingProfile;
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -88,6 +89,10 @@ import net.minecraft.world.phys.Vec3;
  * from stores itself: the inputs its collect inventory lacks are asked for as input deliveries ({@link Deliveries#postInput})
  * from its Home Clerk first, then from the other Clerks of the settlement; while Deliverymen bring them into its collect
  * inventory it works its next priority ("Waiting for inputs").
+ * <p>
+ * A Job whose profile has an {@link com.gilfort.civmod.api.OwnStep} runs the same round for the requests the step claims:
+ * the step plans the executions and makes the item itself, the loop does everything around it ({@link OwnWork} decides how
+ * many executions the stock covers).
  * <p>
  * Lowest priority, only without a request: the checked patterns set to "Always produce" take turns, each round with its
  * own amount, its output going to the Home Clerk like a request's ({@link #alwaysRound}). No claim, no reservation, no
@@ -180,7 +185,7 @@ public final class ProducingLoop implements CategoryLoop {
         }
         Round round = Objects.requireNonNull(workplace.round());
         if (round.always() && round.phase == Round.Phase.WAIT
-                && requested(level, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), level.getGameTime(), dayTime, false).workable())) {
+                && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), level.getGameTime(), dayTime, false).workable())) {
             // A request goes first: an always-produce round does not wait for its inputs in front of it.
             release(level, jobBlock);
             return JobStep.skip();
@@ -258,17 +263,24 @@ public final class ProducingLoop implements CategoryLoop {
         boolean more = false;
         // A request it can make that waits out its skip still counts: "Missing inputs", not "No request".
         boolean skipped = false;
+        // A request the own step claims waits for something the step may make itself (a book): its idle work still runs.
+        boolean ownWaits = false;
         Optional<Request.Missing> fuelLacking = Optional.empty();
+        Optional<OwnStep> own = profile.ownStep();
+        Optional<OwnTurn> ownTurn = own.map(step -> new OwnTurn(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
         Optional<FuelSupply> fuel = Fuels.forJob(job.jobType(), site.block())
                 .map(list -> new FuelSupply(list, new Furnaces.BurnTimes(level, stations.getFirst()), stations));
         // On "Deliveryman": every store, read once at the first try.
         Map<BlockPos, Map<ItemKey, Integer>> stores = null;
         for (Request request : open) {
-            if (requestable.stream().noneMatch(pattern -> pattern.output().equals(request.item()))) {
+            // A request the own step claims is not crafted from a pattern, whatever the library holds.
+            boolean ownClaim = claimedByOwnStep(level, own, request);
+            if (!ownClaim && requestable.stream().noneMatch(pattern -> request.servedByPattern(pattern.output()))) {
                 continue;
             }
             if (skips.containsKey(request.id())) {
                 skipped = true;
+                ownWaits |= ownClaim;
                 continue;
             }
             if (tries >= MAX_TRIES) {
@@ -276,12 +288,23 @@ public final class ProducingLoop implements CategoryLoop {
                 break;
             }
             tries++;
-            if (stores == null && site.block().byDeliveryman()) {
+            if (!ownClaim && stores == null && site.block().byDeliveryman()) {
                 stores = stores(level, site, dayTime);
             }
             ReservedFor holder = ReservedFor.request(request.id());
-            Supplies supplies = supplies(level, site, request.target(), stores, dayTime, catchUp).withHeld(Holds.heldFor(settlement, holder));
+            // The own step reads the store of its Home Clerk only, whichever Clerk the request is for.
+            Supplies supplies = (ownClaim ? ownSupplies(ownTurn.orElseThrow(), ownClerk(site, request))
+                    : supplies(level, site, request.target(), stores, dayTime, catchUp)).withHeld(Holds.heldFor(settlement, holder));
             Map<ItemKey, Integer> available = supplies.available();
+            if (ownClaim) {
+                Optional<Round> made = ownRound(ownTurn.orElseThrow(), request, supplies);
+                if (made.isPresent()) {
+                    return new Pick(made, true, Optional.empty(), Optional.empty());
+                }
+                fuelLacking = Optional.empty();
+                ownWaits = true;
+                continue;
+            }
             int amount = CraftPlan.most(level, profile, requestable, request.item(), request.amount(), held, available, room);
             if (amount <= 0) {
                 // What the whole open request misses ("2× stone pickaxe" → "Missing: 6× Cobblestone").
@@ -321,13 +344,150 @@ public final class ProducingLoop implements CategoryLoop {
             if (always.isPresent()) {
                 return new Pick(always, more, Optional.empty(), Optional.empty());
             }
+            Optional<Pick> idle = ownTurn.flatMap(this::ownIdle);
+            if (idle.isPresent()) {
+                return idle.get();
+            }
             // A request only a recipe without its tool or station serves names that need ("Needs Shears").
             Optional<Component> blocked = needs.blockedBy(open);
             return new Pick(Optional.empty(), more, Optional.of(blocked.isPresent() ? JobStatus.BLOCKED : JobStatus.NO_REQUEST), blocked);
         }
+        if (ownWaits) {
+            Optional<Pick> idle = ownTurn.flatMap(this::ownIdle);
+            if (idle.isPresent() && idle.get().round().isPresent()) {
+                return idle.get();
+            }
+        }
         Optional<Request.Missing> missingFuel = workplace.missingFuel();
         return new Pick(Optional.empty(), more, Optional.of(missingFuel.isPresent() ? JobStatus.MISSING_FUEL : JobStatus.MISSING_INPUTS),
                 missingFuel.filter(missing -> !missing.anyFuel()).map(Request.Missing::text));
+    }
+
+    /**
+     * The round of the Job's own step for a request it claims: the claim covers the executions the inputs and the buffer
+     * allow. Without any, the request shows what is missing, asks the settlement for it with sub-requests and is skipped
+     * a while, like a pattern's.
+     *
+     * @return the round, empty if none was started
+     */
+    private Optional<Round> ownRound(OwnTurn turn, Request request, Supplies supplies) {
+        SettlementData data = SettlementData.get(turn.level());
+        Settlement settlement = turn.site().settlement();
+        Workplace workplace = shell.workplace(turn.job().jobBlock());
+        OwnStep.Plan plan = turn.step().plan(ownContext(turn), request, reachable(turn.held(), supplies.available()));
+        OwnWork.Cover cover = OwnWork.cover(plan, request.amount(), turn.held(), supplies.available(), turn.room());
+        if (cover.executions() <= 0) {
+            Requests.setMissing(data, settlement, request.id(), cover.missing());
+            SubRequests.post(turn.level(), data, settlement, request, cover.missing(), ownClerk(turn.site(), request));
+            workplace.skips().put(request.id(), turn.now() + SKIP_TICKS);
+            return Optional.empty();
+        }
+        int claimed = Requests.claim(data, settlement, request.id(), settler.getUUID(), settler.getName().getString(), cover.executions());
+        if (claimed <= 0) {
+            return Optional.empty();
+        }
+        OwnWork.Cover claim = OwnWork.cover(plan, claimed, turn.held(), supplies.available(), turn.room());
+        // What sub-requests made for this request is plain stock for the fetch from here on.
+        Holds.consume(settlement, ReservedFor.request(request.id()), claim.takes());
+        return Optional.of(ownRound(turn, Optional.of(request), plan, claim, supplies));
+    }
+
+    /**
+     * The step's work without a request, taken up like an always-produce round: when its inputs are not in stock the status
+     * is "Missing inputs" naming the first one, and the Home Clerk is asked for what a producer can make of it (a request without
+     * a parent). A round that failed lately passes its turn, and with inputs missing the step is asked again only after {@link #SKIP_TICKS}.
+     *
+     * @return the round or the status, empty if the step has nothing to make
+     */
+    private Optional<Pick> ownIdle(OwnTurn turn) {
+        Workplace workplace = shell.workplace(turn.job().jobBlock());
+        Map<Integer, Long> skips = workplace.alwaysSkips();
+        skips.values().removeIf(until -> until <= turn.now() || until - turn.now() > SKIP_TICKS);
+        if (skips.containsKey(OwnWork.IDLE_SLOT)) {
+            return Optional.empty();
+        }
+        if (skips.containsKey(OwnWork.MISSING_SLOT)) {
+            // The inputs were missing a moment ago: the step is not asked again before the skip ends.
+            return Optional.of(new Pick(Optional.empty(), false, Optional.of(JobStatus.MISSING_INPUTS), Optional.empty()));
+        }
+        Supplies supplies = ownSupplies(turn, homeClerk(turn.site()));
+        Optional<OwnStep.Plan> idle = turn.step().idle(ownContext(turn), reachable(turn.held(), supplies.available()));
+        if (idle.isEmpty()) {
+            return Optional.empty();
+        }
+        OwnStep.Plan plan = idle.get();
+        OwnWork.Cover cover = OwnWork.cover(plan, plan.executions(), turn.held(), supplies.available(), turn.room());
+        if (cover.executions() > 0) {
+            return Optional.of(new Pick(Optional.of(ownRound(turn, Optional.empty(), plan, cover, supplies)), false, Optional.empty(), Optional.empty()));
+        }
+        if (cover.missing().isEmpty()) {
+            return Optional.empty();
+        }
+        skips.put(OwnWork.MISSING_SLOT, turn.now() + SKIP_TICKS);
+        // What it cannot make itself, it asks the settlement for, like a request's inputs.
+        homeClerk(turn.site()).ifPresent(clerk -> SubRequests.postForOwnWork(turn.level(), SettlementData.get(turn.level()), turn.site().settlement(), clerk,
+                cover.missing()));
+        return Optional.of(new Pick(Optional.empty(), false, Optional.of(JobStatus.MISSING_INPUTS), Optional.of(cover.missing().getFirst().text())));
+    }
+
+    /**
+     * What a turn of the Job's own step works with.
+     *
+     * @param level    the level
+     * @param job      the settler's job
+     * @param site     the JobBlock and its settlement
+     * @param step     the Job's own step
+     * @param held     what the buffer holds
+     * @param room     how many items the buffer can still take
+     * @param now      the time for skipping (live: game time, catch-up: the simulated clock)
+     * @param dayTime  the day time for reading the stores
+     * @param catchUp  whether this is catch-up
+     * @param station  the station of the day
+     */
+    private record OwnTurn(ServerLevel level, SettlerJob job, JobBlockSite site, OwnStep step, Map<ItemKey, Integer> held, int room, long now,
+            long dayTime, boolean catchUp, BlockPos station) {
+    }
+
+    /**
+     * @param request the claimed request, empty for the step's work without one
+     * @return the round the plan makes, fetching what the cover takes
+     */
+    private Round ownRound(OwnTurn turn, Optional<Request> request, OwnStep.Plan plan, OwnWork.Cover cover, Supplies supplies) {
+        Fetching fetching = fetching(turn.level(), turn.job(), turn.site(), request.map(Request::id), cover.takes(), supplies);
+        return new Round(request.map(Request::id), request.map(Request::item).orElse(ItemKey.EMPTY), plan.withExecutions(cover.executions()), cover.takes(),
+                fetching.sources(), fetching.inputs());
+    }
+
+    /**
+     * What the own step reads: the store of one Clerk, also on "Deliveryman" (spec #503: the Enchanter takes plain pieces, books
+     * and XP items from its Home Clerk store only).
+     *
+     * @param clerk the Clerk whose store the step reads
+     */
+    private Supplies ownSupplies(OwnTurn turn, Optional<BlockPos> clerk) {
+        Map<BlockPos, Map<ItemKey, Integer>> stores = turn.site().block().byDeliveryman()
+                ? stores(turn.level(), turn.site(), turn.dayTime(), pos -> clerk.filter(pos::equals).isPresent()) : null;
+        return supplies(turn.level(), turn.site(), clerk, stores, turn.dayTime(), turn.catchUp());
+    }
+
+    /** The Clerk the own step reads and asks for its inputs at: the JobBlock's Home Clerk, the request's own Clerk without one. */
+    private static Optional<BlockPos> ownClerk(JobBlockSite site, Request request) {
+        return homeClerk(site).or(request::target);
+    }
+
+    private OwnStep.Context ownContext(OwnTurn turn) {
+        return ownContext(turn.level(), turn.job(), turn.catchUp(), turn.station());
+    }
+
+    private OwnStep.Context ownContext(ServerLevel level, SettlerJob job, boolean catchUp, BlockPos station) {
+        return new OwnStep.Context(level, shell.effectiveLevel(job), settler.getRandom(), catchUp, job.jobBlock(), station);
+    }
+
+    /** What the settler can reach: its buffer and the stock. */
+    private static Map<ItemKey, Integer> reachable(Map<ItemKey, Integer> held, Map<ItemKey, Integer> stock) {
+        Map<ItemKey, Integer> have = new HashMap<>(held);
+        ItemCounts.addAll(have, stock);
+        return have;
     }
 
     /**
@@ -397,6 +557,35 @@ public final class ProducingLoop implements CategoryLoop {
         fuel.ifPresent(supply -> fuelNeed(level, job, supply, plan, workplace.buffer().counts(), supplies.available()).takes()
                 .forEach((item, count) -> ItemCounts.add(takes, item, count)));
         workplace.setMissingFuel(Optional.empty());
+        Fetching fetching = fetching(level, job, site, request, takes, supplies);
+        List<BlockPos> sources = fetching.sources();
+        List<UUID> inputs = fetching.inputs();
+        // Tools of innate recipes not on the belt are fetched at the collect inventory first.
+        List<Ingredient> tools = plan.steps().stream().map(step -> InnateRecipes.tool(level, step.pattern()))
+                .flatMap(Optional::stream).filter(tool -> SettlerTools.best(settler, tool).isEmpty()).distinct().toList();
+        if (!tools.isEmpty() && !sources.contains(site.collect())) {
+            sources = new ArrayList<>(sources);
+            sources.addFirst(site.collect());
+        }
+        return new Round(request, plan.item(), plan, takes, sources, inputs, tools);
+    }
+
+    /**
+     * Where a round fetches its inputs.
+     *
+     * @param sources the places to fetch from, in order (empty: everything is held already)
+     * @param inputs  the input deliveries bringing the inputs to the collect inventory first (empty: none)
+     */
+    private record Fetching(List<BlockPos> sources, List<UUID> inputs) {
+    }
+
+    /**
+     * Where the inputs of a round come from: the collect inventory first, then the Clerk; on "Deliveryman" input deliveries
+     * from the stores, which are posted here, reserving nothing for an always-produce round.
+     *
+     * @param takes the inputs (and fuel) to fetch, by item
+     */
+    private Fetching fetching(ServerLevel level, SettlerJob job, JobBlockSite site, Optional<UUID> request, Map<ItemKey, Integer> takes, Supplies supplies) {
         List<BlockPos> sources = new ArrayList<>();
         Map<ItemKey, Integer> rest = new HashMap<>(takes);
         if (!allot(rest, supplies.collect()).isEmpty()) {
@@ -421,14 +610,7 @@ public final class ProducingLoop implements CategoryLoop {
                 sources = List.of(site.collect());
             }
         }
-        // Tools of innate recipes not on the belt are fetched at the collect inventory first.
-        List<Ingredient> tools = plan.steps().stream().map(step -> InnateRecipes.tool(level, step.pattern()))
-                .flatMap(Optional::stream).filter(tool -> SettlerTools.best(settler, tool).isEmpty()).distinct().toList();
-        if (!tools.isEmpty() && !sources.contains(site.collect())) {
-            sources = new ArrayList<>(sources);
-            sources.addFirst(site.collect());
-        }
-        return new Round(request, plan.item(), plan, takes, sources, inputs, tools);
+        return new Fetching(sources, inputs);
     }
 
     /**
@@ -486,10 +668,16 @@ public final class ProducingLoop implements CategoryLoop {
         return Optional.empty();
     }
 
-    /** Whether a request one of the patterns the settler can work now makes is open. */
-    private static boolean requested(ServerLevel level, JobBlockSite site, List<Pattern> patterns) {
+    /** Whether a request one of the patterns the settler can work now makes, or the Job's own step claims, is open. */
+    private static boolean requested(ServerLevel level, SettlerJob job, JobBlockSite site, List<Pattern> patterns) {
         List<Pattern> requestable = requestable(level, patterns);
-        return Requests.claimable(site.settlement()).stream().anyMatch(request -> requestable.stream().anyMatch(pattern -> pattern.output().equals(request.item())));
+        Optional<OwnStep> own = profile(job).ownStep();
+        return Requests.claimable(site.settlement()).stream().anyMatch(request -> claimedByOwnStep(level, own, request)
+                || requestable.stream().anyMatch(pattern -> request.servedByPattern(pattern.output())));
+    }
+
+    private static boolean claimedByOwnStep(ServerLevel level, Optional<OwnStep> own, Request request) {
+        return own.filter(step -> step.claims(level, request)).isPresent();
     }
 
     /**
@@ -719,12 +907,19 @@ public final class ProducingLoop implements CategoryLoop {
      * the Home Clerk first, then by distance. A Clerk that is the collect inventory is counted there already.
      */
     private static Map<BlockPos, Map<ItemKey, Integer>> stores(ServerLevel level, JobBlockSite site, long dayTime) {
+        return stores(level, site, dayTime, pos -> true);
+    }
+
+    /**
+     * Like {@link #stores(ServerLevel, JobBlockSite, long)} for the Clerks that pass the filter (a step that reads one Clerk's store).
+     */
+    private static Map<BlockPos, Map<ItemKey, Integer>> stores(ServerLevel level, JobBlockSite site, long dayTime, Predicate<BlockPos> only) {
         Settlement settlement = site.settlement();
         Optional<BlockPos> home = site.block().homeClerk();
         List<BlockPos> staff = home.flatMap(clerk -> Warehouses.warehouseOf(settlement, clerk))
                 .map(warehouse -> Warehouses.handled(settlement, warehouse)).orElse(List.of());
         List<BlockPos> clerks = settlement.blocks().stream().filter(ClerkStorage::isClerk).map(SettlementBlock::pos)
-                .filter(pos -> !pos.equals(site.collect()))
+                .filter(pos -> !pos.equals(site.collect()) && only.test(pos))
                 .sorted(Comparator.<BlockPos>comparingInt(pos -> home.filter(pos::equals).isPresent() ? 0 : 1)
                         .thenComparingDouble(pos -> pos.distSqr(site.pos())))
                 .toList();
@@ -1086,13 +1281,13 @@ public final class ProducingLoop implements CategoryLoop {
         if (round.crafted()) {
             return false;
         }
-        CraftPlan.Step step = round.steps.get(round.step);
-        Optional<List<Item>> fuels = Fuels.forJob(job.jobType(), site.block());
-        Optional<RecipeHolder<?>> recipe = recipe(level, step.pattern());
+        // The own step burns no fuel.
+        Optional<List<Item>> fuels = round.isOwn() ? Optional.empty() : Fuels.forJob(job.jobType(), site.block());
+        Optional<RecipeHolder<?>> recipe = fuels.isPresent() ? recipe(level, round.steps.get(round.step).pattern()) : Optional.empty();
         JobBuffer buffer = shell.workplace(job.jobBlock()).buffer();
         boolean noFuel = false;
         for (BlockPos pos : stations) {
-            if (round.crafted + round.charges.size() >= step.crafts()) {
+            if (round.crafted + round.charges.size() >= round.crafts()) {
                 break;
             }
             if (round.charges.containsKey(pos) || !isStation(level, job, pos)) {
@@ -1129,6 +1324,9 @@ public final class ProducingLoop implements CategoryLoop {
      * @return whether it was executed (false: inputs gone, the round failed; or the tool gone, the round released)
      */
     private boolean craftOne(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, Execution execution) {
+        if (round.isOwn()) {
+            return ownExecution(level, job, site, round, execution);
+        }
         Moment moment = execution.moment();
         CraftPlan.Step step = round.steps.get(round.step);
         JobBuffer buffer = shell.workplace(job.jobBlock()).buffer();
@@ -1174,10 +1372,49 @@ public final class ProducingLoop implements CategoryLoop {
         // Unbreaking as usual (like a Resource Collection tool); a profile can ask for more than 1 durability per execution.
         int wear = recipe.isPresent() ? profile(job).toolWear(produced) : 1;
         worn.ifPresent(stack -> SettlerTools.wear(level, settler, stack, wear));
-        shell.collectXp(level, xp, worn.orElse(ItemStack.EMPTY));
+        shell.collectXp(level, job, xp, worn.orElse(ItemStack.EMPTY), moment.span());
         shell.gainExp(level, job, job.jobType().baseExp() * site.level(), site.skillCap());
         innate.flatMap(JobCraftingRecipe::stationAfter).ifPresent(after -> shell.workplace(job.jobBlock()).replaceStation(level, execution.station(), after));
         finishExecution(round, step, moment.live());
+        return true;
+    }
+
+    /**
+     * One execution of the Job's own step in the buffer: inputs out, what the step makes in, EXP and XP. What it makes
+     * besides the product is delivered with it. There is no Mastery roll and no tool.
+     *
+     * @return whether it was executed (false: an input is gone, the round failed)
+     */
+    private boolean ownExecution(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, Execution execution) {
+        Moment moment = execution.moment();
+        OwnStep.Plan plan = Objects.requireNonNull(round.own);
+        JobBuffer buffer = shell.workplace(job.jobBlock()).buffer();
+        OwnWork.Taken taken = OwnWork.takeInputs(buffer, plan.inputs());
+        if (taken.missing().isPresent()) {
+            fail(level, job.jobBlock(), round, List.of(new Request.Missing(taken.missing().get(), 1)), moment.now());
+            return false;
+        }
+        OwnStep step = profile(job).ownStep().orElseThrow();
+        OwnStep.Context context = ownContext(level, job, !moment.live(), execution.station());
+        List<ItemStack> produced = step.execute(context, plan, execution.station(), taken.consumed());
+        if (produced.stream().noneMatch(plan.product())) {
+            // The step made nothing and gave the inputs back: no craft, no EXP, no XP; the round ends and passes its turn.
+            produced.forEach(buffer::add);
+            fail(level, job.jobBlock(), round, List.of(), moment.now());
+            return false;
+        }
+        // Read before the buffer takes the stacks.
+        List<XpGain> xp = SettlerXp.gains(JobBalancing.of(job.jobType()).xp(), step.xp(context, produced), produced);
+        round.addRemainders(produced.stream().filter(stack -> !plan.product().test(stack)).map(ItemStack::copy).toList());
+        ItemStack shown = produced.isEmpty() ? ItemStack.EMPTY : produced.getFirst().copy();
+        produced.forEach(buffer::add);
+        shell.collectXp(level, job, xp, ItemStack.EMPTY, moment.span());
+        shell.gainExp(level, job, job.jobType().baseExp() * site.level(), site.skillCap());
+        round.crafted++;
+        if (moment.live() && !shown.isEmpty()) {
+            shell.hold(shown);
+            handTimer = HAND_TICKS;
+        }
         return true;
     }
 
@@ -1241,8 +1478,9 @@ public final class ProducingLoop implements CategoryLoop {
         rest.forEach(buffer::add);
         workplace.setRound(null);
         // Only what was made counts: a profile can make less than the round claimed, the rest of the claim stays open.
-        int delivered = product.stream().filter(stack -> round.item.matches(stack)).mapToInt(ItemStack::getCount).sum();
-        round.request.ifPresent(id -> settlementOf(data, id).ifPresent(found -> Requests.finish(data, found, id, settler.getUUID(), delivered)));
+        Map<ItemKey, Integer> made = new LinkedHashMap<>();
+        product.stream().filter(round.product).forEach(stack -> ItemCounts.add(made, ItemKey.of(stack), stack.getCount()));
+        round.request.ifPresent(id -> settlementOf(data, id).ifPresent(found -> Requests.finish(data, found, id, settler.getUUID(), made)));
         if (dropOff.isPresent()) {
             // The whole result: what did not fit follows into the same drop-off with the buffer (in delivery as well).
             Map<ItemKey, Integer> counts = new LinkedHashMap<>();
@@ -1264,7 +1502,7 @@ public final class ProducingLoop implements CategoryLoop {
         release(level, jobBlock);
         Workplace workplace = shell.workplace(jobBlock);
         if (round.request.isEmpty()) {
-            workplace.alwaysSkips().put(workplace.alwaysSlot(), now + SKIP_TICKS);
+            workplace.alwaysSkips().put(round.isOwn() ? OwnWork.IDLE_SLOT : workplace.alwaysSlot(), now + SKIP_TICKS);
             return;
         }
         UUID request = round.request.get();
@@ -1347,6 +1585,9 @@ public final class ProducingLoop implements CategoryLoop {
      * @param station the station the step is worked at (the first of its stations)
      */
     private static double workTime(ServerLevel level, SettlerJob job, Round round, BlockPos station) {
+        if (round.isOwn()) {
+            return round.own.workTime();
+        }
         return recipe(level, round.steps.get(round.step).pattern())
                 .map(holder -> profile(job).workTime(holder) / (holder.value() instanceof AbstractCookingRecipe
                         ? round.cookingSpeeds.computeIfAbsent(station, pos -> Furnaces.cookingSpeed(level, pos)) : 1.0))
@@ -1446,7 +1687,7 @@ public final class ProducingLoop implements CategoryLoop {
 
     /** Whether the round's current step is a recipe of the main type (or its recipe is gone). */
     private static boolean mainStep(ServerLevel level, SettlerJob job, Round round) {
-        return round.crafted() || recipe(level, round.steps.get(round.step).pattern())
+        return round.crafted() || round.isOwn() || recipe(level, round.steps.get(round.step).pattern())
                 .map(holder -> holder.value().getType() == profile(job).recipeTypes().getFirst()).orElse(true);
     }
 
@@ -1498,7 +1739,7 @@ public final class ProducingLoop implements CategoryLoop {
      */
     private @Nullable BlockPos stepStation(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, long day) {
         BlockPos ofDay = station(level, job, site, day);
-        Optional<TagKey<Block>> stepTag = round.crafted() ? Optional.empty() : stepTag(level, job, round.steps.get(round.step).pattern());
+        Optional<TagKey<Block>> stepTag = round.crafted() || round.isOwn() ? Optional.empty() : stepTag(level, job, round.steps.get(round.step).pattern());
         if (ofDay == null || stepTag.isEmpty()) {
             return ofDay;
         }
@@ -1625,7 +1866,7 @@ public final class ProducingLoop implements CategoryLoop {
             Round round = workplace.round();
             if (round.phase == Round.Phase.WAIT) {
                 long now = (long) clock;
-                if (round.always() && requested(level, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), now,
+                if (round.always() && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), now,
                         DayClock.dayTime(now), true).workable())) {
                     // A request goes first, like in a live decision.
                     release(level, jobBlock);

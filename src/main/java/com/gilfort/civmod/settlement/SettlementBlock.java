@@ -167,6 +167,8 @@ public final class SettlementBlock implements BorderBlock {
         private int checkLimit = Patterns.BASE_CHECKMARKS;
         /** The points the Composter kept toward its next bone meal, in hundredths (0 for other Jobs). */
         private int restPoints;
+        /** Whether the Enchanter's book making is switched off at this JobBlock (false for other Jobs). */
+        private boolean booksOff;
         private Optional<Notice> notice = Optional.empty();
         /** The checkmark limit each settler working this library last reported (the best one counts). */
         private final Map<UUID, Integer> workerLimits = new HashMap<>();
@@ -210,6 +212,14 @@ public final class SettlementBlock implements BorderBlock {
 
         void setRestPoints(int restPoints) {
             this.restPoints = restPoints;
+        }
+
+        boolean booksOff() {
+            return booksOff;
+        }
+
+        void setBooksOff(boolean booksOff) {
+            this.booksOff = booksOff;
         }
 
         /**
@@ -257,15 +267,17 @@ public final class SettlementBlock implements BorderBlock {
      * @param checkLimit its checkmark limit
      * @param workers    the checkmark limit each settler working it last reported
      * @param restPoints the points the Composter kept, in hundredths (0 for other Jobs)
+     * @param booksOff   whether the Enchanter's book making is switched off
      */
-    private record SavedLibrary(Job job, List<Pattern> patterns, int checkLimit, Map<UUID, Integer> workers, int restPoints) {
+    private record SavedLibrary(Job job, List<Pattern> patterns, int checkLimit, Map<UUID, Integer> workers, int restPoints, boolean booksOff) {
 
         static final Codec<SavedLibrary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Job.CODEC.fieldOf("job").forGetter(SavedLibrary::job),
                 Pattern.CODEC.listOf().optionalFieldOf("patterns", List.of()).forGetter(SavedLibrary::patterns),
                 Codec.INT.optionalFieldOf("check_limit", Patterns.BASE_CHECKMARKS).forGetter(SavedLibrary::checkLimit),
                 Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.INT).optionalFieldOf("workers", Map.of()).forGetter(SavedLibrary::workers),
-                Codec.INT.optionalFieldOf("rest_points", 0).forGetter(SavedLibrary::restPoints)
+                Codec.INT.optionalFieldOf("rest_points", 0).forGetter(SavedLibrary::restPoints),
+                Codec.BOOL.optionalFieldOf("books_off", false).forGetter(SavedLibrary::booksOff)
         ).apply(instance, SavedLibrary::new));
     }
 
@@ -469,6 +481,7 @@ public final class SettlementBlock implements BorderBlock {
             library.mutablePatterns().addAll(saved.patterns());
             library.setCheckLimit(saved.checkLimit());
             library.setRestPoints(saved.restPoints());
+            library.setBooksOff(saved.booksOff());
             library.workerLimits().putAll(saved.workers());
         });
         this.byDeliveryman = producing.byDeliveryman();
@@ -595,9 +608,10 @@ public final class SettlementBlock implements BorderBlock {
     }
 
     private ProducingFields producingFields() {
-        List<SavedLibrary> saved = libraries.entrySet().stream().filter(entry -> !entry.getValue().patterns().isEmpty() || entry.getValue().restPoints() != 0)
+        List<SavedLibrary> saved = libraries.entrySet().stream().filter(entry -> !entry.getValue().patterns().isEmpty() || entry.getValue().restPoints() != 0
+                || entry.getValue().booksOff())
                 .map(entry -> new SavedLibrary(entry.getKey(), List.copyOf(entry.getValue().patterns()), entry.getValue().checkLimit(),
-                        Map.copyOf(entry.getValue().workerLimits()), entry.getValue().restPoints())).toList();
+                        Map.copyOf(entry.getValue().workerLimits()), entry.getValue().restPoints(), entry.getValue().booksOff())).toList();
         return new ProducingFields(saved, byDeliveryman, fuel);
     }
 
@@ -695,6 +709,15 @@ public final class SettlementBlock implements BorderBlock {
     public int restPoints(Job job) {
         Library library = libraries.get(job);
         return library == null ? 0 : library.restPoints();
+    }
+
+    /**
+     * @param job a Producing Job of this JobBlock
+     * @return whether the Enchanter's book making is switched off at this JobBlock (false for other Jobs)
+     */
+    public boolean booksOff(Job job) {
+        Library library = libraries.get(job);
+        return library != null && library.booksOff();
     }
 
     Library library(Job job) {

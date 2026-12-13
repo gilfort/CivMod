@@ -33,9 +33,11 @@ import net.minecraft.network.chat.Component;
  *                 empty for a request whose result is free stock
  * @param oneTime  whether the player ordered it once at its target Clerk instead of a stock rule (vault
  *                 {@code Jobs/Clerk.md}); it stays open until it is delivered or withdrawn
+ * @param mark     whether it asks for an enchanted piece of {@code item} and where the order comes from; only a Job with
+ *                 its own work step that claims it makes it, no pattern serves it (vault {@code Jobs/Enchanter.md})
  */
 public record Request(UUID id, ItemKey item, int amount, int priority, Optional<BlockPos> target, Optional<Integer> rule, Optional<UUID> parent,
-        List<Claim> claims, List<Missing> missing, Optional<ReservedFor> reservedFor, boolean oneTime) {
+        List<Claim> claims, List<Missing> missing, Optional<ReservedFor> reservedFor, boolean oneTime, EnchantMark mark) {
 
     /**
      * A part of a request a producer is crafting.
@@ -105,11 +107,12 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
             Codec.withAlternative(Missing.CODEC.listOf(), Missing.CODEC.xmap(List::of, list -> list.getFirst()))
                     .optionalFieldOf("missing", List.of()).forGetter(Request::missing),
             ReservedFor.CODEC.optionalFieldOf("reserved_for").forGetter(Request::reservedFor),
-            Codec.BOOL.optionalFieldOf("one_time", false).forGetter(Request::oneTime)
+            Codec.BOOL.optionalFieldOf("one_time", false).forGetter(Request::oneTime),
+            EnchantMark.CODEC.optionalFieldOf("mark", EnchantMark.NONE).forGetter(Request::mark)
     ).apply(instance, Request::new));
 
     /**
-     * A request that no player ordered once: a stock rule, a sub-request or the tool supply posted it.
+     * A plain request that no player ordered once: a stock rule, a sub-request or the tool supply posted it.
      *
      * @param id          the request id
      * @param item        the requested thing (item and relevant components)
@@ -124,7 +127,7 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
      */
     public Request(UUID id, ItemKey item, int amount, int priority, Optional<BlockPos> target, Optional<Integer> rule, Optional<UUID> parent,
             List<Claim> claims, List<Missing> missing, Optional<ReservedFor> reservedFor) {
-        this(id, item, amount, priority, target, rule, parent, claims, missing, reservedFor, false);
+        this(id, item, amount, priority, target, rule, parent, claims, missing, reservedFor, false, EnchantMark.NONE);
     }
 
     /**
@@ -139,6 +142,7 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
      * @param missing  what a producer misses
      * @param reservedFor who the result is held for
      * @param oneTime     whether the player ordered it once
+     * @param mark        the mark for an enchanted piece
      */
     public Request {
         amount = Math.max(0, amount);
@@ -186,11 +190,35 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
     }
 
     /**
+     * @return whether the request asks for an enchanted piece ({@link #mark()} is set)
+     */
+    public boolean marked() {
+        return mark.isMarked();
+    }
+
+    /**
+     * @param output what a pattern makes
+     * @return whether a pattern with that output serves this request; a marked request waits for a Job with its own work
+     *         step, so a pattern that makes the plain piece never claims it
+     */
+    public boolean servedByPattern(ItemKey output) {
+        return !marked() && item.equals(output);
+    }
+
+    /**
+     * @param stored a thing in a store
+     * @return whether it fulfils this request: the requested thing, or with a mark an enchanted piece of the requested item
+     */
+    public boolean fulfilledBy(ItemKey stored) {
+        return mark.accepts(item, stored);
+    }
+
+    /**
      * @param newAmount the open amount
      * @return a copy with another open amount
      */
     public Request withAmount(int newAmount) {
-        return new Request(id, item, newAmount, priority, target, rule, parent, claims, missing, reservedFor, oneTime);
+        return new Request(id, item, newAmount, priority, target, rule, parent, claims, missing, reservedFor, oneTime, mark);
     }
 
     /**
@@ -198,21 +226,21 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
      * @return a copy with another priority
      */
     public Request withPriority(int newPriority) {
-        return new Request(id, item, amount, newPriority, target, rule, parent, claims, missing, reservedFor, oneTime);
+        return new Request(id, item, amount, newPriority, target, rule, parent, claims, missing, reservedFor, oneTime, mark);
     }
 
     /**
      * @return a copy without a target Clerk (the result goes to the producer's own drop-off)
      */
     public Request withoutTarget() {
-        return new Request(id, item, amount, priority, Optional.empty(), rule, parent, claims, missing, reservedFor, oneTime);
+        return new Request(id, item, amount, priority, Optional.empty(), rule, parent, claims, missing, reservedFor, oneTime, mark);
     }
 
     /**
      * @return a copy whose result is free stock again (the holder no longer needs it)
      */
     public Request withoutReservation() {
-        return new Request(id, item, amount, priority, target, rule, parent, claims, missing, Optional.empty(), oneTime);
+        return new Request(id, item, amount, priority, target, rule, parent, claims, missing, Optional.empty(), oneTime, mark);
     }
 
     /**
@@ -220,7 +248,7 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
      * @return a copy with other missing inputs
      */
     public Request withMissing(List<Missing> newMissing) {
-        return new Request(id, item, amount, priority, target, rule, parent, claims, newMissing, reservedFor, oneTime);
+        return new Request(id, item, amount, priority, target, rule, parent, claims, newMissing, reservedFor, oneTime, mark);
     }
 
     /**
@@ -242,7 +270,7 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
             }
         }
         changed.add(new Claim(settler, name, total));
-        return new Request(id, item, amount - claimed, priority, target, rule, parent, changed, List.of(), reservedFor, oneTime);
+        return new Request(id, item, amount - claimed, priority, target, rule, parent, changed, List.of(), reservedFor, oneTime, mark);
     }
 
     /**
@@ -279,6 +307,6 @@ public record Request(UUID id, ItemKey item, int amount, int priority, Optional<
     private Request withoutClaim(UUID settler, ToIntFunction<Claim> reopened) {
         int back = claimOf(settler).map(reopened::applyAsInt).orElse(0);
         List<Claim> changed = claims.stream().filter(claim -> !claim.settler().equals(settler)).toList();
-        return new Request(id, item, amount + back, priority, target, rule, parent, changed, missing, reservedFor, oneTime);
+        return new Request(id, item, amount + back, priority, target, rule, parent, changed, missing, reservedFor, oneTime, mark);
     }
 }

@@ -7,7 +7,9 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
+import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.StockRule;
 import com.gilfort.civmod.menu.CivMenu;
 import com.gilfort.civmod.menu.ClerkTabData;
@@ -29,6 +31,7 @@ import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.OneTimeOrders;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -135,7 +138,7 @@ public final class JobBlockReadOnlyGameTests {
         UUID anyone = UUID.randomUUID();
         return List.of(
                 player -> JobBlockPayloads.editRule(new ClerkTabData.Edit(1, 0, Optional.empty()), player),
-                player -> JobBlockPayloads.order(new ClerkTabData.Order(1, ItemKey.of(Items.TORCH), 4), player),
+                player -> JobBlockPayloads.order(new ClerkTabData.Order(1, ItemKey.of(Items.TORCH), 4, false), player),
                 player -> JobBlockPayloads.withdraw(new ClerkTabData.Withdraw(1, anyone), player),
                 player -> JobBlockPayloads.editPattern(new PatternsTabData.Edit.Clear(1, ModJobs.CLERK.get(), 0), player),
                 player -> JobBlockPayloads.editFuel(new FuelTabData.Edit(1, FuelTabData.Op.CLEAR, 0, Items.COAL), player),
@@ -180,12 +183,18 @@ public final class JobBlockReadOnlyGameTests {
         StockRule rule = StockRule.minimum(0, ItemKey.of(Items.TORCH), 8, 0);
 
         JobBlockPayloads.editRule(new ClerkTabData.Edit(strangerWindow.containerId, 0, Optional.of(rule)), cast.stranger());
-        JobBlockPayloads.order(new ClerkTabData.Order(strangerWindow.containerId, ItemKey.of(Items.COAL), 4), cast.stranger());
+        JobBlockPayloads.order(new ClerkTabData.Order(strangerWindow.containerId, ItemKey.of(Items.COAL), 4, false), cast.stranger());
+        JobBlockPayloads.order(new ClerkTabData.Order(strangerWindow.containerId, ItemKey.of(Items.IRON_PICKAXE), 1, true), cast.stranger());
         helper.assertTrue(cast.settlement().block(clerk).orElseThrow().stockRule(0).isEmpty(), "A stranger sets no rule");
         helper.assertTrue(Requests.byPriority(cast.settlement()).isEmpty(), "A stranger orders nothing: " + Requests.byPriority(cast.settlement()));
 
-        JobBlockPayloads.order(new ClerkTabData.Order(mateWindow.containerId, ItemKey.of(Items.COAL), 4), cast.mate());
+        JobBlockPayloads.order(new ClerkTabData.Order(mateWindow.containerId, ItemKey.of(Items.COAL), 4, false), cast.mate());
         helper.assertTrue(Requests.byPriority(cast.settlement()).size() == 1, "A member orders: " + Requests.byPriority(cast.settlement()));
+        JobBlockPayloads.order(new ClerkTabData.Order(mateWindow.containerId, ItemKey.of(Items.IRON_PICKAXE), 1, true), cast.mate());
+        helper.assertTrue(Requests.byPriority(cast.settlement()).stream().anyMatch(order -> order.mark() == EnchantMark.FROM_PLAYER),
+                "and orders an enchanted piece: " + Requests.byPriority(cast.settlement()));
+        Requests.byPriority(cast.settlement()).stream().filter(Request::marked).findFirst()
+                .ifPresent(order -> OneTimeOrders.withdraw(SettlementData.get(helper.getLevel()), clerk, order.id()));
         UUID order = Requests.byPriority(cast.settlement()).get(0).id();
         JobBlockPayloads.withdraw(new ClerkTabData.Withdraw(strangerWindow.containerId, order), cast.stranger());
         helper.assertTrue(Requests.get(cast.settlement(), order).isPresent(), "A stranger withdraws no order");
@@ -193,7 +202,7 @@ public final class JobBlockReadOnlyGameTests {
         helper.assertTrue(cast.settlement().block(clerk).orElseThrow().stockRule(0).isPresent(), "A member sets a rule");
         JobBlockPayloads.editRule(new ClerkTabData.Edit(strangerWindow.containerId, 0, Optional.empty()), cast.stranger());
         helper.assertTrue(cast.settlement().block(clerk).orElseThrow().stockRule(0).isPresent(), "A stranger deletes no rule");
-        helper.assertTrue(refusals(cast.stranger()) == 4 && cast.mate().overlays().isEmpty(), "Refused four times, with a message: " + cast.stranger().overlays());
+        helper.assertTrue(refusals(cast.stranger()) == 5 && cast.mate().overlays().isEmpty(), "Refused five times, with a message: " + cast.stranger().overlays());
         helper.succeed();
     }
 
@@ -411,13 +420,13 @@ public final class JobBlockReadOnlyGameTests {
         OwnershipPlayer operator = OwnershipPlayer.of(helper, "op", net.minecraft.world.level.GameType.SURVIVAL, true);
         JobBlockMenu anyoneWindow = open(helper, clerk, anyone);
 
-        JobBlockPayloads.order(new ClerkTabData.Order(anyoneWindow.containerId, ItemKey.of(Items.COAL), 4), anyone);
+        JobBlockPayloads.order(new ClerkTabData.Order(anyoneWindow.containerId, ItemKey.of(Items.COAL), 4, false), anyone);
         helper.assertTrue(Requests.byPriority(SettlementData.get(helper.getLevel()).settlementAt(clerk).orElseThrow()).size() == 1, "Without a founder anyone orders");
         helper.assertFalse(anyoneWindow.isReadOnly(), "Without a founder the window is not read only");
 
         Cast cast = Cast.of(helper, clerk);
         JobBlockMenu operatorWindow = open(helper, clerk, operator);
-        JobBlockPayloads.order(new ClerkTabData.Order(operatorWindow.containerId, ItemKey.of(Items.TORCH), 4), operator);
+        JobBlockPayloads.order(new ClerkTabData.Order(operatorWindow.containerId, ItemKey.of(Items.TORCH), 4, false), operator);
         helper.assertTrue(Requests.byPriority(cast.settlement()).size() == 2 && operator.overlays().isEmpty(), "An operator orders at a settlement of somebody else");
         helper.succeed();
     }

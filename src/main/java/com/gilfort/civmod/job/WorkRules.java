@@ -267,8 +267,8 @@ final class WorkRules {
                 List<ItemStack> stacks = crafted.isPresent() ? produced.get().stacks() : bonus.applyDoubleDrop(produced.get().stacks(), level.getRandom());
                 // A roll that yields nothing earns no profile XP. Read before the output takes the stacks; after the wear, so the tool
                 // can repair what this roll cost it.
-                settler.getWork().collectXp(level, SettlerXp.gains(JobBalancing.of(job.jobType()).xp(), stacks.isEmpty() ? XpGain.NONE : produced.get().xp(), stacks),
-                        crafted.isPresent() ? ItemStack.EMPTY : produced.get().worn());
+                settler.getWork().collectXp(level, job, SettlerXp.gains(JobBalancing.of(job.jobType()).xp(), stacks.isEmpty() ? XpGain.NONE : produced.get().xp(), stacks),
+                        crafted.isPresent() ? ItemStack.EMPTY : produced.get().worn(), span);
                 // An empty roll (fully excluded group) yields nothing but earns the EXP of the activity.
                 boolean room = true;
                 if (!stacks.isEmpty()) {

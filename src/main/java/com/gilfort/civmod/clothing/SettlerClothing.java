@@ -9,6 +9,7 @@ import com.gilfort.civmod.job.ClothingOrders;
 import com.gilfort.civmod.job.GuardArmor;
 import com.gilfort.civmod.job.GuardDuty;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.npc.Settler;
@@ -67,8 +68,9 @@ public final class SettlerClothing {
      * @param slot    the slot
      * @param minRank the lowest rank the replacement may have: the rank the tier needs, or that of the worn-out piece if higher
      * @param maxRank the highest rank the settler puts on at its tier ({@link Outfit#maxRank})
+     * @param mark    {@link EnchantMark#NONE} for a plain piece; for a tier that asks for enchanted armor, the mark of the need tier
      */
-    public record Want(EquipmentSlot slot, int minRank, int maxRank) {
+    public record Want(EquipmentSlot slot, int minRank, int maxRank, EnchantMark mark) {
     }
 
     /**
@@ -216,14 +218,15 @@ public final class SettlerClothing {
     public List<Want> wants(int tier) {
         Outfit outfit = outfit();
         int required = outfit.requiredRank(tier);
+        EnchantMark mark = outfit.enchantMark(tier);
         if (required == Outfit.NO_RANK) {
             return List.of();
         }
         List<Want> wants = new ArrayList<>();
         for (Piece piece : pieces(tier)) {
             switch (piece.state()) {
-                case MISSING -> wants.add(new Want(piece.slot(), required, outfit.maxRank(tier)));
-                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, outfit.rank(piece.stack())), outfit.maxRank(tier)));
+                case MISSING -> wants.add(new Want(piece.slot(), required, outfit.maxRank(tier), mark));
+                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, outfit.rank(piece.stack())), outfit.maxRank(tier), mark));
                 case MET -> { }
             }
         }
@@ -327,7 +330,7 @@ public final class SettlerClothing {
             return;
         }
         boolean dressed = dressFromCollectInventories(level, dayTime, tier);
-        if (!dressed && outfit().ordersAt(tier) && ClothingOrders.supply(level, settler, wants)) {
+        if (!dressed && ClothingOrders.supply(level, settler, wants)) {
             dressed = dressFromCollectInventories(level, dayTime, tier);
         }
         if (!dressed) {

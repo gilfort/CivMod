@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchanted_supply_bow_end_to_end",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

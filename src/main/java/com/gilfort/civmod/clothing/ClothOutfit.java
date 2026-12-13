@@ -2,6 +2,8 @@ package com.gilfort.civmod.clothing;
 
 import java.util.List;
 
+import com.gilfort.civmod.logistics.EnchantMark;
+
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -49,8 +51,8 @@ public final class ClothOutfit implements Outfit {
     }
 
     @Override
-    public boolean ordersAt(int tier) {
-        return true;
+    public EnchantMark enchantMark(int tier) {
+        return EnchantMark.NONE;
     }
 
     @Override

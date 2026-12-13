@@ -151,7 +151,9 @@ public final class AddonApiGameTests {
         String workers = "civmod.gui.job_block.tab.workers";
         helper.assertValueEqual(tabs(ModJobs.LUMBERJACK.get()), List.of(workers, storage, "civmod.gui.job_block.tab.found"), "Resource Collection: Found tab");
         List<String> producing = List.of(workers, storage, "civmod.gui.station_types.tab", "civmod.gui.patterns.tab_job");
-        helper.assertValueEqual(tabs(ModJobs.CRAFTSPERSON.get()).subList(0, 4), producing, "Craftsperson: Station Types, then its Patterns tab");
+        // The Enchanter Specialization adds a Books tab (hidden until unlocked) to the Craftsperson's window.
+        List<String> craftsperson = tabs(ModJobs.CRAFTSPERSON.get()).stream().filter(key -> !key.equals("civmod.gui.books.tab")).toList();
+        helper.assertValueEqual(craftsperson.subList(0, 4), producing, "Craftsperson: Station Types, then its Patterns tab");
         helper.assertValueEqual(tabs(job(PRODUCER)), producing, "Any Producing Job: Station Types, then its Patterns tab");
         helper.assertValueEqual(tabs(ModJobs.ADVENTURER.get()), List.of(workers, storage, "civmod.gui.job_block.tab.missions", "civmod.gui.station_types.tab"),
                 "Mission: Missions and Station Types tabs");

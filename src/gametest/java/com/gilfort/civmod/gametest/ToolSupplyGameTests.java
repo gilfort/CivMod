@@ -168,7 +168,7 @@ public final class ToolSupplyGameTests {
     }
 
     /** A Miner JobBlock of level 5 (no block in the world) with a settler of the given skill and a stone pickaxe on its belt. */
-    private static Settler miner(GameTestHelper helper, BlockPos relative, int skill) {
+    static Settler miner(GameTestHelper helper, BlockPos relative, int skill) {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = helper.absolutePos(relative);
         TestSettlements.setBlock(helper, relative, ModBlocks.MINER_BLOCK.get());
@@ -227,12 +227,12 @@ public final class ToolSupplyGameTests {
     }
 
     /** What the settler's tool need asks the settlement for: the requests reserved for it. */
-    private static List<Request> requestsOf(Settlement settlement, Settler settler) {
+    static List<Request> requestsOf(Settlement settlement, Settler settler) {
         return settlement.requests().stream().filter(request -> request.reservedFor().filter(ReservedFor.settler(settler.getUUID())::equals).isPresent())
                 .toList();
     }
 
-    private static void ask(GameTestHelper helper, Settler settler) {
+    static void ask(GameTestHelper helper, Settler settler) {
         // A fresh tool need has no waiting hour: the search runs at once.
         settler.getWork().restoreToolNeeds(List.of());
         settler.getWork().decideNow(helper.getLevel());
@@ -287,8 +287,8 @@ public final class ToolSupplyGameTests {
     }
 
     /**
-     * No request without the need or against the rules: skill 15 requires nothing, skill 70 requires an enchanted tool
-     * (stays manual), a Clerk with the supply switched off, and a belt tool that meets the requirement.
+     * No request without the need or against the rules: skill 15 requires nothing, a Clerk with the supply switched off, and a
+     * belt tool that meets the requirement.
      */
     private static void skipped(GameTestHelper helper) {
         BlockPos clerk = clerkWith(helper, List.of());
@@ -296,15 +296,13 @@ public final class ToolSupplyGameTests {
         Settlement settlement = settlement(helper, clerk);
         Settler smith = smith(helper, data, settlement, new BlockPos(1, 1, 5));
         Settler novice = miner(helper, new BlockPos(1, 1, 13), 15);
-        Settler master = miner(helper, new BlockPos(1, 1, 17), 70);
         Settler met = miner(helper, new BlockPos(1, 1, 21), IRON_SKILL);
         met.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.IRON_PICKAXE));
         Settler switchedOff = miner(helper, new BlockPos(1, 1, 25), IRON_SKILL);
 
         ask(helper, novice);
-        ask(helper, master);
         ask(helper, met);
-        helper.assertTrue(settlement.requests().isEmpty(), "Skill 15, an enchanted tier and a met requirement ask for nothing: " + settlement.requests());
+        helper.assertTrue(settlement.requests().isEmpty(), "Skill 15 and a met requirement ask for nothing: " + settlement.requests());
 
         helper.assertFalse(JobAssignments.setAutoSupply(data, clerk, false), "The Clerk switches the supply off");
         ask(helper, switchedOff);
@@ -314,7 +312,7 @@ public final class ToolSupplyGameTests {
         ask(helper, switchedOn);
         helper.assertTrue(requestsOf(settlement, switchedOn).size() == 1 && settlement.requests().size() == 1,
                 "On again: the request is posted: " + settlement.requests());
-        finish(helper, smith, novice, master, met, switchedOff, switchedOn);
+        finish(helper, smith, novice, met, switchedOff, switchedOn);
     }
 
     /**

@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -15,6 +16,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
@@ -89,6 +91,33 @@ public record ItemKey(Item item, DataComponentPatch components) {
      */
     public boolean isEmpty() {
         return item == Items.AIR;
+    }
+
+    /**
+     * @return whether the key carries enchantments (an enchanted piece, or a book with stored enchantments)
+     */
+    public boolean enchanted() {
+        return components.isPatched(DataComponents.ENCHANTMENTS) || components.isPatched(DataComponents.STORED_ENCHANTMENTS);
+    }
+
+    /**
+     * @return whether the key is an enchanted piece: it carries enchantments of its own with at least one that is not a
+     *         curse (the stored enchantments of a book do not count)
+     */
+    public boolean enchantedPiece() {
+        if (!components.isPatched(DataComponents.ENCHANTMENTS)) {
+            return false;
+        }
+        ItemEnchantments enchantments = components.getPatch(DataComponents.ENCHANTMENTS);
+        return enchantments != null && EnchantMark.hasBlessing(enchantments);
+    }
+
+    /**
+     * @return this key without the enchantments of the piece (the plain piece a request with an {@link EnchantMark} asks
+     *         for); the stored enchantments of a book stay
+     */
+    public ItemKey withoutEnchantments() {
+        return components.isPatched(DataComponents.ENCHANTMENTS) ? new ItemKey(item, components.forget(DataComponents.ENCHANTMENTS::equals)) : this;
     }
 
     /**

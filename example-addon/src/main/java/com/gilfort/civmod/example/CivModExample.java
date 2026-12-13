@@ -51,6 +51,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * Ringer stands next to its JobBlock; once a day the settlers within 12 blocks work 10 % faster for three hours
  * ({@link WorkSpeed}) and the players within 12 blocks get Haste for a minute ({@link MobEffect}). A datapack can change the
  * numbers of the act in {@code data/civmod_example/civmod_jobs/bell_ringer.json}, not its effects.
+ * <p>
+ * The Study Table is a table for the Enchanter with offers of its own: the addon's block is in the station tag
+ * {@code civmod:stations/enchanter} ({@code data/civmod/tags/block/stations/enchanter.json}) and {@link StudyTableOffers} says
+ * what it offers. It is registered with {@link CivModApi#registerOfferProvider}, so the Enchanter reads these offers at a Study
+ * Table and keeps the base mod's at an enchanting table.
  */
 @Mod(CivModExample.MOD_ID)
 public final class CivModExample {
@@ -113,6 +118,14 @@ public final class CivModExample {
             .parent(CivModJobs.CRAFTSPERSON).unlockItem(() -> Items.STONECUTTER).icon(() -> Items.STONECUTTER).bubbleIcon(() -> Items.STONE_BRICKS)
             .hungerFactor(0.5).baseExp(2).jobFactor(1.2).profile(StonecutterProfile::new).build());
 
+    /** A table for the Enchanter with offers of its own ({@link StudyTableOffers}); a station of the Enchanter through the tag {@code civmod:stations/enchanter}. */
+    public static final DeferredBlock<Block> STUDY_TABLE = BLOCKS.registerBlock("study_table", Block::new,
+            properties -> properties.mapColor(MapColor.COLOR_BROWN).strength(2.5F).sound(SoundType.WOOD));
+
+    /** The Study Table's item. */
+    public static final DeferredItem<BlockItem> STUDY_TABLE_ITEM = ITEMS.registerItem("study_table",
+            properties -> new BlockItem(STUDY_TABLE.get(), properties.useBlockDescriptionPrefix()));
+
     /**
      * Registers the addon's content.
      *
@@ -123,6 +136,7 @@ public final class CivModExample {
         ITEMS.register(modEventBus);
         JOBS.register(modEventBus);
         modEventBus.addListener(CivModExample::addToCreativeTab);
+        CivModApi.registerOfferProvider(new StudyTableOffers());
     }
 
     private static Job sandDigger() {
@@ -137,6 +151,7 @@ public final class CivModExample {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(SAND_DIGGER_BLOCK_ITEM);
             event.accept(BELL_RINGER_BLOCK_ITEM);
+            event.accept(STUDY_TABLE_ITEM);
         }
     }
 

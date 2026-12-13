@@ -11,12 +11,10 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The XP counter of a settler (vault {@code Systems/Settler XP.md}): vanilla-style experience in points, no levels, no
  * cap, independent of the EXP in {@link SettlerSkills}. It goes with the settler; what repairs tools never reaches it
- * ({@link SettlerTools#mend}).
+ * ({@link SettlerTools#mend}). Whole XP items leave it ({@link #takeItems}), so it holds less than one item's worth after
+ * every gain; the rest is lost with the settler.
  */
 public final class SettlerXp {
-
-    /** The counter shows a burst each time it passes a multiple of this. */
-    private static final int MILESTONE = 100;
 
     private int points;
     /** The fraction of a point catch-up has earned so far; a few points at most, so it is not saved. */
@@ -65,12 +63,24 @@ public final class SettlerXp {
     }
 
     /**
-     * @param amount points for the counter
-     * @return whether the counter passed a multiple of {@value #MILESTONE}
+     * @param amount points for the counter; the counter stops at the int limit
      */
-    boolean store(int amount) {
-        int before = points;
+    void store(int amount) {
         points = (int) Math.min((long) points + amount, Integer.MAX_VALUE);
-        return points / MILESTONE > before / MILESTONE;
+    }
+
+    /**
+     * Takes the whole XP items out of the counter.
+     *
+     * @param itemPoints the points one XP item carries; with 0 or less nothing is taken (a pack can switch the item off)
+     * @return how many whole items the counter held; their points are gone, the rest stays
+     */
+    int takeItems(int itemPoints) {
+        if (itemPoints <= 0) {
+            return 0;
+        }
+        int items = points / itemPoints;
+        points -= items * itemPoints;
+        return items;
     }
 }

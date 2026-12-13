@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchanter_deliveryman_cap_home_only",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

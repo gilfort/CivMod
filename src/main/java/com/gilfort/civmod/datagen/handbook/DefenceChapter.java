@@ -169,8 +169,9 @@ final class DefenceChapter extends HandbookChapter {
                         """,
                         firstLevel(2), firstLevel(3), firstLevel(4), firstLevel(5))),
                 new HandbookPage.Text("supply", "Supply", """
-                        A weaker weapon or armor holds a Guard back like any unmet need. You have to supply enchanted
-                        gear yourself.
+                        A weaker weapon or armor holds a Guard back like any unmet need. For the enchanted tiers it
+                        orders each missing piece enchanted at its Clerk: a producer makes the plain piece and an
+                        Enchanter enchants it. Without an Enchanter the order stays open.
 
                         Use a piece of armor on a Guard and it goes on, whatever its skill. Hits wear armor down.
                         """));
@@ -234,7 +235,7 @@ final class DefenceChapter extends HandbookChapter {
                         Put a bow into a Station Types slot of the Guard Post, then give a settler the Archer Job.
 
                         An Archer shoots a bow or crossbow at monsters within %d blocks (default). Above skill %d it
-                        wants an enchanted one.
+                        wants an enchanted one and orders it at its Clerk, like a Guard its armor.
                         """,
                         Math.round(archerRangeBlocks()), ArcherProfile.PLAIN_WEAPON_TOP_SKILL)),
                 new HandbookPage.Text("arrows", "Arrows", text("""

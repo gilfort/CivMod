@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchant_piece_not_on_its_own",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

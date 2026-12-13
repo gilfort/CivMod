@@ -2,11 +2,13 @@ package com.gilfort.civmod.settlement;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import com.gilfort.civmod.logistics.CraftPlan;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
@@ -117,11 +119,12 @@ public final class Requests {
      * @param item       the requested thing (item and relevant components)
      * @param amount     the amount
      * @param clerk      the Clerk the result goes to
+     * @param mark       whether it asks for an enchanted piece of the item
      * @return the posted request
      */
-    static Request postOneTime(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk) {
-        Request request = new Request(UUID.randomUUID(), item, amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
-                List.of(), List.of(), Optional.empty(), true);
+    static Request postOneTime(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, EnchantMark mark) {
+        Request request = new Request(UUID.randomUUID(), plain(item, mark), amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), Optional.empty(), true, mark);
         add(data, settlement, request);
         return request;
     }
@@ -139,10 +142,37 @@ public final class Requests {
      * @return the posted request
      */
     public static Request postReserved(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, ReservedFor reservedFor) {
-        Request request = new Request(UUID.randomUUID(), item, amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
-                List.of(), List.of(), Optional.of(reservedFor));
+        return postReserved(data, settlement, item, amount, clerk, reservedFor, EnchantMark.NONE);
+    }
+
+    /**
+     * Posts a request for an enchanted piece (or, with {@link EnchantMark#NONE}, a plain one) whose result is held for
+     * someone once it is in the Clerk. The item is the plain piece; {@link Request#fulfilledBy} tells which stored piece
+     * fulfils it.
+     * <p>
+     * Seven parameters: every caller names the whole identity of the request (item, amount, Clerk, holder, mark), so a record
+     * would only be built to be taken apart again in this method; the overload without the mark covers the plain case.
+     *
+     * @param data        the dimension's settlement data
+     * @param settlement  the settlement
+     * @param item        the requested piece; enchantments on it are dropped when the request is marked
+     * @param amount      how many
+     * @param clerk       the Clerk the result goes to
+     * @param reservedFor who the result is held for
+     * @param mark        the mark
+     * @return the posted request
+     */
+    public static Request postReserved(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, ReservedFor reservedFor,
+            EnchantMark mark) {
+        Request request = new Request(UUID.randomUUID(), plain(item, mark), amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), Optional.of(reservedFor), false, mark);
         add(data, settlement, request);
         return request;
+    }
+
+    /** A marked request asks for the plain piece; the enchantments are what the mark stands for. */
+    private static ItemKey plain(ItemKey item, EnchantMark mark) {
+        return mark.isMarked() ? item.withoutEnchantments() : item;
     }
 
     /**
@@ -199,16 +229,18 @@ public final class Requests {
      * items make no bone meal): the delivered part is done, the rest of the claim is open again for the next round. A
      * request with nothing open and no claim left is done and removed; the posting Clerk checks its rules right after the
      * delivery. The result of a sub-request is held at its Clerk for the parent request, that of a request with a
-     * reservation for its holder ({@link Holds}).
+     * reservation for its holder ({@link Holds}). The result is held under the keys the producer made, which for a request
+     * with the mark "enchanted" are the enchanted pieces and not the plain piece the request names.
      *
      * @param data       the dimension's settlement data
      * @param settlement the settlement
      * @param id         the request id
      * @param settler    the producer settler
-     * @param delivered  how many of the item it delivered (a claim of at most this is delivered in full)
+     * @param made       what it delivered of the request's thing, by thing (item and relevant components)
      */
-    public static void finish(SettlementData data, Settlement settlement, UUID id, UUID settler, int delivered) {
-        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, delivered));
+    public static void finish(SettlementData data, Settlement settlement, UUID id, UUID settler, Map<ItemKey, Integer> made) {
+        get(settlement, id).ifPresent(found -> holdResult(settlement, found, settler, made));
+        int delivered = made.values().stream().mapToInt(Integer::intValue).sum();
         update(data, settlement, id, found -> found.withDelivered(settler, delivered));
     }
 
@@ -216,11 +248,17 @@ public final class Requests {
      * The delivered part of a sub-request waits in its Clerk for the parent request, that of a request with a reservation
      * for its holder.
      */
-    private static void holdResult(Settlement settlement, Request done, UUID settler, int delivered) {
+    private static void holdResult(Settlement settlement, Request done, UUID settler, Map<ItemKey, Integer> made) {
         Optional<ReservedFor> holder = done.reservedFor().or(() -> done.parent().map(ReservedFor::request));
         if (holder.isPresent() && done.target().isPresent()) {
-            done.claimOf(settler).ifPresent(claim -> Holds.hold(settlement, done.target().get(), holder.get(), done.item(),
-                    Math.min(claim.amount(), delivered)));
+            done.claimOf(settler).ifPresent(claim -> {
+                int rest = claim.amount();
+                for (Map.Entry<ItemKey, Integer> entry : made.entrySet()) {
+                    int held = Math.min(rest, entry.getValue());
+                    Holds.hold(settlement, done.target().get(), holder.get(), entry.getKey(), held);
+                    rest -= held;
+                }
+            });
         }
     }
 

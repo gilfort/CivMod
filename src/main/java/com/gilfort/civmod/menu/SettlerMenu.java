@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.inn.Visitors;
 import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Participation;
@@ -254,10 +255,11 @@ public class SettlerMenu extends CivMenu {
      * @param player the player using the window
      * @param item   the item
      * @param amount the amount
+     * @param mark   the mark for an enchanted piece
      * @return whether the order was posted
      */
-    public boolean terminalOrder(Player player, ItemKey item, int amount) {
-        return mayChange(player) && storageLevel(player).filter(level -> terminal.order(level, DayClock.dayTime(level), item, amount)).isPresent();
+    public boolean terminalOrder(Player player, ItemKey item, int amount, EnchantMark mark) {
+        return mayChange(player) && storageLevel(player).filter(level -> terminal.order(level, DayClock.dayTime(level), item, amount, mark)).isPresent();
     }
 
     @Override

@@ -403,7 +403,7 @@ final class StockTabView implements JobBlockTabView {
         if (editing()) {
             return false;
         }
-        if (mouseClickedReadOnly(event)) {
+        if (mouseClickedReadOnly(event) || once.mouseClickedBox(event)) {
             return true;
         }
         int slot = ghostTargetAt(event.x(), event.y());
@@ -560,7 +560,7 @@ final class StockTabView implements JobBlockTabView {
         }
         return List.of(Component.translatable("civmod.gui.clerk.stock.help.click"), Component.translatable("civmod.gui.clerk.stock.help.delete"),
                 Component.translatable("civmod.gui.clerk.stock.help.item"), Component.translatable("civmod.gui.clerk.stock.help.viewer"),
-                Component.translatable("civmod.gui.clerk.stock.help.once"));
+                Component.translatable("civmod.gui.clerk.stock.help.once"), Component.translatable("civmod.gui.clerk.stock.help.enchanted"));
     }
 
     // ---------------------------------------------------------------- Workers tab

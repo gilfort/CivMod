@@ -11,6 +11,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.client.gui.CivGui;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.DeliveryTask;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.Request;
@@ -302,7 +303,7 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
 
     private static TaskRow requestRow(ServerLevel level, Settlement settlement, BlockPos clerk, Request request, int depth) {
         int amount = request.amount() + request.crafting();
-        Component item = request.item().toStack().getHoverName();
+        Component item = itemName(request);
         Component text = request.claims().isEmpty() ? Component.translatable("civmod.gui.clerk.task.request.open", amount, item)
                 : Component.translatable("civmod.gui.clerk.task.request", producer(settlement, request.claims().get(0)), amount, item);
         TaskStatus status;
@@ -313,9 +314,9 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
         } else if (!request.missing().isEmpty()) {
             status = TaskStatus.BLOCKED;
             reason = missing(request);
-        } else if (!Producers.canMake(level, settlement, request.item())) {
+        } else if (!Producers.canServe(level, settlement, request)) {
             status = TaskStatus.BLOCKED;
-            reason = Component.translatable("civmod.gui.clerk.request.no_producer");
+            reason = Component.translatable(request.marked() ? "civmod.gui.clerk.request.no_enchanter" : "civmod.gui.clerk.request.no_producer");
         } else {
             status = TaskStatus.WAITING;
             reason = Component.translatable("civmod.gui.clerk.request.waiting");
@@ -329,6 +330,12 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
         // Only the Clerk's own window withdraws its orders; a Warehouse lists those of its Served Clerks read-only.
         Optional<UUID> order = request.oneTime() && target.equals(clerk) ? Optional.of(request.id()) : Optional.empty();
         return new TaskRow(request.item().toStack(amount), text, status, details, depth, order);
+    }
+
+    /** The name of the requested thing; a marked request adds "enchanted" ("Diamond Pickaxe, enchanted"). */
+    private static Component itemName(Request request) {
+        Component name = request.item().toStack().getHoverName();
+        return request.marked() ? Component.translatable("civmod.gui.clerk.request.enchanted", name) : name;
     }
 
     /** The Job of the producer crafting a claim ("Smith"), its name if it holds none. */
@@ -491,8 +498,9 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
      * @param containerId the menu's container id
      * @param item        the item
      * @param amount      the amount
+     * @param enchanted   whether the box "enchanted" is checked: the order asks for an enchanted piece
      */
-    public record Order(int containerId, ItemKey item, int amount) implements CustomPacketPayload {
+    public record Order(int containerId, ItemKey item, int amount, boolean enchanted) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Order> TYPE = new Type<>(CivMod.id("order_once"));
@@ -502,11 +510,19 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
                 ByteBufCodecs.VAR_INT, Order::containerId,
                 ItemKey.STREAM_CODEC, Order::item,
                 ByteBufCodecs.VAR_INT, Order::amount,
+                ByteBufCodecs.BOOL, Order::enchanted,
                 Order::new);
 
         @Override
         public Type<Order> type() {
             return TYPE;
+        }
+
+        /**
+         * @return the mark of the request
+         */
+        public EnchantMark mark() {
+            return EnchantMark.ofPlayerOrder(enchanted);
         }
     }
 

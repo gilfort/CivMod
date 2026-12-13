@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchant_piece_tier_five_takes_all",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

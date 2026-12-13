@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:day",
-  "function": "civmod:xp_counter_crossings",
-  "max_ticks": 40,
+  "function": "civmod:enchanter_no_table",
+  "max_ticks": 400,
   "structure": "minecraft:empty",
   "padding": 40
 }

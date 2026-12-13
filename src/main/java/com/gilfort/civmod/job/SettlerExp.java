@@ -2,8 +2,10 @@ package com.gilfort.civmod.job;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import com.gilfort.civmod.api.XpGain;
+import com.gilfort.civmod.item.XpItems;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
@@ -23,27 +25,30 @@ import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * EXP and XP of a settler (vault {@code Systems/JobSkill Level.md}, {@code Systems/Settler XP.md}): skill EXP per job with
- * the talent bonus and the level-up shown to nearby players, and the XP counter that repairs Mending tools. While the
- * settler is caught up, {@link #gain} and the XP methods show nothing.
+ * the talent bonus and the level-up shown to nearby players, and the XP that repairs Mending tools, fills the counter and
+ * leaves the settler as XP items. While the settler is caught up, {@link #gain} and the XP methods show nothing.
  */
 final class SettlerExp {
 
     /** Players within this distance get the level-up message. */
     private static final double LEVEL_UP_RANGE = 32.0;
-    /** Particles when the XP counter passes a hundred. */
+    /** Particles when the settler makes an XP item. */
     private static final int XP_BURST = 12;
 
     private final Settler settler;
+    private final SettlerWork shell;
     private final SettlerCatchUp catchUp;
     private final SettlerThoughts thoughts;
 
     /**
      * @param settler  the settler
+     * @param shell    the Settler Shell, which keeps the buffer of each job
      * @param catchUp  the catch-up runner, which says whether the settler is quiet
      * @param thoughts the thought bubbles (the talent bubble of a level-up)
      */
-    SettlerExp(Settler settler, SettlerCatchUp catchUp, SettlerThoughts thoughts) {
+    SettlerExp(Settler settler, SettlerWork shell, SettlerCatchUp catchUp, SettlerThoughts thoughts) {
         this.settler = settler;
+        this.shell = shell;
         this.catchUp = catchUp;
         this.thoughts = thoughts;
     }
@@ -85,29 +90,65 @@ final class SettlerExp {
     }
 
     /**
-     * Collects new XP from an action: it repairs Mending tools, the rest goes into the counter. Catch-up adds the
-     * expected XP instead of rolling.
+     * Collects the XP of an action: rolls it (catch-up: the expected XP) and earns it.
      *
      * @param level the level
+     * @param job   the job that did the action; its buffer receives the XP items
      * @param gains the gains of the action
      * @param used  the tool the action used (empty: none)
+     * @param span  the simulated time of catch-up, {@link SimulatedSpan#LIVE} live
      */
-    void collectXp(ServerLevel level, List<XpGain> gains, ItemStack used) {
-        addXp(level, SettlerTools.mend(settler, used, settler.getXp().take(gains, level.getRandom(), catchUp.quiet())));
+    void collectXp(ServerLevel level, SettlerJob job, List<XpGain> gains, ItemStack used, SimulatedSpan span) {
+        earnXp(level, job, settler.getXp().take(gains, level.getRandom(), catchUp.quiet()), used, span.catchUpDayTime());
     }
 
     /**
      * Collects XP that repairs nothing: a mission's, no tool is used on a mission.
      *
-     * @param level the level
-     * @param gain  the gain
+     * @param level          the level
+     * @param job            the job that earned it
+     * @param gain           the gain
+     * @param catchUpDayTime the day time of a catch-up delivery; empty in live play
      */
-    void storeXp(ServerLevel level, XpGain gain) {
-        addXp(level, settler.getXp().take(List.of(gain), level.getRandom(), catchUp.quiet()));
+    void storeXp(ServerLevel level, SettlerJob job, XpGain gain, OptionalLong catchUpDayTime) {
+        bankXp(level, job, settler.getXp().take(List.of(gain), level.getRandom(), catchUp.quiet()), catchUpDayTime);
     }
 
-    private void addXp(ServerLevel level, int points) {
-        if (settler.getXp().store(points) && !catchUp.quiet()) {
+    /**
+     * The one way a settler earns XP points (vault {@code Systems/Settler XP.md}), for every source: Mending tools take what
+     * they need first, the rest goes into the counter, and every whole XP item the counter then holds is made. The item goes
+     * into the buffer of the job that earned the XP, which carries it to the drop-off with the other results; in catch-up it
+     * goes into the drop-off directly. The remainder below one item stays in the counter.
+     *
+     * @param level          the level
+     * @param job            the job that earned the XP
+     * @param points         the points earned
+     * @param used           the tool the action used, mended first (empty: none)
+     * @param catchUpDayTime the day time of a catch-up delivery; empty in live play
+     */
+    void earnXp(ServerLevel level, SettlerJob job, int points, ItemStack used, OptionalLong catchUpDayTime) {
+        bankXp(level, job, SettlerTools.mend(settler, used, points), catchUpDayTime);
+    }
+
+    private void bankXp(ServerLevel level, SettlerJob job, int points, OptionalLong catchUpDayTime) {
+        settler.getXp().store(points);
+        XpItems.HandIn handIn = XpItems.handIn();
+        int items = settler.getXp().takeItems(handIn.points());
+        if (items == 0) {
+            return;
+        }
+        Optional<JobBlockSite> site = catchUpDayTime.isPresent() ? JobBlockSite.at(level, job.jobBlock()) : Optional.empty();
+        JobBuffer buffer = shell.workplace(job.jobBlock()).buffer();
+        for (int left = items; left > 0; ) {
+            ItemStack stack = handIn.stack(Math.min(left, handIn.item().getDefaultMaxStackSize()));
+            left -= stack.getCount();
+            if (site.isPresent()) {
+                catchUp.deliverDirect(level, site.get(), List.of(stack), catchUpDayTime.getAsLong());
+            } else {
+                buffer.add(stack);
+            }
+        }
+        if (!catchUp.quiet()) {
             level.sendParticles(ParticleTypes.COMPOSTER, settler.getX(), settler.getY() + 1.0, settler.getZ(),
                     XP_BURST, 0.4, 0.5, 0.4, 0.0);
         }

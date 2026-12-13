@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The order panel of the Storage tab ({@link StorageTabView}, vault {@code Jobs/Clerk.md}): a ghost slot, an amount and
- * "Order" for a one-time order, drawn over the bottom rows of the grid while open. It is greyed outside the Clerk's
+ * the box "enchanted" and "Order" for a one-time order, drawn over the bottom rows of the grid while open. It is greyed outside the Clerk's
  * shift, and shows a confirmation once the server has posted the order.
  */
 final class TerminalOrderPanel {
@@ -33,8 +33,12 @@ final class TerminalOrderPanel {
     private static final int ITEM_SIZE = 16;
     /** Left edge of the item in the ghost slot and of the message. */
     private static final int CONTENT_X = X + 5;
-    private static final int AMOUNT_X = CONTENT_X + 22;
-    private static final int ORDER_X = AMOUNT_X + OrderInput.AMOUNT_WIDTH + 6;
+    /** Space between the ghost slot, the amount field, the "Order" button and the box. */
+    private static final int GAP = 6;
+    private static final int AMOUNT_X = CONTENT_X + ITEM_SIZE + GAP;
+    private static final int ORDER_X = AMOUNT_X + OrderInput.AMOUNT_WIDTH + GAP;
+    /** Left edge of the box "enchanted", after the "Order" button. */
+    private static final int BOX_X = ORDER_X + OrderInput.ORDER_WIDTH + GAP;
     private static final int ROW_Y = 4;
     private static final int MESSAGE_Y = 24;
     /** The ghost target id of the slot. */
@@ -58,7 +62,7 @@ final class TerminalOrderPanel {
         this.screen = screen;
         this.menu = menu;
         this.top = bottom - HEIGHT;
-        this.input = new OrderInput(this::onShift);
+        this.input = new OrderInput(() -> onShift() && !menu.isReadOnly());
     }
 
     private static Font font() {
@@ -129,7 +133,7 @@ final class TerminalOrderPanel {
             return;
         }
         message = null;
-        ClientPacketDistributor.sendToServer(new StorageTerminal.Order(menu.containerId, item, input.amount()));
+        ClientPacketDistributor.sendToServer(new StorageTerminal.Order(menu.containerId, item, input.amount(), input.enchanted()));
     }
 
     /**
@@ -140,15 +144,21 @@ final class TerminalOrderPanel {
      */
     void confirm(StorageTerminal.Ordered order) {
         if (open) {
-            if (order.item().equals(input.item()) && order.amount() == input.amount()) {
+            if (order.item().equals(input.item()) && order.amount() == input.amount() && order.enchanted() == input.enchanted()) {
                 input.reset();
             }
-            message = Component.translatable("civmod.gui.storage.ordered", order.amount(), order.item().toStack().getHoverName());
+            Component name = order.item().toStack().getHoverName();
+            message = Component.translatable("civmod.gui.storage.ordered", order.amount(),
+                    order.enchanted() ? Component.translatable("civmod.gui.clerk.request.enchanted", name) : name);
         }
     }
 
     private Rect2i area() {
         return new Rect2i(screen.left() + X, screen.top() + top, WIDTH, HEIGHT);
+    }
+
+    private Rect2i boxArea() {
+        return new Rect2i(screen.left() + BOX_X, screen.top() + top + ROW_Y + OrderInput.BOX_OFFSET_Y, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
     }
 
     private Rect2i slotArea() {
@@ -198,6 +208,9 @@ final class TerminalOrderPanel {
         if (input.overWidget(event.x(), event.y())) {
             return false;
         }
+        if (input.clickBox(event, boxArea(), screen::clickSound)) {
+            return true;
+        }
         if (onShift() && slotArea().contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
             if (!menu.getCarried().isEmpty()) {
                 acceptGhost(SLOT_TARGET, menu.getCarried());
@@ -229,8 +242,9 @@ final class TerminalOrderPanel {
         int slotY = top + ROW_Y;
         ItemKey item = input.item();
         if (item != null) {
-            graphics.item(item.toStack(), CONTENT_X, slotY);
+            graphics.item(input.shown(item.toStack()), CONTENT_X, slotY);
         }
+        input.extractBox(graphics, font(), BOX_X, slotY + OrderInput.BOX_OFFSET_Y, new OrderInput.Pointer(boxArea().contains(mouseX, mouseY), mouseX, mouseY));
         if (!onShift()) {
             CivGui.slotInactive(graphics, CONTENT_X, slotY);
         } else if (slotArea().contains(mouseX, mouseY)) {

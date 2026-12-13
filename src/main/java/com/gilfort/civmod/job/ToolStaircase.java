@@ -7,14 +7,12 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
+import com.gilfort.civmod.logistics.EnchantMark;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
 
 /**
  * The tool staircase (vault {@code Systems/Needs.md}, decisions of 2026-11-04): the skill a settler has in a Job sets which
@@ -28,7 +26,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 61-80       T3, enchanted       T4
  * 81-100      T4, enchanted       T4
  * </pre>
- * The table is fixed in code. A tool above the allowed tier is ignored completely. The staircase applies to every
+ * The table is fixed in code. In the enchanted bands the supply orders an enchanted tool of the required tier ({@link ToolOrders}). A tool above the allowed tier is ignored completely. The staircase applies to every
  * Resource Collection profile whose tool is an axe, hoe, shovel or pickaxe ({@link #appliesTo}), to the weapons of a Guard
  * ({@link GuardWeapons}) and to its armor ({@link GuardArmor}); the answers to "which tool may it use, which does it need"
  * for a skill are a {@link Rule}. Tiers come from {@link ToolTiers}.
@@ -144,10 +142,12 @@ public final class ToolStaircase {
     /**
      * @param kind which items are the Job's tool
      * @param rule what the settler's skill allows
-     * @return the tier the tool supply asks for first: the highest tier of an orderable item, {@link #NO_TIER} if there is none
+     * @return the tier the tool supply asks for first: the highest tier of an orderable item; for an enchanted requirement the tier it
+     *         names, which is what the supply orders ({@link ToolOrders}); {@link #NO_TIER} if there is none
      */
     static int askedTier(Predicate<Item> kind, Rule rule) {
-        return orderable(kind, rule).mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().orElse(NO_TIER);
+        int highest = orderable(kind, rule).mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().orElse(NO_TIER);
+        return rule.enchanted() && rule.required() != NO_TIER && highest != NO_TIER ? rule.required() : highest;
     }
 
     /**
@@ -155,12 +155,7 @@ public final class ToolStaircase {
      * @return whether it has at least one enchantment that is not a curse
      */
     public static boolean isEnchanted(ItemStack stack) {
-        for (Holder<Enchantment> enchantment : stack.getEnchantments().keySet()) {
-            if (!enchantment.is(EnchantmentTags.CURSE)) {
-                return true;
-            }
-        }
-        return false;
+        return EnchantMark.hasBlessing(stack.getEnchantments());
     }
 
     /**

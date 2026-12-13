@@ -7,6 +7,7 @@ import java.util.stream.Stream;
 
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 
 import net.minecraft.tags.ItemTags;
@@ -77,10 +78,10 @@ public final class GuardArmor implements Outfit {
         return false;
     }
 
-    /** Armor of an enchanted band stays manual, as the tool supply does, until something makes enchanted gear. */
+    /** Armor of an enchanted band (need tier 4 and 5) is ordered enchanted, with the mark of the need tier. */
     @Override
-    public boolean ordersAt(int tier) {
-        return !band(tier).enchanted();
+    public EnchantMark enchantMark(int tier) {
+        return band(tier).enchanted() ? EnchantMark.ofNeedTier(Math.clamp(tier, 1, NeedState.MAX_TIER)) : EnchantMark.NONE;
     }
 
     @Override

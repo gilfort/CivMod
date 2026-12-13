@@ -9,6 +9,7 @@ import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.food.FoodVariety;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.InnRules;
+import com.gilfort.civmod.item.XpItemRules;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.NeedState;
 import com.gilfort.civmod.job.PlayerTalk;
@@ -67,7 +68,7 @@ final class SettlersChapter extends HandbookChapter {
         food().withLocation(6, -2).withParent(needs);
         BookEntryModel home = home().withLocation(6, 0).withParent(needs);
         clothing().withLocation(6, 2).withParent(needs);
-        tools().withLocation(4, 2).withParent(needs);
+        BookEntryModel tools = tools().withLocation(4, 2).withParent(needs);
         tavern().withLocation(4, -4).withParent(entertainment().withLocation(4, -2).withParent(needs));
         talent().withLocation(0, -4).withParent(past().withLocation(0, -2).withParent(overview));
         newSettlers().withLocation(0, 2).withParent(overview);
@@ -75,6 +76,7 @@ final class SettlersChapter extends HandbookChapter {
         BookEntryModel children = children().withLocation(10, 0).withParent(couples().withLocation(8, 0).withParent(home));
         BookEntryModel school = school().withLocation(12, 0).withParent(children);
         education().withLocation(14, 0).withParent(school);
+        experience().withLocation(4, 4).withParent(tools);
     }
 
     private BookEntryModel overview() {
@@ -375,7 +377,14 @@ final class SettlersChapter extends HandbookChapter {
                         beginner takes stone at most.
 
                         Missing the right tool works like any other need, but only lowers that one Job.
-                        """));
+                        """),
+                new HandbookPage.Text("enchanted", "Enchanted tools", text("""
+                        From skill %d a settler orders the plain tool at its Clerk, diamond at first and netherite from
+                        skill %d. A producer makes it and an Enchanter enchants it.
+
+                        Without an Enchanter the order stays open and the settler works one step lower.
+                        """,
+                        NeedState.topLevel(3) + 1, NeedState.topLevel(4) + 1)));
     }
 
     private BookEntryModel entertainment() {
@@ -444,6 +453,36 @@ final class SettlersChapter extends HandbookChapter {
                         At other times you get small talk.
                         """,
                         CivModConfig.SETTLER_STORY_SHARE_ONE_IN.getDefault())));
+    }
+
+    private BookEntryModel experience() {
+        return node("experience", "Experience", ModItems.EXPERIENCE_NUGGET.get(),
+                new HandbookPage.Text("points", "Experience points", """
+                        Besides the EXP of its Jobs, a settler collects XP like a player: from mined ore, from
+                        catches, from smelting and, for Guards, Knights and Archers, from kills. XP is no level and has
+                        no cap.
+
+                        XP repairs a Mending tool on its belt first. What is left goes into the counter that its window
+                        shows as "XP".
+                        """),
+                new HandbookPage.Text("nuggets", "Experience Nuggets", text("""
+                        Each time the counter holds a whole Experience Nugget, %d points by default, the settler makes
+                        one and carries it to the drop-off with its other goods. The Enchanter pays for books with
+                        them.
+
+                        The rest below one Nugget stays in the counter and is lost when the settler dies or is
+                        dismissed.
+
+                        Right-click a Nugget to get its points at once. A data pack can name another item for the
+                        settlers to hand in.
+                        """,
+                        XpItemRules.DEFAULT_NUGGET_POINTS)),
+                new HandbookPage.Text("kills", "Kill XP", """
+                        A Guard, Knight or Archer gets the XP the mob would give a player when its own hit or arrow
+                        kills it. Weapons with Mending on its belt are repaired first, armor never.
+
+                        A data pack can set the XP per mob.
+                        """));
     }
 
     private BookEntryModel talent() {

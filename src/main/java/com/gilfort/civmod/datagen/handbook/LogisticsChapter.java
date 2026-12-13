@@ -224,6 +224,13 @@ final class LogisticsChapter extends HandbookChapter {
                         Producers make that many, even if you have some in store.
                         """,
                         OneTimeOrders.MAX_AMOUNT)),
+                new HandbookPage.Text("enchanted", "Enchanted", """
+                        A small box next to Order asks for an enchanted piece, such as an iron pickaxe. It lights up
+                        when the item can be enchanted. Only an Enchanter makes the order, with books from its Home Clerk's
+                        store.
+
+                        Enchanted pieces and enchanted books are separate items in the store and in stock rules.
+                        """),
                 new HandbookPage.Text("stays", "How it behaves", """
                         It uses no rule slot, has no time limit and stays open after the Clerk's shift. The Storage tab
                         takes orders only during that shift.

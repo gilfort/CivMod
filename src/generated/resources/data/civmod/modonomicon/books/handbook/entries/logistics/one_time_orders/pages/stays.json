@@ -5,7 +5,7 @@
   },
   "id": "stays",
   "show_title_separator": true,
-  "sort_number": 1,
+  "sort_number": 2,
   "text": "book.civmod.handbook.logistics.one_time_orders.stays.text",
   "title": "book.civmod.handbook.logistics.one_time_orders.stays.title"
 }
