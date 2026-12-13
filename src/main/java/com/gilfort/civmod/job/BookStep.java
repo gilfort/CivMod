@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.api.OwnStep;
+import com.gilfort.civmod.api.TableOffer;
 import com.gilfort.civmod.enchanting.BookPrice;
-import com.gilfort.civmod.enchanting.TableOffer;
 import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.enchanting.XpPayment;
 import com.gilfort.civmod.logistics.ItemKey;

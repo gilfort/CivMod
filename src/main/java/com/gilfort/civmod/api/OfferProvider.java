@@ -1,4 +1,4 @@
-package com.gilfort.civmod.enchanting;
+package com.gilfort.civmod.api;
 
 import java.util.List;
 
@@ -8,8 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 /**
  * Tells what an enchanting table offers a plain book (vault {@code Jobs/Enchanter.md}): the three offers of the table, the
  * topmost last. The Enchanter reads them instead of calculating them itself, so a table that changes the shelves, the costs
- * or the choice of enchantments is followed. {@link VanillaOffers} is the provider in force; GameTests replace it to fix the
- * offers.
+ * or the choice of enchantments is followed. The base mod's provider rebuilds the vanilla enchanting menu and answers for every
+ * table; an add-on that has a table with a menu of its own registers a {@link TableOfferProvider} instead.
  */
 @FunctionalInterface
 public interface OfferProvider {

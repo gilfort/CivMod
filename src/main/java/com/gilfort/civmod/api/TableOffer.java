@@ -1,4 +1,4 @@
-package com.gilfort.civmod.enchanting;
+package com.gilfort.civmod.api;
 
 import java.util.List;
 

@@ -12,10 +12,12 @@ import com.gilfort.civmod.api.MissionProfile;
 import com.gilfort.civmod.api.ProducingProfile;
 import com.gilfort.civmod.api.ServiceProfile;
 import com.gilfort.civmod.api.SimpleCollectionProfile;
+import com.gilfort.civmod.api.TableOffer;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobBuffer;
+import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -50,6 +52,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -83,6 +86,7 @@ public final class ExampleAddonGameTests {
     private static final Identifier SAND = Identifier.withDefaultNamespace("sand");
     private static final Identifier RED_SAND = Identifier.withDefaultNamespace("red_sand");
     private static final long DAY = 24000L;
+    private static final Identifier STUDY_TABLE = Identifier.fromNamespaceAndPath("civmod_example", "study_table");
     private static final Identifier STONECUTTER = Identifier.fromNamespaceAndPath("civmod_example", "stonecutter");
 
     private ExampleAddonGameTests() {
@@ -100,11 +104,33 @@ public final class ExampleAddonGameTests {
             register(helper, "example_recipe_viewer_transfer", ExampleAddonGameTests::recipeViewerTransfer);
             register(helper, "example_stonecutter_innate", ExampleAddonGameTests::stonecutterInnate);
             register(helper, "example_bell_ringer_service", ExampleAddonGameTests::bellRingerService);
+            register(helper, "example_study_table_offers", ExampleAddonGameTests::studyTableOffers);
         });
     }
 
     private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
         helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
+    }
+
+    /**
+     * The Study Table of the example addon is a station of the Enchanter (block tag {@code civmod:stations/enchanter}) and the addon's
+     * offer provider answers for it: three offers of 5, 10 and 15 levels. An enchanting table next to it gets the base mod's offers.
+     */
+    private static void studyTableOffers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Block studyTable = BuiltInRegistries.BLOCK.getValue(STUDY_TABLE);
+        helper.assertTrue(studyTable != Blocks.AIR && studyTable.defaultBlockState().is(
+                TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("civmod", "stations/enchanter"))), "A station of the Enchanter");
+        helper.setBlock(new BlockPos(1, 1, 1), studyTable);
+        helper.setBlock(new BlockPos(4, 1, 1), Blocks.ENCHANTING_TABLE);
+        for (long seed = 0; seed < 6; seed++) {
+            Optional<TableOffer> offer = TableOffers.topmost(level, helper.absolutePos(new BlockPos(1, 1, 1)), seed);
+            helper.assertTrue(offer.isPresent() && offer.get().level() == 15 && offer.get().enchantments().size() == 1
+                    && offer.get().enchantments().get(0).level() == 3, "The addon's top offer at the Study Table: " + offer);
+            Optional<TableOffer> vanilla = TableOffers.topmost(level, helper.absolutePos(new BlockPos(4, 1, 1)), seed);
+            helper.assertTrue(vanilla.isEmpty() || vanilla.get().level() <= 8, "The base mod's offer at an enchanting table without shelves: " + vanilla);
+        }
+        helper.succeed();
     }
 
     /**

@@ -8,6 +8,7 @@ import org.jetbrains.annotations.ApiStatus;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.StarterTools;
 import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.SettlementChronicle;
@@ -183,5 +184,18 @@ public final class CivModApi {
      */
     public static BiomeBonus biomeBonusAt(ServerLevel level, Job job, BlockPos pos) {
         return BiomeBonuses.at(level, job, pos);
+    }
+
+    /**
+     * Registers a provider of the offers of enchanting tables with a menu of their own (vault {@code Jobs/Enchanter.md}). The
+     * Enchanter uses it for every table the provider {@linkplain TableOfferProvider#declares declares}; other tables keep the
+     * offers of the base mod. Providers are asked in the order they were registered, the first that declares the table answers.
+     * Registering the same provider twice does nothing. Call it once while the add-on loads (the list is safe to fill from any
+     * thread).
+     *
+     * @param provider the provider of the add-on's tables
+     */
+    public static void registerOfferProvider(TableOfferProvider provider) {
+        TableOffers.register(provider);
     }
 }

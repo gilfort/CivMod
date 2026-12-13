@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "civmod_example:block/study_table"
+    }
+  }
+}

@@ -8,12 +8,14 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.api.OfferProvider;
 import com.gilfort.civmod.api.ProducingProfile;
+import com.gilfort.civmod.api.TableOffer;
+import com.gilfort.civmod.api.TableOfferProvider;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.enchanting.BookPrice;
-import com.gilfort.civmod.enchanting.OfferProvider;
-import com.gilfort.civmod.enchanting.TableOffer;
 import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.enchanting.VanillaOffers;
 import com.gilfort.civmod.job.JobBalancing;
@@ -94,6 +96,9 @@ public final class EnchanterGameTests {
             TestFunctions.register(helper, "enchanter_no_table", EnchanterGameTests::noTable);
             TestFunctions.register(helper, "enchanter_plain_book_sub_request", EnchanterGameTests::plainBookSubRequest);
             TestFunctions.register(helper, "enchanter_books_tab", EnchanterGameTests::booksTab);
+            TestFunctions.register(helper, "enchanter_addon_offers", EnchanterGameTests::addonOffers);
+            TestFunctions.register(helper, "enchanter_addon_other_table", EnchanterGameTests::addonOtherTable);
+            TestFunctions.register(helper, "enchanter_addon_registry", EnchanterGameTests::addonRegistry);
         });
     }
 
@@ -445,6 +450,153 @@ public final class EnchanterGameTests {
         helper.assertTrue(founderWindow.clickMenuButton(founder, founderTab.switchButtonId(true)) && BookSwitch.isOn(level, craft), "And on again");
         TestAssignments.unassign(setup.data(), setup.clerk());
         helper.succeed();
+    }
+
+    // ---------------------------------------------------------------- add-on providers
+
+    /** A table with a gold block under it is the add-on's own; its top offer is level 14 with Protection IV. */
+    private static TableOfferProvider goldTables(List<BlockPos> asked) {
+        return new TableOfferProvider() {
+            @Override
+            public boolean declares(ServerLevel level, BlockPos table) {
+                return level.getBlockState(table.below()).is(Blocks.GOLD_BLOCK);
+            }
+
+            @Override
+            public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+                asked.add(table);
+                return List.of(new TableOffer(0, List.of()), new TableOffer(0, List.of()), new TableOffer(14, List.of(new EnchantmentInstance(
+                        level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION), 4))));
+            }
+        };
+    }
+
+    private static boolean protectionFour(ItemStack stack) {
+        ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        return stored.keySet().stream().anyMatch(holder -> holder.is(Enchantments.PROTECTION) && stored.getLevel(holder) == 4);
+    }
+
+    /**
+     * A provider an add-on registers is used for the table it declares: the Enchanter's book carries the provider's enchantment and is
+     * paid with the provider's level (14 offers 93 points, so 5 nuggets of 20), not with the default's level 8.
+     */
+    private static void addonOffers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> asked = new ArrayList<>();
+        TableOfferProvider addon = goldTables(asked);
+        TableOffers.use(fixed(new ArrayList<>(), 0, 0, 8));
+        CivModApi.registerOfferProvider(addon);
+        try {
+            Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 1), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 6)));
+            BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
+            helper.setBlock(new BlockPos(3, 0, 5), Blocks.GOLD_BLOCK);
+            Settler settler = enchanterAt(helper, setup, craft);
+            CraftspersonGameTests.catchUp(level, settler, WORK_TICKS);
+            helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && protectionFour(stack)) == 1,
+                    "A book with the add-on's enchantment (status " + settler.getWork().status(craft) + ")");
+            helper.assertTrue(count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()) == 1, "5 nuggets paid the add-on's level 14");
+            helper.assertFalse(asked.isEmpty(), "The add-on's provider was asked");
+            helper.assertTrue(asked.stream().allMatch(helper.absolutePos(new BlockPos(3, 1, 5))::equals), "Asked about the Enchanter's table: " + asked);
+            cleanUp(setup, settler);
+        } finally {
+            TableOffers.unregister(addon);
+        }
+        helper.succeed();
+    }
+
+    /** A table the provider does not declare keeps the default offers, with the provider registered. */
+    private static void addonOtherTable(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> asked = new ArrayList<>();
+        TableOfferProvider addon = goldTables(asked);
+        TableOffers.use(fixed(new ArrayList<>(), 0, 0, 8));
+        CivModApi.registerOfferProvider(addon);
+        try {
+            Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 1), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 6)));
+            BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
+            Settler settler = enchanterAt(helper, setup, craft);
+            CraftspersonGameTests.catchUp(level, settler, WORK_TICKS);
+            helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && sharpnessTwo(level, stack)) == 1,
+                    "A book with the default's enchantment (status " + settler.getWork().status(craft) + ")");
+            helper.assertTrue(count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()) == 3, "3 nuggets paid the default's level 8");
+            helper.assertTrue(asked.isEmpty(), "The add-on's provider made no offers: " + asked);
+            cleanUp(setup, settler);
+        } finally {
+            TableOffers.unregister(addon);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The registry behind the hook: the first registered provider that declares the table answers, one that does not declare it is
+     * skipped, one that throws is skipped with the default taking over, and an unregistered one is asked no more.
+     */
+    private static void addonRegistry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos table = helper.absolutePos(new BlockPos(4, 1, 4));
+        helper.setBlock(new BlockPos(4, 1, 4), Blocks.ENCHANTING_TABLE);
+        TableOffers.use(fixed(new ArrayList<>(), 0, 0, 8));
+        TableOfferProvider silent = new TableOfferProvider() {
+            @Override
+            public boolean declares(ServerLevel level, BlockPos table) {
+                return false;
+            }
+
+            @Override
+            public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+                throw new AssertionError("A provider that does not declare the table is never asked for offers");
+            }
+        };
+        TableOfferProvider broken = new TableOfferProvider() {
+            @Override
+            public boolean declares(ServerLevel level, BlockPos table) {
+                return true;
+            }
+
+            @Override
+            public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+                throw new IllegalStateException("an add-on that fails");
+            }
+        };
+        TableOfferProvider first = offersAt(level, 12);
+        TableOfferProvider second = offersAt(level, 20);
+        try {
+            CivModApi.registerOfferProvider(silent);
+            helper.assertTrue(TableOffers.topmost(level, table, 1L).map(TableOffer::level).orElse(-1) == 8, "A provider that does not declare the table changes nothing");
+            CivModApi.registerOfferProvider(broken);
+            helper.assertTrue(TableOffers.topmost(level, table, 1L).map(TableOffer::level).orElse(-1) == 8, "A failing provider falls back to the default");
+            TableOffers.unregister(broken);
+            CivModApi.registerOfferProvider(first);
+            CivModApi.registerOfferProvider(second);
+            CivModApi.registerOfferProvider(first);
+            helper.assertTrue(TableOffers.topmost(level, table, 1L).map(TableOffer::level).orElse(-1) == 12, "The first provider that declares the table answers");
+            TableOffers.unregister(first);
+            helper.assertTrue(TableOffers.topmost(level, table, 1L).map(TableOffer::level).orElse(-1) == 20, "The next one answers once the first is gone (registered twice: once)");
+            TableOffers.unregister(second);
+            helper.assertTrue(TableOffers.topmost(level, table, 1L).map(TableOffer::level).orElse(-1) == 8, "The default answers when none is left");
+        } finally {
+            TableOffers.unregister(silent);
+            TableOffers.unregister(broken);
+            TableOffers.unregister(first);
+            TableOffers.unregister(second);
+            TableOffers.useVanilla();
+        }
+        helper.succeed();
+    }
+
+    /** A provider that declares every table and offers the given level on top. */
+    private static TableOfferProvider offersAt(ServerLevel level, int offered) {
+        return new TableOfferProvider() {
+            @Override
+            public boolean declares(ServerLevel level, BlockPos table) {
+                return true;
+            }
+
+            @Override
+            public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+                return List.of(offer(level, offered));
+            }
+        };
     }
 
     /** The window of the JobBlock at a position, as the server opens it for a player standing at the block. */
