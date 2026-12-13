@@ -10,14 +10,11 @@ import com.gilfort.civmod.logistics.Request;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * The Enchanter's one own step: a request with the mark "enchanted" goes to {@link PieceStep}, the work without a request
- * goes to {@link BookStep}. A plan is told apart by its first input: a book plan starts with a plain book (a new book) or
- * an enchanted book (a combine), and a piece plan starts with the piece, which is never a book.
+ * goes to {@link BookStep}. A plan is told apart by its product: a piece plan makes a {@link PieceStep.Product}.
  */
 final class EnchanterStep implements OwnStep {
 
@@ -41,8 +38,6 @@ final class EnchanterStep implements OwnStep {
 
     @Override
     public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
-        Item first = plan.inputs().getFirst().item();
-        boolean bookWork = first == Items.BOOK || first == Items.ENCHANTED_BOOK;
-        return bookWork ? books.execute(context, plan, station, consumed) : pieces.execute(context, plan, station, consumed);
+        return plan.product() instanceof PieceStep.Product ? pieces.execute(context, plan, station, consumed) : books.execute(context, plan, station, consumed);
     }
 }

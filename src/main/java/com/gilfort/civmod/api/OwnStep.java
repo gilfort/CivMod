@@ -129,7 +129,9 @@ public interface OwnStep {
      * @param station  the station of the day the step is worked at
      * @param consumed the inputs taken out, in the order of {@link Plan#inputs()}
      * @return what goes into the buffer: the made thing, and inputs it did not use up; what does not match
-     *         {@link Plan#product()} is delivered to the Clerk with the product, no more than this
+     *         {@link Plan#product()} is delivered to the Clerk with the product, no more than this. A step that can make nothing
+     *         (the world changed since it planned) returns the inputs and no product: the loop then counts no execution, pays
+     *         no EXP or XP and ends the round
      */
     List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed);
 

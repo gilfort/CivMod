@@ -1392,6 +1392,12 @@ public final class ProducingLoop implements CategoryLoop {
         OwnStep step = profile(job).ownStep().orElseThrow();
         OwnStep.Context context = ownContext(level, job, !moment.live(), execution.station());
         List<ItemStack> produced = step.execute(context, plan, execution.station(), taken.consumed());
+        if (produced.stream().noneMatch(plan.product())) {
+            // The step made nothing and gave the inputs back: no craft, no EXP, no XP; the round ends and passes its turn.
+            produced.forEach(buffer::add);
+            fail(level, job.jobBlock(), round, List.of(), moment.now());
+            return false;
+        }
         // Read before the buffer takes the stacks.
         List<XpGain> xp = SettlerXp.gains(JobBalancing.of(job.jobType()).xp(), step.xp(context, produced), produced);
         round.addRemainders(produced.stream().filter(stack -> !plan.product().test(stack)).map(ItemStack::copy).toList());

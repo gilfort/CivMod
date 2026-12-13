@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.OwnStep;
 import com.gilfort.civmod.api.TableOffer;
@@ -25,12 +26,27 @@ import net.minecraft.world.item.Items;
  * fewer than {@code book_cap} enchanted books, it takes the topmost offer of its enchanting table for a plain book, pays the
  * offer's price in XP items and a plain book from the store and makes a book with what the offer enchants. A round makes one
  * book: the price (with the skill's discount roll) and the enchantment come from one seed drawn when the round is planned, and
- * every book draws its own.
+ * every book draws its own. The plan remembers the level of the offer it priced the book at ({@link NewBook}); if the table
+ * offers another level when the book is made (shelves were added or taken away), nothing is made and the inputs go back.
  */
 final class BookStep implements OwnStep {
 
     /** Operations one book takes. */
     private static final double BOOK_WORK_TIME = 1.0;
+
+    /**
+     * What the plan of a new book makes: an enchanted book from the offer of this level. It is also how {@link EnchanterStep} tells a
+     * book plan from a piece plan and how {@link #execute} knows the level the price was set at.
+     *
+     * @param offeredLevel the level of the offer the price was set at
+     */
+    record NewBook(int offeredLevel) implements Predicate<ItemStack> {
+
+        @Override
+        public boolean test(ItemStack stack) {
+            return stack.is(Items.ENCHANTED_BOOK);
+        }
+    }
 
     @Override
     public boolean claims(ServerLevel level, Request request) {
@@ -64,17 +80,17 @@ final class BookStep implements OwnStep {
         List<ItemKey> inputs = new ArrayList<>();
         inputs.add(ItemKey.of(Items.BOOK));
         inputs.addAll(payment.items());
-        return Optional.of(new Plan(stack -> stack.is(Items.ENCHANTED_BOOK), inputs, 1, BOOK_WORK_TIME, seed));
+        return Optional.of(new Plan(new NewBook(offer.get().level()), inputs, 1, BOOK_WORK_TIME, seed));
     }
 
     @Override
     public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
-        if (BookCombining.isCombine(consumed)) {
+        if (!(plan.product() instanceof NewBook planned)) {
             return BookCombining.combine(consumed);
         }
         Optional<TableOffer> offer = TableOffers.topmost(context.level(), station, plan.seed());
-        if (offer.isEmpty()) {
-            // The table changed since the round was planned: nothing is made and nothing is lost.
+        if (offer.isEmpty() || offer.get().level() != planned.offeredLevel()) {
+            // The table changed since the round was planned: nothing is made and nothing is lost (the loop counts no execution).
             return consumed;
         }
         ItemStack plainBook = consumed.getFirst();

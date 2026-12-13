@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.OwnStep;
 import com.gilfort.civmod.logistics.EnchantMark;
@@ -37,6 +38,20 @@ final class PieceStep implements OwnStep {
 
     /** Operations one piece takes. */
     private static final double PIECE_WORK_TIME = 1.0;
+    /**
+     * What the plan of a piece makes: the piece that fulfils the request. It is also how {@link EnchanterStep} tells a piece plan
+     * from a book plan.
+     *
+     * @param request the request the piece is made for
+     */
+    record Product(Request request) implements Predicate<ItemStack> {
+
+        @Override
+        public boolean test(ItemStack stack) {
+            return request.fulfilledBy(ItemKey.of(stack));
+        }
+    }
+
     /** What the plan asks for when no book fits: an enchanted book without enchantments, which no store holds on purpose. */
     static final ItemKey NO_FITTING_BOOK = ItemKey.of(Items.ENCHANTED_BOOK);
 
@@ -59,7 +74,7 @@ final class PieceStep implements OwnStep {
         inputs.add(request.item());
         // With no fitting book the plan asks for one that nothing holds, so the loop shows it as missing and the piece waits.
         inputs.addAll(books.isEmpty() ? List.of(NO_FITTING_BOOK) : books);
-        return new Plan(stack -> request.fulfilledBy(ItemKey.of(stack)), inputs, request.amount(), PIECE_WORK_TIME, seed);
+        return new Plan(new Product(request), inputs, request.amount(), PIECE_WORK_TIME, seed);
     }
 
     @Override

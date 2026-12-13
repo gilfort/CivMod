@@ -55,11 +55,6 @@ final class BookCombining {
     private record Pairs(ItemKey key, Single single, int count) {
     }
 
-    /** @return whether the inputs taken for an execution are books to combine (a new book starts from a plain book) */
-    static boolean isCombine(List<ItemStack> consumed) {
-        return !consumed.isEmpty() && consumed.getFirst().is(Items.ENCHANTED_BOOK);
-    }
-
     /**
      * @param consumed the two books taken
      * @return the one book of the next rank; the books themselves if they are not an equal pair that may still be combined
