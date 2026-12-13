@@ -10,8 +10,8 @@ import java.util.UUID;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
-import com.gilfort.civmod.enchanting.OfferProvider;
-import com.gilfort.civmod.enchanting.TableOffer;
+import com.gilfort.civmod.api.OfferProvider;
+import com.gilfort.civmod.api.TableOffer;
 import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.job.EnchantPieceNumbers;
 import com.gilfort.civmod.job.JobStatus;

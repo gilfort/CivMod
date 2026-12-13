@@ -594,7 +594,7 @@ public final class EnchanterGameTests {
             BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
             Settler settler = enchanterAt(helper, setup, craft);
             CraftspersonGameTests.catchUp(level, settler, WORK_TICKS);
-            helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && sharpnessTwo(level, stack)) == 1,
+            helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && rankTwo(stack)) == 1,
                     "A book with the default's enchantment (status " + settler.getWork().status(craft) + ")");
             helper.assertTrue(count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()) == 3, "3 nuggets paid the default's level 8");
             helper.assertTrue(asked.isEmpty(), "The add-on's provider made no offers: " + asked);
