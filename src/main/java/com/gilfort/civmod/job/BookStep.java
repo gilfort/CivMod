@@ -24,7 +24,8 @@ import net.minecraft.world.item.Items;
  * switch at the JobBlock is on, it first combines equal books ({@link BookCombining}). Then, while the Home Clerk store holds
  * fewer than {@code book_cap} enchanted books, it takes the topmost offer of its enchanting table for a plain book, pays the
  * offer's price in XP items and a plain book from the store and makes a book with what the offer enchants. A round makes one
- * book: the price and the enchantment come from one seed drawn when the round is planned, and every book draws its own.
+ * book: the price (with the skill's discount roll) and the enchantment come from one seed drawn when the round is planned, and
+ * every book draws its own.
  */
 final class BookStep implements OwnStep {
 
@@ -59,7 +60,7 @@ final class BookStep implements OwnStep {
         if (offer.isEmpty()) {
             return Optional.empty();
         }
-        XpPayment.Payment payment = XpPayment.choose(priceOf(offer.get()), have);
+        XpPayment.Payment payment = XpPayment.choose(priceOf(context, offer.get(), seed), have);
         List<ItemKey> inputs = new ArrayList<>();
         inputs.add(ItemKey.of(Items.BOOK));
         inputs.addAll(payment.items());
@@ -80,9 +81,13 @@ final class BookStep implements OwnStep {
         return List.of(plainBook.getItem().applyEnchantments(plainBook, offer.get().enchantments()));
     }
 
-    /** What the offer costs in XP points; the one place the price of a book is decided. */
-    private static int priceOf(TableOffer offer) {
-        return BookPrice.points(offer.level());
+    /**
+     * What the offer costs in XP points; the one place the price of a book is decided. The skill of the Enchanter rolls a
+     * discount from the seed of the round, once per book; catch-up pays the mean instead.
+     */
+    private static int priceOf(Context context, TableOffer offer, long seed) {
+        int points = BookPrice.points(offer.level());
+        return context.catchUp() ? BookPrice.mean(points, context.skill()) : BookPrice.rolled(points, context.skill(), seed);
     }
 
     private static int enchantedBooks(Map<ItemKey, Integer> have) {
