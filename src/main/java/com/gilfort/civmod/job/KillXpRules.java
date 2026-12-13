@@ -1,7 +1,5 @@
 package com.gilfort.civmod.job;
 
-import java.io.Reader;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,8 +7,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.RulesLoader;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -18,10 +16,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -94,40 +88,13 @@ public record KillXpRules(Map<Identifier, Integer> points) {
 
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(ID, new Loader());
+        event.addListener(ID, new RulesLoader<>(FILES, "kill XP rules", KillXpRules::merge, FALLBACK, KillXpRules::take));
     }
 
-    private static final class Loader extends SimplePreparableReloadListener<KillXpRules> {
-
-        @Override
-        protected KillXpRules prepare(ResourceManager manager, ProfilerFiller profiler) {
-            List<JsonElement> files = new ArrayList<>();
-            FILES.listMatchingResourceStacks(manager).entrySet().stream()
-                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("rules"))
-                    .sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> {
-                        for (Resource resource : entry.getValue()) {
-                            try (Reader reader = resource.openAsReader()) {
-                                files.add(JsonParser.parseReader(reader));
-                            } catch (Exception e) {
-                                CivMod.LOGGER.error("Failed to read kill XP rules {} from pack {}", entry.getKey(), resource.sourcePackId(), e);
-                            }
-                        }
-                    });
-            try {
-                return merge(files);
-            } catch (Exception e) {
-                CivMod.LOGGER.error("Invalid kill XP rules, using the vanilla values", e);
-                return FALLBACK;
-            }
-        }
-
-        @Override
-        protected void apply(KillXpRules prepared, ResourceManager manager, ProfilerFiller profiler) {
-            prepared.points().keySet().stream()
-                    .filter(id -> !BuiltInRegistries.ENTITY_TYPE.containsKey(id))
-                    .forEach(id -> CivMod.LOGGER.warn("Kill XP rule for {}: no such mob type, the entry is ignored", id));
-            current = prepared;
-        }
+    private static void take(KillXpRules prepared) {
+        prepared.points().keySet().stream()
+                .filter(id -> !BuiltInRegistries.ENTITY_TYPE.containsKey(id))
+                .forEach(id -> CivMod.LOGGER.warn("Kill XP rule for {}: no such mob type, the entry is ignored", id));
+        current = prepared;
     }
 }
