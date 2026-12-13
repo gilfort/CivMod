@@ -288,11 +288,13 @@ public final class ProducingLoop implements CategoryLoop {
                 break;
             }
             tries++;
-            if (stores == null && site.block().byDeliveryman()) {
+            if (!ownClaim && stores == null && site.block().byDeliveryman()) {
                 stores = stores(level, site, dayTime);
             }
             ReservedFor holder = ReservedFor.request(request.id());
-            Supplies supplies = supplies(level, site, request.target(), stores, dayTime, catchUp).withHeld(Holds.heldFor(settlement, holder));
+            // The own step reads the store of its Home Clerk only, whichever Clerk the request is for.
+            Supplies supplies = (ownClaim ? ownSupplies(ownTurn.orElseThrow(), ownClerk(site, request))
+                    : supplies(level, site, request.target(), stores, dayTime, catchUp)).withHeld(Holds.heldFor(settlement, holder));
             Map<ItemKey, Integer> available = supplies.available();
             if (ownClaim) {
                 Optional<Round> made = ownRound(ownTurn.orElseThrow(), request, supplies);
@@ -376,7 +378,7 @@ public final class ProducingLoop implements CategoryLoop {
         OwnWork.Cover cover = OwnWork.cover(plan, request.amount(), turn.held(), supplies.available(), turn.room());
         if (cover.executions() <= 0) {
             Requests.setMissing(data, settlement, request.id(), cover.missing());
-            SubRequests.post(turn.level(), data, settlement, request, cover.missing());
+            SubRequests.post(turn.level(), data, settlement, request, cover.missing(), ownClerk(turn.site(), request));
             workplace.skips().put(request.id(), turn.now() + SKIP_TICKS);
             return Optional.empty();
         }
@@ -404,8 +406,7 @@ public final class ProducingLoop implements CategoryLoop {
         if (skips.containsKey(OwnWork.IDLE_SLOT)) {
             return Optional.empty();
         }
-        Supplies supplies = supplies(turn.level(), turn.site(), homeClerk(turn.site()),
-                turn.site().block().byDeliveryman() ? stores(turn.level(), turn.site(), turn.dayTime()) : null, turn.dayTime(), turn.catchUp());
+        Supplies supplies = ownSupplies(turn, homeClerk(turn.site()));
         Optional<OwnStep.Plan> idle = turn.step().idle(ownContext(turn), reachable(turn.held(), supplies.available()));
         if (idle.isEmpty()) {
             return Optional.empty();
@@ -450,6 +451,23 @@ public final class ProducingLoop implements CategoryLoop {
         Fetching fetching = fetching(turn.level(), turn.job(), turn.site(), request.map(Request::id), cover.takes(), supplies);
         return new Round(request.map(Request::id), request.map(Request::item).orElse(ItemKey.EMPTY), plan.withExecutions(cover.executions()), cover.takes(),
                 fetching.sources(), fetching.inputs());
+    }
+
+    /**
+     * What the own step reads: the store of one Clerk, also on "Deliveryman" (spec #503: the Enchanter takes plain pieces, books
+     * and XP items from its Home Clerk store only).
+     *
+     * @param clerk the Clerk whose store the step reads
+     */
+    private Supplies ownSupplies(OwnTurn turn, Optional<BlockPos> clerk) {
+        Map<BlockPos, Map<ItemKey, Integer>> stores = turn.site().block().byDeliveryman()
+                ? stores(turn.level(), turn.site(), turn.dayTime(), pos -> clerk.filter(pos::equals).isPresent()) : null;
+        return supplies(turn.level(), turn.site(), clerk, stores, turn.dayTime(), turn.catchUp());
+    }
+
+    /** The Clerk the own step reads and asks for its inputs at: the JobBlock's Home Clerk, the request's own Clerk without one. */
+    private static Optional<BlockPos> ownClerk(JobBlockSite site, Request request) {
+        return homeClerk(site).or(request::target);
     }
 
     private OwnStep.Context ownContext(OwnTurn turn) {
@@ -884,12 +902,19 @@ public final class ProducingLoop implements CategoryLoop {
      * the Home Clerk first, then by distance. A Clerk that is the collect inventory is counted there already.
      */
     private static Map<BlockPos, Map<ItemKey, Integer>> stores(ServerLevel level, JobBlockSite site, long dayTime) {
+        return stores(level, site, dayTime, pos -> true);
+    }
+
+    /**
+     * Like {@link #stores(ServerLevel, JobBlockSite, long)} for the Clerks that pass the filter (a step that reads one Clerk's store).
+     */
+    private static Map<BlockPos, Map<ItemKey, Integer>> stores(ServerLevel level, JobBlockSite site, long dayTime, Predicate<BlockPos> only) {
         Settlement settlement = site.settlement();
         Optional<BlockPos> home = site.block().homeClerk();
         List<BlockPos> staff = home.flatMap(clerk -> Warehouses.warehouseOf(settlement, clerk))
                 .map(warehouse -> Warehouses.handled(settlement, warehouse)).orElse(List.of());
         List<BlockPos> clerks = settlement.blocks().stream().filter(ClerkStorage::isClerk).map(SettlementBlock::pos)
-                .filter(pos -> !pos.equals(site.collect()))
+                .filter(pos -> !pos.equals(site.collect()) && only.test(pos))
                 .sorted(Comparator.<BlockPos>comparingInt(pos -> home.filter(pos::equals).isPresent() ? 0 : 1)
                         .thenComparingDouble(pos -> pos.distSqr(site.pos())))
                 .toList();

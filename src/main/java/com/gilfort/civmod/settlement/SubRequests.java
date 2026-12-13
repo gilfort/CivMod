@@ -38,7 +38,25 @@ public final class SubRequests {
      * @return how many child requests were posted
      */
     public static int post(ServerLevel level, SettlementData data, Settlement settlement, Request parent, List<Request.Missing> missing) {
-        if (parent.target().isEmpty() || depth(settlement, parent) >= CraftPlan.MAX_DEPTH) {
+        return post(level, data, settlement, parent, missing, parent.target());
+    }
+
+    /**
+     * Like {@link #post(ServerLevel, SettlementData, Settlement, Request, List)} with the child requests going to another Clerk than
+     * the parent's: the one the producer that lacks the inputs reads (the Enchanter's Home Clerk for a request of another Clerk).
+     * The result is held there for the parent.
+     *
+     * @param level      the level
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param parent     the request the producer lacks inputs for
+     * @param missing    what it lacks
+     * @param clerk      the Clerk the child requests go to
+     * @return how many child requests were posted
+     */
+    public static int post(ServerLevel level, SettlementData data, Settlement settlement, Request parent, List<Request.Missing> missing,
+            Optional<BlockPos> clerk) {
+        if (clerk.isEmpty() || depth(settlement, parent) >= CraftPlan.MAX_DEPTH) {
             return 0;
         }
         Set<ItemKey> chain = chainItems(settlement, parent);
@@ -49,7 +67,7 @@ public final class SubRequests {
                     || !Producers.canMake(level, settlement, item)) {
                 continue;
             }
-            Requests.post(data, settlement, item, lacking.count(), parent.target(), Optional.of(parent.id()));
+            Requests.post(data, settlement, item, lacking.count(), clerk, Optional.of(parent.id()));
             posted++;
         }
         return posted;

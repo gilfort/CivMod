@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Holds;
@@ -31,6 +33,7 @@ import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.TestAssignments;
+import com.gilfort.civmod.settlement.TestSettlements;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -79,6 +82,8 @@ public final class EnchantPieceGameTests {
             TestFunctions.register(helper, "enchant_piece_plain_piece_sub_request", EnchantPieceGameTests::plainPieceSubRequest);
             TestFunctions.register(helper, "enchant_piece_not_on_its_own", EnchantPieceGameTests::notOnItsOwn);
             TestFunctions.register(helper, "enchant_piece_waits_for_made_book", EnchantPieceGameTests::waitsForMadeBook);
+            TestFunctions.register(helper, "enchant_piece_other_clerk", EnchantPieceGameTests::otherClerk);
+            TestFunctions.register(helper, "enchant_piece_other_clerk_sub_request", EnchantPieceGameTests::otherClerkSubRequest);
         });
     }
 
@@ -321,6 +326,84 @@ public final class EnchantPieceGameTests {
         CraftspersonGameTests.catchUp(level, scene.settler(), WORK_TICKS);
         helper.assertTrue(enchantedPieces(helper, PICKAXE).equals(List.of(1)),
                 "The made book enchants the piece: " + enchantedPieces(helper, PICKAXE) + ", status " + scene.settler().getWork().status(scene.craft()));
+        end(helper, scene);
+    }
+
+    // ---------------------------------------------------------------- a request of another Clerk
+
+    /** A second Clerk with its own linked chest, farther from the Enchanter's JobBlock than the Home Clerk. */
+    private static BlockPos otherClerk(GameTestHelper helper, BlockPos relative) {
+        TestSettlements.setBlock(helper, relative, ModBlocks.CLERK_BLOCK.get());
+        ClerkGameTests.linkChest(helper, relative, relative.south());
+        return helper.absolutePos(relative);
+    }
+
+    private static Request postFor(Scene scene, BlockPos clerk, UUID holder, ItemKey item) {
+        return Requests.postReserved(scene.setup().data(), scene.setup().settlement(), item, 1, clerk, ReservedFor.settler(holder), EnchantMark.TIER_4);
+    }
+
+    /** How many enchanted pieces of a plain item a Clerk's linked storage holds. */
+    private static long enchantedIn(ServerLevel level, BlockPos clerk, ItemKey plain) {
+        Container store = ClerkGameTests.store(level, clerk);
+        long found = 0;
+        for (int slot = 0; slot < store.getContainerSize(); slot++) {
+            ItemKey key = ItemKey.of(store.getItem(slot));
+            found += key.enchantedPiece() && key.withoutEnchantments().equals(plain) ? store.getItem(slot).getCount() : 0;
+        }
+        return found;
+    }
+
+    /**
+     * A settler of another Clerk asks for an enchanted pickaxe: the Enchanter takes the plain piece and the books from its Home Clerk
+     * store only (spec #503), and the finished piece goes to the Clerk of the request, where it is held for the settler.
+     */
+    private static void otherClerk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Scene scene = scene(helper, pickaxeAndBooks(level), SKILL_FORTY);
+        BlockPos other = otherClerk(helper, new BlockPos(9, 1, 1));
+        Settler customer = ClerkGameTests.settler(helper, new BlockPos(6, 1, 7), scene.setup().data(), scene.setup().settlement());
+        Request request = postFor(scene, other, customer.getUUID(), PICKAXE);
+        CraftspersonGameTests.catchUp(level, scene.settler(), WORK_TICKS);
+
+        helper.assertTrue(enchantedIn(level, other, PICKAXE) == 1,
+                "The enchanted pickaxe is in the Clerk of the request (status " + scene.settler().getWork().status(scene.craft()) + ")");
+        helper.assertTrue(count(helper, PICKAXE) == 0, "The plain pickaxe came from the Home Clerk");
+        helper.assertTrue(Requests.get(scene.setup().settlement(), request.id()).isEmpty(), "The request is done");
+        boolean held = Holds.heldFor(scene.setup().settlement(), ReservedFor.settler(customer.getUUID())).getOrDefault(other, Map.of()).keySet().stream()
+                .anyMatch(key -> request.fulfilledBy(key) && key.enchantedPiece());
+        helper.assertTrue(held, "Held for the settler at the Clerk of the request");
+        customer.discard();
+        end(helper, scene);
+    }
+
+    /**
+     * The plain piece of a marked request of another Clerk is asked for at the Enchanter's Home Clerk, where the Enchanter reads it:
+     * the Smith's piece arrives there, is held for the request, and the finished piece goes to the Clerk of the request.
+     */
+    private static void otherClerkSubRequest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Scene scene = scene(helper, List.of(new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.STICK, 2), book(level, Enchantments.EFFICIENCY, 3),
+                book(level, Enchantments.UNBREAKING, 2)), SKILL_FORTY);
+        BlockPos other = otherClerk(helper, new BlockPos(9, 1, 1));
+        BlockPos crafterBlock = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 9));
+        CraftspersonGameTests.placeTable(helper, new BlockPos(3, 1, 9));
+        CraftspersonGameTests.define(helper, crafterBlock, 0, Items.STONE_PICKAXE);
+        Settler crafter = EnchanterGameTests.worker(helper, scene.setup(), crafterBlock, new BlockPos(2, 1, 11), "Carl", CraftspersonGameTests.craftJob());
+        ItemKey stonePickaxe = ItemKey.of(Items.STONE_PICKAXE);
+        Request request = postFor(scene, other, UUID.randomUUID(), stonePickaxe);
+
+        CraftspersonGameTests.catchUp(level, scene.settler(), WORK_TICKS);
+        List<Request> children = Requests.children(scene.setup().settlement(), request.id());
+        helper.assertTrue(children.size() == 1 && children.getFirst().item().equals(stonePickaxe) && children.getFirst().target().equals(Optional.of(scene.clerk())),
+                "The plain piece is asked for at the Home Clerk: " + children);
+
+        CraftspersonGameTests.catchUp(level, crafter, WORK_TICKS);
+        CraftspersonGameTests.catchUp(level, scene.settler(), WORK_TICKS);
+        helper.assertTrue(enchantedIn(level, other, stonePickaxe) == 1,
+                "The enchanted piece is in the Clerk of the request (status " + scene.settler().getWork().status(scene.craft()) + ")");
+        helper.assertTrue(Requests.get(scene.setup().settlement(), request.id()).isEmpty(), "The request is done");
+        TestAssignments.unassign(scene.setup().data(), crafterBlock);
+        crafter.discard();
         end(helper, scene);
     }
 }
