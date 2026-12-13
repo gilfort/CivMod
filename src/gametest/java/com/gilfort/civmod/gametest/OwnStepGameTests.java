@@ -91,7 +91,7 @@ public final class OwnStepGameTests {
         }
 
         @Override
-        public List<ItemStack> execute(Context context, BlockPos station, List<ItemStack> consumed) {
+        public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
             if (consumed.getFirst().is(Items.SUGAR_CANE)) {
                 return List.of(new ItemStack(Items.PAPER));
             }
