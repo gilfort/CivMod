@@ -22,6 +22,12 @@ final class OwnWork {
     /** The always-produce skip slot of the step's work without a request (a pattern's slot is 0 or more). */
     static final int IDLE_SLOT = -1;
 
+    /**
+     * The skip slot of the step's work without a request while its inputs are missing: the step is not asked again (for the Enchanter
+     * that is a scan of the enchanting table) until the skip ends; the status stays "Missing inputs".
+     */
+    static final int MISSING_SLOT = -2;
+
     private OwnWork() {
     }
 

@@ -14,8 +14,9 @@ import net.minecraft.server.level.ServerLevel;
  * no provider declares gets the offers of the base mod. The base mod holds no code for any particular mod; this hook is the
  * only way a table with its own menu gets in.
  * <p>
- * Both methods run on the server thread, once per book the Enchanter makes (never per tick). A provider that throws is logged
- * and skipped; the next provider or the base mod answers for that call.
+ * Both methods run on the server thread: {@link #offers} when the Enchanter plans a book and once more when it makes it (the
+ * table may have changed in between), never per tick. With the inputs for a book missing, the Enchanter plans again only every
+ * 30 seconds. A provider that throws is logged and skipped; the next provider or the base mod answers for that call.
  */
 @ApiStatus.Experimental
 public interface TableOfferProvider extends OfferProvider {

@@ -395,7 +395,7 @@ public final class ProducingLoop implements CategoryLoop {
     /**
      * The step's work without a request, taken up like an always-produce round: when its inputs are not in stock the status
      * is "Missing inputs" naming the first one, and the Home Clerk is asked for what a producer can make of it (a request without
-     * a parent). A round that failed lately passes its turn.
+     * a parent). A round that failed lately passes its turn, and with inputs missing the step is asked again only after {@link #SKIP_TICKS}.
      *
      * @return the round or the status, empty if the step has nothing to make
      */
@@ -405,6 +405,10 @@ public final class ProducingLoop implements CategoryLoop {
         skips.values().removeIf(until -> until <= turn.now() || until - turn.now() > SKIP_TICKS);
         if (skips.containsKey(OwnWork.IDLE_SLOT)) {
             return Optional.empty();
+        }
+        if (skips.containsKey(OwnWork.MISSING_SLOT)) {
+            // The inputs were missing a moment ago: the step is not asked again before the skip ends.
+            return Optional.of(new Pick(Optional.empty(), false, Optional.of(JobStatus.MISSING_INPUTS), Optional.empty()));
         }
         Supplies supplies = ownSupplies(turn, homeClerk(turn.site()));
         Optional<OwnStep.Plan> idle = turn.step().idle(ownContext(turn), reachable(turn.held(), supplies.available()));
@@ -419,6 +423,7 @@ public final class ProducingLoop implements CategoryLoop {
         if (cover.missing().isEmpty()) {
             return Optional.empty();
         }
+        skips.put(OwnWork.MISSING_SLOT, turn.now() + SKIP_TICKS);
         // What it cannot make itself, it asks the settlement for, like a request's inputs.
         homeClerk(turn.site()).ifPresent(clerk -> SubRequests.postForOwnWork(turn.level(), SettlementData.get(turn.level()), turn.site().settlement(), clerk,
                 cover.missing()));
