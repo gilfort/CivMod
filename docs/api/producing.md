@@ -98,7 +98,7 @@ final class EnchantingStep implements OwnStep {
     }
 
     @Override
-    public List<ItemStack> execute(Context context, BlockPos station, List<ItemStack> consumed) {
+    public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
         return List.of(enchantedBook(context));
     }
 }
@@ -108,11 +108,13 @@ final class EnchantingStep implements OwnStep {
 |---|---|---|
 | `claims(level, request)` | whether the step makes the request. A claimed request is never crafted from a pattern, even if the library holds one for the item | required |
 | `plan(context, request, have)` | what to make for a claimed request: a `Plan` with the `product` (what counts as the made thing), the `inputs` of one execution, the number of `executions` at most, and the `workTime` of one execution in operations. `have` counts what the settler can reach (its buffer and the stock) | required |
-| `idle(context, have)` | the same without a request, taken up when no request is open that the Job can serve (like [Always produce](#always-produce)); the result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs" with the first missing input | no idle work |
-| `execute(context, station, consumed)` | what one execution puts into the buffer; the inputs are already taken out. What does not match the plan's `product` (inputs the step did not use up) is delivered with the product | required |
+| `idle(context, have)` | the same without a request, taken up when no request is open that the Job can serve (like [Always produce](#always-produce)); the result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs" with the first missing input, and the settlement is asked for the missing inputs that a producer can make (a request at the Home Clerk without a parent request; an item nobody makes, such as an XP item, is not asked for) | no idle work |
+| `execute(context, plan, station, consumed)` | what one execution puts into the buffer; the inputs are already taken out, `plan` is the plan the execution was made for. What does not match the plan's `product` (inputs the step did not use up) is delivered with the product | required |
 | `xp(context, produced)` | the XP one execution earns, replaced by a pack's `xp` list | none |
 
-`Context` holds the level, the settler's effective skill in the Job, its random source and whether this is catch-up (take the mean instead of rolling). One execution makes one item of the request.
+`Context` holds the level, the settler's effective skill in the Job, its random source, whether this is catch-up (take the mean instead of rolling), the position of the JobBlock and the station of the day (in `idle` and `plan` the station the work will be done at). One execution makes one item of the request. A `Plan` carries a `seed` (0 by default): a step that rolls something when it plans, such as a price, draws it from `context.random()`, puts it into the plan and rolls the same result again in `execute` from `plan.seed()`.
+
+A Job that works only its own step returns `false` from `craftsFromPatterns()`; its JobBlock window then has no Patterns tab for it.
 
 What the loop does for the step, as for a pattern: it picks the request by priority, limits the executions to what the inputs cover and the buffer holds, claims them, fetches the inputs (or waits for input deliveries on "Delivery: Deliveryman"), works them over the shared work time (the speed formula, the Job factor, fatigue), gives EXP and XP, delivers the product to the posting Clerk and runs the same in catch-up. If not even one execution is covered, the request shows "Missing: ..." with the inputs one execution lacks, the settlement is asked for them with [sub-requests](#not-part-of-the-profile) and the Job works its next priority; the status "Missing inputs" shows as the thought bubble. A step runs no Mastery roll, burns no fuel and has no tool.
 

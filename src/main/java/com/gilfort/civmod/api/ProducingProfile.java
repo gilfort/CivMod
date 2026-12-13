@@ -202,6 +202,14 @@ public interface ProducingProfile extends CategoryProfile {
     }
 
     /**
+     * @return whether the Job crafts from patterns, so its JobBlock window has a Patterns tab for it (a Job that only works
+     *         its {@link #ownStep()} has none; true by default)
+     */
+    default boolean craftsFromPatterns() {
+        return true;
+    }
+
+    /**
      * A work step of the Job's own, for requests no pattern serves (vault {@code Systems/Producing Jobs.md}); see
      * {@link OwnStep}. The Job keeps its recipe types and station: the step is worked at the station of the main recipe
      * type.

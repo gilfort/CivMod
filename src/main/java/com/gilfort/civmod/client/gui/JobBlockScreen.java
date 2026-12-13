@@ -9,6 +9,8 @@ import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.menu.BooksTab;
+import com.gilfort.civmod.menu.BooksTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.DeadTab;
 import com.gilfort.civmod.menu.DeadTabData;
@@ -105,6 +107,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
                 case DeliveryOrdersTab orders -> new DeliveryOrdersTabView(this, orders);
                 case StationTypesTab stations -> new StationTypesTabView(this, stations);
                 case FuelTab fuel -> new FuelTabView(this, fuel);
+                case BooksTab books -> new BooksTabView(this, books);
                 case PatternsTab _ -> library;
             });
         }
@@ -405,6 +408,16 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
      */
     public static void handleFuelTab(FuelTabData.Sync payload, IPayloadContext context) {
         receive(payload.containerId(), open -> open.tab(FuelTab.class).map(FuelTab::data), payload.tab());
+    }
+
+    /**
+     * Client handler of {@link BooksTabData.Sync}: updates the Books tab of the open JobBlock menu.
+     *
+     * @param payload the payload
+     * @param context the payload context
+     */
+    public static void handleBooksTab(BooksTabData.Sync payload, IPayloadContext context) {
+        receive(payload.containerId(), open -> open.tab(BooksTab.class).map(BooksTab::data), payload.tab());
     }
 
     /**

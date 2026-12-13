@@ -11,6 +11,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.Request;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -52,6 +53,36 @@ public final class SubRequests {
             posted++;
         }
         return posted;
+    }
+
+    /**
+     * Posts a request at the Clerk for every missing input that a producer of the settlement can make, for work that has no
+     * request above it (the Enchanter making books on its own, vault {@code Jobs/Enchanter.md}). The result is plain stock at
+     * the Clerk. An input the Clerk already has an open request for is not asked for again.
+     *
+     * @param level      the level
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param clerk      the Clerk the work takes its inputs from and the results go to
+     * @param missing    what the work lacks
+     * @return how many requests were posted
+     */
+    public static int postForOwnWork(ServerLevel level, SettlementData data, Settlement settlement, BlockPos clerk, List<Request.Missing> missing) {
+        int posted = 0;
+        for (Request.Missing lacking : missing) {
+            ItemKey item = lacking.item();
+            if (lacking.anyFuel() || lacking.count() <= 0 || isAskedFor(settlement, clerk, item) || !Producers.canMake(level, settlement, item)) {
+                continue;
+            }
+            Requests.post(data, settlement, item, lacking.count(), Optional.of(clerk), Optional.empty());
+            posted++;
+        }
+        return posted;
+    }
+
+    private static boolean isAskedFor(Settlement settlement, BlockPos clerk, ItemKey item) {
+        return Requests.byPriority(settlement).stream()
+                .anyMatch(request -> request.item().equals(item) && request.target().filter(clerk::equals).isPresent());
     }
 
     /** How many parents a request has: 0 for a main request. */

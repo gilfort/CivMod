@@ -35,12 +35,14 @@ public interface OwnStep {
     /**
      * What a step knows about the settler that works it.
      *
-     * @param level   the level
-     * @param skill   the settler's effective skill level in the Job
-     * @param random  the settler's random source
-     * @param catchUp whether this is catch-up (take the mean instead of rolling)
+     * @param level    the level
+     * @param skill    the settler's effective skill level in the Job
+     * @param random   the settler's random source
+     * @param catchUp  whether this is catch-up (take the mean instead of rolling)
+     * @param jobBlock the JobBlock the settler works at
+     * @param station  the station of the day the step is worked at
      */
-    record Context(ServerLevel level, int skill, RandomSource random, boolean catchUp) {
+    record Context(ServerLevel level, int skill, RandomSource random, boolean catchUp, BlockPos jobBlock, BlockPos station) {
     }
 
     /**
@@ -52,8 +54,28 @@ public interface OwnStep {
      * @param executions how many executions the round makes at most; 0 means nothing to do now
      * @param workTime   operations one execution takes (an operation lasts as long as the shared speed formula × job
      *                   factor says)
+     * @param seed       a number the step draws while planning and gets back in {@link #execute}, so that the plan and
+     *                   the execution agree on what was drawn (a random seed); 0 if the step needs none
      */
-    record Plan(Predicate<ItemStack> product, List<ItemKey> inputs, int executions, double workTime) {
+    record Plan(Predicate<ItemStack> product, List<ItemKey> inputs, int executions, double workTime, long seed) {
+
+        /**
+         * @param product    what counts as the made thing
+         * @param inputs     what one execution takes
+         * @param executions how many executions at most
+         * @param workTime   operations one execution takes
+         */
+        public Plan(Predicate<ItemStack> product, List<ItemKey> inputs, int executions, double workTime) {
+            this(product, inputs, executions, workTime, 0L);
+        }
+
+        /**
+         * @param count how many executions
+         * @return this plan with another number of executions (the loop limits it to what the stock covers)
+         */
+        public Plan withExecutions(int count) {
+            return new Plan(product, inputs, count, workTime, seed);
+        }
 
         /**
          * @param product    what counts as the made thing
@@ -87,7 +109,8 @@ public interface OwnStep {
 
     /**
      * Own work without a request, taken up when no request is open that the Job can serve (like "Always produce"): the
-     * result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs".
+     * result goes to the Home Clerk. When its inputs are not in stock the status is "Missing inputs" and the Home Clerk is asked
+     * for the missing inputs that a producer can make (a request without a parent request).
      *
      * @param context the settler and the moment
      * @param have    what the settler can reach for it: its buffer and the stock, by thing
@@ -101,12 +124,14 @@ public interface OwnStep {
      * Executes the step once in the settler's buffer: the {@linkplain Plan#inputs() inputs} are already taken out.
      *
      * @param context  the settler and the moment
+     * @param plan     the plan of the round, as the loop kept it (its {@link Plan#seed()} is the one {@link #plan} or
+     *                 {@link #idle} drew)
      * @param station  the station of the day the step is worked at
      * @param consumed the inputs taken out, in the order of {@link Plan#inputs()}
      * @return what goes into the buffer: the made thing, and inputs it did not use up; what does not match
      *         {@link Plan#product()} is delivered to the Clerk with the product, no more than this
      */
-    List<ItemStack> execute(Context context, BlockPos station, List<ItemStack> consumed);
+    List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed);
 
     /**
      * The XP one execution earns (vault {@code Systems/Settler XP.md}); a pack's {@code xp} list replaces it.

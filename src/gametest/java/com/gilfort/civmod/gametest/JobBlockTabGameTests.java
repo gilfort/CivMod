@@ -47,6 +47,7 @@ public final class JobBlockTabGameTests {
     private static final String ORDERS = "civmod.gui.clerk.tab.orders";
     private static final String PATTERNS = "civmod.gui.patterns.tab_job";
     private static final String STATION_TYPES = "civmod.gui.station_types.tab";
+    private static final String BOOKS = "civmod.gui.books.tab";
     private static final String FUEL = "civmod.gui.fuel.tab";
     private static final String DEAD = "civmod.gui.job_block.tab.dead";
 
@@ -153,8 +154,8 @@ public final class JobBlockTabGameTests {
         JobBlockMenu menu = menu(helper, craftsperson);
         assertOpensOnWorkers(helper, menu, "Craftsperson");
         List<JobBlockTab> top = top(menu);
-        helper.assertValueEqual(keys(top), List.of(WORKERS, STORAGE, STATION_TYPES), "Top tab labels");
-        helper.assertValueEqual(icons(top), List.of(Items.NAME_TAG, Items.CHEST, Items.SMITHING_TABLE), "Top tab icons");
+        helper.assertValueEqual(keys(top), List.of(WORKERS, STORAGE, BOOKS, STATION_TYPES), "Top tab labels (the Books tab of the Enchanter Specialization is hidden until it is unlocked)");
+        helper.assertValueEqual(icons(top), List.of(Items.NAME_TAG, Items.CHEST, Items.ENCHANTED_BOOK, Items.SMITHING_TABLE), "Top tab icons");
         helper.assertValueEqual(menu.tabs().subList(0, top.size()), top, "The tabs below the panel come last");
         List<JobBlockTab> below = below(menu);
         helper.assertTrue(below.stream().allMatch(PatternsTab.class::isInstance), "Only Patterns tabs below the panel");
@@ -173,12 +174,13 @@ public final class JobBlockTabGameTests {
             helper.assertTrue(below.get(i).icon().is(job.icon().getItem()), "Specialization tab icon: " + job.icon());
             helper.assertFalse(below.get(i).shown(), "Hidden until unlocked");
         }
-        helper.assertTrue(top.stream().allMatch(JobBlockTab::shown), "Workers, Storage and Station Types are shown");
+        helper.assertTrue(top.stream().allMatch(tab -> tab.shown() || key(tab.label()).equals(BOOKS)), "Workers, Storage and Station Types are shown");
+        helper.assertFalse(top.get(2).shown(), "The Books tab is hidden until the Enchanter is unlocked");
         helper.assertValueEqual(menu.getTabCount(), menu.tabs().size(), "Tab count");
         helper.assertTrue(menu.isTall(), "Tall panel");
-        List<Integer> inventory = new ArrayList<>(List.of(1, 2));
+        List<Integer> inventory = new ArrayList<>(List.of(1, 3));
         for (int i = 0; i < below.size(); i++) {
-            inventory.add(3 + i);
+            inventory.add(4 + i);
         }
         helper.assertValueEqual(inventoryTabs(menu), inventory, "Inventory on Storage, Station Types and Patterns");
         // A Producing Job without Specializations: the Station Types tab is hidden, its Patterns tab is below.

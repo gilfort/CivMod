@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.api.ProducingProfile;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Fuels;
 import com.gilfort.civmod.settlement.StationTypes;
@@ -65,6 +66,11 @@ public final class JobBlockTabs {
         return StationTypes.hasStationTypes(jobType) ? List.of(new StationTypesTab(true)) : List.of();
     }
 
+    /** Whether a Producing Job has a library of patterns to edit (a Job that only works its own step has none). */
+    private static boolean craftsFromPatterns(Job job) {
+        return job.profile(ProducingProfile.class).map(ProducingProfile::craftsFromPatterns).orElse(true);
+    }
+
     /**
      * The Station Types tab, the Fuel tab (for a Job burning fuel) and the Patterns tabs: the Base Job's first, then one
      * per Producing Specialization in registry order.
@@ -79,7 +85,10 @@ public final class JobBlockTabs {
         if (Fuels.burnsFuel(jobType)) {
             tabs.add(new FuelTab());
         }
-        specializations.forEach(job -> tabs.add(new PatternsTab(job, false, library, stations.data())));
+        specializations.stream().filter(JobBlockTabs::craftsFromPatterns).forEach(job -> tabs.add(new PatternsTab(job, false, library, stations.data())));
+        if (specializations.contains(ModJobs.ENCHANTER.get())) {
+            tabs.add(new BooksTab(stations.data()));
+        }
         return tabs;
     }
 }
