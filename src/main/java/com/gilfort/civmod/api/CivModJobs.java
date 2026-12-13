@@ -81,6 +81,8 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> COMPOSTER = job("composter");
     /** Producing: Specialization of the Craftsperson, multiplies flowers with bone meal at a flower pot; unlocked by a flower pot. */
     public static final DeferredHolder<Job, Job> FLORIST = job("florist");
+    /** Producing: Specialization of the Craftsperson, makes enchanted books from plain books and XP items at an enchanting table; unlocked by a bookshelf. */
+    public static final DeferredHolder<Job, Job> ENCHANTER = job("enchanter");
     /** Producing: Specialization of the Smelter, cooks food at smokers; unlocked by a smoker. */
     public static final DeferredHolder<Job, Job> COOK = job("cook");
     /** Producing: Specialization of the Smelter, smelts ores and metal at blast furnaces; unlocked by a blast furnace. */

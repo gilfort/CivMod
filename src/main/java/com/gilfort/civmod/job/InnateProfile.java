@@ -34,7 +34,7 @@ import net.minecraft.world.level.block.Block;
 public final class InnateProfile implements ProducingProfile {
 
     /** The domain no item belongs to. */
-    private static final TagKey<Item> NO_DOMAIN = TagKey.create(Registries.ITEM, CivMod.id("domains/none"));
+    static final TagKey<Item> NO_DOMAIN = TagKey.create(Registries.ITEM, CivMod.id("domains/none"));
 
     private final TagKey<Block> station;
 
