@@ -31,11 +31,11 @@ public final class BookPrice {
     /** The highest skill level, which the discount counts up to. */
     private static final int MAX_SKILL = 100;
     /** The discount of one skill level in hundredths of a percent (0.75 %). */
-    private static final int DISCOUNT_PER_LEVEL = 75;
+    public static final int DISCOUNT_PER_LEVEL = 75;
     /** Hundredths of a percent that make the whole price. */
     private static final int WHOLE = 10_000;
     /** The chance that the discount applies, in percent. */
-    private static final int CHANCE_PERCENT = 65;
+    public static final int CHANCE_PERCENT = 65;
     /** The chance is rolled against a number from 0 to this minus 1, so that it reads as a percentage. */
     private static final int PERCENT_ROLL_BOUND = 100;
     /** Mixed into the seed of a round so that the roll of the discount is not the roll of the table. */

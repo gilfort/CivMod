@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "points",
+  "show_title_separator": true,
+  "sort_number": 0,
+  "text": "book.civmod.handbook.settlers.experience.points.text",
+  "title": "book.civmod.handbook.settlers.experience.points.title"
+}

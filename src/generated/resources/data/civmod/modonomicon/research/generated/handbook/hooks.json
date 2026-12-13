@@ -72,6 +72,12 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_tools",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/settlers_tools_hook",
+    "trigger_target": "civmod:settlers/tools",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics_hook",
     "trigger_target": "civmod:jobs/basics",

@@ -11,8 +11,10 @@ import net.minecraft.util.RandomSource;
  */
 public final class EnchantPieceNumbers {
 
-    private static final int TIER_FOUR_DIVISOR = 20;
-    private static final int TIER_FIVE_DIVISOR = 10;
+    /** A request of need tier 4 gets skill divided by this many books. */
+    public static final int TIER_FOUR_DIVISOR = 20;
+    /** A request of need tier 5 gets skill divided by this many books. */
+    public static final int TIER_FIVE_DIVISOR = 10;
 
     private EnchantPieceNumbers() {
     }

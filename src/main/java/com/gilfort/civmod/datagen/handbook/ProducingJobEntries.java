@@ -45,6 +45,8 @@ final class ProducingJobEntries {
         liquidSpecializations(jobs, craftsperson);
         gatheredSpecializations(jobs, craftsperson);
         smelterSpecializations(jobs, smelter);
+        // Added last, so the sort numbers of the entries above stay.
+        EnchanterEntry.add(jobs, craftsperson);
     }
 
     private static HandbookPage[] craftspersonPages() {

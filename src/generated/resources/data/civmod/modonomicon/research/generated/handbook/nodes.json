@@ -72,6 +72,12 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/settlers_tools",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/settlers_tools"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_basics",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_basics"

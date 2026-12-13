@@ -14,6 +14,10 @@ import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.compat.modonomicon.HandbookStack;
+import com.gilfort.civmod.enchanting.BookPrice;
+import com.gilfort.civmod.item.XpItemRules;
+import com.gilfort.civmod.job.EnchantPieceNumbers;
+import com.gilfort.civmod.job.EnchanterNumbers;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -70,6 +74,9 @@ public final class HandbookGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> helper.register(
                 ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id("handbook_mark_all_opens_everything")),
                 HandbookGameTests::markAllOpensEverything));
+        event.register(Registries.TEST_FUNCTION, helper -> helper.register(
+                ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id("handbook_enchanter_numbers")),
+                HandbookGameTests::enchanterNumbers));
     }
 
     /** The server's copy of the book, built as it is when a player joins (no test player triggers that). */
@@ -190,6 +197,40 @@ public final class HandbookGameTests {
             TestPlayers.remove(player);
         }
         helper.succeed();
+    }
+
+    /**
+     * The Enchanter hangs under the Craftsperson on the Jobs map and the Settlers chapter has the XP note; their numbers are
+     * the ones the code holds, so a changed default would fail here until the pages are generated again.
+     */
+    private static void enchanterNumbers(GameTestHelper helper) {
+        Book book = handbook(helper);
+        BookEntry enchanter = book.getEntry(CivMod.id("jobs/enchanter"));
+        helper.assertTrue(enchanter != null && enchanter.getCategoryId().equals(CivMod.id("jobs"))
+                && enchanter.getParents().stream().anyMatch(parent -> parent.getEntryId().equals(CivMod.id("jobs/craftsperson"))),
+                "The Enchanter is on the Jobs map under the Craftsperson");
+        helper.assertTrue(book.getEntry(CivMod.id("settlers/experience")) != null, "The Settlers chapter has the XP note");
+        JsonObject texts = bookTexts();
+        int topPrice = BookPrice.points(30);
+        String price = text(texts, "jobs.enchanter.price");
+        helper.assertTrue(price.contains(topPrice + " points, which is " + Math.ceilDiv(topPrice, XpItemRules.DEFAULT_NUGGET_POINTS)
+                + " Experience Nuggets of " + XpItemRules.DEFAULT_NUGGET_POINTS), "The price page states the price of a level 30 book: " + price);
+        helper.assertTrue(price.contains(BookPrice.CHANCE_PERCENT + " % chance"), "The price page states the chance: " + price);
+        String books = text(texts, "jobs.enchanter.books");
+        helper.assertTrue(books.contains("holds " + EnchanterNumbers.currentBookCap() + " enchanted books"),
+                "The books page states the book cap: " + books);
+        String pieces = text(texts, "jobs.enchanter.pieces");
+        helper.assertTrue(pieces.contains("skill / " + EnchantPieceNumbers.TIER_FOUR_DIVISOR + " for")
+                && pieces.contains("skill / " + EnchantPieceNumbers.TIER_FIVE_DIVISOR + " for"),
+                "The pieces page states how many books a piece gets: " + pieces);
+        helper.assertTrue(text(texts, "settlers.experience.nuggets").contains(XpItemRules.DEFAULT_NUGGET_POINTS + " points by default"),
+                "The XP note states the points of a Nugget");
+        helper.succeed();
+    }
+
+    /** The text of a page as a player reads it: line breaks folded into spaces, so a wrapped sentence reads as one, and %% as %. */
+    private static String text(JsonObject texts, String pagePath) {
+        return texts.get("book.civmod.handbook." + pagePath + ".text").getAsString().replace("%%", "%").replaceAll("\\s+", " ");
     }
 
     private static void assertOpen(GameTestHelper helper, ServerPlayer player, List<BookEntry> entries, int open) {
