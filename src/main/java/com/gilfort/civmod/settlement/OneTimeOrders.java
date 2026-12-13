@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 
@@ -29,13 +30,15 @@ public final class OneTimeOrders {
      * @param clerk  the Clerk JobBlock position
      * @param item   the item (without it a request cannot be made)
      * @param amount the amount, 1 to {@value #MAX_AMOUNT}
-     * @return the posted request, empty if the block is no Clerk in a settlement or the item or amount is invalid
+     * @param mark   {@link EnchantMark#FROM_PLAYER} for an enchanted piece (the box "enchanted"), else {@link EnchantMark#NONE}
+     * @return the posted request, empty if the block is no Clerk in a settlement, the item or amount is invalid, or the
+     *         order asks for an enchanted piece of an item that cannot be enchanted
      */
-    public static Optional<Request> place(SettlementData data, BlockPos clerk, ItemKey item, int amount) {
-        if (item.isEmpty() || amount < 1 || amount > MAX_AMOUNT) {
+    public static Optional<Request> place(SettlementData data, BlockPos clerk, ItemKey item, int amount, EnchantMark mark) {
+        if (item.isEmpty() || amount < 1 || amount > MAX_AMOUNT || mark.isMarked() && !item.withoutEnchantments().toStack().isEnchantable()) {
             return Optional.empty();
         }
-        return clerkSettlement(data, clerk).map(settlement -> Requests.postOneTime(data, settlement, item, amount, clerk));
+        return clerkSettlement(data, clerk).map(settlement -> Requests.postOneTime(data, settlement, item, amount, clerk, mark));
     }
 
     /**

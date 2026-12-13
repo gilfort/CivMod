@@ -8,6 +8,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.StockTab;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,15 +21,18 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The "Once" area of the Clerk's Stock tab ({@link StockTabView}, grid view): a label, a ghost slot for the item, the amount
- * field and the "Order" button of a one-time order (vault {@code Jobs/Clerk.md}). Its {@link OrderInput} keeps the item
- * and the amount the player has filled in so far.
+ * field, the box "enchanted" and the "Order" button of a one-time order (vault {@code Jobs/Clerk.md}). Its
+ * {@link OrderInput} keeps what the player has filled in so far.
  */
 final class StockOnceArea {
 
     private static final int SLOT_X = 40;
     private static final int ITEM_SIZE = 16;
-    private static final int AMOUNT_X = 66;
-    private static final int ORDER_X = 108;
+    private static final int AMOUNT_X = 62;
+    private static final int ORDER_X = 102;
+    private static final int BOX_X = 154;
+    /** Distance of the box from the top of the area, so it sits level with the slot's centre. */
+    private static final int BOX_OFFSET_Y = 2;
     /** Distance of the label's text from the top of the area, so it sits level with the slot's centre. */
     private static final int LABEL_OFFSET_Y = 4;
 
@@ -37,7 +41,7 @@ final class StockOnceArea {
     private final StockTab stock;
     /** Panel y of the area. */
     private final int top;
-    private final OrderInput input = new OrderInput(() -> true);
+    private final OrderInput input;
 
     /**
      * @param screen the screen showing the tab
@@ -49,6 +53,7 @@ final class StockOnceArea {
         this.menu = screen.getMenu();
         this.stock = stock;
         this.top = top;
+        this.input = new OrderInput(() -> !menu.isReadOnly());
     }
 
     private Font font() {
@@ -74,7 +79,7 @@ final class StockOnceArea {
         if (item == null || !input.isComplete()) {
             return;
         }
-        ClientPacketDistributor.sendToServer(new ClerkTabData.Order(menu.containerId, item, input.amount()));
+        ClientPacketDistributor.sendToServer(new ClerkTabData.Order(menu.containerId, item, input.amount(), input.enchanted()));
         screen.clickSound();
         input.reset();
         screen.rebuild();
@@ -104,6 +109,26 @@ final class StockOnceArea {
         return new Rect2i(screen.left() + SLOT_X, screen.top() + top, ITEM_SIZE, ITEM_SIZE);
     }
 
+    /** The box "enchanted", absolute. */
+    private Rect2i boxArea() {
+        return new Rect2i(screen.left() + BOX_X, screen.top() + top + BOX_OFFSET_Y, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
+    }
+
+    /**
+     * @param event a click
+     * @return whether it hit the box "enchanted" (a left click checks or unchecks it)
+     */
+    boolean mouseClickedBox(MouseButtonEvent event) {
+        if (!boxArea().contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
+            return false;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && input.canEnchant()) {
+            input.toggleEnchanted();
+            screen.clickSound();
+        }
+        return true;
+    }
+
     /** A right click on the slot empties it; every click on it is taken. */
     boolean mouseClicked(MouseButtonEvent event) {
         if (input.clearOn(event)) {
@@ -123,8 +148,9 @@ final class StockOnceArea {
         CivGui.slot(graphics, SLOT_X, top);
         ItemKey item = input.item();
         if (item != null) {
-            graphics.item(item.toStack(), SLOT_X, top);
+            graphics.item(input.shown(item.toStack()), SLOT_X, top);
         }
+        input.extractBox(graphics, font(), BOX_X, top + BOX_OFFSET_Y, boxArea().contains(mouseX, mouseY), mouseX, mouseY);
         if (hovered) {
             CivGui.slotHover(graphics, SLOT_X, top);
             if (item != null) {

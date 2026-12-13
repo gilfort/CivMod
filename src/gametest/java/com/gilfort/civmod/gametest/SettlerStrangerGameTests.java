@@ -13,6 +13,7 @@ import com.gilfort.civmod.inn.VisitorOffer;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.logistics.DeliverySlip;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.CivMenu;
 import com.gilfort.civmod.menu.SettlerInfo;
@@ -241,7 +242,7 @@ public final class SettlerStrangerGameTests {
                 player -> new SettlerMenu.SwitchJob(id, 0, ModJobs.CLERK.get()).handle(player),
                 player -> new SettlerMenu.TryAgain(id, 0).handle(player),
                 player -> new StorageTerminal.Click(id, new ItemStack(Items.COBBLESTONE), StorageTerminal.Action.TAKE_STACK).handle(player),
-                player -> new StorageTerminal.Order(id, ItemKey.of(Items.TORCH), 4).handle(player),
+                player -> new StorageTerminal.Order(id, ItemKey.of(Items.TORCH), 4, false).handle(player),
                 player -> {
                     player.setItemInHand(InteractionHand.MAIN_HAND, scroll.copy());
                     JobPicker.choose(player, new JobPicker.Choose(clerk, clara.getId(), ModJobs.DELIVERYMAN.get()));
@@ -345,22 +346,26 @@ public final class SettlerStrangerGameTests {
         new StorageTerminal.Click(1, ItemStack.EMPTY, StorageTerminal.Action.STORE).handle(cast.stranger());
         helper.assertTrue(strangerWindow.getCarried().getCount() == 5 && chest(helper).countItem(Items.DIRT) == 0, "A stranger stores nothing");
         strangerWindow.setCarried(ItemStack.EMPTY);
-        new StorageTerminal.Order(1, ItemKey.of(Items.TORCH), 4).handle(cast.stranger());
-        helper.assertTrue(Requests.oneTime(counter.cast().settlement(), counter.clerk()).isEmpty(), "A stranger orders nothing");
+        new StorageTerminal.Order(1, ItemKey.of(Items.TORCH), 4, false).handle(cast.stranger());
+        new StorageTerminal.Order(1, ItemKey.of(Items.IRON_PICKAXE), 1, true).handle(cast.stranger());
+        helper.assertTrue(Requests.oneTime(counter.cast().settlement(), counter.clerk()).isEmpty(), "A stranger orders nothing, not even an enchanted piece");
 
         Slot hotbar = inventorySlot(strangerWindow, 0);
         hotbar.set(new ItemStack(Items.STICK, 2));
         strangerWindow.clicked(hotbar.index, 0, ContainerInput.QUICK_MOVE, cast.stranger());
         helper.assertTrue(hotbar.getItem().getCount() == 2 && chest(helper).countItem(Items.STICK) == 0, "Shift-click stores nothing");
-        helper.assertTrue(refusals(cast.stranger()) == 5, "Every refusal sends the message: " + refusals(cast.stranger()));
+        helper.assertTrue(refusals(cast.stranger()) == 6, "Every refusal sends the message: " + refusals(cast.stranger()));
 
         SettlerMenu mateWindow = counter.open(level, cast.mate(), 2);
         new StorageTerminal.Click(2, cobble, StorageTerminal.Action.TAKE_STACK).handle(cast.mate());
         helper.assertTrue(mateWindow.getCarried().getCount() == 64 && chest(helper).countItem(Items.COBBLESTONE) == 0, "A member takes the stack");
         new StorageTerminal.Click(2, ItemStack.EMPTY, StorageTerminal.Action.STORE).handle(cast.mate());
         helper.assertTrue(mateWindow.getCarried().isEmpty() && chest(helper).countItem(Items.COBBLESTONE) == 64, "and stores it again");
-        new StorageTerminal.Order(2, ItemKey.of(Items.TORCH), 4).handle(cast.mate());
+        new StorageTerminal.Order(2, ItemKey.of(Items.TORCH), 4, false).handle(cast.mate());
         helper.assertTrue(Requests.oneTime(counter.cast().settlement(), counter.clerk()).size() == 1, "and orders");
+        new StorageTerminal.Order(2, ItemKey.of(Items.IRON_PICKAXE), 1, true).handle(cast.mate());
+        helper.assertTrue(Requests.oneTime(counter.cast().settlement(), counter.clerk()).stream().anyMatch(order -> order.mark() == EnchantMark.FROM_PLAYER),
+                "and orders an enchanted piece");
         Slot mateHotbar = inventorySlot(mateWindow, 0);
         mateHotbar.set(new ItemStack(Items.STICK, 2));
         mateWindow.clicked(mateHotbar.index, 0, ContainerInput.QUICK_MOVE, cast.mate());

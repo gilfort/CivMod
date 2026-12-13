@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import com.gilfort.civmod.logistics.CraftPlan;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
@@ -117,11 +118,12 @@ public final class Requests {
      * @param item       the requested thing (item and relevant components)
      * @param amount     the amount
      * @param clerk      the Clerk the result goes to
+     * @param mark       whether it asks for an enchanted piece of the item
      * @return the posted request
      */
-    static Request postOneTime(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk) {
-        Request request = new Request(UUID.randomUUID(), item, amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
-                List.of(), List.of(), Optional.empty(), true);
+    static Request postOneTime(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, EnchantMark mark) {
+        Request request = new Request(UUID.randomUUID(), plain(item, mark), amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), Optional.empty(), true, mark);
         add(data, settlement, request);
         return request;
     }
@@ -139,10 +141,34 @@ public final class Requests {
      * @return the posted request
      */
     public static Request postReserved(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, ReservedFor reservedFor) {
-        Request request = new Request(UUID.randomUUID(), item, amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
-                List.of(), List.of(), Optional.of(reservedFor));
+        return postReserved(data, settlement, item, amount, clerk, reservedFor, EnchantMark.NONE);
+    }
+
+    /**
+     * Posts a request for an enchanted piece (or, with {@link EnchantMark#NONE}, a plain one) whose result is held for
+     * someone once it is in the Clerk. The item is the plain piece; {@link Request#fulfilledBy} tells which stored piece
+     * fulfils it.
+     *
+     * @param data        the dimension's settlement data
+     * @param settlement  the settlement
+     * @param item        the requested piece; enchantments on it are dropped when the request is marked
+     * @param amount      how many
+     * @param clerk       the Clerk the result goes to
+     * @param reservedFor who the result is held for
+     * @param mark        the mark
+     * @return the posted request
+     */
+    public static Request postReserved(SettlementData data, Settlement settlement, ItemKey item, int amount, BlockPos clerk, ReservedFor reservedFor,
+            EnchantMark mark) {
+        Request request = new Request(UUID.randomUUID(), plain(item, mark), amount, DEFAULT_PRIORITY, Optional.of(clerk), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), Optional.of(reservedFor), false, mark);
         add(data, settlement, request);
         return request;
+    }
+
+    /** A marked request asks for the plain piece; the enchantments are what the mark stands for. */
+    private static ItemKey plain(ItemKey item, EnchantMark mark) {
+        return mark.isMarked() ? item.withoutEnchantments() : item;
     }
 
     /**

@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.StockRule;
@@ -79,7 +80,7 @@ public final class OneTimeOrderGameTests {
         BlockPos clerk = StockRuleGameTests.workingClerk(helper);
         Settlement settlement = SettlementData.get(level).settlementAt(clerk).orElseThrow();
 
-        stockTab(helper, clerk).order(ItemKey.of(Items.BEDROCK), 3);
+        stockTab(helper, clerk).order(ItemKey.of(Items.BEDROCK), 3, EnchantMark.NONE);
 
         List<Request> open = Requests.byPriority(settlement);
         helper.assertTrue(open.size() == 1, "One request: " + open);
@@ -108,7 +109,7 @@ public final class OneTimeOrderGameTests {
         }
         helper.assertTrue(ClerkTabData.of(level, clerk).nextEmptyGhostSlot() == -1, "Every rule slot is used");
 
-        stockTab(helper, clerk).order(ItemKey.of(Items.BEDROCK), 1);
+        stockTab(helper, clerk).order(ItemKey.of(Items.BEDROCK), 1, EnchantMark.NONE);
         StockRules.check(level, clerk, ClerkGameTests.MORNING);
 
         helper.assertTrue(Requests.oneTime(settlement, clerk).size() == 1, "The order is placed and survives the rule check");
@@ -124,7 +125,7 @@ public final class OneTimeOrderGameTests {
         SettlementData data = SettlementData.get(level);
         Settlement settlement = data.settlementAt(clerk).orElseThrow();
         StockTab tab = stockTab(helper, clerk);
-        tab.order(ItemKey.of(Items.BEDROCK), 2);
+        tab.order(ItemKey.of(Items.BEDROCK), 2, EnchantMark.NONE);
         Request order = Requests.oneTime(settlement, clerk).get(0);
         Requests.setMissing(data, settlement, order.id(), List.of(new Request.Missing(ItemKey.of(Items.COBBLESTONE), 4)));
 
@@ -152,12 +153,12 @@ public final class OneTimeOrderGameTests {
         BlockPos clerk = StockRuleGameTests.workingClerk(helper);
         Settlement settlement = SettlementData.get(level).settlementAt(clerk).orElseThrow();
         StockTab tab = stockTab(helper, clerk);
-        tab.order(ItemKey.EMPTY, 1);
-        tab.order(ItemKey.of(Items.BEDROCK), 0);
-        tab.order(ItemKey.of(Items.BEDROCK), -4);
-        tab.order(ItemKey.of(Items.BEDROCK), OneTimeOrders.MAX_AMOUNT + 1);
+        tab.order(ItemKey.EMPTY, 1, EnchantMark.NONE);
+        tab.order(ItemKey.of(Items.BEDROCK), 0, EnchantMark.NONE);
+        tab.order(ItemKey.of(Items.BEDROCK), -4, EnchantMark.NONE);
+        tab.order(ItemKey.of(Items.BEDROCK), OneTimeOrders.MAX_AMOUNT + 1, EnchantMark.NONE);
         helper.assertTrue(Requests.byPriority(settlement).isEmpty(), "Nothing posted: " + Requests.byPriority(settlement));
-        tab.order(ItemKey.of(Items.BEDROCK), OneTimeOrders.MAX_AMOUNT);
+        tab.order(ItemKey.of(Items.BEDROCK), OneTimeOrders.MAX_AMOUNT, EnchantMark.NONE);
         helper.assertTrue(Requests.oneTime(settlement, clerk).size() == 1, "The limit itself is fine");
         TestAssignments.unassign(SettlementData.get(level), clerk);
         helper.succeed();
@@ -171,8 +172,8 @@ public final class OneTimeOrderGameTests {
         Settlement settlement = data.settlementAt(clerk).orElseThrow();
         CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 5));
         StockTab tab = stockTab(helper, clerk);
-        tab.order(ItemKey.of(Items.STICK), 4);
-        tab.order(ItemKey.of(Items.BEDROCK), 1);
+        tab.order(ItemKey.of(Items.STICK), 4, EnchantMark.NONE);
+        tab.order(ItemKey.of(Items.BEDROCK), 1, EnchantMark.NONE);
         Request sticks = Requests.oneTime(settlement, clerk).get(0);
         helper.assertTrue(Requests.claim(data, settlement, sticks.id(), CARL, "Carl", 4) == 4, "A producer claims it");
         SubRequestGameTests.finishInFull(data, settlement, sticks.id(), CARL);

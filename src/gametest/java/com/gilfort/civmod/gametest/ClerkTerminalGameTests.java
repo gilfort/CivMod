@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.StockRule;
@@ -69,6 +70,7 @@ public final class ClerkTerminalGameTests {
             register(helper, "storage_terminal_delta", ClerkTerminalGameTests::delta);
             register(helper, "storage_terminal_amount_text", ClerkTerminalGameTests::amountText);
             register(helper, "storage_terminal_order", ClerkTerminalGameTests::order);
+            register(helper, "storage_terminal_order_enchanted", ClerkTerminalGameTests::orderEnchanted);
             register(helper, "storage_terminal_order_refused", ClerkTerminalGameTests::orderRefused);
             register(helper, "storage_terminal_order_other_window", ClerkTerminalGameTests::orderOtherWindow);
             register(helper, "storage_terminal_order_off_shift", ClerkTerminalGameTests::orderOffShift);
@@ -121,11 +123,31 @@ public final class ClerkTerminalGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Counter counter = counter(helper, player);
 
-        helper.assertTrue(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8), "On shift next to Clara: ordered");
+        helper.assertTrue(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8, EnchantMark.NONE), "On shift next to Clara: ordered");
 
         List<Request> orders = Requests.oneTime(counter.settlement(), counter.clerk());
         helper.assertTrue(orders.size() == 1 && orders.getFirst().item().is(Items.TORCH) && orders.getFirst().amount() == 8,
                 "Eight torches for this Clerk: " + orders);
+        close(helper, counter, player);
+        helper.succeed();
+    }
+
+    /** The box "enchanted" of the order panel: the order posts an order from the player for the plain piece; an item that cannot be enchanted is refused. */
+    private static void orderEnchanted(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+        ItemKey pickaxe = ItemKey.of(Items.IRON_PICKAXE);
+
+        helper.assertTrue(counter.menu().terminalOrder(player, pickaxe, 2, EnchantMark.ofPlayerOrder(true)), "The box checked: ordered");
+        helper.assertFalse(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 1, EnchantMark.ofPlayerOrder(true)), "A torch cannot be enchanted: refused");
+        helper.assertTrue(counter.menu().terminalOrder(player, pickaxe, 1, EnchantMark.ofPlayerOrder(false)), "The box unchecked: a plain order");
+
+        List<Request> orders = Requests.oneTime(counter.settlement(), counter.clerk());
+        helper.assertTrue(orders.size() == 2, "Two orders: " + orders);
+        helper.assertTrue(orders.stream().anyMatch(order -> order.item().equals(pickaxe) && order.amount() == 2 && order.mark() == EnchantMark.FROM_PLAYER),
+                "Two iron pickaxes from the player, enchanted: " + orders);
+        helper.assertTrue(orders.stream().anyMatch(order -> order.item().equals(pickaxe) && order.amount() == 1 && order.mark() == EnchantMark.NONE),
+                "and a plain one: " + orders);
         close(helper, counter, player);
         helper.succeed();
     }
@@ -139,26 +161,26 @@ public final class ClerkTerminalGameTests {
         ItemKey torch = ItemKey.of(Items.TORCH);
 
         menu.setActiveTab(SettlerMenu.TAB_OVERVIEW);
-        helper.assertFalse(menu.terminalOrder(player, torch, 1), "Another tab: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, 1, EnchantMark.NONE), "Another tab: refused");
         menu.setActiveTab(SettlerMenu.TAB_STORAGE);
 
         player.snapTo(counter.clara().getX() + 9, counter.clara().getY(), counter.clara().getZ());
-        helper.assertFalse(menu.terminalOrder(player, torch, 1), "Nine blocks away: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, 1, EnchantMark.NONE), "Nine blocks away: refused");
         player.snapTo(counter.clara().getX(), counter.clara().getY(), counter.clara().getZ());
 
-        helper.assertFalse(menu.terminalOrder(player, torch, 0), "Amount 0: refused");
-        helper.assertFalse(menu.terminalOrder(player, torch, -4), "A negative amount: refused");
-        helper.assertFalse(menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT + 1), "Above the limit: refused");
-        helper.assertFalse(menu.terminalOrder(player, ItemKey.EMPTY, 1), "No item: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, 0, EnchantMark.NONE), "Amount 0: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, -4, EnchantMark.NONE), "A negative amount: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT + 1, EnchantMark.NONE), "Above the limit: refused");
+        helper.assertFalse(menu.terminalOrder(player, ItemKey.EMPTY, 1, EnchantMark.NONE), "No item: refused");
         helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted so far");
 
-        helper.assertTrue(menu.terminalOrder(player, torch, 1) && menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT),
+        helper.assertTrue(menu.terminalOrder(player, torch, 1, EnchantMark.NONE) && menu.terminalOrder(player, torch, OneTimeOrders.MAX_AMOUNT, EnchantMark.NONE),
                 "Both ends of the amount range are fine");
 
         // The Clerk loses the job: the next tick of the window closes the storage.
         counter.clara().setJobs(List.of());
         menu.terminal().update(level, player.getUUID(), Optional.empty(), true, menu.containerId, DayClock.dayTime(level));
-        helper.assertFalse(menu.terminalOrder(player, torch, 1), "No Clerk job: refused");
+        helper.assertFalse(menu.terminalOrder(player, torch, 1, EnchantMark.NONE), "No Clerk job: refused");
         helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 2, "Still two orders");
         close(helper, counter, player);
         TestPlayers.remove(player);
@@ -173,13 +195,13 @@ public final class ClerkTerminalGameTests {
         ItemKey torch = ItemKey.of(Items.TORCH);
 
         player.containerMenu = menu;
-        helper.assertFalse(new StorageTerminal.Order(menu.containerId + 1, torch, 1).place(player), "Another container id: refused");
+        helper.assertFalse(new StorageTerminal.Order(menu.containerId + 1, torch, 1, false).place(player), "Another container id: refused");
         player.containerMenu = player.inventoryMenu;
-        helper.assertFalse(new StorageTerminal.Order(menu.containerId, torch, 1).place(player), "No settler window open: refused");
+        helper.assertFalse(new StorageTerminal.Order(menu.containerId, torch, 1, false).place(player), "No settler window open: refused");
         helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted");
 
         player.containerMenu = menu;
-        helper.assertTrue(new StorageTerminal.Order(menu.containerId, torch, 2).place(player), "The packet of the open window orders");
+        helper.assertTrue(new StorageTerminal.Order(menu.containerId, torch, 2, false).place(player), "The packet of the open window orders");
         helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).size() == 1, "One order");
         close(helper, counter, player);
         TestPlayers.remove(player);
@@ -191,7 +213,7 @@ public final class ClerkTerminalGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Counter counter = counter(helper, player);
 
-        helper.assertFalse(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8), "Off shift: refused");
+        helper.assertFalse(counter.menu().terminalOrder(player, ItemKey.of(Items.TORCH), 8, EnchantMark.NONE), "Off shift: refused");
 
         helper.assertTrue(Requests.oneTime(counter.settlement(), counter.clerk()).isEmpty(), "Nothing posted");
         close(helper, counter, player);

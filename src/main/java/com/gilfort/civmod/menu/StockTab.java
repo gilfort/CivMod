@@ -3,6 +3,7 @@ package com.gilfort.civmod.menu;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.StockRule;
 import com.gilfort.civmod.settlement.DayClock;
@@ -107,10 +108,11 @@ public final class StockTab extends JobBlockTab {
      *
      * @param item   the item
      * @param amount the amount
+     * @param mark   {@link EnchantMark#FROM_PLAYER} for an enchanted piece, else {@link EnchantMark#NONE}
      */
-    public void order(ItemKey item, int amount) {
+    public void order(ItemKey item, int amount, EnchantMark mark) {
         menu().validSite().ifPresent(site -> {
-            if (OneTimeOrders.place(SettlementData.get(site.level()), site.pos(), item, amount).isPresent()) {
+            if (OneTimeOrders.place(SettlementData.get(site.level()), site.pos(), item, amount, mark).isPresent()) {
                 menu().syncSoon();
             }
         });

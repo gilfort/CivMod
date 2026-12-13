@@ -272,7 +272,7 @@ public final class ProducingLoop implements CategoryLoop {
         for (Request request : open) {
             // A request the own step claims is not crafted from a pattern, whatever the library holds.
             boolean ownClaim = claimedByOwnStep(level, own, request);
-            if (!ownClaim && requestable.stream().noneMatch(pattern -> pattern.output().equals(request.item()))) {
+            if (!ownClaim && requestable.stream().noneMatch(pattern -> request.servedByPattern(pattern.output()))) {
                 continue;
             }
             if (skips.containsKey(request.id())) {
@@ -610,7 +610,7 @@ public final class ProducingLoop implements CategoryLoop {
         List<Pattern> requestable = requestable(level, patterns);
         Optional<OwnStep> own = profile(job).ownStep();
         return Requests.claimable(site.settlement()).stream().anyMatch(request -> claimedByOwnStep(level, own, request)
-                || requestable.stream().anyMatch(pattern -> pattern.output().equals(request.item())));
+                || requestable.stream().anyMatch(pattern -> request.servedByPattern(pattern.output())));
     }
 
     private static boolean claimedByOwnStep(ServerLevel level, Optional<OwnStep> own, Request request) {

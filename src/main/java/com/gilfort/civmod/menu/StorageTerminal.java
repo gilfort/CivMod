@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
@@ -343,10 +344,11 @@ public final class StorageTerminal {
      * @param dayTime the day time
      * @param item    the item
      * @param amount  the amount
+     * @param mark    the mark for an enchanted piece
      * @return whether the order was posted
      */
-    boolean order(ServerLevel level, long dayTime, ItemKey item, int amount) {
-        return open(level, dayTime).flatMap(clerk -> OneTimeOrders.place(SettlementData.get(level), clerk, item, amount)).isPresent();
+    boolean order(ServerLevel level, long dayTime, ItemKey item, int amount, EnchantMark mark) {
+        return open(level, dayTime).flatMap(clerk -> OneTimeOrders.place(SettlementData.get(level), clerk, item, amount, mark)).isPresent();
     }
 
     // ---------------------------------------------------------------- client
@@ -419,8 +421,9 @@ public final class StorageTerminal {
      * @param containerId the settler window's container id
      * @param item        the item
      * @param amount      the amount
+     * @param enchanted   whether the box "enchanted" is checked: the order asks for an enchanted piece
      */
-    public record Order(int containerId, ItemKey item, int amount) implements CustomPacketPayload {
+    public record Order(int containerId, ItemKey item, int amount, boolean enchanted) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Order> TYPE = new Type<>(CivMod.id("storage_terminal_order"));
@@ -430,6 +433,7 @@ public final class StorageTerminal {
                 ByteBufCodecs.VAR_INT, Order::containerId,
                 ItemKey.STREAM_CODEC, Order::item,
                 ByteBufCodecs.VAR_INT, Order::amount,
+                ByteBufCodecs.BOOL, Order::enchanted,
                 Order::new);
 
         @Override
@@ -444,7 +448,7 @@ public final class StorageTerminal {
          */
         public void handle(ServerPlayer player) {
             if (place(player)) {
-                PacketDistributor.sendToPlayer(player, new Ordered(containerId, item, amount));
+                PacketDistributor.sendToPlayer(player, new Ordered(containerId, item, amount, enchanted));
             }
         }
 
@@ -456,7 +460,7 @@ public final class StorageTerminal {
          */
         public boolean place(ServerPlayer player) {
             return player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
-                    && menu.terminalOrder(player, item, amount);
+                    && menu.terminalOrder(player, item, amount, EnchantMark.ofPlayerOrder(enchanted));
         }
     }
 
@@ -466,8 +470,9 @@ public final class StorageTerminal {
      * @param containerId the settler window's container id
      * @param item        the item
      * @param amount      the amount
+     * @param enchanted   whether the order asks for an enchanted piece
      */
-    public record Ordered(int containerId, ItemKey item, int amount) implements CustomPacketPayload {
+    public record Ordered(int containerId, ItemKey item, int amount, boolean enchanted) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Ordered> TYPE = new Type<>(CivMod.id("storage_terminal_ordered"));
@@ -477,6 +482,7 @@ public final class StorageTerminal {
                 ByteBufCodecs.VAR_INT, Ordered::containerId,
                 ItemKey.STREAM_CODEC, Ordered::item,
                 ByteBufCodecs.VAR_INT, Ordered::amount,
+                ByteBufCodecs.BOOL, Ordered::enchanted,
                 Ordered::new);
 
         @Override

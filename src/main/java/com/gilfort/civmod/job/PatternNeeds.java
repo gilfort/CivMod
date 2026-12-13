@@ -76,6 +76,6 @@ record PatternNeeds(List<Pattern> workable, List<Unworkable> unworkable, Set<Ing
     }
 
     private static boolean serves(Unworkable entry, Request request) {
-        return entry.servesRequests() && entry.pattern().output().equals(request.item());
+        return entry.servesRequests() && request.servedByPattern(entry.pattern().output());
     }
 }

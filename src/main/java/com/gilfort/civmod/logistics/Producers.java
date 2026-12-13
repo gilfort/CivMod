@@ -18,6 +18,21 @@ public final class Producers {
     /**
      * @param level      the level
      * @param settlement the settlement
+     * @param request    an open request
+     * @return whether a producer of the settlement can serve it: a plain request when one makes the thing from a pattern;
+     *         a marked one only when a settler of a Job with its own work step that claims it is assigned (the Enchanter)
+     */
+    public static boolean canServe(ServerLevel level, Settlement settlement, Request request) {
+        if (!request.marked()) {
+            return canMake(level, settlement, request.item());
+        }
+        return settlement.blocks().stream().flatMap(block -> block.assignees().stream().filter(assignee -> Patterns.hasLibrary(block, assignee.job())))
+                .anyMatch(assignee -> Patterns.profile(assignee.job()).ownStep().filter(step -> step.claims(level, request)).isPresent());
+    }
+
+    /**
+     * @param level      the level
+     * @param settlement the settlement
      * @param item       a thing (item and relevant components)
      * @return whether a producer of the settlement can make it
      */

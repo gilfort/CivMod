@@ -52,7 +52,7 @@ public final class JobBlockPayloads {
      * @param player  the sender
      */
     public static void order(ClerkTabData.Order payload, Player player) {
-        JobBlockMenu.open(player, payload.containerId()).flatMap(menu -> menu.tab(StockTab.class)).ifPresent(tab -> tab.order(payload.item(), payload.amount()));
+        JobBlockMenu.open(player, payload.containerId()).flatMap(menu -> menu.tab(StockTab.class)).ifPresent(tab -> tab.order(payload.item(), payload.amount(), payload.mark()));
     }
 
     /**

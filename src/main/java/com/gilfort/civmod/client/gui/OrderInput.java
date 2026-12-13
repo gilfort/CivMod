@@ -9,16 +9,18 @@ import com.gilfort.civmod.settlement.OneTimeOrders;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * What the player has filled in for a one-time order (vault {@code Jobs/Clerk.md}): the item of the ghost slot and the
- * amount, with the amount field and the "Order" button that belong to them. The "Once" area of the Stock tab
+ * What the player has filled in for a one-time order (vault {@code Jobs/Clerk.md}): the item of the ghost slot, the amount
+ * and the box "enchanted", with the amount field, the box and the "Order" button that belong to them. The "Once" area of the Stock tab
  * ({@link StockOnceArea}) and the order panel of the Storage tab ({@link TerminalOrderPanel}) share it; each places the
  * widgets, draws the slot and sends the order itself.
  */
@@ -29,6 +31,8 @@ final class OrderInput {
     private static final int AMOUNT_MAX_LENGTH = 4;
     private static final int ORDER_WIDTH = 48;
     private static final int ORDER_HEIGHT = 18;
+    /** Width and height of the box "enchanted". */
+    static final int BOX_SIZE = 11;
 
     /** Whether orders are taken now; the widgets are greyed while they are not. */
     private final BooleanSupplier usable;
@@ -36,6 +40,8 @@ final class OrderInput {
     private @Nullable ItemKey item;
     /** The amount typed into the field, 0 while it is empty or no number. */
     private int amount = 1;
+    /** Whether the box "enchanted" is checked; it counts only while the item can be enchanted ({@link #enchanted()}). */
+    private boolean boxChecked;
     private @Nullable EditBox amountBox;
     private @Nullable Button orderButton;
 
@@ -54,6 +60,64 @@ final class OrderInput {
     /** @return the amount typed into the field, 0 while it is empty or no number */
     int amount() {
         return amount;
+    }
+
+    /**
+     * @return whether the order asks for an enchanted piece: the box is checked and the item can be enchanted
+     */
+    boolean enchanted() {
+        return boxChecked && canEnchant();
+    }
+
+    /**
+     * @return whether the box can be used: the ghost slot holds an item that can be enchanted
+     */
+    boolean canEnchant() {
+        return usable.getAsBoolean() && enchantable();
+    }
+
+    private boolean enchantable() {
+        return item != null && item.withoutEnchantments().toStack().isEnchantable();
+    }
+
+    /** Checks or unchecks the box "enchanted" if it can be used. */
+    void toggleEnchanted() {
+        if (canEnchant()) {
+            boxChecked = !boxChecked;
+        }
+    }
+
+    /**
+     * Draws the box "enchanted" and its tooltip; the box is greyed while it cannot be used.
+     *
+     * @param graphics the graphics extractor
+     * @param font     the font
+     * @param x        the box's left edge (drawing coordinates)
+     * @param y        the box's top edge (drawing coordinates)
+     * @param hovered  whether the mouse is over the box
+     * @param mouseX   the mouse x position for the tooltip
+     * @param mouseY   the mouse y position for the tooltip
+     */
+    void extractBox(GuiGraphicsExtractor graphics, Font font, int x, int y, boolean hovered, int mouseX, int mouseY) {
+        boolean usableNow = canEnchant();
+        CivGui.checkbox(graphics, enchanted(), usableNow && hovered, x, y, BOX_SIZE);
+        if (!usableNow) {
+            CivGui.greyOut(graphics, x, y, BOX_SIZE, BOX_SIZE);
+        }
+        if (hovered) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.clerk.stock.once.enchanted"), mouseX, mouseY);
+        }
+    }
+
+    /**
+     * @param stack the ghost slot's item
+     * @return the stack to draw in the slot: with the glint of an enchanted piece while the box is checked
+     */
+    ItemStack shown(ItemStack stack) {
+        if (enchanted()) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        return stack;
     }
 
     /**
@@ -121,6 +185,7 @@ final class OrderInput {
             return false;
         }
         item = ItemKey.of(stack);
+        boxChecked &= enchantable();
         refresh();
         return true;
     }
@@ -136,6 +201,7 @@ final class OrderInput {
             return false;
         }
         item = null;
+        boxChecked = false;
         refresh();
         return true;
     }
@@ -144,6 +210,7 @@ final class OrderInput {
     void reset() {
         item = null;
         amount = 1;
+        boxChecked = false;
         if (amountBox != null) {
             amountBox.setValue("1");
         }

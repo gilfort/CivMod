@@ -7,14 +7,12 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
+import com.gilfort.civmod.logistics.EnchantMark;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
 
 /**
  * The tool staircase (vault {@code Systems/Needs.md}, decisions of 2026-11-04): the skill a settler has in a Job sets which
@@ -155,12 +153,7 @@ public final class ToolStaircase {
      * @return whether it has at least one enchantment that is not a curse
      */
     public static boolean isEnchanted(ItemStack stack) {
-        for (Holder<Enchantment> enchantment : stack.getEnchantments().keySet()) {
-            if (!enchantment.is(EnchantmentTags.CURSE)) {
-                return true;
-            }
-        }
-        return false;
+        return EnchantMark.hasBlessing(stack.getEnchantments());
     }
 
     /**
