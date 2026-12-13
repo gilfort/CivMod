@@ -160,7 +160,7 @@ public final class SettlerWork {
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
         display = new SettlerDisplay(this, thoughts);
-        exp = new SettlerExp(settler, catchUp, thoughts);
+        exp = new SettlerExp(settler, this, catchUp, thoughts);
         meals = new SettlerMeals(this);
         resting = new SettlerRest(settler);
         movement = new SettlerMovement(settler, resting);
@@ -1796,13 +1796,18 @@ public final class SettlerWork {
     }
 
     /** {@link SettlerExp#collectXp} */
-    void collectXp(ServerLevel level, List<XpGain> gains, ItemStack used) {
-        exp.collectXp(level, gains, used);
+    void collectXp(ServerLevel level, SettlerJob job, List<XpGain> gains, ItemStack used, SimulatedSpan span) {
+        exp.collectXp(level, job, gains, used, span);
     }
 
     /** {@link SettlerExp#storeXp} */
-    void storeXp(ServerLevel level, XpGain gain) {
-        exp.storeXp(level, gain);
+    void storeXp(ServerLevel level, SettlerJob job, XpGain gain, OptionalLong catchUpDayTime) {
+        exp.storeXp(level, job, gain, catchUpDayTime);
+    }
+
+    /** {@link SettlerExp#earnXp}: the entry point for every source of XP points (kills feed it too) */
+    void earnXp(ServerLevel level, SettlerJob job, int points, ItemStack used, OptionalLong catchUpDayTime) {
+        exp.earnXp(level, job, points, used, catchUpDayTime);
     }
 
     /** @return EXP per job and the XP counter of the settler */

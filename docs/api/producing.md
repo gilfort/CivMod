@@ -288,15 +288,15 @@ How a recipe with `drops` runs:
 
 ## Relevant components
 
-All potions are the one item `minecraft:potion`, and an enchanted book is `minecraft:enchanted_book`; what they are is in a data component. Patterns, requests, stock, stock rules, Delivery tasks and the filter of a Delivery Slip therefore name a thing by its item plus its **relevant components** (the internal value type `ItemKey`). Two stacks are the same thing when the item and those components are equal. Every other component (custom name, damage, lore) is ignored, so a renamed Potion of Healing is still a Potion of Healing, and a water bottle is not.
+All potions are the one item `minecraft:potion`, and an enchanted book is `minecraft:enchanted_book`; what they are is in a data component (and an enchanted pickaxe differs from a plain one by its enchantments). Patterns, requests, stock, stock rules, Delivery tasks and the filter of a Delivery Slip therefore name a thing by its item plus its **relevant components** (the internal value type `ItemKey`). Two stacks are the same thing when the item and those components are equal. Every other component (custom name, damage, lore) is ignored, so a renamed Potion of Healing is still a Potion of Healing, and a water bottle is not.
 
-`potion_contents` is on the list. An addon whose items differ by another component adds it once while it loads, before any pattern is read:
+The base mod registers three components: `potion_contents`, `enchantments` and `stored_enchantments`. An enchanted pickaxe and a plain pickaxe are two things, a Sharpness book and a Protection book are two things, and two books with the same enchantment and rank are one thing. Damage, a custom name, lore and the masterwork components stay ignored. An addon does not register the enchantment components. An addon whose items differ by another component adds it once while it loads, before any pattern is read:
 
 ```java
-RelevantComponents.register(DataComponents.STORED_ENCHANTMENTS);
+RelevantComponents.register(MyComponents.TIER.get());
 ```
 
-What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
+What this changes for an addon Job: a pattern for a potion stays apart from a pattern for another potion; an exact pattern with a Potion of Healing in its grid takes that potion only (recipe patterns still take whatever the recipe's ingredients accept, except an enchanted piece or book: those are a kind of their own and only an exact pattern takes them); the recipe viewer transfer copies the relevant components of the shown stacks into the pattern; and an innate recipe with a `result` that has components (`{"id": "minecraft:potion", "components": {...}}`) makes a pattern for exactly that thing. The profile needs no code for any of this. Ingredient entries of an innate recipe stay item or tag based.
 
 `RelevantComponents` is experimental like the rest of the API.
 

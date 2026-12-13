@@ -12,16 +12,19 @@ import net.minecraft.core.component.DataComponents;
 /**
  * The short list of data components that make two stacks of the same item different things for patterns, ingredient
  * matching, Clerk rules, requests, deliveries and Delivery Slips (vault {@code Systems/Producing Jobs.md}). All potions are
- * the one item {@code minecraft:potion}, so {@code potion_contents} is on the list from the start. Components off the list
- * (a custom name, damage, lore) are ignored: a renamed potion still is that potion.
+ * the one item {@code minecraft:potion}, so {@code potion_contents} is on the list from the start. The base mod also
+ * registers {@code enchantments} and {@code stored_enchantments}, so an enchanted piece and a plain piece are two kinds and
+ * so are books of different enchantments. Components off the list (a custom name, damage, lore, the masterwork components)
+ * are ignored: a renamed potion still is that potion.
  * <p>
- * An addon adds the components of its own item kinds (enchanted books, for example) once while it loads, before any
- * pattern is read.
+ * An addon adds the components of its own item kinds once while it loads, before any pattern is read. The enchantment
+ * components need no registration by an addon.
  */
 @ApiStatus.Experimental
 public final class RelevantComponents {
 
-    private static final CopyOnWriteArrayList<DataComponentType<?>> TYPES = new CopyOnWriteArrayList<>(List.of(DataComponents.POTION_CONTENTS));
+    private static final CopyOnWriteArrayList<DataComponentType<?>> TYPES = new CopyOnWriteArrayList<>(
+            List.of(DataComponents.POTION_CONTENTS, DataComponents.ENCHANTMENTS, DataComponents.STORED_ENCHANTMENTS));
 
     private RelevantComponents() {
     }
@@ -36,7 +39,7 @@ public final class RelevantComponents {
     }
 
     /**
-     * @return the relevant component types, {@code potion_contents} first
+     * @return the relevant component types, {@code potion_contents} first, then the enchantment components
      */
     public static List<DataComponentType<?>> types() {
         return Collections.unmodifiableList(TYPES);
