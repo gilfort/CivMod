@@ -53,6 +53,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -300,6 +301,14 @@ public final class EnchanterGameTests {
         return stored.keySet().stream().anyMatch(holder -> holder.is(Enchantments.SHARPNESS) && stored.getLevel(holder) == 2);
     }
 
+    /** An enchanted book that carries Sharpness II, so the store keeps it apart from a plain enchanted book. */
+    private static ItemStack sharpBook(ServerLevel level) {
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        EnchantmentHelper.updateEnchantments(book, enchantments -> enchantments.set(
+                level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 2));
+        return book;
+    }
+
     /**
      * The Enchanter makes books until the Home Clerk store holds {@code book_cap} enchanted books, counting those that are
      * there already, and not one more.
@@ -307,7 +316,7 @@ public final class EnchanterGameTests {
     private static void bookCap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         TableOffers.use(fixed(new ArrayList<>(), 0, 0, 8));
-        Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 6), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 30), new ItemStack(Items.ENCHANTED_BOOK, 1)));
+        Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 6), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 30), sharpBook(level)));
         BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
         Settler settler = enchanterAt(helper, setup, craft);
         withCap(3, () -> CraftspersonGameTests.catchUp(level, settler, WORK_TICKS));

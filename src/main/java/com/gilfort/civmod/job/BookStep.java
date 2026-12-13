@@ -75,6 +75,6 @@ final class BookStep implements OwnStep {
     }
 
     private static int enchantedBooks(Map<ItemKey, Integer> have) {
-        return have.entrySet().stream().filter(entry -> entry.getKey().is(Items.ENCHANTED_BOOK)).mapToInt(Map.Entry::getValue).sum();
+        return have.entrySet().stream().filter(entry -> entry.getKey().item() == Items.ENCHANTED_BOOK).mapToInt(Map.Entry::getValue).sum();
     }
 }
