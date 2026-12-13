@@ -8,6 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.GuardArmor;
 import com.gilfort.civmod.job.ToolStaircase;
 import com.gilfort.civmod.job.ToolTiers;
+import com.gilfort.civmod.logistics.EnchantMark;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -212,7 +213,8 @@ public final class GearTierGameTests {
                 && armor.meets(enchanted(level, Items.NETHERITE_HELMET), 4) && !armor.meets(enchanted(level, Items.IRON_HELMET), 4), "Tier 4 asks an enchanted T3 or better");
         helper.assertTrue(!armor.meets(enchanted(level, Items.DIAMOND_HELMET), 5) && armor.meets(enchanted(level, Items.NETHERITE_HELMET), 5)
                 && !armor.meets(new ItemStack(Items.NETHERITE_HELMET), 5), "Tier 5 asks an enchanted T4");
-        helper.assertTrue(armor.ordersAt(3) && !armor.ordersAt(4) && !armor.ordersAt(5), "Enchanted tiers stay manual");
+        helper.assertTrue(armor.enchantMark(3) == EnchantMark.NONE && armor.enchantMark(4) == EnchantMark.TIER_4 && armor.enchantMark(5) == EnchantMark.TIER_5,
+                "The enchanted tiers order enchanted pieces with the mark of their need tier");
         Optional<Item> first = armor.itemsFor(armor.requiredRank(3), net.minecraft.world.entity.EquipmentSlot.HEAD).stream().findFirst();
         helper.assertTrue(first.isPresent() && first.get() == Items.IRON_HELMET && armor.itemsFor(armor.requiredRank(2), net.minecraft.world.entity.EquipmentSlot.FEET)
                 .containsAll(List.of(Items.CHAINMAIL_BOOTS, Items.COPPER_BOOTS)), "The ladder lists the pieces of exactly that tier, the iron helmet for T2");

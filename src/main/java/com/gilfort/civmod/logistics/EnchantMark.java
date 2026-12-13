@@ -48,6 +48,15 @@ public enum EnchantMark implements StringRepresentable {
     }
 
     /**
+     * @param needTier a need tier, 1 to 5
+     * @return the mark of a settler's order at that tier: an enchanted piece is asked for from tier 4 on, and the tier decides
+     *         how many books the Enchanter uses; none below
+     */
+    public static EnchantMark ofNeedTier(int needTier) {
+        return needTier >= 5 ? TIER_5 : needTier == 4 ? TIER_4 : NONE;
+    }
+
+    /**
      * @return whether the request asks for an enchanted piece
      */
     public boolean isMarked() {

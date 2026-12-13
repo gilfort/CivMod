@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
   "environment": "civmod:day",
-  "function": "civmod:guard_armor_enchanted_band_stays_manual",
-  "max_ticks": 200,
+  "function": "civmod:enchanted_supply_tool_marks",
+  "max_ticks": 800,
   "structure": "minecraft:empty",
   "padding": 40
 }

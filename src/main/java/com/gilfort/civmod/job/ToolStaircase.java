@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
  * 61-80       T3, enchanted       T4
  * 81-100      T4, enchanted       T4
  * </pre>
- * The table is fixed in code. A tool above the allowed tier is ignored completely. The staircase applies to every
+ * The table is fixed in code. In the enchanted bands the supply orders an enchanted tool of the required tier ({@link ToolOrders}). A tool above the allowed tier is ignored completely. The staircase applies to every
  * Resource Collection profile whose tool is an axe, hoe, shovel or pickaxe ({@link #appliesTo}), to the weapons of a Guard
  * ({@link GuardWeapons}) and to its armor ({@link GuardArmor}); the answers to "which tool may it use, which does it need"
  * for a skill are a {@link Rule}. Tiers come from {@link ToolTiers}.
@@ -142,10 +142,12 @@ public final class ToolStaircase {
     /**
      * @param kind which items are the Job's tool
      * @param rule what the settler's skill allows
-     * @return the tier the tool supply asks for first: the highest tier of an orderable item, {@link #NO_TIER} if there is none
+     * @return the tier the tool supply asks for first: the highest tier of an orderable item; for an enchanted requirement the tier it
+     *         names, which is what the supply orders ({@link ToolOrders}); {@link #NO_TIER} if there is none
      */
     static int askedTier(Predicate<Item> kind, Rule rule) {
-        return orderable(kind, rule).mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().orElse(NO_TIER);
+        int highest = orderable(kind, rule).mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().orElse(NO_TIER);
+        return rule.enchanted() && rule.required() != NO_TIER && highest != NO_TIER ? rule.required() : highest;
     }
 
     /**

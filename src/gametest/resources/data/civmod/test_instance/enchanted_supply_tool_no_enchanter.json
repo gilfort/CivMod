@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:enchanted_supply_tool_no_enchanter",
+  "max_ticks": 800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

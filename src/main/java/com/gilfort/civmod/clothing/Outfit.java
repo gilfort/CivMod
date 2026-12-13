@@ -2,6 +2,8 @@ package com.gilfort.civmod.clothing;
 
 import java.util.List;
 
+import com.gilfort.civmod.logistics.EnchantMark;
+
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -70,9 +72,10 @@ public interface Outfit {
 
     /**
      * @param tier a need tier
-     * @return whether a settler of that tier asks the Home Clerk for pieces; a tier whose pieces nobody can make yet stays manual
+     * @return the mark of the pieces a settler of that tier orders: {@link EnchantMark#NONE} for plain pieces, the mark of the need
+     *         tier where the tier asks for enchanted ones (the Smith makes the plain piece, the Enchanter enchants it)
      */
-    boolean ordersAt(int tier);
+    EnchantMark enchantMark(int tier);
 
     /**
      * @param rank a rank above {@link #NO_RANK}

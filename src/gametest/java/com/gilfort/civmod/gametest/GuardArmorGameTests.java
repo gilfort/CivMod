@@ -49,7 +49,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * GameTests for the armor of a Guard (vault {@code Jobs/Guard.md}, "For Guards, armor replaces clothing", "Armor supply") and for
  * the weapon the staircase picks and orders: the clothing need counts armor for a Guard and not cloth, the Guard orders armor on
- * the clothing path (the store first, the tier of its band, nothing in the enchanted bands), puts on only what its tier allows and
+ * the clothing path (the store first, the tier of its band; the enchanted bands are in {@link EnchantedSupplyGameTests}), puts on only what its tier allows and
  * its armor does not wear. The seam is the need check of the Guard and what it asks the settlement for.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
@@ -59,8 +59,6 @@ public final class GuardArmorGameTests {
     private static final int TIER_2_SKILL = 30;
     /** Skill 45 is tier 3: armor of T2 or better, allowed up to T3. */
     private static final int TIER_3_SKILL = 45;
-    /** Skill 65 is tier 4: armor that is enchanted, and nothing orders it yet. */
-    private static final int TIER_4_SKILL = 65;
     /** The Guard Post level whose skill cap lets a Guard reach level 100. */
     private static final int TOP_LEVEL = 5;
     private static final long DAY = 24000L;
@@ -75,7 +73,6 @@ public final class GuardArmorGameTests {
             register(helper, "guard_armor_meets_clothing_need", GuardArmorGameTests::meetsClothingNeed);
             register(helper, "guard_armor_cloth_does_not_count", GuardArmorGameTests::clothDoesNotCount);
             register(helper, "guard_armor_order_follows_band", GuardArmorGameTests::orderFollowsBand);
-            register(helper, "guard_armor_enchanted_band_stays_manual", GuardArmorGameTests::enchantedBandStaysManual);
             register(helper, "guard_armor_store_first_and_ceiling", GuardArmorGameTests::storeFirstAndCeiling);
             register(helper, "guard_armor_replaces_cloth", GuardArmorGameTests::replacesCloth);
             register(helper, "guard_armor_asks_better_tier", GuardArmorGameTests::asksBetterTier);
@@ -92,7 +89,7 @@ public final class GuardArmorGameTests {
     // ---------------------------------------------------------------- layout
 
     /** A Guard of the given skill at a Guard Post of top level, with an iron sword and no armor; its Home Clerk is the working Clerk. */
-    private static Settler guardAt(GameTestHelper helper, BlockPos at, int skill) {
+    static Settler guardAt(GameTestHelper helper, BlockPos at, int skill) {
         Settler guard = ToolSupplyGameTests.toolWorker(helper, at, ModJobs.GUARD.get(), skill, new ItemStack(Items.IRON_SWORD));
         SettlementManager.setLevel(SettlementData.get(helper.getLevel()), ToolSupplyGameTests.jobBlock(guard), TOP_LEVEL, SettlementManager.Listener.NONE);
         wear(guard);
@@ -104,7 +101,7 @@ public final class GuardArmorGameTests {
     }
 
     /** Puts the pieces on in the order head, chest, legs, feet; a missing one leaves its slot empty. */
-    private static void wear(Settler settler, ItemStack... pieces) {
+    static void wear(Settler settler, ItemStack... pieces) {
         for (int i = 0; i < SLOTS.size(); i++) {
             settler.getInventory().setItem(Settler.ARMOR_START + i, i < pieces.length ? pieces[i] : ItemStack.EMPTY);
         }
@@ -127,20 +124,20 @@ public final class GuardArmorGameTests {
         return armor(Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS);
     }
 
-    private static ItemStack worn(Settler settler, EquipmentSlot slot) {
+    static ItemStack worn(Settler settler, EquipmentSlot slot) {
         return settler.getClothing().worn(slot);
     }
 
-    private static long today(ServerLevel level) {
+    static long today(ServerLevel level) {
         return Math.floorDiv(level.getOverworldClockTime(), DAY);
     }
 
-    private static void check(GameTestHelper helper, Settler settler, long day) {
+    static void check(GameTestHelper helper, Settler settler, long day) {
         settler.getWork().checkNeedsNow(helper.getLevel(), day);
     }
 
     /** What the Guard asked the settlement for in armor: its reserved requests for pieces of armor. */
-    private static List<Request> armorRequests(Settlement settlement, Settler settler) {
+    static List<Request> armorRequests(Settlement settlement, Settler settler) {
         return settlement.requests().stream()
                 .filter(request -> request.reservedFor().filter(ReservedFor.settler(settler.getUUID())::equals).isPresent()
                         && GuardArmor.isArmor(request.item().toStack()))
@@ -158,7 +155,7 @@ public final class GuardArmorGameTests {
     }
 
     /** A chest next to the Guard Post becomes its collect inventory. */
-    private static Container collectChest(GameTestHelper helper, Settler settler) {
+    static Container collectChest(GameTestHelper helper, Settler settler) {
         helper.setBlock(new BlockPos(3, 1, 13), Blocks.CHEST);
         BlockPos chest = helper.absolutePos(new BlockPos(3, 1, 13));
         helper.assertTrue(JobAssignments.cyclePoint(SettlementData.get(helper.getLevel()), ToolSupplyGameTests.jobBlock(settler), chest, false, true)
@@ -238,16 +235,6 @@ public final class GuardArmorGameTests {
         ToolSupplyGameTests.finish(helper, first, second);
     }
 
-    /** A band that needs enchanted armor orders nothing, as the tool supply does: the player brings it. */
-    private static void enchantedBandStaysManual(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos clerk = ToolSupplyGameTests.clerkWith(helper, List.of());
-        Settlement settlement = ToolSupplyGameTests.settlement(helper, clerk);
-        Settler guard = guard(helper, TIER_4_SKILL);
-        check(helper, guard, today(level));
-        helper.assertTrue(armorRequests(settlement, guard).isEmpty(), "Nothing is ordered at tier 4: " + settlement.requests());
-        ToolSupplyGameTests.finish(helper, guard);
-    }
 
     /**
      * A fitting piece in the Clerk's store is held and put on, one that is too weak does not fit, one above the tier the band allows is

@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
+import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.InnateRecipes;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
@@ -43,9 +44,11 @@ import net.minecraft.world.item.crafting.Ingredient;
  * The check runs inside the hourly search of the collect inventory ({@link ToolNeeds#search}) and only after a search that
  * found nothing, so it adds no polling. The same check looks at an open request: when its tree has a dead end
  * ({@link Requests#deadEnd}), the request is withdrawn and one tier lower is asked, whether or not that tier has a pattern.
- * A settler is never offered a tool that is not better than the one it carries. Tiers that need an enchanted tool stay manual until the
- * Enchanter exists. A request ends when the tool is on the belt, the Job goes away or the settler is gone
- * ({@link #cancel}).
+ * A settler is never offered a tool that is not better than the one it carries. A tier that needs an enchanted tool (need tier 4 or 5)
+ * orders a plain piece of the tier its requirement names with the mark of its need tier ({@link EnchantMark#ofNeedTier}): the Smith
+ * makes the piece and the Enchanter enchants it ({@code Jobs/Enchanter.md}). An enchanted piece in the store is held first, such a
+ * request never steps down, and without an Enchanter it stays open. A request ends when the tool is on the belt, the Job goes away
+ * or the settler is gone ({@link #cancel}).
  */
 public final class ToolOrders {
 
@@ -69,19 +72,19 @@ public final class ToolOrders {
      */
     static boolean supply(ServerLevel level, Settler settler, SettlerJob job, ToolKind tool, JobBlockSite site) {
         ToolStaircase.Rule rule = settler.getWork().toolRule(job, tool);
-        if (rule.enchanted()) {
-            return false;
-        }
         Settlement settlement = site.settlement();
         Optional<BlockPos> home = supplyClerk(site);
         if (home.isEmpty()) {
             return false;
         }
         ReservedFor me = ReservedFor.settler(settler.getUUID());
+        // A rule that asks for an enchanted tool orders it with the mark of the settler's need tier.
+        EnchantMark mark = rule.enchanted() ? EnchantMark.ofNeedTier(NeedState.tierOf(settler.getWork().cappedLevel(job))) : EnchantMark.NONE;
         // What the settler may still gain: a tool must rank above the best allowed one it carries, so it is never offered a
-        // tool that is not better (and never moves down).
-        int floor = settler.getWork().tool(job, tool).map(ToolTiers::tier).orElse(NO_TOOL);
-        Need need = new Need(level, settlement, site, job, me, tool, rule, home.get(), floor);
+        // tool that is not better (and never moves down). An enchanted tool is better than a plain one of its tier, and what the
+        // settler carries does not meet the rule or the supply would not run.
+        int floor = mark.isMarked() ? NO_TOOL : settler.getWork().tool(job, tool).map(ToolTiers::tier).orElse(NO_TOOL);
+        Need need = new Need(level, settlement, site, job, me, tool, rule, home.get(), floor, mark);
         HeldSupply.Held held = HeldSupply.handOver(need.want());
         if (held != HeldSupply.Held.NOTHING) {
             return held == HeldSupply.Held.IN_COLLECT;
@@ -90,14 +93,16 @@ public final class ToolOrders {
             return false;
         }
         Optional<Request> asked = HeldSupply.asked(need.want());
-        if (asked.isPresent()) {
+        if (asked.isPresent() && asked.get().mark() == mark) {
             stepDown(need, asked.get());
             return false;
         }
+        // A request of another mark is out of date: the skill rose into an enchanted band, or into the next one.
+        asked.ifPresent(old -> Requests.withdrawReserved(SettlementData.get(level), settlement, old.id()));
         if (reserveFromStore(need)) {
             return HeldSupply.handOver(need.want()) == HeldSupply.Held.IN_COLLECT;
         }
-        chooseTool(need).ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, home.get(), me));
+        chooseTool(need).ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, home.get(), me, mark));
         return false;
     }
 
@@ -172,9 +177,10 @@ public final class ToolOrders {
      * What the tool supply works with: the settler's need and where it stands.
      *
      * @param floor the tier of the best allowed tool the settler carries, {@link #NO_TOOL} if it has none; only a better one is asked for
+     * @param mark  what the order asks: {@link EnchantMark#NONE} for a plain tool, the mark of the need tier for an enchanted one
      */
     private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, ToolKind tool,
-            ToolStaircase.Rule rule, BlockPos home, int floor) {
+            ToolStaircase.Rule rule, BlockPos home, int floor, EnchantMark mark) {
 
         /** The items that are tools of the Job. */
         Predicate<ItemKey> kind() {
@@ -204,10 +210,11 @@ public final class ToolOrders {
     /**
      * The hourly check of an open request: when its tree has a dead end, nobody can make the tool, so the request is
      * withdrawn and one tier lower is asked, whether or not that tier has a pattern. At the weakest tier the request stays
-     * open with "Missing: ...".
+     * open with "Missing: ...". A request for an enchanted tool never steps down: a lower tool would not meet the requirement,
+     * so it stays open until the Smith and the Enchanter can serve it.
      */
     private static void stepDown(Need need, Request asked) {
-        if (!Requests.deadEnd(need.settlement(), asked.id())) {
+        if (need.mark().isMarked() || !Requests.deadEnd(need.settlement(), asked.id())) {
             return;
         }
         int tier = ToolTiers.tier(asked.item().toStack());
@@ -247,7 +254,9 @@ public final class ToolOrders {
 
     /**
      * The items the settler may be ordered, best first: of the Job's tool kind, not golden, allowed by its
-     * skill, better than the tool it carries and below the given tier. Highest tier first, then {@link #bestFirst}.
+     * skill, better than the tool it carries and below the given tier. Highest tier first, then {@link #bestFirst}. An
+     * enchanted order names only items the Enchanter can enchant, of exactly the tier the requirement asks (any tier where
+     * the requirement names none, as for bows).
      */
     private static List<Item> ladder(Need need, int below) {
         record Rated(Item item, int tier) {
@@ -256,10 +265,17 @@ public final class ToolOrders {
         return ToolStaircase.orderable(item -> need.kind().test(ItemKey.of(item)), need.rule())
                 .map(item -> new Rated(item, ToolTiers.tier(new ItemStack(item))))
                 .filter(rated -> rated.tier() > need.floor() && rated.tier() < below)
+                .filter(rated -> !need.mark().isMarked() || enchantable(need, rated.item(), rated.tier()))
                 .sorted(Comparator.comparingInt((Rated rated) -> -rated.tier())
                         .thenComparing((first, second) -> order.compare(ItemKey.of(first.item()), ItemKey.of(second.item()))))
                 .map(Rated::item)
                 .toList();
+    }
+
+    /** Whether an item of the given tier can be ordered enchanted for the need: the Enchanter can enchant it and its tier is the required one. */
+    private static boolean enchantable(Need need, Item item, int tier) {
+        int required = need.rule().required();
+        return new ItemStack(item).isEnchantable() && (required == ToolStaircase.NO_TIER || tier == required);
     }
 
     /**
@@ -338,13 +354,24 @@ public final class ToolOrders {
      * producer is crafting loses its reservation, so the finished tool stays as normal stock.
      */
     static void cancel(ServerLevel level, UUID settler, Predicate<ItemKey> kind) {
+        cancel(level, settler, request -> kind.test(request.item()), kind);
+    }
+
+    /**
+     * Like {@link #cancel(ServerLevel, UUID, Predicate)} for a kind that tells a plain piece from an enchanted one: a request
+     * with a mark names the plain piece, the stock held for the settler holds the enchanted one.
+     *
+     * @param requests which of the settler's requests end
+     * @param held     which of the pieces held for it are let go
+     */
+    static void cancel(ServerLevel level, UUID settler, Predicate<Request> requests, Predicate<ItemKey> held) {
         SettlementData data = SettlementData.get(level);
         ReservedFor me = ReservedFor.settler(settler);
         for (Settlement settlement : data.settlements()) {
-            for (Request request : settlement.requests().stream().filter(found -> found.reservedFor().filter(me::equals).isPresent() && kind.test(found.item())).toList()) {
+            for (Request request : settlement.requests().stream().filter(found -> found.reservedFor().filter(me::equals).isPresent() && requests.test(found)).toList()) {
                 Requests.withdrawReserved(data, settlement, request.id());
             }
-            Holds.release(settlement, me, kind);
+            Holds.release(settlement, me, held);
         }
     }
 

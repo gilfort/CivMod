@@ -33,7 +33,8 @@ import net.minecraft.world.item.ItemStack;
  * the Tailor makes it through the sub-requests ({@code Systems/Sub-Requests.md}). The finished piece waits in the Clerk for the settler
  * and {@link HeldSupply} carries it into the collect inventory, where the settler puts it on ({@link SettlerClothing#dress}); the worn
  * piece it replaces goes back into the collect inventory. A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
- * tier its need asks, one a producer can make first.
+ * tier its need asks, one a producer can make first. At need tier 4 and 5 each missing piece is ordered enchanted ({@link Want#mark}): the
+ * request names the plain piece, the Enchanter enchants it, and only an enchanted piece in the store or on its way counts.
  * <p>
  * The check runs inside the hourly search of the collect inventory, after a search that found nothing to put on, so it adds no
  * polling. The Clerk's switch "Auto supply" turns it off. A request ends when the piece is worn ({@link #settled}), the Job goes away
@@ -92,9 +93,12 @@ public final class ClothingOrders {
         ReservedFor me = ReservedFor.settler(settler.getUUID());
         Outfit outfit = settler.getClothing().outfit();
         // A request or a held piece of an older, lower want (or of the outfit the settler had before) does not fit any more: it ends here.
-        ToolOrders.cancel(level, settler.getUUID(), byStack(stack -> isPieceFor(stack, want.slot()) && !fits(stack, want, outfit)));
+        // A request names the plain piece and carries the mark, a held piece is the enchanted one.
+        ToolOrders.cancel(level, settler.getUUID(),
+                request -> isPieceFor(request.item().toStack(), want.slot()) && (!fits(request.item().toStack(), want, outfit) || request.mark() != want.mark()),
+                key -> isPieceFor(key.toStack(), want.slot()) && (!fits(key.toStack(), want, outfit) || !hasMark(key.toStack(), want)));
         HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, byStack(stack -> fits(stack, want, outfit)),
-                stack -> !ClothingRules.isWornOut(stack));
+                stack -> !ClothingRules.isWornOut(stack) && hasMark(stack, want));
         HeldSupply.Held state = HeldSupply.handOver(held);
         if (state != HeldSupply.Held.NOTHING) {
             return state == HeldSupply.Held.IN_COLLECT;
@@ -106,7 +110,7 @@ public final class ClothingOrders {
             return HeldSupply.handOver(held) == HeldSupply.Held.IN_COLLECT;
         }
         piece(level, settlement, want, outfit)
-                .ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, place.home(), me));
+                .ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, place.home(), me, want.mark()));
         return false;
     }
 
@@ -115,7 +119,8 @@ public final class ClothingOrders {
      * for, else the first (the request then waits with "Missing: ...").
      */
     private static Optional<Item> piece(ServerLevel level, Settlement settlement, Want want, Outfit outfit) {
-        List<Item> candidates = outfit.itemsFor(want.minRank(), want.slot());
+        List<Item> candidates = outfit.itemsFor(want.minRank(), want.slot()).stream()
+                .filter(item -> !want.mark().isMarked() || new ItemStack(item).isEnchantable()).toList();
         if (candidates.size() <= 1) {
             return candidates.stream().findFirst();
         }
@@ -129,7 +134,7 @@ public final class ClothingOrders {
      * @return whether a piece is held for the settler now
      */
     private static boolean reserveFromStore(HeldSupply.Want held, BlockPos home, Want want, Outfit outfit) {
-        return HeldSupply.holdFromStore(held, home, byStack(stack -> fits(stack, want, outfit)),
+        return HeldSupply.holdFromStore(held, home, key -> fits(key.toStack(), want, outfit) && hasMark(key.toStack(), want),
                 Comparator.comparingInt((ItemKey key) -> outfit.rank(key.toStack())), 1) > 0;
     }
 
@@ -175,5 +180,10 @@ public final class ClothingOrders {
     /** Whether the stack is a piece of the settler's outfit for the slot of the want, of the wanted rank or a higher one that its tier lets it wear. */
     private static boolean fits(ItemStack stack, Want want, Outfit outfit) {
         return outfit.isPart(stack) && ClothingRules.slotOf(stack).filter(want.slot()::equals).isPresent() && outfit.rank(stack) >= want.minRank() && outfit.rank(stack) <= want.maxRank();
+    }
+
+    /** Whether the stack carries what the want asks: with a mark, at least one enchantment that is no curse; otherwise anything. */
+    private static boolean hasMark(ItemStack stack, Want want) {
+        return !want.mark().isMarked() || ToolStaircase.isEnchanted(stack);
     }
 }
