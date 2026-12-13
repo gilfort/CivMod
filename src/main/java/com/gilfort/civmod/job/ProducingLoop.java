@@ -267,6 +267,7 @@ public final class ProducingLoop implements CategoryLoop {
         boolean ownWaits = false;
         Optional<Request.Missing> fuelLacking = Optional.empty();
         Optional<OwnStep> own = profile.ownStep();
+        Optional<OwnTurn> ownTurn = own.map(step -> new OwnTurn(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
         Optional<FuelSupply> fuel = Fuels.forJob(job.jobType(), site.block())
                 .map(list -> new FuelSupply(list, new Furnaces.BurnTimes(level, stations.getFirst()), stations));
         // On "Deliveryman": every store, read once at the first try.
@@ -294,7 +295,7 @@ public final class ProducingLoop implements CategoryLoop {
             Supplies supplies = supplies(level, site, request.target(), stores, dayTime, catchUp).withHeld(Holds.heldFor(settlement, holder));
             Map<ItemKey, Integer> available = supplies.available();
             if (ownClaim) {
-                Optional<Round> made = ownRound(level, job, site, own.orElseThrow(), request, supplies, held, room, now, catchUp, stations.getFirst());
+                Optional<Round> made = ownRound(ownTurn.orElseThrow(), request, supplies);
                 if (made.isPresent()) {
                     return new Pick(made, true, Optional.empty(), Optional.empty());
                 }
@@ -341,7 +342,7 @@ public final class ProducingLoop implements CategoryLoop {
             if (always.isPresent()) {
                 return new Pick(always, more, Optional.empty(), Optional.empty());
             }
-            Optional<Pick> idle = own.flatMap(step -> ownIdle(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
+            Optional<Pick> idle = ownTurn.flatMap(this::ownIdle);
             if (idle.isPresent()) {
                 return idle.get();
             }
@@ -350,7 +351,7 @@ public final class ProducingLoop implements CategoryLoop {
             return new Pick(Optional.empty(), more, Optional.of(blocked.isPresent() ? JobStatus.BLOCKED : JobStatus.NO_REQUEST), blocked);
         }
         if (ownWaits) {
-            Optional<Pick> idle = own.flatMap(step -> ownIdle(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
+            Optional<Pick> idle = ownTurn.flatMap(this::ownIdle);
             if (idle.isPresent() && idle.get().round().isPresent()) {
                 return idle.get();
             }
@@ -367,27 +368,26 @@ public final class ProducingLoop implements CategoryLoop {
      *
      * @return the round, empty if none was started
      */
-    private Optional<Round> ownRound(ServerLevel level, SettlerJob job, JobBlockSite site, OwnStep step, Request request, Supplies supplies,
-            Map<ItemKey, Integer> held, int room, long now, boolean catchUp, BlockPos station) {
-        SettlementData data = SettlementData.get(level);
-        Settlement settlement = site.settlement();
-        Workplace workplace = shell.workplace(job.jobBlock());
-        OwnStep.Plan plan = step.plan(ownContext(level, job, catchUp, station), request, reachable(held, supplies.available()));
-        OwnWork.Cover cover = OwnWork.cover(plan, request.amount(), held, supplies.available(), room);
+    private Optional<Round> ownRound(OwnTurn turn, Request request, Supplies supplies) {
+        SettlementData data = SettlementData.get(turn.level());
+        Settlement settlement = turn.site().settlement();
+        Workplace workplace = shell.workplace(turn.job().jobBlock());
+        OwnStep.Plan plan = turn.step().plan(ownContext(turn), request, reachable(turn.held(), supplies.available()));
+        OwnWork.Cover cover = OwnWork.cover(plan, request.amount(), turn.held(), supplies.available(), turn.room());
         if (cover.executions() <= 0) {
             Requests.setMissing(data, settlement, request.id(), cover.missing());
-            SubRequests.post(level, data, settlement, request, cover.missing());
-            workplace.skips().put(request.id(), now + SKIP_TICKS);
+            SubRequests.post(turn.level(), data, settlement, request, cover.missing());
+            workplace.skips().put(request.id(), turn.now() + SKIP_TICKS);
             return Optional.empty();
         }
         int claimed = Requests.claim(data, settlement, request.id(), settler.getUUID(), settler.getName().getString(), cover.executions());
         if (claimed <= 0) {
             return Optional.empty();
         }
-        OwnWork.Cover claim = OwnWork.cover(plan, claimed, held, supplies.available(), room);
+        OwnWork.Cover claim = OwnWork.cover(plan, claimed, turn.held(), supplies.available(), turn.room());
         // What sub-requests made for this request is plain stock for the fetch from here on.
         Holds.consume(settlement, ReservedFor.request(request.id()), claim.takes());
-        return Optional.of(ownRound(level, job, site, Optional.of(request.id()), request.item(), plan, claim, supplies));
+        return Optional.of(ownRound(turn, Optional.of(request), plan, claim, supplies));
     }
 
     /**
@@ -397,38 +397,63 @@ public final class ProducingLoop implements CategoryLoop {
      *
      * @return the round or the status, empty if the step has nothing to make
      */
-    private Optional<Pick> ownIdle(ServerLevel level, SettlerJob job, JobBlockSite site, OwnStep step, Map<ItemKey, Integer> held, int room, long now,
-            long dayTime, boolean catchUp, BlockPos station) {
-        Workplace workplace = shell.workplace(job.jobBlock());
+    private Optional<Pick> ownIdle(OwnTurn turn) {
+        Workplace workplace = shell.workplace(turn.job().jobBlock());
         Map<Integer, Long> skips = workplace.alwaysSkips();
-        skips.values().removeIf(until -> until <= now || until - now > SKIP_TICKS);
+        skips.values().removeIf(until -> until <= turn.now() || until - turn.now() > SKIP_TICKS);
         if (skips.containsKey(OwnWork.IDLE_SLOT)) {
             return Optional.empty();
         }
-        Supplies supplies = supplies(level, site, homeClerk(site), site.block().byDeliveryman() ? stores(level, site, dayTime) : null, dayTime, catchUp);
-        Optional<OwnStep.Plan> idle = step.idle(ownContext(level, job, catchUp, station), reachable(held, supplies.available()));
+        Supplies supplies = supplies(turn.level(), turn.site(), homeClerk(turn.site()),
+                turn.site().block().byDeliveryman() ? stores(turn.level(), turn.site(), turn.dayTime()) : null, turn.dayTime(), turn.catchUp());
+        Optional<OwnStep.Plan> idle = turn.step().idle(ownContext(turn), reachable(turn.held(), supplies.available()));
         if (idle.isEmpty()) {
             return Optional.empty();
         }
         OwnStep.Plan plan = idle.get();
-        OwnWork.Cover cover = OwnWork.cover(plan, plan.executions(), held, supplies.available(), room);
+        OwnWork.Cover cover = OwnWork.cover(plan, plan.executions(), turn.held(), supplies.available(), turn.room());
         if (cover.executions() > 0) {
-            return Optional.of(new Pick(Optional.of(ownRound(level, job, site, Optional.empty(), ItemKey.EMPTY, plan, cover, supplies)), false,
-                    Optional.empty(), Optional.empty()));
+            return Optional.of(new Pick(Optional.of(ownRound(turn, Optional.empty(), plan, cover, supplies)), false, Optional.empty(), Optional.empty()));
         }
         if (cover.missing().isEmpty()) {
             return Optional.empty();
         }
         // What it cannot make itself, it asks the settlement for, like a request's inputs.
-        homeClerk(site).ifPresent(clerk -> SubRequests.postForOwnWork(level, SettlementData.get(level), site.settlement(), clerk, cover.missing()));
+        homeClerk(turn.site()).ifPresent(clerk -> SubRequests.postForOwnWork(turn.level(), SettlementData.get(turn.level()), turn.site().settlement(), clerk,
+                cover.missing()));
         return Optional.of(new Pick(Optional.empty(), false, Optional.of(JobStatus.MISSING_INPUTS), Optional.of(cover.missing().getFirst().text())));
     }
 
-    private Round ownRound(ServerLevel level, SettlerJob job, JobBlockSite site, Optional<UUID> request, ItemKey item, OwnStep.Plan plan,
-            OwnWork.Cover cover, Supplies supplies) {
-        Fetching fetching = fetching(level, job, site, request, cover.takes(), supplies);
-        return new Round(request, item, plan.withExecutions(cover.executions()), cover.takes(),
+    /**
+     * What a turn of the Job's own step works with.
+     *
+     * @param level    the level
+     * @param job      the settler's job
+     * @param site     the JobBlock and its settlement
+     * @param step     the Job's own step
+     * @param held     what the buffer holds
+     * @param room     how many items the buffer can still take
+     * @param now      the time for skipping (live: game time, catch-up: the simulated clock)
+     * @param dayTime  the day time for reading the stores
+     * @param catchUp  whether this is catch-up
+     * @param station  the station of the day
+     */
+    private record OwnTurn(ServerLevel level, SettlerJob job, JobBlockSite site, OwnStep step, Map<ItemKey, Integer> held, int room, long now,
+            long dayTime, boolean catchUp, BlockPos station) {
+    }
+
+    /**
+     * @param request the claimed request, empty for the step's work without one
+     * @return the round the plan makes, fetching what the cover takes
+     */
+    private Round ownRound(OwnTurn turn, Optional<Request> request, OwnStep.Plan plan, OwnWork.Cover cover, Supplies supplies) {
+        Fetching fetching = fetching(turn.level(), turn.job(), turn.site(), request.map(Request::id), cover.takes(), supplies);
+        return new Round(request.map(Request::id), request.map(Request::item).orElse(ItemKey.EMPTY), plan.withExecutions(cover.executions()), cover.takes(),
                 fetching.sources(), fetching.inputs());
+    }
+
+    private OwnStep.Context ownContext(OwnTurn turn) {
+        return ownContext(turn.level(), turn.job(), turn.catchUp(), turn.station());
     }
 
     private OwnStep.Context ownContext(ServerLevel level, SettlerJob job, boolean catchUp, BlockPos station) {
