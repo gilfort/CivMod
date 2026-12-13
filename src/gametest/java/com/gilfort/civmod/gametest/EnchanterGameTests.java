@@ -20,6 +20,7 @@ import com.gilfort.civmod.enchanting.TableOffers;
 import com.gilfort.civmod.enchanting.VanillaOffers;
 import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.JobStatus;
+import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.BooksTab;
 import com.gilfort.civmod.menu.BooksTabData;
@@ -39,6 +40,7 @@ import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -88,6 +90,8 @@ public final class EnchanterGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             TestFunctions.register(helper, "enchanter_unlock", EnchanterGameTests::unlock);
             TestFunctions.register(helper, "enchanter_book_price", EnchanterGameTests::bookPrice);
+            TestFunctions.register(helper, "enchanter_skill_discount", EnchanterGameTests::skillDiscount);
+            TestFunctions.register(helper, "enchanter_catch_up_mean_price", EnchanterGameTests::catchUpMeanPrice);
             TestFunctions.register(helper, "enchanter_vanilla_offers", EnchanterGameTests::vanillaOffers);
             TestFunctions.register(helper, "enchanter_makes_book", EnchanterGameTests::makesBook);
             TestFunctions.register(helper, "enchanter_book_cap", EnchanterGameTests::bookCap);
@@ -236,6 +240,57 @@ public final class EnchanterGameTests {
         for (int[] row : expected) {
             helper.assertTrue(BookPrice.points(row[0]) == row[1], "Level " + row[0] + " costs " + row[1] + ", not " + BookPrice.points(row[0]));
         }
+        helper.succeed();
+    }
+
+    /**
+     * The skill discount of a book (#511): 0.75 % per level in a roll that succeeds in 65 % of the cases. At skill 100 a book
+     * of 306 points costs 77 in a success and 306 otherwise, the mean is 157; a seed rolls the same price every time; the price
+     * is rounded up and at least 1; no skill means no discount.
+     */
+    private static void skillDiscount(GameTestHelper helper) {
+        helper.assertTrue(BookPrice.discounted(306, 100) == 77, "Success at skill 100: " + BookPrice.discounted(306, 100));
+        helper.assertTrue(BookPrice.discounted(306, 0) == 306, "No discount at skill 0");
+        helper.assertTrue(BookPrice.discounted(306, 50) == 192, "62.5 % of 306 rounded up: " + BookPrice.discounted(306, 50));
+        helper.assertTrue(BookPrice.discounted(1, 100) == 1, "At least 1");
+        helper.assertTrue(BookPrice.discounted(7, 100) == 2, "Rounded up: " + BookPrice.discounted(7, 100));
+        helper.assertTrue(BookPrice.mean(306, 100) == 157, "Mean at skill 100: " + BookPrice.mean(306, 100));
+        helper.assertTrue(BookPrice.mean(306, 0) == 306, "Mean at skill 0");
+        helper.assertTrue(BookPrice.mean(1, 100) == 1, "Mean is at least 1");
+        int successes = 0;
+        int rolls = 4000;
+        for (long seed = 0; seed < rolls; seed++) {
+            int price = BookPrice.rolled(306, 100, seed);
+            helper.assertTrue(price == 77 || price == 306, "A roll is a success or a failure, not " + price);
+            helper.assertTrue(price == BookPrice.rolled(306, 100, seed), "The same seed rolls the same price");
+            helper.assertTrue(BookPrice.rolled(306, 0, seed) == 306, "No skill never pays less");
+            if (price == 77) {
+                successes++;
+            }
+        }
+        helper.assertTrue(Math.abs(successes - rolls * 65 / 100) < rolls / 25, "About 65 % succeed: " + successes + " of " + rolls);
+        helper.succeed();
+    }
+
+    /**
+     * In catch-up the Enchanter pays the mean price and does not roll: at skill 100 a level 30 offer (306 points) costs 157
+     * points, which 8 nuggets cover (160), not the 4 of a success or the 16 of a failure.
+     */
+    private static void catchUpMeanPrice(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        TableOffers.use(fixed(new ArrayList<>(), 0, 0, 30));
+        Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 1), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 30)));
+        BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
+        StationTypeGameTests.setLevel(helper, new BlockPos(1, 1, 5), SettlementRules.MAX_LEVEL);
+        Settler settler = enchanterAt(helper, setup, craft);
+        settler.getSkills().set(enchanter(), new SettlerSkills.Skill(100, 0));
+        helper.assertTrue(settler.getWork().effectiveLevel(new SettlerJob(enchanter(), craft)) == 100, "Works at skill 100");
+        CraftspersonGameTests.catchUp(level, settler, WORK_TICKS);
+
+        helper.assertTrue(count(level, setup.clerk(), Items.ENCHANTED_BOOK) == 1, "One book made (status " + settler.getWork().status(craft) + ")");
+        helper.assertTrue(count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()) == 30 - 8, "The mean price takes 8 nuggets: "
+                + count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()));
+        cleanUp(setup, settler);
         helper.succeed();
     }
 
