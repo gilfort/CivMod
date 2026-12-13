@@ -120,7 +120,7 @@ public final class EnchanterGameTests {
     }
 
     /** A Craftsperson JobBlock at level 2 with the Enchanter unlocked by a bookshelf, and an enchanting table next to it. */
-    private static BlockPos workshop(GameTestHelper helper, BlockPos relative, boolean withTable) {
+    static BlockPos workshop(GameTestHelper helper, BlockPos relative, boolean withTable) {
         BlockPos pos = CraftspersonGameTests.craftsperson(helper, relative);
         StationTypeGameTests.setLevel(helper, relative, 2);
         helper.assertTrue(StationTypeGameTests.unlock(helper, pos, 1, Items.BOOKSHELF), "A bookshelf unlocks the Enchanter");
@@ -130,11 +130,11 @@ public final class EnchanterGameTests {
         return pos;
     }
 
-    private record Setup(BlockPos clerk, SettlementData data, Settlement settlement) {
+    record Setup(BlockPos clerk, SettlementData data, Settlement settlement) {
     }
 
     /** A working Clerk whose storage holds the items. */
-    private static Setup setup(GameTestHelper helper, List<ItemStack> stock) {
+    static Setup setup(GameTestHelper helper, List<ItemStack> stock) {
         ServerLevel level = helper.getLevel();
         BlockPos clerk = StockRuleGameTests.workingClerk(helper);
         SettlementData data = SettlementData.get(level);
@@ -147,7 +147,7 @@ public final class EnchanterGameTests {
     }
 
     /** A settler working the Enchanter at the JobBlock. */
-    private static Settler worker(GameTestHelper helper, Setup setup, BlockPos jobBlock, BlockPos at, String name, Job job) {
+    static Settler worker(GameTestHelper helper, Setup setup, BlockPos jobBlock, BlockPos at, String name, Job job) {
         Settler settler = ClerkGameTests.settler(helper, at, setup.data(), setup.settlement());
         settler.setCustomName(Component.literal(name));
         settler.getFood().setMorningDay(Math.floorDiv(helper.getLevel().getOverworldClockTime(), 24000L));
@@ -157,7 +157,7 @@ public final class EnchanterGameTests {
         return settler;
     }
 
-    private static Settler enchanterAt(GameTestHelper helper, Setup setup, BlockPos jobBlock) {
+    static Settler enchanterAt(GameTestHelper helper, Setup setup, BlockPos jobBlock) {
         return worker(helper, setup, jobBlock, new BlockPos(2, 1, 7), "Edda", enchanter());
     }
 

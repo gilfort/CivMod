@@ -103,7 +103,10 @@ public final class SubRequests {
         Set<UUID> seen = new HashSet<>();
         Optional<Request> current = Optional.of(request);
         while (current.isPresent() && seen.add(current.get().id())) {
-            items.add(current.get().item());
+            // A marked request asks for the enchanted piece, so the plain piece is no loop: it is what the Smith makes for it.
+            if (!current.get().marked()) {
+                items.add(current.get().item());
+            }
             current = current.get().parent().flatMap(id -> Requests.get(settlement, id));
         }
         return items;

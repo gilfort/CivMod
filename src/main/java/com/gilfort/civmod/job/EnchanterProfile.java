@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * The Enchanter's Producing specifics (vault {@code Jobs/Enchanter.md}): it crafts no patterns (no recipe passes its empty
- * domain, and its window has no Patterns tab) and works its own step ({@link BookStep}) at an enchanting table
+ * domain, and its window has no Patterns tab) and works its own step ({@link EnchanterStep}: books and enchanting a requested piece) at an enchanting table
  * ({@code civmod:stations/enchanter}). The main recipe type is only the one whose station is the table.
  */
 public final class EnchanterProfile implements ProducingProfile {
@@ -23,7 +23,7 @@ public final class EnchanterProfile implements ProducingProfile {
     /** The Enchanter's station: enchanting tables. */
     private static final TagKey<Block> STATION = TagKey.create(Registries.BLOCK, CivMod.id("stations/enchanter"));
 
-    private final Optional<OwnStep> step = Optional.of(new BookStep());
+    private final Optional<OwnStep> step = Optional.of(new EnchanterStep());
 
     @Override
     public List<RecipeType<?>> recipeTypes() {
