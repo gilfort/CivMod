@@ -8,7 +8,6 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.StockTab;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,8 +30,6 @@ final class StockOnceArea {
     private static final int AMOUNT_X = 62;
     private static final int ORDER_X = 102;
     private static final int BOX_X = 154;
-    /** Distance of the box from the top of the area, so it sits level with the slot's centre. */
-    private static final int BOX_OFFSET_Y = 2;
     /** Distance of the label's text from the top of the area, so it sits level with the slot's centre. */
     private static final int LABEL_OFFSET_Y = 4;
 
@@ -111,7 +108,7 @@ final class StockOnceArea {
 
     /** The box "enchanted", absolute. */
     private Rect2i boxArea() {
-        return new Rect2i(screen.left() + BOX_X, screen.top() + top + BOX_OFFSET_Y, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
+        return new Rect2i(screen.left() + BOX_X, screen.top() + top + OrderInput.BOX_OFFSET_Y, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
     }
 
     /**
@@ -119,14 +116,7 @@ final class StockOnceArea {
      * @return whether it hit the box "enchanted" (a left click checks or unchecks it)
      */
     boolean mouseClickedBox(MouseButtonEvent event) {
-        if (!boxArea().contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
-            return false;
-        }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && input.canEnchant()) {
-            input.toggleEnchanted();
-            screen.clickSound();
-        }
-        return true;
+        return input.clickBox(event, boxArea(), screen::clickSound);
     }
 
     /** A right click on the slot empties it; every click on it is taken. */
@@ -150,7 +140,7 @@ final class StockOnceArea {
         if (item != null) {
             graphics.item(input.shown(item.toStack()), SLOT_X, top);
         }
-        input.extractBox(graphics, font(), BOX_X, top + BOX_OFFSET_Y, boxArea().contains(mouseX, mouseY), mouseX, mouseY);
+        input.extractBox(graphics, font(), BOX_X, top + OrderInput.BOX_OFFSET_Y, new OrderInput.Pointer(boxArea().contains(mouseX, mouseY), mouseX, mouseY));
         if (hovered) {
             CivGui.slotHover(graphics, SLOT_X, top);
             if (item != null) {

@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -29,10 +30,23 @@ final class OrderInput {
     static final int AMOUNT_WIDTH = 36;
     private static final int AMOUNT_HEIGHT = 16;
     private static final int AMOUNT_MAX_LENGTH = 4;
-    private static final int ORDER_WIDTH = 48;
+    /** Width of the "Order" button. */
+    static final int ORDER_WIDTH = 48;
     private static final int ORDER_HEIGHT = 18;
     /** Width and height of the box "enchanted". */
     static final int BOX_SIZE = 11;
+    /** Distance of the box from the top of its row, so it sits level with the ghost slot's centre. */
+    static final int BOX_OFFSET_Y = 2;
+
+    /**
+     * Where the mouse is for the box's hover look and tooltip.
+     *
+     * @param overBox whether it is over the box
+     * @param x       its x position (the screen's coordinates, for the tooltip)
+     * @param y       its y position
+     */
+    record Pointer(boolean overBox, int x, int y) {
+    }
 
     /** Whether orders are taken now; the widgets are greyed while they are not. */
     private final BooleanSupplier usable;
@@ -94,19 +108,36 @@ final class OrderInput {
      * @param font     the font
      * @param x        the box's left edge (drawing coordinates)
      * @param y        the box's top edge (drawing coordinates)
-     * @param hovered  whether the mouse is over the box
-     * @param mouseX   the mouse x position for the tooltip
-     * @param mouseY   the mouse y position for the tooltip
+     * @param pointer  the mouse
      */
-    void extractBox(GuiGraphicsExtractor graphics, Font font, int x, int y, boolean hovered, int mouseX, int mouseY) {
+    void extractBox(GuiGraphicsExtractor graphics, Font font, int x, int y, Pointer pointer) {
         boolean usableNow = canEnchant();
-        CivGui.checkbox(graphics, enchanted(), usableNow && hovered, x, y, BOX_SIZE);
+        CivGui.checkbox(graphics, enchanted(), usableNow && pointer.overBox(), x, y, BOX_SIZE);
         if (!usableNow) {
             CivGui.greyOut(graphics, x, y, BOX_SIZE, BOX_SIZE);
         }
-        if (hovered) {
-            graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.clerk.stock.once.enchanted"), mouseX, mouseY);
+        if (pointer.overBox()) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("civmod.gui.clerk.stock.once.enchanted"), pointer.x(), pointer.y());
         }
+    }
+
+    /**
+     * A click that may hit the box "enchanted": a left click on it checks or unchecks it while it can be used.
+     *
+     * @param event   the click
+     * @param box     the box, absolute
+     * @param toggled what to do after the box was toggled (the click sound)
+     * @return whether the click hit the box (every click on it is taken)
+     */
+    boolean clickBox(MouseButtonEvent event, Rect2i box, Runnable toggled) {
+        if (!box.contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
+            return false;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && canEnchant()) {
+            toggleEnchanted();
+            toggled.run();
+        }
+        return true;
     }
 
     /**

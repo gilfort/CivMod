@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -34,10 +33,12 @@ final class TerminalOrderPanel {
     private static final int ITEM_SIZE = 16;
     /** Left edge of the item in the ghost slot and of the message. */
     private static final int CONTENT_X = X + 5;
-    private static final int AMOUNT_X = CONTENT_X + 22;
-    private static final int ORDER_X = AMOUNT_X + OrderInput.AMOUNT_WIDTH + 6;
-    /** Left edge of the box "enchanted", after the "Order" button (48 wide). */
-    private static final int BOX_X = ORDER_X + 48 + 6;
+    /** Space between the ghost slot, the amount field, the "Order" button and the box. */
+    private static final int GAP = 6;
+    private static final int AMOUNT_X = CONTENT_X + ITEM_SIZE + GAP;
+    private static final int ORDER_X = AMOUNT_X + OrderInput.AMOUNT_WIDTH + GAP;
+    /** Left edge of the box "enchanted", after the "Order" button. */
+    private static final int BOX_X = ORDER_X + OrderInput.ORDER_WIDTH + GAP;
     private static final int ROW_Y = 4;
     private static final int MESSAGE_Y = 24;
     /** The ghost target id of the slot. */
@@ -157,7 +158,7 @@ final class TerminalOrderPanel {
     }
 
     private Rect2i boxArea() {
-        return new Rect2i(screen.left() + BOX_X, screen.top() + top + ROW_Y + 2, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
+        return new Rect2i(screen.left() + BOX_X, screen.top() + top + ROW_Y + OrderInput.BOX_OFFSET_Y, OrderInput.BOX_SIZE, OrderInput.BOX_SIZE);
     }
 
     private Rect2i slotArea() {
@@ -207,11 +208,7 @@ final class TerminalOrderPanel {
         if (input.overWidget(event.x(), event.y())) {
             return false;
         }
-        if (boxArea().contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
-            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && input.canEnchant()) {
-                input.toggleEnchanted();
-                screen.clickSound();
-            }
+        if (input.clickBox(event, boxArea(), screen::clickSound)) {
             return true;
         }
         if (onShift() && slotArea().contains((int) Math.floor(event.x()), (int) Math.floor(event.y()))) {
@@ -247,7 +244,7 @@ final class TerminalOrderPanel {
         if (item != null) {
             graphics.item(input.shown(item.toStack()), CONTENT_X, slotY);
         }
-        input.extractBox(graphics, font(), BOX_X, slotY + 2, boxArea().contains(mouseX, mouseY), mouseX, mouseY);
+        input.extractBox(graphics, font(), BOX_X, slotY + OrderInput.BOX_OFFSET_Y, new OrderInput.Pointer(boxArea().contains(mouseX, mouseY), mouseX, mouseY));
         if (!onShift()) {
             CivGui.slotInactive(graphics, CONTENT_X, slotY);
         } else if (slotArea().contains(mouseX, mouseY)) {
