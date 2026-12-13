@@ -13,6 +13,7 @@
   "job.civmod_example.stonecutter.indefinite": "a Stonecutter",
   "job.civmod_example.stonecutter.description": "Cuts stone fast at a stonecutter",
   "civmod_example.scroll.work_place.stonecutter": "a stonecutter",
+  "block.civmod_example.study_table": "Study Table",
   "block.civmod_example.bell_ringer_block": "Bell Ringer Block",
   "job.civmod_example.bell_ringer": "Bell Ringer",
   "job.civmod_example.bell_ringer.indefinite": "a Bell Ringer",

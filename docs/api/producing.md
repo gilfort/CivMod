@@ -300,6 +300,37 @@ What this changes for an addon Job: a pattern for a potion stays apart from a pa
 
 `RelevantComponents` is experimental like the rest of the API.
 
+## Enchanting table offers
+
+The Enchanter makes enchanted books at an enchanting table (a block of the tag `civmod:stations/enchanter`, next to the JobBlock). It does not calculate the offers itself: it asks for them, so the strength of a book follows the table. For a vanilla table or a table of a mod that changes shelves, costs or the choice of enchantments through NeoForge's usual ways (`getEnchantPowerBonus`, `EnchantmentLevelSetEvent`), the base mod rebuilds the vanilla menu's calculation and nothing has to be registered. A table block with a **menu of its own** cannot be read that way. Its addon registers a provider for the tables that are its own:
+
+```java
+public final class StudyTableOffers implements TableOfferProvider {
+
+    @Override
+    public boolean declares(ServerLevel level, BlockPos table) {
+        return level.getBlockState(table).is(MyBlocks.STUDY_TABLE.get());
+    }
+
+    @Override
+    public List<TableOffer> offers(ServerLevel level, BlockPos table, long seed) {
+        // three offers, lowest slot first; the Enchanter takes the topmost one that enchants something
+        return List.of(offer(5, 1), offer(10, 2), offer(15, 3));
+    }
+}
+
+// once while the addon loads, e.g. in the mod constructor:
+CivModApi.registerOfferProvider(new StudyTableOffers());
+```
+
+- `declares` says whether the provider answers for the table at a position. The Enchanter asks the registered providers in the order they were registered and uses the first one that declares the table; a table no provider declares gets the base mod's offers. Registering a provider twice does nothing. The base mod has no code for any particular mod.
+- `offers` returns the three offers of the table to a plain book, lowest slot first (`new TableOffer(level, enchantments)`; `level` 0 and no enchantments for a slot that offers nothing). `seed` is the number the table rolls with: the same seed has to give the same offers, because the Enchanter plans a book with a seed and makes it with the same seed.
+- The Enchanter takes the topmost offer that enchants something. It pays XP points for the offered `level` (the vanilla points of three levels counted down from it: level 8 costs 57, level 30 costs 306) and puts the offer's enchantments on a book. It pays no lapis and takes no enchantment the provider does not offer.
+- Both methods run on the server thread, once per book, never per tick. A provider that throws is logged and skipped for that call; the next provider or the base mod answers.
+- The addon puts its table block into the block tag `civmod:stations/enchanter` (`data/civmod/tags/block/stations/enchanter.json`) so the Enchanter works at it. The example addon's Study Table shows both parts (`StudyTableOffers`).
+
+`TableOfferProvider`, `OfferProvider` and `TableOffer` are experimental like the rest of the API. GameTests fix the offers with `TableOffers.use(provider)` (replaces the base mod's calculation for tables no addon declares) and take an addon provider out again with `TableOffers.unregister`.
+
 ## Checkmarks
 
 Only checked patterns are worked. Each library has its own checkmark limit; only checked patterns the Job can use count against it. A new pattern is checked automatically if it makes something, the profile can use it and a checkmark is free. At the limit it stays unchecked, and the Patterns tab shows "A Stonecutter masters only 6 recipes at once – choose which to check." until the player's next edit of the library. A pattern the filters reject stays unchecked without that line, and loses a checkmark it had. Replacing a pattern keeps its checkmark. Several settlers working the same Job at one JobBlock share its library; its limit is the one of the highest effective skill among them (`checkLimit` of the best settler). When the limit drops (the best settler leaves or switches Job), the last checked patterns the Job can use lose theirs.
