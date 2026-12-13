@@ -47,12 +47,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -73,7 +75,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class EnchanterGameTests {
 
     /** Plenty of work time of the previous workday for a few books at job factor 0.3. */
-    private static final long WORK_TICKS = 6000L;
+    static final long WORK_TICKS = 6000L;
     /** The nugget carries 20 points (rules.json), so 3 nuggets pay a level 8 offer's 57 points. */
     private static final int LEVEL_EIGHT_NUGGETS = 3;
     private static final String REFUSED_KEY = "civmod.ownership.refused";
@@ -97,7 +99,7 @@ public final class EnchanterGameTests {
         });
     }
 
-    private static Job enchanter() {
+    static Job enchanter() {
         return ModJobs.ENCHANTER.get();
     }
 
@@ -108,7 +110,7 @@ public final class EnchanterGameTests {
     }
 
     /** A provider whose slots offer the given levels (the last one is the topmost), and which remembers the seeds it was asked with. */
-    private static OfferProvider fixed(List<Long> seeds, int... levels) {
+    static OfferProvider fixed(List<Long> seeds, int... levels) {
         return (level, table, seed) -> {
             seeds.add(seed);
             List<TableOffer> offers = new ArrayList<>();
@@ -119,8 +121,29 @@ public final class EnchanterGameTests {
         };
     }
 
+    /** The enchantments a {@link #distinct} provider hands out in turn; a book made from one never equals the next, so nothing is combined. */
+    private static final List<ResourceKey<Enchantment>> DISTINCT = List.of(Enchantments.PROTECTION, Enchantments.UNBREAKING, Enchantments.EFFICIENCY,
+            Enchantments.POWER, Enchantments.FORTUNE, Enchantments.SHARPNESS);
+
+    /**
+     * A provider whose topmost slot offers level {@code top} with a rank 2 enchantment that is another one for every new seed (and
+     * the same one for a seed it has seen), so books made from different seeds are not equal and the Enchanter combines none.
+     */
+    static OfferProvider distinct(List<Long> asked, int top) {
+        List<Long> seen = new ArrayList<>();
+        return (level, table, seed) -> {
+            asked.add(seed);
+            if (!seen.contains(seed)) {
+                seen.add(seed);
+            }
+            ResourceKey<Enchantment> key = DISTINCT.get(seen.indexOf(seed) % DISTINCT.size());
+            return List.of(new TableOffer(0, List.of()), new TableOffer(0, List.of()), new TableOffer(top, List.of(new EnchantmentInstance(
+                    level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), 2))));
+        };
+    }
+
     /** A Craftsperson JobBlock at level 2 with the Enchanter unlocked by a bookshelf, and an enchanting table next to it. */
-    private static BlockPos workshop(GameTestHelper helper, BlockPos relative, boolean withTable) {
+    static BlockPos workshop(GameTestHelper helper, BlockPos relative, boolean withTable) {
         BlockPos pos = CraftspersonGameTests.craftsperson(helper, relative);
         StationTypeGameTests.setLevel(helper, relative, 2);
         helper.assertTrue(StationTypeGameTests.unlock(helper, pos, 1, Items.BOOKSHELF), "A bookshelf unlocks the Enchanter");
@@ -130,11 +153,11 @@ public final class EnchanterGameTests {
         return pos;
     }
 
-    private record Setup(BlockPos clerk, SettlementData data, Settlement settlement) {
+    record Setup(BlockPos clerk, SettlementData data, Settlement settlement) {
     }
 
     /** A working Clerk whose storage holds the items. */
-    private static Setup setup(GameTestHelper helper, List<ItemStack> stock) {
+    static Setup setup(GameTestHelper helper, List<ItemStack> stock) {
         ServerLevel level = helper.getLevel();
         BlockPos clerk = StockRuleGameTests.workingClerk(helper);
         SettlementData data = SettlementData.get(level);
@@ -157,26 +180,26 @@ public final class EnchanterGameTests {
         return settler;
     }
 
-    private static Settler enchanterAt(GameTestHelper helper, Setup setup, BlockPos jobBlock) {
+    static Settler enchanterAt(GameTestHelper helper, Setup setup, BlockPos jobBlock) {
         return worker(helper, setup, jobBlock, new BlockPos(2, 1, 7), "Edda", enchanter());
     }
 
-    private static int count(ServerLevel level, BlockPos clerk, Predicate<ItemStack> kind) {
+    static int count(ServerLevel level, BlockPos clerk, Predicate<ItemStack> kind) {
         return ClerkStorage.stock(level, clerk, true).count(kind);
     }
 
-    private static int count(ServerLevel level, BlockPos clerk, Item item) {
+    static int count(ServerLevel level, BlockPos clerk, Item item) {
         return count(level, clerk, stack -> stack.is(item));
     }
 
-    private static void cleanUp(Setup setup, Settler settler) {
+    static void cleanUp(Setup setup, Settler settler) {
         TableOffers.useVanilla();
         TestAssignments.unassign(setup.data(), setup.clerk());
         settler.discard();
     }
 
     /** Runs the body with the Enchanter's job file replaced by a book cap. */
-    private static void withCap(int cap, Runnable body) {
+    static void withCap(int cap, Runnable body) {
         Map<Job, JobBalancing> before = new HashMap<>();
         ModJobs.REGISTRY.stream().forEach(job -> before.put(job, JobBalancing.of(job)));
         try {
@@ -276,7 +299,7 @@ public final class EnchanterGameTests {
     private static void makesBook(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<Long> seeds = new ArrayList<>();
-        TableOffers.use(fixed(seeds, 0, 0, 8));
+        TableOffers.use(distinct(seeds, 8));
         Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 2), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 6), new ItemStack(Items.LAPIS_LAZULI, 5)));
         BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
         Settler settler = enchanterAt(helper, setup, craft);
@@ -287,7 +310,7 @@ public final class EnchanterGameTests {
         helper.assertTrue(count(level, setup.clerk(), Items.BOOK) == 0, "Both plain books used");
         helper.assertTrue(count(level, setup.clerk(), ModItems.EXPERIENCE_NUGGET.get()) == 6 - 2 * LEVEL_EIGHT_NUGGETS, "Three nuggets pay each book");
         helper.assertTrue(count(level, setup.clerk(), Items.LAPIS_LAZULI) == 5, "No lapis is used");
-        helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && sharpnessTwo(level, stack)) == 2, "The offer's enchantment is on the books");
+        helper.assertTrue(count(level, setup.clerk(), stack -> stack.is(Items.ENCHANTED_BOOK) && rankTwo(stack)) == 2, "The offer's enchantment is on the books");
         helper.assertTrue(seeds.stream().distinct().count() >= 2, "Every book rolls its own seed: " + seeds);
         helper.assertTrue(seeds.size() >= 4, "Planned and made from the seed: " + seeds);
         helper.assertTrue(settler.getSkills().get(enchanter()).exp() > exp, "EXP gained");
@@ -296,9 +319,9 @@ public final class EnchanterGameTests {
         helper.succeed();
     }
 
-    private static boolean sharpnessTwo(ServerLevel level, ItemStack stack) {
+    private static boolean rankTwo(ItemStack stack) {
         ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-        return stored.keySet().stream().anyMatch(holder -> holder.is(Enchantments.SHARPNESS) && stored.getLevel(holder) == 2);
+        return stored.size() == 1 && stored.keySet().stream().allMatch(holder -> stored.getLevel(holder) == 2);
     }
 
     /** An enchanted book that carries Sharpness II, so the store keeps it apart from a plain enchanted book. */
@@ -315,7 +338,7 @@ public final class EnchanterGameTests {
      */
     private static void bookCap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        TableOffers.use(fixed(new ArrayList<>(), 0, 0, 8));
+        TableOffers.use(distinct(new ArrayList<>(), 8));
         Setup setup = setup(helper, List.of(new ItemStack(Items.BOOK, 6), new ItemStack(ModItems.EXPERIENCE_NUGGET.get(), 30), sharpBook(level)));
         BlockPos craft = workshop(helper, new BlockPos(1, 1, 5), true);
         Settler settler = enchanterAt(helper, setup, craft);

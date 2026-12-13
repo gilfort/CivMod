@@ -21,10 +21,10 @@ import net.minecraft.world.item.Items;
 
 /**
  * The Enchanter's own step that makes enchanted books (vault {@code Jobs/Enchanter.md}). With no request, as long as the
- * switch at the JobBlock is on and the Home Clerk store holds fewer than {@code book_cap} enchanted books, it takes the topmost
- * offer of its enchanting table for a plain book, pays the offer's price in XP items and a plain book from the store and
- * makes a book with what the offer enchants. A round makes one book: the price and the enchantment come from one seed drawn
- * when the round is planned, and every book draws its own.
+ * switch at the JobBlock is on, it first combines equal books ({@link BookCombining}). Then, while the Home Clerk store holds
+ * fewer than {@code book_cap} enchanted books, it takes the topmost offer of its enchanting table for a plain book, pays the
+ * offer's price in XP items and a plain book from the store and makes a book with what the offer enchants. A round makes one
+ * book: the price and the enchantment come from one seed drawn when the round is planned, and every book draws its own.
  */
 final class BookStep implements OwnStep {
 
@@ -43,7 +43,15 @@ final class BookStep implements OwnStep {
 
     @Override
     public Optional<Plan> idle(Context context, Map<ItemKey, Integer> have) {
-        if (!BookSwitch.isOn(context.level(), context.jobBlock()) || enchantedBooks(have) >= EnchanterNumbers.currentBookCap()) {
+        if (!BookSwitch.isOn(context.level(), context.jobBlock())) {
+            return Optional.empty();
+        }
+        // A pair is combined first; it lowers the number of books, so the cap does not stop it.
+        Optional<Plan> combine = BookCombining.plan(have);
+        if (combine.isPresent()) {
+            return combine;
+        }
+        if (enchantedBooks(have) >= EnchanterNumbers.currentBookCap()) {
             return Optional.empty();
         }
         long seed = context.random().nextLong();
@@ -60,6 +68,9 @@ final class BookStep implements OwnStep {
 
     @Override
     public List<ItemStack> execute(Context context, Plan plan, BlockPos station, List<ItemStack> consumed) {
+        if (BookCombining.isCombine(consumed)) {
+            return BookCombining.combine(consumed);
+        }
         Optional<TableOffer> offer = TableOffers.topmost(context.level(), station, plan.seed());
         if (offer.isEmpty()) {
             // The table changed since the round was planned: nothing is made and nothing is lost.
