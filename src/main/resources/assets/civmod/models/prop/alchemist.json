@@ -1,0 +1,323 @@
+{
+  "textures": {
+    "particle": "minecraft:block/magenta_stained_glass",
+    "magenta_stained_glass": "minecraft:block/magenta_stained_glass",
+    "stripped_oak_log": "minecraft:block/stripped_oak_log",
+    "white_stained_glass": "minecraft:block/white_stained_glass"
+  },
+  "elements": [
+    {
+      "from": [
+        4.5,
+        10,
+        5.5
+      ],
+      "to": [
+        7.5,
+        13,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.5,
+            3,
+            11.5,
+            6
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            3,
+            10.5,
+            6
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            3,
+            7.5,
+            6
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            3,
+            8.5,
+            6
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            5.5,
+            7.5,
+            8.5
+          ],
+          "texture": "#magenta_stained_glass"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        13,
+        6.5
+      ],
+      "to": [
+        6.5,
+        14.5,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            1.5,
+            10.5,
+            3
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            1.5,
+            9.5,
+            3
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            1.5,
+            6.5,
+            3
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            1.5,
+            7.5,
+            3
+          ],
+          "texture": "#magenta_stained_glass"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            6.5,
+            6.5,
+            7.5
+          ],
+          "texture": "#magenta_stained_glass"
+        }
+      }
+    },
+    {
+      "from": [
+        5.4,
+        14.5,
+        6.4
+      ],
+      "to": [
+        6.6,
+        15.25,
+        7.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.4,
+            0.75,
+            10.6,
+            1.5
+          ],
+          "texture": "#stripped_oak_log"
+        },
+        "east": {
+          "uv": [
+            8.4,
+            0.75,
+            9.6,
+            1.5
+          ],
+          "texture": "#stripped_oak_log"
+        },
+        "south": {
+          "uv": [
+            5.4,
+            0.75,
+            6.6,
+            1.5
+          ],
+          "texture": "#stripped_oak_log"
+        },
+        "west": {
+          "uv": [
+            6.4,
+            0.75,
+            7.6,
+            1.5
+          ],
+          "texture": "#stripped_oak_log"
+        },
+        "up": {
+          "uv": [
+            5.4,
+            6.4,
+            6.6,
+            7.6
+          ],
+          "texture": "#stripped_oak_log"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        10,
+        8.5
+      ],
+      "to": [
+        11,
+        13,
+        11.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          10,
+          10,
+          10
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            3,
+            8,
+            6
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            3,
+            7.5,
+            6
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "south": {
+          "uv": [
+            8,
+            3,
+            11,
+            6
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "west": {
+          "uv": [
+            8.5,
+            3,
+            11.5,
+            6
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "up": {
+          "uv": [
+            8,
+            8.5,
+            11,
+            11.5
+          ],
+          "texture": "#white_stained_glass"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        11,
+        9.5
+      ],
+      "to": [
+        12.5,
+        12,
+        10.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          10,
+          10,
+          10
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            3.5,
+            4,
+            5,
+            5
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            4,
+            6.5,
+            5
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "south": {
+          "uv": [
+            11,
+            4,
+            12.5,
+            5
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "west": {
+          "uv": [
+            9.5,
+            4,
+            10.5,
+            5
+          ],
+          "texture": "#white_stained_glass"
+        },
+        "up": {
+          "uv": [
+            11,
+            9.5,
+            12.5,
+            10.5
+          ],
+          "texture": "#white_stained_glass"
+        }
+      }
+    }
+  ]
+}

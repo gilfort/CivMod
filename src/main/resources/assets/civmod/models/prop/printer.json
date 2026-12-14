@@ -1,0 +1,136 @@
+{
+  "textures": {
+    "particle": "minecraft:item/paper",
+    "paper": "minecraft:item/paper",
+    "book": "minecraft:item/book"
+  },
+  "elements": [
+    {
+      "from": [
+        3.5,
+        10,
+        5
+      ],
+      "to": [
+        8.5,
+        12,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            6,
+            11,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "east": {
+          "uv": [
+            6,
+            6,
+            11,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "south": {
+          "uv": [
+            6,
+            6,
+            11,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "west": {
+          "uv": [
+            6,
+            6,
+            11,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            10,
+            11
+          ],
+          "texture": "#paper"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        10,
+        5.5
+      ],
+      "to": [
+        13,
+        11.5,
+        10.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          11,
+          10,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            6,
+            10,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "east": {
+          "uv": [
+            6,
+            6,
+            10,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "south": {
+          "uv": [
+            6,
+            6,
+            10,
+            8
+          ],
+          "texture": "#paper"
+        },
+        "west": {
+          "uv": [
+            3,
+            8,
+            8,
+            10
+          ],
+          "texture": "#book"
+        },
+        "up": {
+          "uv": [
+            4,
+            3,
+            9,
+            8
+          ],
+          "texture": "#book"
+        }
+      }
+    }
+  ]
+}

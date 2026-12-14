@@ -1,0 +1,311 @@
+{
+  "textures": {
+    "particle": "minecraft:block/spruce_planks",
+    "spruce_planks": "minecraft:block/spruce_planks",
+    "iron_bars": "minecraft:block/iron_bars"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        10,
+        4
+      ],
+      "to": [
+        12,
+        11.5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "east": {
+          "uv": [
+            11,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "south": {
+          "uv": [
+            4,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "west": {
+          "uv": [
+            4,
+            4.5,
+            5,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "up": {
+          "uv": [
+            4,
+            4,
+            12,
+            5
+          ],
+          "texture": "#spruce_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        10,
+        11
+      ],
+      "to": [
+        12,
+        11.5,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "east": {
+          "uv": [
+            4,
+            4.5,
+            5,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "south": {
+          "uv": [
+            4,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "west": {
+          "uv": [
+            11,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "up": {
+          "uv": [
+            4,
+            11,
+            12,
+            12
+          ],
+          "texture": "#spruce_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        10,
+        5
+      ],
+      "to": [
+        5,
+        11.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            11,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "east": {
+          "uv": [
+            5,
+            4.5,
+            11,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "south": {
+          "uv": [
+            4,
+            4.5,
+            5,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "west": {
+          "uv": [
+            5,
+            4.5,
+            11,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "up": {
+          "uv": [
+            4,
+            5,
+            5,
+            11
+          ],
+          "texture": "#spruce_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        10,
+        5
+      ],
+      "to": [
+        12,
+        11.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4.5,
+            5,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "east": {
+          "uv": [
+            5,
+            4.5,
+            11,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "south": {
+          "uv": [
+            11,
+            4.5,
+            12,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "west": {
+          "uv": [
+            5,
+            4.5,
+            11,
+            6
+          ],
+          "texture": "#spruce_planks"
+        },
+        "up": {
+          "uv": [
+            11,
+            5,
+            12,
+            11
+          ],
+          "texture": "#spruce_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        10.5,
+        5
+      ],
+      "to": [
+        11,
+        10.5,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#iron_bars"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#iron_bars"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        10.55,
+        5
+      ],
+      "to": [
+        11,
+        10.55,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#iron_bars",
+          "rotation": 90
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#iron_bars",
+          "rotation": 90
+        }
+      }
+    }
+  ]
+}

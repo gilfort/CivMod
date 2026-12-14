@@ -1,0 +1,26 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "bone_meal_anchor",
+      "origin": [
+        8,
+        10,
+        8
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "bone_meal_anchor_tip",
+      "origin": [
+        8,
+        10,
+        4
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}
