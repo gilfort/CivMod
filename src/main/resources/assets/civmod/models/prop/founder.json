@@ -1,0 +1,440 @@
+{
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "dark_oak_planks": "minecraft:block/dark_oak_planks",
+    "iron_ingot": "minecraft:item/iron_ingot"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        7.5,
+        3
+      ],
+      "to": [
+        13,
+        7.5,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#dark_oak_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        5.25,
+        7.5,
+        5.25
+      ],
+      "to": [
+        10.75,
+        8.75,
+        7.75
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            10.5,
+            7.5
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    },
+    {
+      "from": [
+        5.75,
+        8.75,
+        5.75
+      ],
+      "to": [
+        10.25,
+        9.5,
+        7.25
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            9.5,
+            6.5
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    },
+    {
+      "from": [
+        5.25,
+        7.5,
+        8.25
+      ],
+      "to": [
+        10.75,
+        8.75,
+        10.75
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            10.5,
+            7.5
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    },
+    {
+      "from": [
+        5.75,
+        8.75,
+        8.75
+      ],
+      "to": [
+        10.25,
+        9.5,
+        10.25
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            9.5,
+            6.5
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    },
+    {
+      "from": [
+        6.75,
+        9.5,
+        5.25
+      ],
+      "to": [
+        9.25,
+        10.75,
+        10.75
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            1,
+            7,
+            3.5,
+            8.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            5,
+            9,
+            10.5,
+            10.25
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            4.5,
+            7.5,
+            10
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    },
+    {
+      "from": [
+        7.25,
+        10.75,
+        5.75
+      ],
+      "to": [
+        8.75,
+        11.5,
+        10.25
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "east": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "south": {
+          "uv": [
+            1,
+            7,
+            2.5,
+            7.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "west": {
+          "uv": [
+            4,
+            6,
+            8.5,
+            6.75
+          ],
+          "texture": "#iron_ingot"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            6.5,
+            9.5
+          ],
+          "texture": "#iron_ingot"
+        }
+      }
+    }
+  ]
+}

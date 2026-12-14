@@ -1,0 +1,62 @@
+{
+  "textures": {
+    "particle": "minecraft:item/paper",
+    "paper": "minecraft:item/paper"
+  },
+  "elements": [
+    {
+      "from": [
+        9,
+        10.05,
+        6
+      ],
+      "to": [
+        13,
+        10.05,
+        11
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          11,
+          10,
+          8.5
+        ]
+      },
+      "faces": {
+        "up": {
+          "uv": [
+            5,
+            5,
+            9,
+            10
+          ],
+          "texture": "#paper"
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "bundle_anchor",
+      "origin": [
+        6,
+        10,
+        8
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "bundle_anchor_tip",
+      "origin": [
+        6,
+        16,
+        8
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

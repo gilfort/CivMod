@@ -1,0 +1,296 @@
+{
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "dark_oak_planks": "minecraft:block/dark_oak_planks",
+    "polished_andesite": "minecraft:block/polished_andesite",
+    "gold_block": "minecraft:block/gold_block"
+  },
+  "elements": [
+    {
+      "from": [
+        4.5,
+        10,
+        6
+      ],
+      "to": [
+        11.5,
+        12.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            6
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "east": {
+          "uv": [
+            5,
+            3.5,
+            10,
+            6
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            3.5,
+            11.5,
+            6
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "west": {
+          "uv": [
+            6,
+            3.5,
+            11,
+            6
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            6,
+            11.5,
+            11
+          ],
+          "texture": "#dark_oak_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        12.5,
+        6.5
+      ],
+      "to": [
+        11,
+        13,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            3,
+            11,
+            3.5
+          ],
+          "texture": "#polished_andesite"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            3,
+            9.5,
+            3.5
+          ],
+          "texture": "#polished_andesite"
+        },
+        "south": {
+          "uv": [
+            5,
+            3,
+            11,
+            3.5
+          ],
+          "texture": "#polished_andesite"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            3,
+            9.5,
+            3.5
+          ],
+          "texture": "#polished_andesite"
+        },
+        "up": {
+          "uv": [
+            5,
+            6.5,
+            11,
+            9.5
+          ],
+          "texture": "#polished_andesite"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        12.5,
+        9.5
+      ],
+      "to": [
+        10.5,
+        15,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            1,
+            10.5,
+            3.5
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            1,
+            6.5,
+            3.5
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            1,
+            10.5,
+            3.5
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "west": {
+          "uv": [
+            9.5,
+            1,
+            10.5,
+            3.5
+          ],
+          "texture": "#dark_oak_planks"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            9.5,
+            10.5,
+            10.5
+          ],
+          "texture": "#dark_oak_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        15,
+        9.75
+      ],
+      "to": [
+        9.5,
+        16,
+        10.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            1
+          ],
+          "texture": "#gold_block"
+        },
+        "east": {
+          "uv": [
+            5.75,
+            0,
+            6.25,
+            1
+          ],
+          "texture": "#gold_block"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            1
+          ],
+          "texture": "#gold_block"
+        },
+        "west": {
+          "uv": [
+            9.75,
+            0,
+            10.25,
+            1
+          ],
+          "texture": "#gold_block"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            9.75,
+            9.5,
+            10.25
+          ],
+          "texture": "#gold_block"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        10.5,
+        5.5
+      ],
+      "to": [
+        11,
+        11.75,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            4.25,
+            11,
+            5.5
+          ],
+          "texture": "#gold_block"
+        },
+        "east": {
+          "uv": [
+            10,
+            4.25,
+            10.5,
+            5.5
+          ],
+          "texture": "#gold_block"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            4.25,
+            6,
+            5.5
+          ],
+          "texture": "#gold_block"
+        },
+        "up": {
+          "uv": [
+            5,
+            5.5,
+            11,
+            6
+          ],
+          "texture": "#gold_block"
+        }
+      }
+    }
+  ]
+}
