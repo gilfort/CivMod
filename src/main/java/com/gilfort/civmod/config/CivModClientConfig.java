@@ -27,7 +27,7 @@ public final class CivModClientConfig {
     /** How far away the prop of a JobBlock is drawn; further away only the container shows (vault {@code Systems/Look.md}). */
     public static final ModConfigSpec.IntValue PROP_RENDER_DISTANCE = BUILDER
             .comment("How many blocks away the props on JobBlocks are drawn. Further away only the container shows.")
-            .defineInRange("prop_render_distance", 32, 0, 256);
+            .defineInRange("propRenderDistance", 32, 0, 256);
 
     /** The client config spec. */
     public static final ModConfigSpec SPEC = BUILDER.build();
