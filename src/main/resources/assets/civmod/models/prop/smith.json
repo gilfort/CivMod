@@ -1,0 +1,145 @@
+{
+  "textures": {
+    "particle": "minecraft:block/spruce_log",
+    "spruce_log": "minecraft:block/spruce_log",
+    "anvil": "minecraft:block/anvil"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        10.75,
+        3
+      ],
+      "to": [
+        8.5,
+        11.75,
+        9
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          10,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            4,
+            8,
+            12.5
+          ],
+          "texture": "#spruce_log"
+        },
+        "east": {
+          "uv": [
+            7,
+            4,
+            8,
+            12.5
+          ],
+          "texture": "#spruce_log"
+        },
+        "south": {
+          "uv": [
+            7,
+            4,
+            8,
+            12.5
+          ],
+          "texture": "#spruce_log"
+        },
+        "west": {
+          "uv": [
+            7,
+            4,
+            8,
+            12.5
+          ],
+          "texture": "#spruce_log"
+        },
+        "up": {
+          "uv": [
+            7,
+            4,
+            8,
+            12.5
+          ],
+          "texture": "#spruce_log"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        10,
+        9
+      ],
+      "to": [
+        10.5,
+        12.5,
+        11.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          10,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            5,
+            2.5
+          ],
+          "texture": "#anvil"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.5,
+            2.5
+          ],
+          "texture": "#anvil"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            5,
+            2.5
+          ],
+          "texture": "#anvil"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.5,
+            2.5
+          ],
+          "texture": "#anvil"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5,
+            2.5
+          ],
+          "texture": "#anvil"
+        }
+      }
+    }
+  ]
+}

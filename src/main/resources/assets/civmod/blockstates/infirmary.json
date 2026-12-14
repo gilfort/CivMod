@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "civmod:block/infirmary"
+    },
+    "facing=east": {
+      "model": "civmod:block/infirmary",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civmod:block/infirmary",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civmod:block/infirmary",
+      "y": 270
     }
   }
 }

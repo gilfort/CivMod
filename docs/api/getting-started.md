@@ -127,7 +127,8 @@ The window's tabs follow the category: Resource Collection → Storage, Info, Fo
 
 ### What the addon ships
 
-- blockstate, block and item model, texture, recipe, creative tab entry, `block.<namespace>.<name>` lang key;
+- blockstate, block and item model, texture, recipe, creative tab entry, `block.<namespace>.<name>` lang key. Every JobBlock has a `facing` property and is placed facing the player, so the blockstate lists a variant per direction (`facing=north`, `facing=east` with `"y": 90`, `facing=south` with `"y": 180`, `facing=west` with `"y": 270`). The shape of the block (collision and outline) is the boxes of `assets/<namespace>/models/block/<block name>.json`; a block without that file, or a model that is a plain cube, is a full block. An element's rotation is ignored, it counts as its box;
+- optional: the contents of the container as a prop model, `assets/<namespace>/models/prop/<job name>.json` (a block-model file in the same pixel grid as the container). The JobBlock draws the prop of its Base Job (same namespace and name as the Job) on top of the container, and the client option `propRenderDistance` (default 32 blocks) limits how far away props are drawn. A server operator can show any other prop with `/civmod prop set <id>` while looking at the block;
 - loot table `data/<namespace>/loot_table/blocks/<name>.json` that keeps the level and removes the starter tool:
 
 ```json

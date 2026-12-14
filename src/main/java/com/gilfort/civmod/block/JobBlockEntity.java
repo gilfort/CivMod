@@ -1,5 +1,7 @@
 package com.gilfort.civmod.block;
 
+import java.util.Objects;
+
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.food.SettlerFood;
@@ -31,6 +33,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
@@ -68,6 +71,8 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
     private boolean connected = true;
     /** The shrine glow of a Center Block; client-visible, not saved. */
     private int glow = GLOW_NONE;
+    /** The prop shown on the container ({@link JobProps}); {@code null} shows the standard prop of the Base Job. Saved and synced. */
+    private @Nullable Identifier prop;
 
     /**
      * @param pos   the block position
@@ -172,6 +177,30 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
     }
 
     /**
+     * @return the prop shown on the container, or {@code null} for the standard prop of the Base Job
+     */
+    public @Nullable Identifier getProp() {
+        return prop;
+    }
+
+    /**
+     * Sets the prop and syncs it to the clients in range. Whether a model file for it exists is only known to the client.
+     *
+     * @param prop the prop id, or {@code null} to show the standard prop again
+     */
+    public void setProp(@Nullable Identifier prop) {
+        if (Objects.equals(this.prop, prop)) {
+            return;
+        }
+        this.prop = prop;
+        setChanged();
+        if (level != null) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /**
      * @return whether the block is not connected to a settlement chain, also without a settlement
      */
     public boolean isUnconnected() {
@@ -205,6 +234,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
         output.putInt("ledgers", ledgers);
         output.putInt("settlement", settlementId);
         output.putBoolean("connected", connected);
+        output.storeNullable("prop", Identifier.CODEC, prop);
     }
 
     @Override
@@ -217,6 +247,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
         settlementId = input.getIntOr("settlement", Settlement.NO_SETTLEMENT);
         connected = input.getBooleanOr("connected", true);
         glow = input.getIntOr("glow", GLOW_NONE);
+        prop = input.read("prop", Identifier.CODEC).orElse(null);
     }
 
     @Override
@@ -226,6 +257,9 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
         tag.putInt("settlement", settlementId);
         tag.putBoolean("connected", connected);
         tag.putInt("glow", glow);
+        if (prop != null) {
+            tag.putString("prop", prop.toString());
+        }
         return tag;
     }
 

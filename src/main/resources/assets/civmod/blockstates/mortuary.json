@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "civmod:block/mortuary"
+    },
+    "facing=east": {
+      "model": "civmod:block/mortuary",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civmod:block/mortuary",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civmod:block/mortuary",
+      "y": 270
     }
   }
 }

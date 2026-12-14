@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "civmod:block/mission_board"
+    },
+    "facing=east": {
+      "model": "civmod:block/mission_board",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civmod:block/mission_board",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civmod:block/mission_board",
+      "y": 270
     }
   }
 }

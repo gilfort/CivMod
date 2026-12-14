@@ -1,5 +1,6 @@
 package com.gilfort.civmod.block;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -14,6 +15,8 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,21 +26,38 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A JobBlock: offers one job to one NPC and anchors the settlement (vault {@code Systems/JobBlock.md}).
  * <p>
  * Registration in the settlement happens in {@link #onPlace} for every placement (players, commands, structures);
  * {@link #setPlacedBy} then applies the item level and gives the placing player feedback.
+ * <p>
+ * The block faces the player who places it (north when placed by code). Its model is also its shape ({@link JobBlockShapes}).
  */
 public class JobBlock extends BaseEntityBlock {
 
+    /** The way the block faces: toward the player who placed it. */
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
+
     private final Supplier<Job> jobType;
+    /** The shape per facing, read from the model the first time it is asked for. */
+    private volatile @Nullable Map<Direction, VoxelShape> shapes;
 
     /**
      * @param jobType    the offered job (resolved lazily, jobs register after blocks)
@@ -46,6 +66,37 @@ public class JobBlock extends BaseEntityBlock {
     public JobBlock(Supplier<Job> jobType, Properties properties) {
         super(properties);
         this.jobType = jobType;
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        Map<Direction, VoxelShape> perFacing = shapes;
+        if (perFacing == null) {
+            perFacing = JobBlockShapes.of(BuiltInRegistries.BLOCK.getKey(this));
+            shapes = perFacing;
+        }
+        return perFacing.get(state.getValue(FACING));
     }
 
     /**

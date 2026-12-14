@@ -1,0 +1,227 @@
+{
+  "textures": {
+    "particle": "minecraft:block/honeycomb_block",
+    "hay_block_top": "minecraft:block/hay_block_top",
+    "honeycomb_block": "minecraft:block/honeycomb_block"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        8.25,
+        3
+      ],
+      "to": [
+        13,
+        8.25,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#hay_block_top"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        8.25,
+        4
+      ],
+      "to": [
+        9,
+        9.75,
+        8
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          6.5,
+          8.25,
+          6
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            5,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            5,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            5,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            5,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            7,
+            6
+          ],
+          "texture": "#honeycomb_block"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        8.25,
+        8
+      ],
+      "to": [
+        12,
+        9.75,
+        12
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          10,
+          8.25,
+          10
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            4,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            1.5
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            6,
+            6
+          ],
+          "texture": "#honeycomb_block"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        8.25,
+        9
+      ],
+      "to": [
+        8,
+        9.25,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            3.5,
+            1
+          ],
+          "texture": "#honeycomb_block"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            5.5,
+            5
+          ],
+          "texture": "#honeycomb_block"
+        }
+      }
+    }
+  ]
+}

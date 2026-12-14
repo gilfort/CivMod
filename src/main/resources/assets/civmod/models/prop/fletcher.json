@@ -1,0 +1,53 @@
+{
+  "textures": {
+    "particle": "minecraft:item/string",
+    "string": "minecraft:item/string"
+  },
+  "elements": [
+    {
+      "from": [
+        2.5,
+        10.05,
+        7.5
+      ],
+      "to": [
+        9.5,
+        10.05,
+        14.5
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#string"
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "bow_anchor",
+      "origin": [
+        6,
+        10,
+        4
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "bow_anchor_tip",
+      "origin": [
+        13,
+        10,
+        10
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

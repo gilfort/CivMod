@@ -83,6 +83,7 @@ public final class CivModCommand {
                                 return 1;
                             }))));
         }
+        root.then(PropCommand.node());
         root.then(Commands.literal("settlement")
                 .then(Commands.literal("founder")
                         .then(Commands.argument("player", GameProfileArgument.gameProfile())

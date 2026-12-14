@@ -1,0 +1,364 @@
+{
+  "textures": {
+    "particle": "minecraft:block/red_concrete_powder",
+    "red_concrete_powder": "minecraft:block/red_concrete_powder",
+    "yellow_concrete_powder": "minecraft:block/yellow_concrete_powder",
+    "blue_concrete_powder": "minecraft:block/blue_concrete_powder"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        10,
+        4
+      ],
+      "to": [
+        7,
+        11,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            5,
+            13,
+            6
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            8,
+            5,
+            12,
+            6
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            3,
+            5,
+            7,
+            6
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            4,
+            5,
+            8,
+            6
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            3,
+            4,
+            7,
+            8
+          ],
+          "texture": "#red_concrete_powder"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        11,
+        5
+      ],
+      "to": [
+        6,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            4,
+            12,
+            5
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            9,
+            4,
+            11,
+            5
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            4,
+            4,
+            6,
+            5
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            5,
+            4,
+            7,
+            5
+          ],
+          "texture": "#red_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "texture": "#red_concrete_powder"
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        10,
+        4
+      ],
+      "to": [
+        12.5,
+        11,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3.5,
+            5,
+            7.5,
+            6
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            8,
+            5,
+            12,
+            6
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            8.5,
+            5,
+            12.5,
+            6
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            4,
+            5,
+            8,
+            6
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            8.5,
+            4,
+            12.5,
+            8
+          ],
+          "texture": "#yellow_concrete_powder"
+        }
+      }
+    },
+    {
+      "from": [
+        9.5,
+        11,
+        5
+      ],
+      "to": [
+        11.5,
+        12,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            4,
+            6.5,
+            5
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            9,
+            4,
+            11,
+            5
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            4,
+            11.5,
+            5
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            5,
+            4,
+            7,
+            5
+          ],
+          "texture": "#yellow_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            9.5,
+            5,
+            11.5,
+            7
+          ],
+          "texture": "#yellow_concrete_powder"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        10,
+        8.5
+      ],
+      "to": [
+        10,
+        11,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            5,
+            10,
+            6
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            3.5,
+            5,
+            7.5,
+            6
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            6,
+            5,
+            10,
+            6
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            8.5,
+            5,
+            12.5,
+            6
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            6,
+            8.5,
+            10,
+            12.5
+          ],
+          "texture": "#blue_concrete_powder"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        11,
+        9.5
+      ],
+      "to": [
+        9,
+        12,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            4,
+            9,
+            5
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "east": {
+          "uv": [
+            4.5,
+            4,
+            6.5,
+            5
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "south": {
+          "uv": [
+            7,
+            4,
+            9,
+            5
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "west": {
+          "uv": [
+            9.5,
+            4,
+            11.5,
+            5
+          ],
+          "texture": "#blue_concrete_powder"
+        },
+        "up": {
+          "uv": [
+            7,
+            9.5,
+            9,
+            11.5
+          ],
+          "texture": "#blue_concrete_powder"
+        }
+      }
+    }
+  ]
+}

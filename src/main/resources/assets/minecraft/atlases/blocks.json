@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:entity/minecart/minecart"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/book"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/bread"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/carrot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/clock_00"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/egg"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/paper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/string"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/sweet_berries"
+    }
+  ]
+}
