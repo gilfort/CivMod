@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:job_block_look_command_refuses_a_non_operator",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "civmod:block/gatherer_block"
+    },
+    "facing=east": {
+      "model": "civmod:block/gatherer_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civmod:block/gatherer_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civmod:block/gatherer_block",
+      "y": 270
     }
   }
 }

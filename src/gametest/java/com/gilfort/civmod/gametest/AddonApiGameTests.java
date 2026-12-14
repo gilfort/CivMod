@@ -17,6 +17,7 @@ import com.gilfort.civmod.api.MissionProfile;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.SimpleCollectionProfile;
+import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.job.BlockCountScan;
@@ -44,6 +45,7 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -61,6 +63,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -187,6 +190,12 @@ public final class AddonApiGameTests {
         BlockPos pos = new BlockPos(1, 1, 1);
         BlockPos absolute = helper.absolutePos(pos);
         helper.assertTrue(block.defaultBlockState().getPistonPushReaction() == PushReaction.IMMOVEABLE, "Not pushable");
+        for (Identifier id : List.of(NO_COSTS_BLOCK, COLLECTOR_BLOCK)) {
+            BlockState addonState = BuiltInRegistries.BLOCK.getValue(id).defaultBlockState();
+            helper.assertTrue(addonState.getValue(JobBlock.FACING) == Direction.NORTH, "An addon JobBlock has the facing, north by default: " + id);
+            helper.assertTrue(Block.isShapeFullBlock(addonState.getCollisionShape(helper.getLevel(), helper.absolutePos(pos))),
+                    "An addon block without a model file is a full block: " + id);
+        }
         ItemStack fresh = new ItemStack(item);
         helper.assertTrue(fresh.has(ModDataComponents.STARTER_TOOL.get()), "New item carries its starter tool");
         com.gilfort.civmod.settlement.TestSettlements.center(helper.getLevel(), absolute);

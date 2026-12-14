@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:job_block_look_faces_the_player_north_by_code",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

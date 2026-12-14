@@ -49,8 +49,7 @@ docs/agents/
 graphify-out/
 
 ### Local tools and notes ###
-# Blockbench models and its MCP server, local research notes, logs
-blockbench/
+# Blockbench MCP server, local research notes, logs (the .bbmodel sources in blockbench/ are tracked)
 blockbench-mcp/
 docs/research/
 cj.log

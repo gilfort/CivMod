@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:job_block_look_broken_block_forgets_the_prop",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
