@@ -1,0 +1,26 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "totem_of_undying_anchor",
+      "origin": [
+        8,
+        10,
+        8
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "totem_of_undying_anchor_tip",
+      "origin": [
+        8,
+        16,
+        8
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

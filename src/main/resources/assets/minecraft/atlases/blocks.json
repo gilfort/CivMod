@@ -39,6 +39,30 @@
     {
       "type": "minecraft:single",
       "resource": "minecraft:item/sweet_berries"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/baked_potato"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/cod"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/iron_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/salmon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/tropical_fish"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:item/charcoal"
     }
   ]
 }

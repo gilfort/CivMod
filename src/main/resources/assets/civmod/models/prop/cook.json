@@ -1,0 +1,363 @@
+{
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "dark_oak_planks": "minecraft:block/dark_oak_planks",
+    "baked_potato": "minecraft:item/baked_potato"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        7.5,
+        3
+      ],
+      "to": [
+        13,
+        7.5,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#dark_oak_planks"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        7.5,
+        4
+      ],
+      "to": [
+        7,
+        9.25,
+        6.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            8,
+            7.25
+          ],
+          "texture": "#baked_potato"
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        7.5,
+        4.5
+      ],
+      "to": [
+        11.5,
+        9.25,
+        6.75
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          10,
+          7.5,
+          5.6
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            8,
+            7.25
+          ],
+          "texture": "#baked_potato"
+        }
+      }
+    },
+    {
+      "from": [
+        9.5,
+        7.5,
+        9
+      ],
+      "to": [
+        12.5,
+        9.25,
+        11.25
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          11,
+          7.5,
+          10.1
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            8,
+            7.25
+          ],
+          "texture": "#baked_potato"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        7.5,
+        9
+      ],
+      "to": [
+        7.5,
+        9.25,
+        11.25
+      ],
+      "rotation": {
+        "angle": 22.5,
+        "axis": "y",
+        "origin": [
+          6,
+          7.5,
+          10.1
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            8,
+            7.25
+          ],
+          "texture": "#baked_potato"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        7.5,
+        6.5
+      ],
+      "to": [
+        9.5,
+        9.25,
+        8.75
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          8,
+          7.5,
+          7.6
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "east": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "south": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "west": {
+          "uv": [
+            5,
+            6,
+            8,
+            8
+          ],
+          "texture": "#baked_potato"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            8,
+            7.25
+          ],
+          "texture": "#baked_potato"
+        }
+      }
+    }
+  ]
+}

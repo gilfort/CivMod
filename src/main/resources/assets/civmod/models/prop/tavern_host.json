@@ -1,0 +1,141 @@
+{
+  "textures": {
+    "particle": "minecraft:block/barrel_side",
+    "barrel_side": "minecraft:block/barrel_side",
+    "barrel_top": "minecraft:block/barrel_top",
+    "iron_block": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "from": [
+        3.5,
+        10,
+        5
+      ],
+      "to": [
+        9.5,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            0,
+            12.5,
+            6
+          ],
+          "texture": "#barrel_side"
+        },
+        "east": {
+          "uv": [
+            5,
+            0,
+            11,
+            6
+          ],
+          "texture": "#barrel_side"
+        },
+        "south": {
+          "uv": [
+            3.5,
+            0,
+            9.5,
+            6
+          ],
+          "texture": "#barrel_side"
+        },
+        "west": {
+          "uv": [
+            5,
+            0,
+            11,
+            6
+          ],
+          "texture": "#barrel_side"
+        },
+        "up": {
+          "uv": [
+            3.5,
+            5,
+            9.5,
+            11
+          ],
+          "texture": "#barrel_top"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        11.5,
+        4
+      ],
+      "to": [
+        7,
+        12.5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            3.5,
+            10,
+            4.5
+          ],
+          "texture": "#iron_block"
+        },
+        "east": {
+          "uv": [
+            11,
+            3.5,
+            12,
+            4.5
+          ],
+          "texture": "#iron_block"
+        },
+        "west": {
+          "uv": [
+            4,
+            3.5,
+            5,
+            4.5
+          ],
+          "texture": "#iron_block"
+        },
+        "up": {
+          "uv": [
+            6,
+            4,
+            7,
+            5
+          ],
+          "texture": "#iron_block"
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "beer_anchor",
+      "origin": [
+        12,
+        10,
+        8
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "beer_anchor_tip",
+      "origin": [
+        12,
+        15,
+        8
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

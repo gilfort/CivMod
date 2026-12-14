@@ -192,7 +192,8 @@ public final class JobBlockLookGameTests {
         helper.setBlock(AT, ModBlocks.CRAFTSPERSON_BLOCK.get());
         helper.assertTrue(Math.abs(helper.getBlockState(AT).getCollisionShape(level, pos).max(Direction.Axis.Y) - 10 / 16.0) < EPSILON,
                 "The table of the Craftsperson is 10 pixels high");
-        helper.setBlock(AT, ModBlocks.CLERK_BLOCK.get());
+        // Any JobBlock whose model is still a plain cube; the Mission Board stays one until the board story.
+        helper.setBlock(AT, ModBlocks.MISSION_BOARD.get());
         helper.assertTrue(Block.isShapeFullBlock(helper.getBlockState(AT).getCollisionShape(level, pos)), "A block with a cube model stays a full block");
         helper.succeed();
     }

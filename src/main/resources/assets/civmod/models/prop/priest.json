@@ -1,0 +1,16 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "beacon_anchor",
+      "origin": [
+        8,
+        10,
+        8
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

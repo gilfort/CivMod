@@ -1,0 +1,86 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "goat_horn_anchor_north",
+      "origin": [
+        5,
+        7,
+        -0.25
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_north_tip",
+      "origin": [
+        11,
+        8,
+        -0.25
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_south",
+      "origin": [
+        11,
+        7,
+        16.25
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_south_tip",
+      "origin": [
+        5,
+        8,
+        16.25
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_west",
+      "origin": [
+        -0.25,
+        7,
+        11
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_west_tip",
+      "origin": [
+        -0.25,
+        8,
+        5
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_east",
+      "origin": [
+        16.25,
+        7,
+        5
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "goat_horn_anchor_east_tip",
+      "origin": [
+        16.25,
+        8,
+        11
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

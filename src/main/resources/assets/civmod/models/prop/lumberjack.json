@@ -1,0 +1,26 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "iron_axe_anchor",
+      "origin": [
+        11,
+        15.5,
+        8
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "iron_axe_anchor_tip",
+      "origin": [
+        7,
+        8,
+        8
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}

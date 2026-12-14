@@ -1,0 +1,46 @@
+{
+  "textures": {},
+  "elements": [],
+  "groups": [
+    {
+      "name": "iron_sword_anchor_1",
+      "origin": [
+        4.5,
+        15.5,
+        7
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "iron_sword_anchor_1_tip",
+      "origin": [
+        4.5,
+        2,
+        6
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "shield_anchor",
+      "origin": [
+        10,
+        8,
+        6.5
+      ],
+      "color": 0,
+      "children": []
+    },
+    {
+      "name": "shield_anchor_tip",
+      "origin": [
+        10,
+        14,
+        6.5
+      ],
+      "color": 0,
+      "children": []
+    }
+  ]
+}
