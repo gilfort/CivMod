@@ -168,10 +168,11 @@ public final class VisitorDrinksGameTests {
                 .thenExecute(() -> InnGameTests.setClock(level, day, EVENING))
                 .thenWaitUntil(() -> helper.assertTrue(drinks(visitor, day) >= 1 && drinks(guest, day) >= 1,
                         "Both fetch a beer: visitor " + drinks(visitor, day) + ", guest " + drinks(guest, day)))
-                .thenWaitUntil(() -> helper.assertTrue(guest.getWork().entertainment().drinks().pointsOn(day) > 0.0,
-                        "The guest finished a beer and was paid"))
+                // The settler gets up for its next beer, so the paid beer and the seat are waited for together.
+                .thenWaitUntil(() -> helper.assertTrue(guest.getWork().entertainment().drinks().pointsOn(day) > 0.0 && guest.isSitting(),
+                        "The guest finished a beer, was paid and sits"))
                 .thenExecute(() -> {
-                    helper.assertTrue(guest.isSitting() && guest.getWork().tavernSeat(day).isPresent(), "The settler holds its seat");
+                    helper.assertTrue(guest.getWork().tavernSeat(day).isPresent(), "The settler holds its seat");
                     helper.assertFalse(visitor.isSitting(), "The visitor stands, with a free seat in the room");
                     helper.assertTrue(visitor.getWork().tavernSeat(day).isEmpty() && !visitor.getWork().holdsTavernSeat(inn.pantry(), day),
                             "The visitor books no seat");
