@@ -24,6 +24,7 @@ import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -38,10 +39,10 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The luxury supply (vault {@code Systems/Needs.md}, decisions of 2026-12-28): a settler whose score is below what its tier asks gets
  * items for its luxury slots through its Home Clerk, the way it gets a tool ({@link ToolOrders}). It takes one item of each group it
- * lacks, in the groups' fetch order, and only until the score is reached or its possessions give their most. What the collect
- * inventory holds goes into a slot, what the Home Clerk's store holds is held for the settler and carried there
- * ({@link HeldSupply}), and the rest is ordered: a group a producer of the settlement can make first. What is asked for and no longer
- * needed is withdrawn.
+ * lacks, in the groups' fetch order, and only until the score is reached or its possessions give their most. What the Home
+ * Clerk's store holds is held for the settler, carried to its collect inventory ({@link HeldSupply}) and goes into a slot from
+ * there; what else lies in the collect inventory stays, because the Job may use it up. The rest is ordered: a group a producer of
+ * the settlement can make first. What is asked for and no longer needed is withdrawn.
  * <p>
  * The check runs inside the need check, at most once an in-game hour, so it adds no polling. The Clerk's switch "Auto supply" turns it
  * off. Requests and held stock go by their own holder ({@link ReservedFor#luxury}).
@@ -106,7 +107,6 @@ final class LuxuryOrders {
         void run() {
             Set<UUID> kept = Set.of();
             if (!enough()) {
-                takeFromCollect();
                 takeFromStore();
                 kept = order();
             }
@@ -151,21 +151,12 @@ final class LuxuryOrders {
             return new HeldSupply.Want(level, settlement, place.site(), place.job(), me, kind(group), stack -> true);
         }
 
-        private void takeFromCollect() {
-            for (String group : lacking()) {
-                if (wantsMore()) {
-                    take(group);
-                }
-            }
-        }
-
-        /** Moves one item of the group from the collect inventory into an empty luxury slot. */
-        private boolean take(String group) {
+        /** Moves one of the item that was held for the settler from the collect inventory into an empty luxury slot. */
+        private boolean take(ItemKey item) {
             Stock stock = ClerkStorage.stock(level, place.site().collect(), dayTime, true);
             List<ItemStack> contents = stock.contents();
-            Predicate<ItemKey> kind = kind(group);
             for (int i = 0; i < contents.size(); i++) {
-                if (!contents.get(i).isEmpty() && kind.test(ItemKey.of(contents.get(i)))) {
+                if (!contents.get(i).isEmpty() && ItemKey.of(contents.get(i)).equals(item)) {
                     ItemStack taken = stock.takeOne(i);
                     if (!taken.isEmpty()) {
                         settler.getInventory().setItem(emptySlots().findFirst().orElseThrow(), taken);
@@ -193,8 +184,11 @@ final class LuxuryOrders {
         /** Hands on what is held for the group; what is on its way or being made counts as coming. */
         private void handOver(String group) {
             HeldSupply.Want want = want(group);
+            // Read before the hand-over releases it.
+            Optional<ItemKey> mine = Holds.heldFor(settlement, me).values().stream().flatMap(items -> items.keySet().stream())
+                    .filter(kind(group)).findFirst();
             HeldSupply.Held held = HeldSupply.handOver(want);
-            if (held == HeldSupply.Held.IN_COLLECT && take(group)) {
+            if (held == HeldSupply.Held.IN_COLLECT && mine.filter(this::take).isPresent()) {
                 return;
             }
             if (held != HeldSupply.Held.NOTHING || HeldSupply.onItsWay(want)

@@ -82,6 +82,7 @@ final class HeldSupply {
             }
             UUID task = Deliveries.postInput(SettlementData.get(want.level()), settlement, store.getKey(), want.job().jobBlock(), collect,
                     Map.of(found.get().getKey(), found.get().getValue()), true, want.level().getGameTime());
+            keptFor(want.me()).ifPresent(holder -> Deliveries.keepFor(SettlementData.get(want.level()), settlement, task, holder));
             Holds.handOver(settlement, want.me(), ReservedFor.delivery(task), want.kind());
             return Held.ON_ITS_WAY;
         }
@@ -109,12 +110,21 @@ final class HeldSupply {
     }
 
     /**
-     * @return whether an input delivery carries something of the kind to the collect inventory of the Job already
+     * @return whether an input delivery carries something of the kind to the collect inventory of the Job already, for this
+     *         holder ({@link #keptFor})
      */
     static boolean onItsWay(Want want) {
         return want.settlement().deliveries().stream().anyMatch(task -> !task.surplus() && task.jobBlock().equals(want.job().jobBlock())
-                && task.input().filter(input -> input.to().equals(want.site().collect())
+                && task.input().filter(input -> input.to().equals(want.site().collect()) && input.keptFor().equals(keptFor(want.me()))
                         && input.items().keySet().stream().anyMatch(want.kind())).isPresent());
+    }
+
+    /**
+     * A settler's luxury stays held for it on arrival: the collect inventory also holds what its Job uses up, such as gold
+     * ingots and books. Tools and supplies are free stock there.
+     */
+    private static Optional<ReservedFor> keptFor(ReservedFor me) {
+        return me.kind() == ReservedFor.Kind.LUXURY ? Optional.of(me) : Optional.empty();
     }
 
     /**

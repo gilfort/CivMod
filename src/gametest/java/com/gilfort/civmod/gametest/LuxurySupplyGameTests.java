@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -16,6 +17,8 @@ import com.gilfort.civmod.luxury.Luxury;
 import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerBeds;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -80,6 +83,9 @@ public final class LuxurySupplyGameTests {
             TestFunctions.register(helper, "luxury_supply_producible_first", LuxurySupplyGameTests::producibleFirst);
             TestFunctions.register(helper, "luxury_supply_nothing", LuxurySupplyGameTests::nothing);
             TestFunctions.register(helper, "luxury_supply_request_ends", LuxurySupplyGameTests::requestEnds);
+            TestFunctions.register(helper, "luxury_supply_catch_up", LuxurySupplyGameTests::catchUp);
+            TestFunctions.register(helper, "luxury_supply_collect_stays", LuxurySupplyGameTests::collectStays);
+            TestFunctions.register(helper, "luxury_supply_delivery", LuxurySupplyGameTests::delivery);
         });
     }
 
@@ -278,6 +284,75 @@ public final class LuxurySupplyGameTests {
         check(helper, settler, day + 3);
         helper.assertTrue(slots(settler).equals(List.of(Items.GOLD_INGOT)), "On again: " + slots(settler));
         ToolSupplyGameTests.finish(helper, settler);
+    }
+
+    /** What is fetched during a catch-up loses a day on each missed day that follows. */
+    private static void catchUp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = clerk(helper, Items.CAKE);
+        Settler settler = settler(helper, TIER_3_SKILL);
+        home(settler, Set.of());
+        long dayStart = Math.floorDiv(level.getOverworldClockTime(), DayClock.DAY_TICKS) * DayClock.DAY_TICKS;
+        settler.getWork().setCatchUp(dayStart - 2 * DayClock.DAY_TICKS, dayStart);
+        CatchUp.runNow(level, List.of(settler));
+        ItemStack cake = settler.getInventory().getItem(Settler.LUXURY_START);
+        helper.assertTrue(cake.is(Items.CAKE) && cake.get(ModDataComponents.LUXURY_LIFE.get()).daysLeft() == 2 && free(helper, clerk, Items.CAKE) == 0,
+                "Fetched on the first missed day, a day older on the second: " + cake + " " + cake.get(ModDataComponents.LUXURY_LIFE.get()));
+        ToolSupplyGameTests.finish(helper, settler);
+    }
+
+    /** Books and ingots that lie free in the collect inventory are a Job's ingredients: the settler leaves them there. */
+    private static void collectStays(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = clerk(helper);
+        Settlement settlement = ToolSupplyGameTests.settlement(helper, clerk);
+        Settler settler = settler(helper, TIER_4_SKILL);
+        home(settler, FOUR_POINTS);
+        Container chest = (Container) level.getBlockEntity(helper.absolutePos(new BlockPos(3, 1, 13)));
+        chest.setItem(0, new ItemStack(Items.GOLD_INGOT));
+        chest.setItem(1, new ItemStack(Items.BOOK));
+
+        check(helper, settler, today(level));
+
+        helper.assertTrue(slots(settler).isEmpty() && chest.getItem(0).is(Items.GOLD_INGOT) && chest.getItem(1).is(Items.BOOK),
+                "Both stay: " + slots(settler));
+        helper.assertTrue(luxuryRequests(settlement).size() == 1, "An ornament is ordered instead: " + settlement.requests());
+        ToolSupplyGameTests.finish(helper, settler);
+    }
+
+    /**
+     * With a Deliveryman the item held for the settler is carried into its collect inventory and stays held there: the settler
+     * takes that one and leaves a free one of the same group.
+     */
+    private static void delivery(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = clerk(helper, Items.GOLD_INGOT);
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = ToolSupplyGameTests.settlement(helper, clerk);
+        Settler settler = settler(helper, TIER_4_SKILL);
+        home(settler, FOUR_POINTS);
+        Container chest = (Container) level.getBlockEntity(helper.absolutePos(new BlockPos(3, 1, 13)));
+        chest.setItem(0, new ItemStack(Items.AMETHYST_SHARD));
+        Settler dora = ToolSupplyGameTests.settler(helper, data, settlement, new BlockPos(2, 1, 3), "Dora");
+        dora.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.BREAD, 16));
+        ResultDeliveryGameTests.deliveryman(helper, clerk, dora.getUUID());
+        dora.addJob(new SettlerJob(ModJobs.DELIVERYMAN.get(), clerk));
+        long day = today(level);
+
+        check(helper, settler, day);
+        helper.assertTrue(slots(settler).isEmpty() && settlement.deliveries().stream().anyMatch(task -> task.input().isPresent()),
+                "A delivery is on its way: " + settlement.deliveries());
+        long dayStart = Math.floorDiv(level.getOverworldClockTime(), DayClock.DAY_TICKS) * DayClock.DAY_TICKS;
+        dora.getWork().setCatchUp(dayStart - DayClock.DAY_TICKS, dayStart - DayClock.DAY_TICKS + WORK_TICKS);
+        CatchUp.runNow(level, List.of(dora));
+        check(helper, settler, day + 1);
+
+        helper.assertTrue(slots(settler).equals(List.of(Items.GOLD_INGOT)), "The delivered ingot: " + slots(settler));
+        helper.assertTrue(chest.getItem(0).is(Items.AMETHYST_SHARD), "The free shard stays: " + chest.getItem(0));
+        helper.assertTrue(luxuryRequests(settlement).isEmpty(), "Nothing is ordered: " + settlement.requests());
+        ToolSupplyGameTests.cleanUp(helper, settler, dora);
+        TestAssignments.unassign(data, clerk);
+        helper.succeed();
     }
 
     /** The requests end when the player fills the slots by hand and when the Job goes away. */

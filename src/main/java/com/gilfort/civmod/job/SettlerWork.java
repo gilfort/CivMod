@@ -1437,6 +1437,15 @@ public final class SettlerWork {
     }
 
     /**
+     * @param level the level
+     * @return the day an item that comes into a luxury slot now has its days from: the missed day while it is caught up, else
+     *         the settler's day ({@link #moment})
+     */
+    public long slotDay(ServerLevel level) {
+        return eventDay.or(moment(level.getOverworldClockTime()).day());
+    }
+
+    /**
      * Dates what happens to the settler with a given day, for what is worked out for it by somebody else, such as the arrival of
      * the settler that a Priest's prayer of a missed day brings.
      */

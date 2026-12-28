@@ -677,8 +677,8 @@ public class Settler extends PathfinderMob {
 
     /** A luxury slot counts at once (vault {@code Systems/Needs.md}). */
     private void countPossessions() {
-        if (!level().isClientSide()) {
-            LuxuryPossessions.changed(work, inventory, work.moment(level().getOverworldClockTime()).day());
+        if (level() instanceof ServerLevel server) {
+            LuxuryPossessions.changed(work, inventory, work.slotDay(server));
         }
     }
 
