@@ -17,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
 /**
- * The meal of a visitor (vault {@code Systems/NPC Population.md}): one piece of food from the Pantry's stock, free of charge. A
+ * The meal of a visitor (vault {@code Systems/NPC Population.md}): one piece of food from the Pantry's stock. A
  * visitor has no food level and no appetite, so it takes the first food the Pantry holds and nothing else. A bowl or bottle that
  * is left goes back into the Pantry.
  */

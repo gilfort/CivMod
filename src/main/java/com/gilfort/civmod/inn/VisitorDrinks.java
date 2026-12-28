@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  * The beer of a visitor in the Tavern evening (vault {@code Systems/NPC Population.md}, "The visitor's day"): it fetches a drink at the
  * counter of its Pantry in the queue of the settlers, with the same service time, and sips it standing, with the same sips, pauses,
  * limit of the evening and last hour as a settler ({@link SettlerDrinks}). It never sits down, gains no points and takes the beer
- * free from the Pantry's stock.
+ * from the Pantry's stock; {@link VisitorDay} has it pay for its evening.
  * <p>
  * {@link VisitorDay} decides when the visitor goes to the counter and walks it there; this class waits at the counter and sips. The
  * state is a small counter per visitor that drinks and an empty one otherwise, so a visitor that drinks nothing costs nothing.
@@ -94,16 +94,21 @@ final class VisitorDrinks {
      * drinks nothing or is in a conversation.
      *
      * @param level the level
+     * @return whether the visitor took a drink from the Pantry in this tick
      */
-    void tick(ServerLevel level) {
+    boolean tick(ServerLevel level) {
         if (!needsTick() || visitor.getWork().talkHoldsDecision()) {
-            return;
+            return false;
         }
-        if (atCounter && drinks.atCounter(level) != SettlerDrinks.Counter.WAIT) {
-            atCounter = false;
+        boolean served = false;
+        if (atCounter) {
+            SettlerDrinks.Counter counter = drinks.atCounter(level);
+            served = counter == SettlerDrinks.Counter.SERVED;
+            atCounter = counter == SettlerDrinks.Counter.WAIT;
         }
         drinks.sip(level);
         showInHand();
+        return served;
     }
 
     /** The visitor leaves the Tavern evening (day, night, hired): a drink it holds is put back and its hand is empty. */

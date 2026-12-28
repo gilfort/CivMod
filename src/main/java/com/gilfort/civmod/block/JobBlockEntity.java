@@ -1,6 +1,8 @@
 package com.gilfort.civmod.block;
 
 import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +25,7 @@ import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.SlipOrders;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -36,21 +39,31 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 
 /**
  * Block entity of a {@link JobBlock}: 27-slot storage (default drop-off), JobBlock level, a Clerk's Ledgers and a client-visible copy
  * of the settlement connection state. The settlement data itself is authoritative.
+ * <p>
+ * A Pantry has one slot more than its storage, the last one: the till with the emeralds of its visitors (vault
+ * {@code Systems/NPC Population.md}). Nothing can be put into it. Players and hoppers take from it, and it drops with the block;
+ * CivMod's stock does not see it ({@link #itemHandler}).
  */
-public class JobBlockEntity extends BaseContainerBlockEntity {
+public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer {
 
     /** The shrine does not glow. */
     public static final int GLOW_NONE = 0;
@@ -60,10 +73,14 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
     public static final int GLOW_BEAM = 2;
 
 
+    /** The most emeralds the till of a Pantry holds: one stack. */
+    public static final int TILL_CAPACITY = Item.DEFAULT_MAX_STACK_SIZE;
+
     /** Number of storage slots. */
     public static final int SLOTS = 27;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+    private final StorageSlots storageSlots = new StorageSlots(this);
     private int jobLevel = SettlementRules.MIN_LEVEL;
     /** Ledgers used on a Clerk JobBlock (vault {@code Jobs/Clerk.md}); the settlement entry keeps a copy. */
     private int ledgers;
@@ -80,7 +97,16 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
      */
     public JobBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntityTypes.JOB_BLOCK.get(), pos, state);
-        items = NonNullList.withSize(slotsFor(SettlementRules.MIN_LEVEL), ItemStack.EMPTY);
+        items = NonNullList.withSize(containerSlots(SettlementRules.MIN_LEVEL), ItemStack.EMPTY);
+    }
+
+    private boolean isPantry() {
+        return getBlockState().getBlock() instanceof JobBlock jobBlock && jobBlock.getJobType() == ModJobs.TAVERN_HOST.get();
+    }
+
+    /** All slots of the container at a level: the storage, and the till of a Pantry. */
+    private int containerSlots(int jobLevel) {
+        return slotsFor(jobLevel) + (isPantry() ? 1 : 0);
     }
 
     /** The slots a block of this Job has at a level: none for a Clerk, 27 for most, a Pantry grows with its level. */
@@ -90,21 +116,93 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
 
     /** Adds the slots a level brings (a Pantry); slots are never taken away, so a downgrade loses no item. */
     private void growSlots() {
-        int slots = slotsFor(jobLevel);
+        int slots = containerSlots(jobLevel);
         if (slots > items.size()) {
             NonNullList<ItemStack> grown = NonNullList.withSize(slots, ItemStack.EMPTY);
-            for (int slot = 0; slot < items.size(); slot++) {
+            for (int slot = 0; slot < storageSize(); slot++) {
                 grown.set(slot, items.get(slot));
             }
+            // The till stays the last slot.
+            tillSlot().ifPresent(till -> grown.set(slots - 1, items.get(till)));
             items = grown;
         }
     }
 
-    /** A Pantry takes food (what settlers may eat), the drinks of the Tavern and the empty bowls and bottles of both, by hand and by hopper. */
+    /**
+     * @return the number of storage slots, which are the first ones of the container
+     */
+    int storageSize() {
+        return items.size() - (isPantry() ? 1 : 0);
+    }
+
+    /**
+     * @return the slot of the till, empty for a JobBlock that is no Pantry
+     */
+    public OptionalInt tillSlot() {
+        return isPantry() ? OptionalInt.of(items.size() - 1) : OptionalInt.empty();
+    }
+
+    private boolean isTill(int slot) {
+        return tillSlot().equals(OptionalInt.of(slot));
+    }
+
+    /**
+     * A visitor pays for its evening: the emeralds go into the till of a Pantry, and what does not fit is lost.
+     *
+     * @param emeralds the price
+     */
+    public void payIntoTill(int emeralds) {
+        tillSlot().ifPresent(slot -> {
+            int held = items.get(slot).getCount();
+            int count = Math.min(held + emeralds, TILL_CAPACITY);
+            if (count > held) {
+                items.set(slot, new ItemStack(Items.EMERALD, count));
+                setChanged();
+            }
+        });
+    }
+
+    /**
+     * A Pantry takes food (what settlers may eat), the drinks of the Tavern and the empty bowls and bottles of both, by hand and by
+     * hopper. Nothing goes into its till.
+     */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        boolean pantry = getBlockState().getBlock() instanceof JobBlock jobBlock && jobBlock.getJobType() == ModJobs.TAVERN_HOST.get();
-        return !pantry || SettlerFood.isEdible(stack) || TavernDrinks.is(stack) || SettlerFood.isEmptyContainer(stack);
+        return !isPantry() || !isTill(slot) && (SettlerFood.isEdible(stack) || TavernDrinks.is(stack) || SettlerFood.isEmptyContainer(stack));
+    }
+
+    /** A hopper below a Pantry empties the till first: behind the food it would never get to the emeralds of a stocked Pantry. */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        OptionalInt till = tillSlot();
+        if (side != Direction.DOWN || till.isEmpty()) {
+            return IntStream.range(0, getContainerSize()).toArray();
+        }
+        return IntStream.concat(IntStream.of(till.getAsInt()), IntStream.range(0, storageSize())).toArray();
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        return canPlaceItem(slot, stack);
+    }
+
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return true;
+    }
+
+    /**
+     * The item capability of the block. A Pantry asked without a side shows its storage only: that is how CivMod's stock, Delivery
+     * Slips and Deliverymen ask, so the till is no stock. Asked from a side (hoppers and pipes) it shows the till too.
+     *
+     * @param side the side asked from, or {@code null}
+     * @return the handler
+     */
+    public ResourceHandler<ItemResource> itemHandler(@Nullable Direction side) {
+        if (!isPantry()) {
+            return VanillaContainerWrapper.of(this);
+        }
+        return side == null ? VanillaContainerWrapper.of(storageSlots) : new WorldlyContainerWrapper(this, side);
     }
 
     /**
@@ -241,7 +339,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         jobLevel = SettlementRules.clampLevel(input.getIntOr("job_level", SettlementRules.MIN_LEVEL));
-        items = NonNullList.withSize(slotsFor(jobLevel), ItemStack.EMPTY);
+        items = NonNullList.withSize(containerSlots(jobLevel), ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, items);
         ledgers = Math.clamp(input.getIntOr("ledgers", 0), 0, SettlementRules.MAX_LEDGERS);
         settlementId = input.getIntOr("settlement", Settlement.NO_SETTLEMENT);
@@ -282,7 +380,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity {
     }
 
     private void addStarterTool(ItemStack tool) {
-        for (int slot = 0; slot < items.size(); slot++) {
+        for (int slot = 0; slot < storageSize(); slot++) {
             if (items.get(slot).isEmpty()) {
                 items.set(slot, tool);
                 setChanged();

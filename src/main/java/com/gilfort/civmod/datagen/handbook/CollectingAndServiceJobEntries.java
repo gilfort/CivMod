@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.api.ServiceAct;
 import com.gilfort.civmod.api.SimpleCollectionProfile;
+import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.food.SettlerFood;
@@ -498,7 +499,8 @@ final class CollectingAndServiceJobEntries {
                         """,
                         HandbookChapter.percent(SettlerFood.COUNTER_MEAL_BONUS_PER_LEVEL),
                         HandbookChapter.clock(ClerkStorage.TAVERN_SHIFT_END))),
-                innPage()
+                innPage(),
+                tillPage()
         };
     }
 
@@ -513,6 +515,17 @@ final class CollectingAndServiceJobEntries {
                 """,
                 entertainment.tavernRadius(), inn.bedsPerLevel(), inn.minStayDays(), inn.maxStayDays(),
                 CivModConfig.MAX_INNS_PER_SETTLEMENT.getDefault()));
+    }
+
+    private static HandbookPage tillPage() {
+        return new HandbookPage.Text("till", "The till", HandbookChapter.text("""
+                A visitor that ate or drank in the evening pays into the Pantry's till. Emeralds per evening: %d (default).
+
+                Take them from the Pantry window, or with a hopper below, which empties the till before the food.
+
+                The till holds %d. With a full till the visitor still eats and drinks, and its payment is lost.
+                """,
+                HandbookChapter.innRules().eveningPrice(), JobBlockEntity.TILL_CAPACITY));
     }
 
     private static HandbookPage[] priest() {

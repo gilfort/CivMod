@@ -39,22 +39,24 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * @param minLevelCap       the lowest cap of the levels a visitor rolls, whatever the best settler can do (3)
  * @param defaultPriceAmount the base amount of the price of a trade that has no entry in the price table (3); the item comes from the tag
  *                          {@code civmod:visitor_price_default}
+ * @param eveningPrice      the emeralds a visitor pays into the till for an evening on which it ate or drank (1)
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public record InnRules(double baseChance, double reputationScale, int bedsPerLevel, int minStayDays, int maxStayDays, double extendChance,
-        int extendDays, int minLevelCap, int defaultPriceAmount) {
+        int extendDays, int minLevelCap, int defaultPriceAmount,
+        int eveningPrice) {
 
     /** Reload listener id. */
     private static final Identifier ID = CivMod.id("inn_rules");
     /** Values used when no file is loaded. */
-    public static final InnRules FALLBACK = new InnRules(0.05, 0.25, 2, 2, 4, 0.5, 2, 3, 3);
+    public static final InnRules FALLBACK = new InnRules(0.05, 0.25, 2, 2, 4, 0.5, 2, 3, 3, 1);
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_inn");
     private static InnRules current = FALLBACK;
 
     private record Part(Optional<Double> baseChance, Optional<Double> reputationScale, Optional<Integer> bedsPerLevel,
             Optional<Integer> minStayDays, Optional<Integer> maxStayDays, Optional<Double> extendChance, Optional<Integer> extendDays,
-            Optional<Integer> minLevelCap, Optional<Integer> defaultPriceAmount) {
+            Optional<Integer> minLevelCap, Optional<Integer> defaultPriceAmount, Optional<Integer> eveningPrice) {
 
         static final Codec<Part> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.doubleRange(0.0, 10.0).optionalFieldOf("base_chance").forGetter(Part::baseChance),
@@ -65,7 +67,8 @@ public record InnRules(double baseChance, double reputationScale, int bedsPerLev
                 Codec.doubleRange(0.0, 1.0).optionalFieldOf("extend_chance").forGetter(Part::extendChance),
                 Codec.intRange(0, 30).optionalFieldOf("extend_days").forGetter(Part::extendDays),
                 Codec.intRange(1, 100).optionalFieldOf("min_level_cap").forGetter(Part::minLevelCap),
-                Codec.intRange(1, 64).optionalFieldOf("default_price_amount").forGetter(Part::defaultPriceAmount)
+                Codec.intRange(1, 64).optionalFieldOf("default_price_amount").forGetter(Part::defaultPriceAmount),
+                Codec.intRange(0, 64).optionalFieldOf("evening_price").forGetter(Part::eveningPrice)
         ).apply(instance, Part::new));
     }
 
@@ -126,7 +129,7 @@ public record InnRules(double baseChance, double reputationScale, int bedsPerLev
                     part.bedsPerLevel().orElse(merged.bedsPerLevel()), part.minStayDays().orElse(merged.minStayDays()),
                     part.maxStayDays().orElse(merged.maxStayDays()), part.extendChance().orElse(merged.extendChance()),
                     part.extendDays().orElse(merged.extendDays()), part.minLevelCap().orElse(merged.minLevelCap()),
-                    part.defaultPriceAmount().orElse(merged.defaultPriceAmount()));
+                    part.defaultPriceAmount().orElse(merged.defaultPriceAmount()), part.eveningPrice().orElse(merged.eveningPrice()));
         }
         if (merged.minStayDays() > merged.maxStayDays()) {
             throw new IllegalArgumentException("min_stay_days " + merged.minStayDays() + " is more than max_stay_days " + merged.maxStayDays());
