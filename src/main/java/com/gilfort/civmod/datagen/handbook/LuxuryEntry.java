@@ -62,7 +62,7 @@ final class LuxuryEntry {
                         In a luxury slot good food lasts %d days and a book %d days (default), then it is gone. An ornament
                         stays.
 
-                        The days are written on the item and only count in a luxury slot.
+                        The item's tooltip shows the days left. They only count in a luxury slot.
                         """,
                         rules.possessions().get("good_food").days(), rules.possessions().get("book").days())))
                 .withLocation(2, 2).withParent(needs);

@@ -200,6 +200,8 @@
   "item.civmod.settler_spawn_egg": "Settler Spawn Egg",
   "civmod.tooltip.ledger": "Adds 9 stock slots to a Clerk JobBlock",
   "civmod.tooltip.ledgers": "Ledgers: %s/%s",
+  "civmod.tooltip.luxury_day_left": "1 day left in a luxury slot",
+  "civmod.tooltip.luxury_days_left": "%s days left in a luxury slot",
   "civmod.ledger.done": "Ledger added (%s/%s)",
   "civmod.ledger.max": "Already %s Ledgers",
   "civmod.upgrade.max": "Already Lv %s",
