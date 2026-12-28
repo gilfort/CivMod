@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.luxury.LuxuryLife;
+import com.gilfort.civmod.luxury.LuxuryTooltip;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.npc.Corpse;
@@ -57,6 +58,7 @@ public final class LuxuryPossessionGameTests {
             register(helper, "luxury_possession_missed_days", LuxuryPossessionGameTests::missedDays);
             register(helper, "luxury_possession_catch_up", LuxuryPossessionGameTests::catchUp);
             register(helper, "luxury_possession_death", LuxuryPossessionGameTests::death);
+            register(helper, "luxury_possession_tooltip", LuxuryPossessionGameTests::daysTooltip);
         });
     }
 
@@ -179,6 +181,33 @@ public final class LuxuryPossessionGameTests {
         for (int day = from; day <= to; day++) {
             settler.getWork().checkNeedsNow(level, today(level) + day);
         }
+    }
+
+    /** The days tooltip line of an item: its translation key, followed by its number if it has one; empty for no line. */
+    private static String daysLine(ItemStack stack) {
+        return LuxuryTooltip.daysLeftLine(stack).map(line -> (TranslatableContents) line.getContents())
+                .map(line -> line.getKey() + (line.getArgs().length == 0 ? "" : " " + line.getArgs()[0])).orElse("");
+    }
+
+    /**
+     * An item that has been in a luxury slot tells its days left, also after it was taken out; a fresh one and an ornament tell
+     * nothing.
+     */
+    private static void daysTooltip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos jobBlock = jobBlock(helper);
+        Settler settler = settler(helper, jobBlock);
+        helper.assertTrue(daysLine(new ItemStack(Items.CAKE)).isEmpty(), "A fresh cake has no line");
+        put(settler, 0, Items.CAKE);
+        put(settler, 1, Items.GOLD_INGOT);
+        mornings(settler, level, 0, 0);
+        helper.assertTrue(daysLine(held(settler, 0)).equals("civmod.tooltip.luxury_days_left 3"), "Put in: " + daysLine(held(settler, 0)));
+        helper.assertTrue(daysLine(held(settler, 1)).isEmpty(), "An ornament has no line: " + daysLine(held(settler, 1)));
+        mornings(settler, level, 1, 2);
+        ItemStack cake = held(settler, 0).copy();
+        settler.getInventory().setItem(Settler.LUXURY_START, ItemStack.EMPTY);
+        helper.assertTrue(daysLine(cake).equals("civmod.tooltip.luxury_day_left"), "Taken out on its last day: " + daysLine(cake));
+        NeedTierGameTests.end(helper, settler, jobBlock);
     }
 
     /**

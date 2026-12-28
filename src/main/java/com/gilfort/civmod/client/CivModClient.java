@@ -16,6 +16,7 @@ import com.gilfort.civmod.item.JobBlockUpgradeItem;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
 import com.gilfort.civmod.logistics.DeliverySlip;
+import com.gilfort.civmod.luxury.LuxuryTooltip;
 import com.gilfort.civmod.menu.StationTypesTabData;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
@@ -202,6 +203,8 @@ public final class CivModClient {
         if (event.getItemStack().is(ModItems.LEDGER.get())) {
             event.getToolTip().add(1, Component.translatable("civmod.tooltip.ledger").withStyle(ChatFormatting.GRAY));
         }
+        LuxuryTooltip.daysLeftLine(event.getItemStack())
+                .ifPresent(line -> event.getToolTip().add(1, line.copy().withStyle(ChatFormatting.GRAY)));
     }
 
     /** What a Delivery Slip says: its source, targets, filter and variant; a missing container in red on top. */
