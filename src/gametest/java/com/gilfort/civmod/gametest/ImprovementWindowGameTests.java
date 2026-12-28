@@ -86,7 +86,8 @@ public final class ImprovementWindowGameTests {
         SettlerMenu menu = new SettlerMenu(2, founder.getInventory(), settler, SettlerInfo.of(settler));
         helper.assertTrue(menu.chooseResearch(founder, 0, Optional.of(QUICK)), "The founder chooses");
         Talent.gainExp(settler, ModJobs.LUMBERJACK.get(), 30, 20);
-        ResearchInfo shown = SettlerInfo.of(settler).jobStates().get(0).research().get(0);
+        ResearchInfo shown = SettlerInfo.of(settler).jobStates().get(0).research().stream()
+                .filter(info -> info.id().equals(QUICK)).findFirst().orElseThrow();
         helper.assertValueEqual(shown, new ResearchInfo(QUICK, 4, 0, 30, 200, 0, true), "Shown");
         helper.assertTrue(menu.chooseResearch(founder, 0, Optional.empty()), "And stops");
         helper.assertTrue(settler.getImprovements().research(ModJobs.LUMBERJACK.get()).isEmpty(), "Stopped");

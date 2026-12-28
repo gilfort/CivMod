@@ -289,7 +289,7 @@ final class SettlerCatchUp {
 
         double share = Fatigue.expectedWorkShare();
         double factor = settler.getJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
-                .map(job -> job.jobType().hungerFactor()).orElse(0.0);
+                .map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
         meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
         // After the hour's hunger: a meal if hungry; starving stops the work.

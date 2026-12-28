@@ -160,7 +160,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         ResourceCollectionProfile.Context context = new ResourceCollectionProfile.Context(level, settler, place.workplace().scan(), place.poi(),
                 place.tool(), site.block().excluded(job.jobType()), settler.getWork().effectiveLevel(job), place.atMax(),
                 type -> place.workplace().dropped(level, profile, place.poi(), type, place.tool()), 1.0, site.level());
-        CollectTools tools = CollectTools.of(level, settler, () -> ClerkStorage.stock(level, site.collect(), DayClock.dayTime(level), true));
+        CollectTools tools = CollectTools.of(level, settler, job, () -> ClerkStorage.stock(level, site.collect(), DayClock.dayTime(level), true));
         return ConsumableOrders.orderMissing(new ConsumableOrders.Worker(level, settler, job, site), fed, context, tools).stuck();
     }
 

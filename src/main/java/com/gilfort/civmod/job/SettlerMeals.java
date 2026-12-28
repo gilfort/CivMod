@@ -16,6 +16,7 @@ import com.gilfort.civmod.job.Schedule.Intent;
 import com.gilfort.civmod.job.Schedule.MealPurpose;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
@@ -130,7 +131,12 @@ final class SettlerMeals {
      * @param job the job
      */
     void countWorkTick(SettlerJob job) {
-        weightedWorkTicks += job.jobType().hungerFactor();
+        weightedWorkTicks += hungerFactor(settler, job);
+    }
+
+    /** @return how hungry a work tick of the job makes, less with its Hearty Worker */
+    static double hungerFactor(Settler settler, SettlerJob job) {
+        return job.jobType().hungerFactor() * (1.0 - Improvements.share(settler, job, Improvements.HEARTY_WORKER));
     }
 
     /** A settler that is no longer hungry stops showing that it is hungry without food. */

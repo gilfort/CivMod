@@ -233,7 +233,7 @@ final class WorkRules {
             // Food that is missing is asked for. Without any, the recipes (which cost none) still run; with none ready the roll
             // waits and the work time is not used up.
             // One view of the collect inventory serves the whole roll.
-            CollectTools tools = CollectTools.of(level, settler, collect);
+            CollectTools tools = CollectTools.of(level, settler, job, collect);
             boolean noFood = profile instanceof ConsumablesProfile fed
                     && ConsumableOrders.orderMissing(new ConsumableOrders.Worker(level, settler, job, site), fed, context, tools).stuck();
             if (noFood && !CollectionRecipes.anyReady(settler, allowed)) {
@@ -260,7 +260,7 @@ final class WorkRules {
             rolls++;
             if (produced.isPresent()) {
                 if (crafted.isEmpty()) {
-                    SettlerTools.wear(level, settler, produced.get().worn());
+                    SettlerTools.wear(level, settler, job, produced.get().worn());
                     wear++;
                 }
                 // A lost double drop (negative chance) yields nothing, but counts as work like an empty roll.

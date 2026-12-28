@@ -16,6 +16,7 @@ import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
+import com.gilfort.civmod.job.BriskStride;
 import com.gilfort.civmod.job.GuardStride;
 import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
@@ -576,6 +577,7 @@ public class Settler extends PathfinderMob {
     /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
     private void jobsChanged() {
         GuardStride.apply(this);
+        BriskStride.apply(this);
         SettlementRoster.record(this);
     }
 

@@ -17,13 +17,11 @@ import net.minecraft.util.Util;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
- * The research part of a job tab: one button per improvement of the job. A click researches it, a click on the chosen one
+ * The research list of a job tab: one button per improvement of the job. A click researches it, a click on the chosen one
  * stops.
  */
 final class ResearchRows {
 
-    /** The least Y of the research heading on a job tab; a longer buffer pushes it down. */
-    static final int MIN_Y = 122;
     private static final int BUTTON_HEIGHT = 16;
 
     private ResearchRows() {
@@ -32,18 +30,15 @@ final class ResearchRows {
     /**
      * @param containerId the settler window's container id
      * @param index       the index of the job in the priority list
-     * @param state       the job's state, empty if the window has none
+     * @param state       the job's state
      * @param x           the left edge of the buttons
      * @param top         the Y of the first button
      * @param width       the width of the buttons
      * @return the buttons of the job, top to bottom
      */
-    static List<Button> buttons(int containerId, int index, Optional<SettlerInfo.JobState> state, int x, int top, int width) {
-        if (state.isEmpty()) {
-            return List.of();
-        }
-        int skill = state.get().skill().level();
-        List<ResearchInfo> research = state.get().research();
+    static List<Button> buttons(int containerId, int index, SettlerInfo.JobState state, int x, int top, int width) {
+        int skill = state.skill().level();
+        List<ResearchInfo> research = state.research();
         Button[] buttons = new Button[research.size()];
         for (int i = 0; i < buttons.length; i++) {
             ResearchInfo improvement = research.get(i);
@@ -56,6 +51,16 @@ final class ResearchRows {
             buttons[i].active = improvement.cost() > 0;
         }
         return List.of(buttons);
+    }
+
+    /**
+     * @param state the job's state
+     * @return the label of the button that opens the list: the chosen improvement as its row shows it, or just "Research"
+     */
+    static Component openLabel(SettlerInfo.JobState state) {
+        return state.research().stream().filter(ResearchInfo::chosen).findFirst()
+                .map(chosen -> label(chosen, state.skill().level()))
+                .orElseGet(() -> Component.translatable("civmod.gui.settler.research"));
     }
 
     /** "Quick Work II: 35/500", with a mark on the chosen one; the skill it waits for, or just the tier after the last one. */

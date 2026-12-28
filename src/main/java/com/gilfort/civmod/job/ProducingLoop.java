@@ -1371,7 +1371,7 @@ public final class ProducingLoop implements CategoryLoop {
         });
         // Unbreaking as usual (like a Resource Collection tool); a profile can ask for more than 1 durability per execution.
         int wear = recipe.isPresent() ? profile(job).toolWear(produced) : 1;
-        worn.ifPresent(stack -> SettlerTools.wear(level, settler, stack, wear));
+        worn.ifPresent(stack -> SettlerTools.wear(level, settler, job, stack, wear));
         shell.collectXp(level, job, xp, worn.orElse(ItemStack.EMPTY), moment.span());
         shell.gainExp(level, job, job.jobType().baseExp() * site.level(), site.skillCap());
         innate.flatMap(JobCraftingRecipe::stationAfter).ifPresent(after -> shell.workplace(job.jobBlock()).replaceStation(level, execution.station(), after));
