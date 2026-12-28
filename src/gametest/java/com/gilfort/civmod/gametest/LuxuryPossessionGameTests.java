@@ -170,27 +170,28 @@ public final class LuxuryPossessionGameTests {
         }
     }
 
-    /** Food lasts 3 days and a book 10, then they vanish; an ornament stays. A day outside a slot does not count. */
+    /**
+     * Food lasts 3 days and a book 10, then they vanish; an ornament stays. A day outside a slot does not count: an item put
+     * back loses its next day on the morning after.
+     */
     private static void days(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos jobBlock = jobBlock(helper);
         Settler settler = settler(helper, jobBlock);
-        mornings(settler, level, 0, 0);
-        put(settler, 0, Items.CAKE);
+        // Yesterday's morning check ran without it: the cake was taken out three days ago with 2 days left.
+        settler.getWork().setLuxury(settler.getWork().luxury().agedOn(today(level) - 1));
+        ItemStack cake = new ItemStack(Items.CAKE);
+        cake.set(ModDataComponents.LUXURY_LIFE.get(), new LuxuryLife(2, today(level) - 3));
+        settler.getInventory().setItem(Settler.LUXURY_START, cake);
         put(settler, 1, Items.BOOK);
         put(settler, 2, Items.GOLD_INGOT);
-        mornings(settler, level, 0, 1);
-        ItemStack cake = held(settler, 0).copy();
-        helper.assertTrue(cake.get(ModDataComponents.LUXURY_LIFE.get()).daysLeft() == 2, "A morning later 2 days are left: " + cake);
-        // Taken out over two mornings, then put back: only the day it comes back counts.
-        settler.getInventory().setItem(Settler.LUXURY_START, ItemStack.EMPTY);
-        mornings(settler, level, 2, 3);
-        settler.getInventory().setItem(Settler.LUXURY_START, cake);
-        mornings(settler, level, 3, 3);
+        mornings(settler, level, 0, 0);
+        helper.assertTrue(held(settler, 0).get(ModDataComponents.LUXURY_LIFE.get()).daysLeft() == 2, "No day lost on the day it comes back: " + held(settler, 0));
+        mornings(settler, level, 1, 1);
         helper.assertTrue(held(settler, 0).get(ModDataComponents.LUXURY_LIFE.get()).daysLeft() == 1, "1 day left: " + held(settler, 0));
-        mornings(settler, level, 4, 4);
+        mornings(settler, level, 2, 2);
         helper.assertTrue(held(settler, 0).isEmpty() && score(settler, level) == 4, "The cake is gone: " + score(settler, level));
-        mornings(settler, level, 5, 9);
+        mornings(settler, level, 3, 9);
         helper.assertFalse(held(settler, 1).isEmpty(), "The book has a day left");
         mornings(settler, level, 10, 30);
         helper.assertTrue(held(settler, 1).isEmpty(), "The book is gone");

@@ -149,6 +149,14 @@ public class Settler extends PathfinderMob {
     /** Every change of the inventory puts what the settler wears and holds off hand on its body ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
+        public void setItem(int slot, ItemStack stack) {
+            if (slot >= LUXURY_START && slot < LUXURY_START + LUXURY_SIZE && stack != getItem(slot) && level() instanceof ServerLevel server) {
+                LuxuryPossessions.inserted(stack, work.slotDay(server));
+            }
+            super.setItem(slot, stack);
+        }
+
+        @Override
         public void setChanged() {
             super.setChanged();
             clothing.showWorn();
