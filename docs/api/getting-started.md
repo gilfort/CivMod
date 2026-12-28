@@ -59,6 +59,31 @@ Builder values:
 
 Producing Jobs: see [producing.md](producing.md) (the profile is required).
 
+## Job improvements
+
+A job improvement is something a settler learns for one Job in tiers: the player picks it in the settler window, and the EXP of the Job then goes into it instead of the skill. An add-on registers its own in the `civmod:improvement` registry (static, synced to clients) and gives it tiers (EXP cost and the skill level needed) and the Jobs it is for, by category or by id:
+
+```java
+public static final DeferredRegister<JobImprovement> IMPROVEMENTS = CivModApi.improvements("examplemod");
+
+public static final DeferredHolder<JobImprovement, JobImprovement> SHARP_EYES = IMPROVEMENTS.register("sharp_eyes",
+        () -> new JobImprovement(List.of(new JobImprovement.Tier(200, 0), new JobImprovement.Tier(500, 20)),
+                List.of(JobCategory.MISSION), List.of()));
+
+// in the mod constructor
+IMPROVEMENTS.register(modEventBus);
+```
+
+CivMod handles a registered improvement like its own, but applies no effect for it. The add-on asks for the tier where its code does the work:
+
+```java
+int tier = CivModApi.improvementTier(settler, SCOUT.get(), SHARP_EYES.getId());
+```
+
+The result is 0 for a settler that does not hold the Job, so a helping Laborer gets nothing. It is read on the server.
+
+Name and tooltip are the lang keys `civmod_improvement.<namespace>.<name>` and `….description`. A data pack replaces the whole registration with `data/<namespace>/civmod_improvements/<name>.json` (the fields of CivMod's own files; `percent_per_tier` is required there and means nothing for an add-on's effect). The example add-on's Long Ringing makes the Haste of the Bell Ringer last longer.
+
 ## Station Types
 
 Every JobBlock whose Base Job has Specializations (the Mission Board too) gets a **Station Types** tab with 5 slots. The Base Job holds no slot, the JobBlock always offers it; each JobBlock level opens one slot (level 1: the first, level 5: all 5), so a JobBlock has up to 5 Specializations. A player puts an unlock item into an open slot: it is consumed and unlocks **every** Specialization of that Base Job naming the item, at this JobBlock only. Items that unlock nothing (or nothing new) are refused. An item put into a filled slot replaces the old one: settlers working a Job that is no longer unlocked fall back to the Base Job, and its pattern library stays (greyed out) until the Job is unlocked again.

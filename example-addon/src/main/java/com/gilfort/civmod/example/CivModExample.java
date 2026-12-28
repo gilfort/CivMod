@@ -5,6 +5,7 @@ import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.CivModJobs;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.api.JobImprovement;
 import com.gilfort.civmod.api.MissionProfile;
 import com.gilfort.civmod.api.MobEffect;
 import com.gilfort.civmod.api.ServiceAct;
@@ -12,6 +13,9 @@ import com.gilfort.civmod.api.ServiceProfile;
 import com.gilfort.civmod.api.SimpleCollectionProfile;
 import com.gilfort.civmod.api.WorkSpeed;
 
+import java.util.List;
+
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
@@ -52,6 +56,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * ({@link WorkSpeed}) and the players within 12 blocks get Haste for a minute ({@link MobEffect}). A datapack can change the
  * numbers of the act in {@code data/civmod_example/civmod_jobs/bell_ringer.json}, not its effects.
  * <p>
+ * Long Ringing is an improvement of the Bell Ringer ({@link JobImprovement}, registered with {@link CivModApi#improvements}).
+ * The settler researches it like one of CivMod's own; the add-on's effect {@link LongRingingHaste} asks for the tier with
+ * {@link CivModApi#improvementTier} and makes the Haste of the bell last 30 seconds longer per tier.
+ * <p>
  * The Study Table is a table for the Enchanter with offers of its own: the addon's block is in the station tag
  * {@code civmod:stations/enchanter} ({@code data/civmod/tags/block/stations/enchanter.json}) and {@link StudyTableOffers} says
  * what it offers. It is registered with {@link CivModApi#registerOfferProvider}, so the Enchanter reads these offers at a Study
@@ -65,6 +73,8 @@ public final class CivModExample {
 
     /** Jobs in the {@code civmod_example} namespace. */
     public static final DeferredRegister<Job> JOBS = CivModApi.jobs(MOD_ID);
+    /** Job improvements in the {@code civmod_example} namespace. */
+    public static final DeferredRegister<JobImprovement> IMPROVEMENTS = CivModApi.improvements(MOD_ID);
     /** Blocks in the {@code civmod_example} namespace. */
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
     /** Items in the {@code civmod_example} namespace. */
@@ -106,8 +116,13 @@ public final class CivModExample {
     public static final DeferredHolder<Job, Job> BELL_RINGER = JOBS.register("bell_ringer", () -> Job.builder(JobCategory.SERVICE)
             .icon(BELL_RINGER_BLOCK_ITEM).bubbleIcon(() -> Items.BELL).hungerFactor(0.5).baseExp(5)
             .profile(() -> ServiceProfile.of(ServiceAct.stationary("morning_bell", ServiceAct.clock(7, 0), ServiceAct.clock(12, 0), 12.0,
-                    new WorkSpeed(10.0, 3.0), new MobEffect(MobEffects.HASTE, 1200, 0))))
+                    new WorkSpeed(10.0, 3.0), new MobEffect(MobEffects.HASTE, LongRingingHaste.DURATION_TICKS, 0), new LongRingingHaste())))
             .build());
+
+    /** The Bell Ringer's improvement: three tiers, the later ones need a more skilled ringer. */
+    public static final DeferredHolder<JobImprovement, JobImprovement> LONG_RINGING = IMPROVEMENTS.register("long_ringing",
+            () -> new JobImprovement(List.of(new JobImprovement.Tier(200, 0), new JobImprovement.Tier(500, 20), new JobImprovement.Tier(1000, 40)),
+                    List.of(), List.of(Identifier.fromNamespaceAndPath(MOD_ID, "bell_ringer"))));
 
     /**
      * A Producing Specialization of the Craftsperson, unlocked at a Craftsperson JobBlock by a stonecutter in a Station
@@ -135,6 +150,7 @@ public final class CivModExample {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         JOBS.register(modEventBus);
+        IMPROVEMENTS.register(modEventBus);
         modEventBus.addListener(CivModExample::addToCreativeTab);
         CivModApi.registerOfferProvider(new StudyTableOffers());
     }
