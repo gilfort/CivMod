@@ -97,7 +97,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
             }
             PatternsTabView library = patterns;
             result.add(switch (tab) {
-                case StorageTab storage -> JobBlockTabView.NONE;
+                case StorageTab storage -> storage.hasTill() ? new TillLabelView(Minecraft.getInstance().font) : JobBlockTabView.NONE;
                 case WorkersTab workers -> new WorkersTabView(this, workers);
                 case FoundTab found -> new FoundTabView(this, found);
                 case DeadTab dead -> new DeadTabView(this, dead);

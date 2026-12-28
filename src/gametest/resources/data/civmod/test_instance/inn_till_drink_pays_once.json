@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:inn_till_drink",
+  "function": "civmod:inn_till_drink_pays_once",
+  "max_ticks": 9000,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

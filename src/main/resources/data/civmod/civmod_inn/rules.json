@@ -7,5 +7,6 @@
   "extend_chance": 0.5,
   "extend_days": 2,
   "min_level_cap": 3,
-  "default_price_amount": 3
+  "default_price_amount": 3,
+  "evening_price": 1
 }

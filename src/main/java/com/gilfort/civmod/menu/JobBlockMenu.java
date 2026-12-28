@@ -7,6 +7,7 @@ import java.util.function.BiConsumer;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.ownership.JobBlockAccess;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -38,6 +39,9 @@ public class JobBlockMenu extends CivMenu {
      * to seven storage rows and the player inventory).
      */
     public static final int CLERK_HEIGHT = 262;
+    /** Where the till of a Pantry is in the window: below the seven rows of the biggest storage, at the right. */
+    public static final int TILL_X = 152;
+    public static final int TILL_Y = 149;
     /** Ticks between two polls of the synced data the window shows. */
     private static final int TAB_SYNC_INTERVAL = 20;
     /** {@link #tabSyncIn} of a new window and after {@link #syncSoon}: the next broadcast reads every tab. */
@@ -76,7 +80,12 @@ public class JobBlockMenu extends CivMenu {
     }
 
     private JobBlockMenu(int containerId, Inventory inventory, JobBlockInfo info) {
-        this(containerId, inventory, new SimpleContainer(SettlementRules.storageSlots(info.jobType(), info.level())), info);
+        this(containerId, inventory, new SimpleContainer(containerSlots(info)), info);
+    }
+
+    /** The slots of the client's copy of the block's container: the storage, and behind it the till of a Pantry. */
+    private static int containerSlots(JobBlockInfo info) {
+        return SettlementRules.storageSlots(info.jobType(), info.level()) + (info.jobType() == ModJobs.TAVERN_HOST.get() ? 1 : 0);
     }
 
     /**
@@ -125,6 +134,11 @@ public class JobBlockMenu extends CivMenu {
             Container slips = site().<Container>map(found -> new OrdersContainer(found.level(), found.pos())).orElseGet(DeliveryOrdersTab::clientContainer);
             orders.createSlots(slips).forEach(this::addSlot);
             refreshOrders();
+        });
+        // Behind all other slots, so the storage and inventory slots keep their indices.
+        tab(StorageTab.class).filter(StorageTab::hasTill).ifPresent(storage -> {
+            int till = container instanceof JobBlockEntity jobBlock ? jobBlock.tillSlot().orElseThrow() : storageSlots;
+            addSlot(new TillSlot(this, container, till, TILL_X, TILL_Y, storage.index()));
         });
     }
 
@@ -347,6 +361,10 @@ public class JobBlockMenu extends CivMenu {
             }
             return ItemStack.EMPTY;
         }
+        if (slot instanceof TillSlot) {
+            moveToInventory(slot);
+            return ItemStack.EMPTY;
+        }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         boolean moved = slotIndex < storageSlots
@@ -366,8 +384,12 @@ public class JobBlockMenu extends CivMenu {
     /** Moves the item of an own slot of the open tab into the player inventory; it stays in its slot if nothing fits. */
     private void moveToInventory(Slot slot) {
         ItemStack stack = slot.getItem();
-        if (moveItemStackTo(stack, storageSlots, storageSlots + Inventory.INVENTORY_SIZE, true) && stack.isEmpty()) {
-            slot.setByPlayer(ItemStack.EMPTY);
+        if (moveItemStackTo(stack, storageSlots, storageSlots + Inventory.INVENTORY_SIZE, true)) {
+            if (stack.isEmpty()) {
+                slot.setByPlayer(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
         }
     }
 

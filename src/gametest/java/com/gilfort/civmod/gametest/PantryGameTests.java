@@ -99,8 +99,11 @@ public final class PantryGameTests {
                     "Slots at level " + jobLevel);
             pantry.setJobLevel(jobLevel);
             var handler = level.getCapability(Capabilities.Item.BLOCK, pos, null);
-            helper.assertTrue(pantry.getContainerSize() == expected[jobLevel - 1] && handler != null && handler.size() == expected[jobLevel - 1],
-                    "Pantry level " + jobLevel + " has " + expected[jobLevel - 1] + " slots, hoppers see them");
+            helper.assertTrue(handler != null && handler.size() == expected[jobLevel - 1],
+                    "Pantry level " + jobLevel + " has " + expected[jobLevel - 1] + " storage slots");
+            var side = level.getCapability(Capabilities.Item.BLOCK, pos, Direction.DOWN);
+            helper.assertTrue(pantry.getContainerSize() == expected[jobLevel - 1] + 1 && side != null && side.size() == pantry.getContainerSize(),
+                    "Hoppers see them and the till at level " + jobLevel);
         }
         helper.assertTrue(SettlementRules.storageSlots(ModJobs.CLERK.get(), 5) == 0, "A Clerk JobBlock has no slots");
         helper.assertTrue(SettlementRules.storageSlots(ModJobs.CRAFTSPERSON.get(), 5) == 27, "Other JobBlocks keep 27 slots");
