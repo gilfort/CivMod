@@ -40,7 +40,7 @@ Skill progress of a settler in one Job; fills the JobSkill Level. Separate from 
 _Avoid_: XP, experience
 
 **Improvement**:
-Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `data/<namespace>/civmod_improvements/<name>.json` (`Improvement`, loaded by `Improvements`: value per tier, cost and skill minimum per tier, the Job categories and Jobs it is for). What a settler has is its `SettlerImprovements` (tier and progress per improvement, one chosen research, per Job). `Improvements.share` is what an effect asks: it counts only while the settler holds that job at that JobBlock.
+Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `data/<namespace>/civmod_improvements/<name>.json` or registered by an add-on (`api.JobImprovement`; a file of the same id replaces it), merged into one map (`Improvement`, loaded by `Improvements`: value per tier, cost and skill minimum per tier, the Job categories and Jobs it is for). What a settler has is its `SettlerImprovements` (tier and progress per improvement, one chosen research, per Job). `Improvements.share` is what an effect asks: it counts only while the settler holds that job at that JobBlock.
 _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 
 **Research**:

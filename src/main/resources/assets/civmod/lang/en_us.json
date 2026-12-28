@@ -419,7 +419,7 @@
   "civmod.gui.settler.max_level": "Skill cap of the JobBlock reached",
   "civmod.gui.settler.help.cap": "Upgrade the JobBlock to raise its skill cap",
   "civmod.gui.settler.help.try_again": "Try again: the settler checks this job soon",
-  "civmod.gui.settler.help.research": "Click an improvement to research it, click again to stop",
+  "civmod.gui.settler.help.research": "Click to research an improvement, again to stop",
   "civmod.gui.settler.research": "Research",
   "civmod.gui.settler.research.progress": "%s: %s/%s",
   "civmod.gui.settler.research.needs_skill": "%s: needs skill %s",

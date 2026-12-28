@@ -9,8 +9,10 @@ import java.util.TreeMap;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.api.JobImprovement;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModImprovements;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 
@@ -24,8 +26,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 
 /**
- * The improvements there are, read from {@code data/<namespace>/civmod_improvements/}; the file of the highest pack counts.
- * What a settler has of them is its {@link SettlerImprovements}.
+ * The improvements there are: the ones add-ons register ({@link JobImprovement}) and the ones read from
+ * {@code data/<namespace>/civmod_improvements/}. A file replaces a registration of the same id, and of several files the one of
+ * the highest pack counts. What a settler has of them is its {@link SettlerImprovements}.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class Improvements {
@@ -81,6 +84,12 @@ public final class Improvements {
                 .orElse(0.0);
     }
 
+    /** A registration as the improvement it is; what a tier changes is the add-on's business, so CivMod has no percentage. */
+    private static Improvement registered(JobImprovement improvement) {
+        return new Improvement(0, improvement.tiers().stream().map(tier -> new Improvement.Tier(tier.cost(), tier.minSkill())).toList(),
+                improvement.categories(), improvement.jobs());
+    }
+
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
         event.addListener(CivMod.id("improvements"), new Loader());
@@ -91,6 +100,8 @@ public final class Improvements {
         @Override
         protected Map<Identifier, Improvement> prepare(ResourceManager manager, ProfilerFiller profiler) {
             Map<Identifier, Improvement> found = new TreeMap<>();
+            ModImprovements.REGISTRY.entrySet()
+                    .forEach(entry -> found.put(entry.getKey().identifier(), registered(entry.getValue())));
             FILES.listMatchingResources(manager).forEach((file, resource) -> {
                 try (Reader reader = resource.openAsReader()) {
                     found.put(FILES.fileToId(file), Improvement.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow());
