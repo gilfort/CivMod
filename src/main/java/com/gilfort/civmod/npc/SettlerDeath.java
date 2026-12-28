@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.luxury.Luxury;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -112,6 +113,8 @@ public final class SettlerDeath {
         saved.putFloat("Health", ThreatRules.REVIVED_HEALTH);
         // With the clock of this save, the first tick after the revival would simulate the time the settler was dead.
         saved.getCompound("buffers").ifPresent(work -> work.remove("catch_up"));
+        // And its luxury items do not run out while it is dead.
+        saved.getCompound("luxury").ifPresent(luxury -> luxury.remove(Luxury.AGED));
         return saved;
     }
 

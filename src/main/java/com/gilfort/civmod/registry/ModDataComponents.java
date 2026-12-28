@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.logistics.DeliverySlip;
+import com.gilfort.civmod.luxury.LuxuryLife;
 import com.gilfort.civmod.mastery.MasterworkData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.Codec;
@@ -51,6 +52,10 @@ public final class ModDataComponents {
     /** The effects and the maker of a masterwork (vault {@code Systems/Producing Jobs.md}); the other masterwork components are worked out from it. */
     public static final Supplier<DataComponentType<MasterworkData>> MASTERWORK = DATA_COMPONENTS.registerComponentType("masterwork",
             builder -> builder.persistent(MasterworkData.CODEC).networkSynchronized(MasterworkData.STREAM_CODEC));
+
+    /** The days an item has left in a settler's luxury slot (vault {@code Systems/Needs.md}); an item that never lay there has none. */
+    public static final Supplier<DataComponentType<LuxuryLife>> LUXURY_LIFE = DATA_COMPONENTS.registerComponentType("luxury_life",
+            builder -> builder.persistent(LuxuryLife.CODEC).networkSynchronized(LuxuryLife.STREAM_CODEC));
 
     private ModDataComponents() {
     }

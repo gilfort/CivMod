@@ -38,7 +38,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * Screen of a settler: Overview (name, status, settlement, dismiss when homeless), Jobs (priority list; "⇄" opens the
- * job switcher listing the other Jobs unlocked at that job's JobBlock), Inventory (tool belt, offhand, pockets), Needs
+ * job switcher listing the other Jobs unlocked at that job's JobBlock), Inventory (tool belt, offhand, pockets, luxury), Needs
  * (per need tier, the tier the settler works in highlighted; scrolls when the list is longer than the window), Mission
  * (the one Mission Job, chosen from those the Mission Board offers; only for settlers with a Mission Job), Chronicle (the
  * settler's diary, {@link ChronicleTabView}) and one tab per job below the panel (status and buffer).
@@ -354,6 +354,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                         CivGui.LABEL_COLOR, false);
                 graphics.text(font, Component.translatable("civmod.gui.settler.pockets"), CivGui.PADDING, SettlerMenu.POCKETS_Y - 10,
                         CivGui.LABEL_COLOR, false);
+                graphics.text(font, Component.translatable("civmod.gui.settler.luxury"), CivGui.PADDING, SettlerMenu.LUXURY_Y - 10,
+                        CivGui.LABEL_COLOR, false);
             }
             case SettlerMenu.TAB_NEEDS -> needs.extractLabels(graphics, font, leftPos, topPos, mouseX, mouseY);
             case SettlerMenu.TAB_MISSION -> extractMissionTab(graphics, info);
@@ -497,6 +499,9 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             Component cap = Component.translatable("civmod.gui.settler.help.cap");
             return waiting(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB) ? List.of(cap, Component.translatable("civmod.gui.settler.help.try_again"))
                     : List.of(cap);
+        }
+        if (tab == SettlerMenu.TAB_INVENTORY) {
+            return List.of(Component.translatable("civmod.gui.settler.help.luxury"));
         }
         if (tab == SettlerMenu.TAB_JOBS) {
             return List.of(Component.translatable("civmod.gui.settler.help.switch"));

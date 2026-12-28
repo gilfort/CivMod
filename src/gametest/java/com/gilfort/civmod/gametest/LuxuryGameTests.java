@@ -13,9 +13,11 @@ import com.gilfort.civmod.job.NeedTally;
 import com.gilfort.civmod.job.NeedsReport;
 import com.gilfort.civmod.luxury.HomePart;
 import com.gilfort.civmod.luxury.Luxury;
+import com.gilfort.civmod.luxury.LuxuryLife;
 import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
@@ -36,6 +38,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
@@ -103,12 +106,24 @@ public final class LuxuryGameTests {
 
     /**
      * Meets the luxury need of every tier, for tests about other things. The settler's bed has its foot at {@code FOOT}: a
-     * carpet, a light and the quiet bed give 4 points, possessions the other 6.
+     * carpet, a light and the quiet bed give 4 points, one possession of each group the other 6. None of them runs out in a test.
      */
     static void satisfy(GameTestHelper helper, Settler settler) {
         put(helper, FOOT.west(), Blocks.CARPET.pick(DyeColor.RED).defaultBlockState());
         put(helper, FOOT.east(), Blocks.TORCH.defaultBlockState());
-        settler.getWork().setLuxury(new Luxury(-1, Set.of(HomePart.CARPET, HomePart.LIGHT, HomePart.BED_SPACING), 6));
+        settler.getWork().setLuxury(new Luxury(-1, Set.of(HomePart.CARPET, HomePart.LIGHT, HomePart.BED_SPACING), 0, -1));
+        own(settler, Items.GOLD_INGOT, Items.BOOK, Items.CAKE);
+    }
+
+    /** Fills the first luxury slots with items that do not run out in a test. */
+    private static void own(Settler settler, Item... items) {
+        for (int i = 0; i < items.length; i++) {
+            ItemStack stack = new ItemStack(items[i]);
+            if (!stack.is(Items.GOLD_INGOT)) {
+                stack.set(ModDataComponents.LUXURY_LIFE.get(), new LuxuryLife(1000, 0));
+            }
+            settler.getInventory().setItem(Settler.LUXURY_START + i, stack);
+        }
     }
 
     /** A block on a stone support, at a position relative to the test. */
@@ -294,10 +309,11 @@ public final class LuxuryGameTests {
         Home home = home(helper);
         Settler settler = home.settler();
         score(settler, level, home.day());
-        Luxury luxury = settler.getWork().luxury();
-        settler.getWork().setLuxury(new Luxury(luxury.day(), luxury.home(), 20));
+        own(settler, Items.GOLD_INGOT, Items.BOOK, Items.CAKE);
         helper.assertTrue(row(settler, level, 4).met() && !row(settler, level, 5).met(), "2 from home, at most 6 from possessions");
-        settler.getWork().setLuxury(new Luxury(luxury.day(), Set.of(HomePart.values()), 4));
+        settler.getInventory().setItem(Settler.LUXURY_START + 2, ItemStack.EMPTY);
+        Luxury luxury = settler.getWork().luxury();
+        settler.getWork().setLuxury(new Luxury(luxury.day(), Set.of(HomePart.values()), luxury.possessions(), luxury.aged()));
         helper.assertTrue(row(settler, level, 5).met(), "6 from home and 4 from possessions");
         NeedTierGameTests.end(helper, settler, home.jobBlock());
     }
@@ -308,7 +324,7 @@ public final class LuxuryGameTests {
         Home home = home(helper);
         Settler settler = home.settler();
         NeedTally bare = settler.getWork().needTally(level);
-        settler.getWork().setLuxury(new Luxury(home.day(), Set.of(HomePart.values()), 0));
+        settler.getWork().setLuxury(new Luxury(home.day(), Set.of(HomePart.values()), 0, -1));
         NeedTally furnished = settler.getWork().needTally(level);
         helper.assertTrue(furnished.met() == bare.met() + 1 && furnished.total() == bare.total(), "One more need met: " + bare + " then " + furnished);
         NeedTierGameTests.end(helper, settler, home.jobBlock());
@@ -335,7 +351,7 @@ public final class LuxuryGameTests {
         ServerLevel level = helper.getLevel();
         Home home = home(helper);
         Settler settler = home.settler();
-        settler.getWork().setLuxury(new Luxury(7, Set.of(HomePart.CARPET, HomePart.BED_SPACING), 4));
+        settler.getWork().setLuxury(new Luxury(7, Set.of(HomePart.CARPET, HomePart.BED_SPACING), 4, 9));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         settler.saveWithoutId(output);
         Settler loaded = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
@@ -352,6 +368,10 @@ public final class LuxuryGameTests {
         helper.assertTrue(merged.points(HomePart.CARPET) == 3 && merged.points(HomePart.BED_SPACING) == 2, "Points part by part: " + merged);
         helper.assertTrue(merged.threshold(3) == 5 && merged.threshold(4) == 6 && merged.threshold(2) == 0, "Thresholds: " + merged);
         helper.assertTrue(merged.frame().equals(new LuxuryRules.Frame(3, 1, 4)), "Frame: " + merged);
+        LuxuryRules grouped = LuxuryRules.merge(List.of(JsonParser.parseString(
+                "{\"possessions\": {\"book\": {\"days\": 0}, \"jewellery\": {\"items\": \"civmod:luxury_jewellery\", \"points\": 1}}}")));
+        helper.assertTrue(grouped.possessions().get("book").days() == 0 && grouped.possessions().get("book").points() == 2
+                && grouped.possessions().get("jewellery").points() == 1 && grouped.possessions().size() == 4, "Groups: " + grouped.possessions());
         helper.assertTrue(LuxuryRules.merge(List.of()).equals(LuxuryRules.FALLBACK), "No file: the fallback");
         helper.succeed();
     }

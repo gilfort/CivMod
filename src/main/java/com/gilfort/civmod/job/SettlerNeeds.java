@@ -14,6 +14,7 @@ import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.luxury.HomeSurvey;
 import com.gilfort.civmod.luxury.Luxury;
+import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
@@ -71,6 +72,8 @@ final class SettlerNeeds {
      * @param foodPoint whether a food point has food for the settler now
      */
     void step(ServerLevel level, long day, long dayTime, BooleanSupplier foodPoint) {
+        // Before the return: what lies in a luxury slot runs out for the homeless too.
+        LuxuryPossessions.age(shell, settler.getInventory(), day);
         if (settler.isHomeless() || !Participation.NEEDS.includes(settler)) {
             return;
         }

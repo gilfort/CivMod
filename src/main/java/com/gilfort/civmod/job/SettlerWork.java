@@ -882,7 +882,7 @@ public final class SettlerWork {
     }
 
     /** @return this settler's day and day time then: a Clerk's day begins at its early waking time before 06:00 */
-    Schedule.Moment moment(long clock) {
+    public Schedule.Moment moment(long clock) {
         return Schedule.moment(clock, dayTimes(DayClock.day(clock) + 1));
     }
 

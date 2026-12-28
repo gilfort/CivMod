@@ -20,6 +20,7 @@ import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.WorkSave;
+import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.ownership.WindowAccess;
@@ -104,8 +105,12 @@ public class Settler extends PathfinderMob {
     public static final int ARMOR_START = POCKETS_START + POCKETS_SIZE;
     /** Number of armor slots. */
     public static final int ARMOR_SIZE = 4;
+    /** Inventory slots: luxury possessions ({@link LuxuryPossessions}). */
+    public static final int LUXURY_START = ARMOR_START + ARMOR_SIZE;
+    /** Number of luxury slots. */
+    public static final int LUXURY_SIZE = 3;
     /** Total inventory size. */
-    public static final int INVENTORY_SIZE = ARMOR_START + ARMOR_SIZE;
+    public static final int INVENTORY_SIZE = LUXURY_START + LUXURY_SIZE;
 
     /** Ticks between membership checks. */
     private static final int CHECK_INTERVAL = 200;
@@ -147,6 +152,7 @@ public class Settler extends PathfinderMob {
         public void setChanged() {
             super.setChanged();
             clothing.showWorn();
+            countPossessions();
         }
     };
     private Identifier race = Races.HUMAN;
@@ -669,8 +675,15 @@ public class Settler extends PathfinderMob {
         return past;
     }
 
+    /** A luxury slot counts at once (vault {@code Systems/Needs.md}). */
+    private void countPossessions() {
+        if (!level().isClientSide()) {
+            LuxuryPossessions.changed(work, inventory, work.moment(level().getOverworldClockTime()).day());
+        }
+    }
+
     /**
-     * @return the equipment (tool belt, offhand, pockets, armor; see the slot constants)
+     * @return the equipment (tool belt, offhand, pockets, armor, luxury; see the slot constants)
      */
     public SimpleContainer getInventory() {
         return inventory;

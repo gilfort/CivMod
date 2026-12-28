@@ -11,6 +11,7 @@ import com.gilfort.civmod.inn.Visitors;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
+import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
@@ -43,7 +44,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Menu of a settler: tabs Overview, Jobs (priority list), Inventory (tool belt, offhand, pockets), Needs and Mission
+ * Menu of a settler: tabs Overview, Jobs (priority list), Inventory (tool belt, offhand, pockets, luxury), Needs and Mission
  * (the settler's one Mission Job).
  * <p>
  * Job edits and dismissal are menu button clicks; job edits are applied identically on client and server.
@@ -90,10 +91,12 @@ public class SettlerMenu extends CivMenu {
     public static final int BELT_Y = 28;
     /** Y of the pocket row. */
     public static final int POCKETS_Y = 60;
+    /** Y of the luxury row. */
+    public static final int LUXURY_Y = 92;
     /** X of the offhand slot. */
     public static final int OFFHAND_X = 8 + 5 * 18;
-    /** Number of settler slots in the menu (belt, offhand, pockets). */
-    private static final int SETTLER_SLOTS = Settler.ARMOR_START;
+    /** Number of settler slots in the menu (belt, offhand, pockets, then luxury). */
+    private static final int SETTLER_SLOTS = Settler.ARMOR_START + Settler.LUXURY_SIZE;
 
     /** Distance (squared) within which the window stays open: 8 blocks, like a container. */
     private static final double REACH_SQUARED = 64.0;
@@ -111,6 +114,8 @@ public class SettlerMenu extends CivMenu {
     private SettlerInfo info;
     /** The game time the window gets the job state again after a "Try again" click, {@link #NO_REFRESH} if none is due. */
     private long refreshAt = NO_REFRESH;
+    /** The possession points {@link #info} was read with: a change of the luxury slots shows on the Needs tab at once. */
+    private int shownPossessions;
 
     /**
      * Client constructor.
@@ -173,6 +178,7 @@ public class SettlerMenu extends CivMenu {
         this.terminal = new StorageTerminal(StorageTerminal.clerkOf(info.jobs()).isPresent());
         if (settler != null && settler.level() instanceof ServerLevel level) {
             setAccess(SettlerAccess.of(level, settler, player));
+            shownPossessions = settler.getWork().luxury().possessions();
         }
         // A Clerk's window opens on its storage.
         setActiveTab(terminal.available() ? TAB_STORAGE : TAB_OVERVIEW);
@@ -193,7 +199,26 @@ public class SettlerMenu extends CivMenu {
         for (int i = 0; i < Settler.POCKETS_SIZE; i++) {
             addTabSlot(container, Settler.POCKETS_START + i, 8 + i * 18, POCKETS_Y, TAB_INVENTORY);
         }
+        for (int i = 0; i < Settler.LUXURY_SIZE; i++) {
+            addLuxurySlot(container, Settler.LUXURY_START + i, 8 + i * 18);
+        }
         addPlayerInventory(inventory, 8, IMAGE_HEIGHT - 82, TAB_INVENTORY, TAB_STORAGE);
+    }
+
+    /** One luxury item per slot; a child and a visitor own none. */
+    private void addLuxurySlot(Container container, int index, int x) {
+        addSlot(new CivSlot(this, container, index, x, LUXURY_Y, TAB_INVENTORY) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return super.mayPlace(stack) && stack.is(LuxuryPossessions.GOODS) && info.visiting() == SettlerInfo.Visiting.NO
+                        && info.person().growingUp().isEmpty();
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        });
     }
 
     /**
@@ -216,7 +241,8 @@ public class SettlerMenu extends CivMenu {
         if (settler != null && player instanceof ServerPlayer serverPlayer) {
             terminal.tick(serverPlayer, settler, getActiveTab() == TAB_STORAGE && stillValid(player), containerId,
                     DayClock.dayTime(serverPlayer.level()));
-            dueRefresh(serverPlayer.level().getGameTime()).ifPresent(refresh -> PacketDistributor.sendToPlayer(serverPlayer, refresh));
+            dueRefresh(serverPlayer.level().getGameTime()).or(this::luxuryRefresh)
+                    .ifPresent(refresh -> PacketDistributor.sendToPlayer(serverPlayer, refresh));
         }
     }
 
@@ -413,6 +439,16 @@ public class SettlerMenu extends CivMenu {
         return Optional.of(new Refresh(containerId, info));
     }
 
+    /** The settler's state to send after its possessions changed. */
+    private Optional<Refresh> luxuryRefresh() {
+        if (settler == null || settler.getWork().luxury().possessions() == shownPossessions) {
+            return Optional.empty();
+        }
+        shownPossessions = settler.getWork().luxury().possessions();
+        info = SettlerInfo.of(settler);
+        return Optional.of(new Refresh(containerId, info));
+    }
+
     /**
      * Client → server: a click on "Try again" of a job tab.
      *
@@ -448,7 +484,7 @@ public class SettlerMenu extends CivMenu {
     }
 
     /**
-     * Server → client: the settler's state as the server reads it, after a "Try again" click.
+     * Server → client: the settler's state as the server reads it, after a "Try again" click or a change of its possessions.
      *
      * @param containerId the settler window's container id
      * @param info        the settler's info now
@@ -497,7 +533,9 @@ public class SettlerMenu extends CivMenu {
         }
         boolean moved = slotIndex < SETTLER_SLOTS
                 ? moveItemStackTo(stack, SETTLER_SLOTS, slots.size(), true)
-                : moveItemStackTo(stack, 0, SETTLER_SLOTS, false);
+                // A luxury item goes to a luxury slot first, not into the pockets.
+                : stack.is(LuxuryPossessions.GOODS) && moveItemStackTo(stack, SETTLER_SLOTS - Settler.LUXURY_SIZE, SETTLER_SLOTS, false)
+                        || moveItemStackTo(stack, 0, SETTLER_SLOTS, false);
         if (!moved) {
             return ItemStack.EMPTY;
         }

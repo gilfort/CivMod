@@ -14,5 +14,10 @@
   "max_other_beds": 1,
   "frame_radius": 3,
   "frame_below": 1,
-  "frame_above": 2
+  "frame_above": 2,
+  "possessions": {
+    "good_food": {"items": "civmod:luxury_good_food", "points": 2, "days": 3},
+    "book": {"items": "civmod:luxury_book", "points": 2, "days": 10},
+    "ornament": {"items": "civmod:luxury_ornament", "points": 2, "days": 0}
+  }
 }
