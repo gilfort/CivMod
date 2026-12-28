@@ -7,7 +7,6 @@ import java.util.function.BiConsumer;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.ownership.JobBlockAccess;
-import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -80,12 +79,7 @@ public class JobBlockMenu extends CivMenu {
     }
 
     private JobBlockMenu(int containerId, Inventory inventory, JobBlockInfo info) {
-        this(containerId, inventory, new SimpleContainer(containerSlots(info)), info);
-    }
-
-    /** The slots of the client's copy of the block's container: the storage, and behind it the till of a Pantry. */
-    private static int containerSlots(JobBlockInfo info) {
-        return SettlementRules.storageSlots(info.jobType(), info.level()) + (info.jobType() == ModJobs.TAVERN_HOST.get() ? 1 : 0);
+        this(containerId, inventory, new SimpleContainer(SettlementRules.containerSlots(info.jobType(), info.level())), info);
     }
 
     /**

@@ -28,13 +28,19 @@ public final class LuxuryPossessions {
     }
 
     /**
+     * @return the inventory slots of a settler that are luxury slots
+     */
+    public static IntStream slots() {
+        return IntStream.range(Settler.LUXURY_START, Settler.LUXURY_START + Settler.LUXURY_SIZE);
+    }
+
+    /**
      * @param inventory the settler's inventory
      * @param rules     the rules
      * @return the names of the groups that lie in the luxury slots
      */
     public static Set<String> owned(Container inventory, LuxuryRules rules) {
-        return IntStream.range(Settler.LUXURY_START, Settler.LUXURY_START + Settler.LUXURY_SIZE)
-                .mapToObj(inventory::getItem).flatMap(stack -> rules.groupOf(stack).stream()).collect(Collectors.toSet());
+        return slots().mapToObj(inventory::getItem).flatMap(stack -> rules.groupOf(stack).stream()).collect(Collectors.toSet());
     }
 
     /**
@@ -49,7 +55,7 @@ public final class LuxuryPossessions {
     public static void age(SettlerWork work, Container inventory, long today) {
         LuxuryRules rules = LuxuryRules.get();
         long counted = work.luxury().aged();
-        for (int slot = Settler.LUXURY_START; slot < Settler.LUXURY_START + Settler.LUXURY_SIZE; slot++) {
+        for (int slot : slots().toArray()) {
             ItemStack stack = inventory.getItem(slot);
             Optional<LuxuryLife> life = life(stack, rules, today).filter(found -> found.day() < today);
             if (life.isEmpty()) {
@@ -103,9 +109,7 @@ public final class LuxuryPossessions {
      */
     public static void changed(SettlerWork work, Container inventory, long today) {
         LuxuryRules rules = LuxuryRules.get();
-        for (int slot = Settler.LUXURY_START; slot < Settler.LUXURY_START + Settler.LUXURY_SIZE; slot++) {
-            life(inventory.getItem(slot), rules, today);
-        }
+        slots().forEach(slot -> life(inventory.getItem(slot), rules, today));
         int points = owned(inventory, rules).stream().mapToInt(group -> rules.possessions().get(group).points()).sum();
         if (points != work.luxury().possessions()) {
             work.setLuxury(work.luxury().withPossessions(points));

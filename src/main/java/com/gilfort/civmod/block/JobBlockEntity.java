@@ -15,7 +15,6 @@ import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
 import com.gilfort.civmod.registry.ModDataComponents;
-import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -101,17 +100,12 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     }
 
     private boolean isPantry() {
-        return getBlockState().getBlock() instanceof JobBlock jobBlock && jobBlock.getJobType() == ModJobs.TAVERN_HOST.get();
+        return getBlockState().getBlock() instanceof JobBlock jobBlock && SettlementRules.hasTill(jobBlock.getJobType());
     }
 
-    /** All slots of the container at a level: the storage, and the till of a Pantry. */
+    /** All slots of the container at a level ({@link SettlementRules#containerSlots}). */
     private int containerSlots(int jobLevel) {
-        return slotsFor(jobLevel) + (isPantry() ? 1 : 0);
-    }
-
-    /** The slots a block of this Job has at a level: none for a Clerk, 27 for most, a Pantry grows with its level. */
-    private int slotsFor(int jobLevel) {
-        return getBlockState().getBlock() instanceof JobBlock jobBlock ? SettlementRules.storageSlots(jobBlock.getJobType(), jobLevel) : SLOTS;
+        return getBlockState().getBlock() instanceof JobBlock jobBlock ? SettlementRules.containerSlots(jobBlock.getJobType(), jobLevel) : SLOTS;
     }
 
     /** Adds the slots a level brings (a Pantry); slots are never taken away, so a downgrade loses no item. */

@@ -1,7 +1,5 @@
 package com.gilfort.civmod.luxury;
 
-import java.io.Reader;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -10,19 +8,15 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.RulesLoader;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
@@ -157,7 +151,7 @@ public record LuxuryRules(int tier3Threshold, int tier4Threshold, int tier5Thres
             Map<HomePart, Integer> points = new EnumMap<>(merged.homePoints());
             part.homePoints().ifPresent(points::putAll);
             Map<String, LuxuryGroup> groups = new HashMap<>(merged.possessions());
-            part.possessions().ifPresent(changes -> changes.forEach((name, change) -> groups.put(name, change.over(name, groups.get(name)))));
+            part.possessions().ifPresent(changes -> changes.forEach((name, change) -> groups.put(name, change.over(name, Optional.ofNullable(groups.get(name))))));
             merged = new LuxuryRules(part.tier3Threshold().orElse(merged.tier3Threshold()), part.tier4Threshold().orElse(merged.tier4Threshold()),
                     part.tier5Threshold().orElse(merged.tier5Threshold()), Map.copyOf(points), part.homeCap().orElse(merged.homeCap()),
                     part.possessionsCap().orElse(merged.possessionsCap()), part.maxOtherBeds().orElse(merged.maxOtherBeds()),
@@ -168,37 +162,6 @@ public record LuxuryRules(int tier3Threshold, int tier4Threshold, int tier5Thres
 
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(ID, new Loader());
-    }
-
-    private static final class Loader extends SimplePreparableReloadListener<LuxuryRules> {
-
-        @Override
-        protected LuxuryRules prepare(ResourceManager manager, ProfilerFiller profiler) {
-            List<JsonElement> files = new ArrayList<>();
-            FILES.listMatchingResourceStacks(manager).entrySet().stream()
-                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("rules"))
-                    .sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> {
-                        for (Resource resource : entry.getValue()) {
-                            try (Reader reader = resource.openAsReader()) {
-                                files.add(JsonParser.parseReader(reader));
-                            } catch (Exception e) {
-                                CivMod.LOGGER.error("Failed to read luxury rules {} from pack {}", entry.getKey(), resource.sourcePackId(), e);
-                            }
-                        }
-                    });
-            try {
-                return merge(files);
-            } catch (Exception e) {
-                CivMod.LOGGER.error("Invalid luxury rules, using fallback values", e);
-                return FALLBACK;
-            }
-        }
-
-        @Override
-        protected void apply(LuxuryRules prepared, ResourceManager manager, ProfilerFiller profiler) {
-            current = prepared;
-        }
+        event.addListener(ID, new RulesLoader<>(FILES, "luxury rules", LuxuryRules::merge, FALLBACK, rules -> current = rules));
     }
 }

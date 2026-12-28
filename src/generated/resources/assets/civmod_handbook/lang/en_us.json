@@ -636,7 +636,7 @@
   "book.civmod.handbook.settlers.luxury.lasting.text": "In a luxury slot good food lasts 3 days and a book 10 days (default), then it is gone. An ornament\nstays.\n\nThe days are written on the item and only count in a luxury slot.\n",
   "book.civmod.handbook.settlers.luxury.lasting.title": "Running out",
   "book.civmod.handbook.settlers.luxury.name": "Luxury goods",
-  "book.civmod.handbook.settlers.luxury.possessions.text": "A settler has three luxury slots on its Inventory tab. Each group counts once (default):\n\n- cake, golden carrot or pumpkin pie: 2\n- book or written book: 2\n- gold ingot or amethyst shard: 2\n",
+  "book.civmod.handbook.settlers.luxury.possessions.text": "A settler has 3 luxury slots on its Inventory tab. Each group counts once (default):\n\n- cake, golden carrot or pumpkin pie: 2\n- book or written book: 2\n- gold ingot or amethyst shard: 2\n",
   "book.civmod.handbook.settlers.luxury.possessions.title": "Possessions",
   "book.civmod.handbook.settlers.luxury.score.text": "From tier 3 on every settler, Guards too, wants a luxury score out of 10 (default):\n\n- tier 3: 3\n- tier 4: 6\n- tier 5: 10\n\nA home gives at most 6 and possessions at most 6.\n",
   "book.civmod.handbook.settlers.luxury.score.title": "Luxury goods",

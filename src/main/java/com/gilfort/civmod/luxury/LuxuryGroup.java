@@ -45,17 +45,17 @@ public record LuxuryGroup(TagKey<Item> items, int points, int days, int fetchOrd
 
         /**
          * @param name the group's name
-         * @param base the group so far, null for a new one
+         * @param base the group so far, empty for a new one
          * @return the group with these values
          * @throws IllegalArgumentException for a new group without items or points
          */
-        LuxuryGroup over(String name, LuxuryGroup base) {
-            if (base == null && (items.isEmpty() || points.isEmpty())) {
+        LuxuryGroup over(String name, Optional<LuxuryGroup> base) {
+            if (base.isEmpty() && (items.isEmpty() || points.isEmpty())) {
                 throw new IllegalArgumentException("The new luxury group " + name + " needs items and points");
             }
-            return new LuxuryGroup(items.map(tag -> TagKey.create(Registries.ITEM, tag)).orElseGet(() -> base.items()),
-                    points.orElseGet(() -> base.points()), days.orElseGet(() -> base == null ? ENDLESS : base.days()),
-                    fetchOrder.orElseGet(() -> base == null ? LAST : base.fetchOrder()));
+            return new LuxuryGroup(items.map(tag -> TagKey.create(Registries.ITEM, tag)).orElseGet(() -> base.orElseThrow().items()),
+                    points.orElseGet(() -> base.orElseThrow().points()), days.orElseGet(() -> base.map(LuxuryGroup::days).orElse(ENDLESS)),
+                    fetchOrder.orElseGet(() -> base.map(LuxuryGroup::fetchOrder).orElse(LAST)));
         }
     }
 }

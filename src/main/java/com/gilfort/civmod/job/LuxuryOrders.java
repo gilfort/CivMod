@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -130,8 +131,7 @@ final class LuxuryOrders {
 
         private IntStream emptySlots() {
             Container inventory = settler.getInventory();
-            return IntStream.range(Settler.LUXURY_START, Settler.LUXURY_START + Settler.LUXURY_SIZE)
-                    .filter(slot -> inventory.getItem(slot).isEmpty());
+            return LuxuryPossessions.slots().filter(slot -> inventory.getItem(slot).isEmpty());
         }
 
         /** The groups that lie in no luxury slot and are not coming yet, in their fetch order. */
@@ -207,9 +207,21 @@ final class LuxuryOrders {
          * @param group the group
          * @param asked the open request for it
          * @param item  the item to ask for
-         * @param rank  which group goes first: the lower number
+         * @param rank  which group goes first
          */
-        private record Order(String group, Optional<Request> asked, ItemKey item, int rank) {
+        private record Order(String group, Optional<Request> asked, ItemKey item, Rank rank) {
+        }
+
+        /** How urgent the order of a group is, the most urgent first. */
+        private enum Rank {
+            /** An open request that is being worked towards. */
+            UNDER_WAY,
+            /** A group somebody can make. */
+            MAKEABLE,
+            /** An open request that waits. */
+            WAITING,
+            /** Any other group. */
+            OTHER
         }
 
         /**
@@ -220,13 +232,13 @@ final class LuxuryOrders {
         private Set<UUID> order() {
             List<Order> orders = new ArrayList<>(lacking().stream().flatMap(group -> orderOf(group).stream()).toList());
             // Stable: groups of one rank stay in their fetch order.
-            orders.sort(Comparator.comparingInt(Order::rank));
+            orders.sort(Comparator.comparing(Order::rank));
             SettlementData data = SettlementData.get(level);
             Set<UUID> kept = settlement.requests().stream()
                     // What a producer works on for a group that is coming stays; any other request for such a group is not needed.
                     .filter(request -> request.reservedFor().filter(me::equals).isPresent() && request.crafting() > 0
                             && rules.groupOf(request.item().toStack()).filter(coming::containsKey).isPresent())
-                    .map(Request::id).collect(Collectors.toSet());
+                    .map(Request::id).collect(Collectors.toCollection(HashSet::new));
             for (Order order : orders) {
                 if (!wantsMore()) {
                     break;
@@ -240,9 +252,8 @@ final class LuxuryOrders {
         }
 
         /**
-         * The order of a group, like a tool's: an item a producer can make, else the group's first. Ranks: an open request that is
-         * being worked towards, then a group somebody can make, then an open request that waits, then the rest. So a request nobody
-         * can fill gives way to a group that can be made, and does not come back.
+         * The order of a group, like a tool's: an item a producer can make, else the group's first. Groups are ordered by their
+         * {@link Rank}, so a request nobody can fill gives way to a group that can be made, and does not come back.
          */
         private Optional<Order> orderOf(String group) {
             Optional<Request> asked = HeldSupply.asked(want(group));
@@ -251,11 +262,11 @@ final class LuxuryOrders {
                     .or(() -> items.stream().filter(item -> Producers.canMake(level, settlement, item)).findFirst());
             boolean stuck = asked.filter(request -> Requests.deadEnd(settlement, request.id())).isPresent();
             return makeable.or(() -> asked.map(Request::item)).or(() -> items.stream().findFirst()).map(item -> {
-                int rank;
+                Rank rank;
                 if (makeable.isPresent() && !stuck) {
-                    rank = asked.isPresent() ? 0 : 1;
+                    rank = asked.isPresent() ? Rank.UNDER_WAY : Rank.MAKEABLE;
                 } else {
-                    rank = asked.isPresent() ? 2 : 3;
+                    rank = asked.isPresent() ? Rank.WAITING : Rank.OTHER;
                 }
                 return new Order(group, asked, item, rank);
             });

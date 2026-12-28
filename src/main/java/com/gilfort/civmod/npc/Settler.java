@@ -150,7 +150,7 @@ public class Settler extends PathfinderMob {
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
         public void setItem(int slot, ItemStack stack) {
-            if (slot >= LUXURY_START && slot < LUXURY_START + LUXURY_SIZE && stack != getItem(slot) && level() instanceof ServerLevel server) {
+            if (LuxuryPossessions.slots().anyMatch(luxury -> luxury == slot) && stack != getItem(slot) && level() instanceof ServerLevel server) {
                 LuxuryPossessions.inserted(stack, work.slotDay(server));
             }
             super.setItem(slot, stack);
