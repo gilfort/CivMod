@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.api.JobImprovement;
 import com.gilfort.civmod.job.SkillRules;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -26,9 +27,6 @@ import net.minecraft.util.Util;
  */
 public record Improvement(int percentPerTier, List<Tier> tiers, List<JobCategory> categories, List<Identifier> jobs) {
 
-    /** The most tiers a pack may give an improvement. */
-    private static final int MAX_TIERS = 10;
-
     private static final Codec<JobCategory> CATEGORY = Codec.STRING.comapFlatMap(name -> {
         for (JobCategory category : JobCategory.values()) {
             if (category.name().equalsIgnoreCase(name)) {
@@ -41,7 +39,7 @@ public record Improvement(int percentPerTier, List<Tier> tiers, List<JobCategory
     /** The data file. */
     public static final Codec<Improvement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("percent_per_tier").forGetter(Improvement::percentPerTier),
-            Tier.CODEC.listOf(1, MAX_TIERS).fieldOf("tiers").forGetter(Improvement::tiers),
+            Tier.CODEC.listOf(1, JobImprovement.MAX_TIERS).fieldOf("tiers").forGetter(Improvement::tiers),
             CATEGORY.listOf().optionalFieldOf("categories", List.of()).forGetter(Improvement::categories),
             Identifier.CODEC.listOf().optionalFieldOf("jobs", List.of()).forGetter(Improvement::jobs)
     ).apply(instance, Improvement::new));

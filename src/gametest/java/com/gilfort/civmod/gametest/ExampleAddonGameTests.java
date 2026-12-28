@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.api.MissionProfile;
@@ -18,6 +19,8 @@ import com.gilfort.civmod.item.ScrollOfAssignmentItem;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobBuffer;
 import com.gilfort.civmod.enchanting.TableOffers;
+import com.gilfort.civmod.improvement.Improvement;
+import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -31,6 +34,7 @@ import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -89,6 +93,8 @@ public final class ExampleAddonGameTests {
     private static final Identifier STUDY_TABLE = Identifier.fromNamespaceAndPath("civmod_example", "study_table");
     private static final Identifier STONECUTTER = Identifier.fromNamespaceAndPath("civmod_example", "stonecutter");
 
+    private static final Identifier LONG_RINGING = Identifier.fromNamespaceAndPath("civmod_example", "long_ringing");
+
     private ExampleAddonGameTests() {
     }
 
@@ -104,6 +110,7 @@ public final class ExampleAddonGameTests {
             register(helper, "example_recipe_viewer_transfer", ExampleAddonGameTests::recipeViewerTransfer);
             register(helper, "example_stonecutter_innate", ExampleAddonGameTests::stonecutterInnate);
             register(helper, "example_bell_ringer_service", ExampleAddonGameTests::bellRingerService);
+            register(helper, "example_improvement", ExampleAddonGameTests::improvement);
             register(helper, "example_study_table_offers", ExampleAddonGameTests::studyTableOffers);
         });
     }
@@ -526,6 +533,46 @@ public final class ExampleAddonGameTests {
                     hearing.discard();
                     deaf.discard();
                     forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The example addon's improvement Long Ringing is an ordinary improvement: the Bell Ringer researches it, the addon asks
+     * for the tier through the API and its own effect makes the Haste of the bell last 30 seconds longer per tier.
+     */
+    private static void improvement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Job ringer = job(BELL_RINGER);
+        Improvement ringing = Improvements.get(LONG_RINGING).orElseThrow();
+        helper.assertTrue(Improvement.name(LONG_RINGING).getString().equals("Long Ringing"), "Lang key: " + Improvement.name(LONG_RINGING).getString());
+        helper.assertTrue(Improvements.forJob(ringer).containsKey(LONG_RINGING) && !ringing.isFor(ModJobs.LUMBERJACK.get()),
+                "Assigned to the Bell Ringer only");
+        for (int x = 0; x < 9; x++) {
+            for (int z = 0; z < 9; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        TestSettlements.setBlock(helper, new BlockPos(1, 1, 1), BuiltInRegistries.BLOCK.getValue(BELL_RINGER_BLOCK));
+        BlockPos jobBlock = helper.absolutePos(new BlockPos(1, 1, 1));
+        Settlement settlement = SettlementData.get(level).settlementAt(jobBlock).orElseThrow();
+        Settler settler = member(helper, settlement, new BlockPos(2, 1, 2), "Ringer");
+        ServerPlayer player = TestPlayers.add(helper, Vec3.atBottomCenterOf(jobBlock).add(4.0, 0.0, 0.0));
+        helper.assertValueEqual(CivModApi.improvementTier(settler, ringer, LONG_RINGING), 0, "No tier before the job");
+        helper.assertTrue(SettlementWorld.assign(level, jobBlock, settler, ringer) == JobAssignments.AssignResult.OK, "Bell Ringer assigned");
+        helper.assertTrue(settler.getImprovements().choose(ringer, Optional.of(LONG_RINGING)), "The research is chosen");
+        Talent.gainExp(settler, ringer, ringing.tiers().getFirst().cost(), 20);
+        helper.assertValueEqual(CivModApi.improvementTier(settler, ringer, LONG_RINGING), 1, "Researched tier I");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(player.hasEffect(MobEffects.HASTE), "The bell has not rung yet"))
+                .thenExecute(() -> {
+                    int duration = player.getEffect(MobEffects.HASTE).getDuration();
+                    helper.assertTrue(duration > 1700 && duration <= 1800, "Haste 30 seconds longer at tier I: " + duration);
+                    settler.removeJob(jobBlock);
+                    helper.assertValueEqual(CivModApi.improvementTier(settler, ringer, LONG_RINGING), 0, "No tier without the job");
+                    TestPlayers.remove(player);
+                    cleanUp(level, settler, forced);
                 })
                 .thenSucceed();
     }

@@ -9,6 +9,7 @@ import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.StarterTools;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.enchanting.TableOffers;
+import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.SettlementChronicle;
@@ -28,8 +29,8 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Entry point of the CivMod addon API (vault {@code Systems/Jobs.md}): the Job registry, the JobBlock factory and the
- * query of the biome bonuses acting on a settler ({@link #biomeBonus}).
+ * Entry point of the CivMod addon API (vault {@code Systems/Jobs.md}): the Job registry, the JobBlock factory, the job
+ * improvements ({@link #improvements}) and the query of the biome bonuses acting on a settler ({@link #biomeBonus}).
  * CivMod registers its own Jobs and JobBlocks through it, exactly like an addon. The getting-started guide is
  * {@code docs/api/getting-started.md} in the CivMod repository.
  * <p>
@@ -43,6 +44,10 @@ public final class CivModApi {
 
     /** Key of the {@code civmod:job} registry: static, filled at mod load and synced to clients. */
     public static final ResourceKey<Registry<Job>> JOB_REGISTRY = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(MOD_ID, "job"));
+
+    /** Key of the {@code civmod:improvement} registry: static, filled at mod load and synced to clients. */
+    public static final ResourceKey<Registry<JobImprovement>> IMPROVEMENT_REGISTRY = ResourceKey
+            .createRegistryKey(Identifier.fromNamespaceAndPath(MOD_ID, "improvement"));
 
     /** Key of the {@code civmod:diary_entry_type} registry: static, filled at mod load and synced to clients. */
     public static final ResourceKey<Registry<DiaryEntryType>> DIARY_ENTRY_TYPE_REGISTRY = ResourceKey
@@ -61,6 +66,33 @@ public final class CivModApi {
      */
     public static DeferredRegister<Job> jobs(String namespace) {
         return DeferredRegister.create(JOB_REGISTRY, namespace);
+    }
+
+    /**
+     * @param namespace the namespace of the improvements (the addon's mod id)
+     * @return a deferred register for job improvements in that namespace; attach it to the mod event bus
+     */
+    public static DeferredRegister<JobImprovement> improvements(String namespace) {
+        return DeferredRegister.create(IMPROVEMENT_REGISTRY, namespace);
+    }
+
+    /**
+     * The tier a settler has of an improvement in a Job (vault {@code Systems/Job Improvements.md}), for the effect of an
+     * add-on's improvement. It counts only while the settler holds the Job, so a Laborer's help gets nothing.
+     *
+     * @param entity      a settler (another entity has no improvements)
+     * @param job         the Job it works in
+     * @param improvement the id of the improvement
+     * @return the tier, 0 without one, if the improvement is not for the Job, if the entity does not hold the Job or is on
+     *         the client
+     */
+    public static int improvementTier(Entity entity, Job job, Identifier improvement) {
+        if (entity instanceof Settler settler && settler.level() instanceof ServerLevel
+                && settler.getJobs().stream().anyMatch(held -> held.jobType() == job)
+                && Improvements.get(improvement).filter(found -> found.isFor(job)).isPresent()) {
+            return settler.getImprovements().tier(job, improvement);
+        }
+        return 0;
     }
 
     /**
