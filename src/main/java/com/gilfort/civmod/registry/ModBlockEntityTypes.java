@@ -17,7 +17,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 
 /**
  * Registry holder for all block entity types of CivMod, plus their capabilities.
@@ -51,7 +50,7 @@ public final class ModBlockEntityTypes {
      */
     @SubscribeEvent
     static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(Capabilities.Item.BLOCK, JOB_BLOCK.get(), (jobBlock, side) -> VanillaContainerWrapper.of(jobBlock));
+        event.registerBlockEntity(Capabilities.Item.BLOCK, JOB_BLOCK.get(), JobBlockEntity::itemHandler);
     }
 
     /**

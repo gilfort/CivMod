@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:inn",
+  "function": "civmod:inn_till_price_from_data",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

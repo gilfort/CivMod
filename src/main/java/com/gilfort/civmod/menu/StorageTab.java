@@ -5,23 +5,31 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The "Storage" tab of every JobBlock: its slots (27, a Pantry up to 63) and the player inventory; shift-click moves
- * items between them only here.
+ * The "Storage" tab of every JobBlock: its slots (27, a Pantry up to 63 and its till) and the player inventory; shift-click
+ * moves items between them only here.
  */
 public final class StorageTab extends JobBlockTab {
 
-    private final boolean tall;
+    private final boolean pantry;
 
     /**
-     * @param tall whether the storage has more than three rows and needs the tall panel
+     * @param pantry whether the JobBlock is a Pantry: its storage can have more than three rows and needs the tall panel, and it
+     *               has a till
      */
-    public StorageTab(boolean tall) {
-        this.tall = tall;
+    public StorageTab(boolean pantry) {
+        this.pantry = pantry;
     }
 
     @Override
     boolean tall() {
-        return tall;
+        return pantry;
+    }
+
+    /**
+     * @return whether the tab shows a till besides the storage
+     */
+    public boolean hasTill() {
+        return pantry;
     }
 
     @Override

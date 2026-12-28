@@ -428,6 +428,8 @@
   "book.civmod.handbook.jobs.tavern_host.name": "Tavern Host",
   "book.civmod.handbook.jobs.tavern_host.serving.text": "Settlers can help themselves. A meal handed out by the Host fills 1 %% more per skill level.\n\nThe Host serves until 20:00 and keeps the tavern open in the evening. Mark stand spots with the bound\nscroll to say where it waits.\n",
   "book.civmod.handbook.jobs.tavern_host.serving.title": "At the counter",
+  "book.civmod.handbook.jobs.tavern_host.till.text": "A visitor that ate or drank in the evening pays into the Pantry's till. Emeralds per evening: 1 (default).\n\nTake them from the Pantry window, or with a hopper below, which empties the till before the food.\n\nThe till holds 64. With a full till the visitor still eats and drinks, and its payment is lost.\n",
+  "book.civmod.handbook.jobs.tavern_host.till.title": "The till",
   "book.civmod.handbook.jobs.teacher.class.text": "Children sit on Cushions within 8 blocks of the desk, one per seat. A Teacher has 8 places\n(default). The oldest children get them first.\n\nA Blackboard is decoration for the wall, made of 5 planks and black dye.\n",
   "book.civmod.handbook.jobs.teacher.class.title": "The class",
   "book.civmod.handbook.jobs.teacher.description": "",

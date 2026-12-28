@@ -94,6 +94,10 @@ _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
+**Till**:
+The one slot behind a Pantry's storage that holds the emeralds visitors pay, one payment per evening on which they ate or drank (`InnRules.eveningPrice`, saved as `Visit.paidDay`). Players and hoppers take from it, nothing is put in, and it is no stock: `JobBlockEntity.itemHandler(null)` shows the storage only. Code: `JobBlockEntity` (`tillSlot`, `payIntoTill`), `TillSlot`, `VisitorDay`.
+_Avoid_: Counting the till as storage or Clerk stock
+
 **Drink**:
 An item of the tag `civmod:tavern_drinks` (beer by default) that a Pantry holds next to its food. A seated Tavern guest fetches one at the counter (the queue and service time of a meal, the Tavern Host gains EXP), carries it to its seat and sips it in 3 to 5 sips; a finished drink gives `drink_points` while the Tavern condition holds. A drink is never food (`SettlerFood.isEdible`). Code: `TavernDrinks` (the tag), `SettlerDrinks` (one guest's trip, sips and catch-up), `Entertainment.DrinkMarks` (the drinks taken and their points per day, saved).
 _Avoid_: Counting a drink as food; a tick or a scan per guest for the sips
