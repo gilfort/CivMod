@@ -581,7 +581,7 @@ An addon's answer to "what does this enchanting table offer": `TableOfferProvide
 _Avoid_: Enchant hook
 
 **Hold**:
-An amount of an item in a Clerk's storage held for one holder (`ReservedFor`: a kind and an id, today only kind request): the delivered result of a sub-request waits for its parent request. Everybody else sees the stock minus holds (`ClerkStorage.stock`); the parent counts its hold into its plan and uses it up when it claims. A hold ends with its holder (a gone request) on the next read; not saved. Code: `Holds` (`hold`, `held`, `heldFor`, `consume`), made in `Requests.finish`. Not a Reservation (that belongs to a Delivery task).
+An amount of an item in a Clerk's storage held for one holder (`ReservedFor`: a kind and an id; a request, a settler, a settler's luxury supply or a Delivery task): the delivered result of a sub-request waits for its parent request. Everybody else sees the stock minus holds (`ClerkStorage.stock`); the parent counts its hold into its plan and uses it up when it claims. A hold ends with its holder (a gone request) on the next read; not saved. Code: `Holds` (`hold`, `held`, `heldFor`, `consume`), made in `Requests.finish`. Not a Reservation (that belongs to a Delivery task).
 _Avoid_: Reservation, claim
 
 **Job picker**:

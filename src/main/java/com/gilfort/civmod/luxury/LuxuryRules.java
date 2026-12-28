@@ -2,6 +2,7 @@ package com.gilfort.civmod.luxury;
 
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -59,8 +60,8 @@ public record LuxuryRules(int tier3Threshold, int tier4Threshold, int tier5Thres
     /** Values used when no file is loaded. */
     public static final LuxuryRules FALLBACK = new LuxuryRules(3, 6, 10, Map.of(HomePart.CARPET, 1, HomePart.LIGHT, 1, HomePart.PICTURE, 1,
             HomePart.FLOWER, 1, HomePart.BED_SPACING, 2), 6, 6, 1, new Frame(3, 1, 2),
-            Map.of("good_food", LuxuryGroup.of("luxury_good_food", 2, 3), "book", LuxuryGroup.of("luxury_book", 2, 10),
-                    "ornament", LuxuryGroup.of("luxury_ornament", 2, LuxuryGroup.ENDLESS)));
+            Map.of("good_food", LuxuryGroup.of("luxury_good_food", 2, 3, 3), "book", LuxuryGroup.of("luxury_book", 2, 10, 2),
+                    "ornament", LuxuryGroup.of("luxury_ornament", 2, LuxuryGroup.ENDLESS, 1)));
 
     /** The widest frame a datapack can ask for: the search runs once per settler and day. */
     private static final int MAX_FRAME = 8;
@@ -132,6 +133,15 @@ public record LuxuryRules(int tier3Threshold, int tier4Threshold, int tier5Thres
     public Optional<String> groupOf(ItemStack stack) {
         return stack.isEmpty() ? Optional.empty()
                 : possessions.keySet().stream().sorted().filter(name -> stack.is(possessions.get(name).items())).findFirst();
+    }
+
+    /**
+     * @return the names of the groups in the order a settler fetches them
+     */
+    public List<String> fetchOrder() {
+        return possessions.keySet().stream()
+                .sorted(Comparator.<String>comparingInt(name -> possessions.get(name).fetchOrder()).thenComparing(Comparator.naturalOrder()))
+                .toList();
     }
 
     /**

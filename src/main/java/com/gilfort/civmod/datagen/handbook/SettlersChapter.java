@@ -247,6 +247,12 @@ final class SettlersChapter extends HandbookChapter {
                         """,
                         2 * rules.frame().radius() + 1, 2 * rules.frame().radius() + 1, rules.frame().below(), rules.frame().above())),
                 possessionsPage(rules),
+                new HandbookPage.Text("supply", "Fetching", """
+                        A settler short of its score gets items through its Home Clerk, like a tool: an ornament first,
+                        then a book, then food (default), one per group, only as many as it needs.
+
+                        What the store lacks is ordered. Without a Home Clerk, or with Auto supply off, nothing is fetched.
+                        """),
                 new HandbookPage.Text("lasting", "Running out", text("""
                         In a luxury slot good food lasts %d days and a book %d days (default), then it is gone. An ornament
                         stays.

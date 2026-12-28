@@ -26,7 +26,12 @@ public record ReservedFor(Kind kind, UUID id) {
         /** A settler: the hold ends when the tool is handed over or the settler leaves the settlement. */
         SETTLER,
         /** A Delivery task: the hold ends once the task is done or a Deliveryman took it. */
-        DELIVERY
+        DELIVERY,
+        /**
+         * A settler's luxury supply: ends like {@link #SETTLER}. Its own kind, so it never mixes up with a golden carrot or a book
+         * that the settler's Job asked for.
+         */
+        LUXURY
     }
 
     private static final Codec<Kind> KIND_CODEC = Codec.STRING.comapFlatMap(name -> {
@@ -57,6 +62,14 @@ public record ReservedFor(Kind kind, UUID id) {
      */
     public static ReservedFor settler(UUID settler) {
         return new ReservedFor(Kind.SETTLER, settler);
+    }
+
+    /**
+     * @param settler a settler UUID
+     * @return the holder "the luxury of this settler"
+     */
+    public static ReservedFor luxury(UUID settler) {
+        return new ReservedFor(Kind.LUXURY, settler);
     }
 
     /**

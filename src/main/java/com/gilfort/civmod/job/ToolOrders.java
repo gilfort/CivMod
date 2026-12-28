@@ -322,6 +322,8 @@ public final class ToolOrders {
      * @param job     the Job that goes away
      */
     public static void jobGone(ServerLevel level, Settler settler, SettlerJob job) {
+        // Asked again from a Job the settler still has.
+        LuxuryOrders.cancel(level, settler.getUUID());
         ToolKind.of(job).filter(tool -> needsTool(job)).ifPresent(tool -> cancel(level, settler.getUUID(), byItem(kindOf(tool))));
         GuardSpecializationProfile.of(job).offhandGear().ifPresent(gear -> cancel(level, settler.getUUID(), gear.kind()));
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
@@ -347,6 +349,7 @@ public final class ToolOrders {
      */
     public static void settlerGone(ServerLevel level, UUID settler) {
         cancel(level, settler, key -> true);
+        LuxuryOrders.cancel(level, settler);
     }
 
     /**
@@ -365,8 +368,12 @@ public final class ToolOrders {
      * @param held     which of the pieces held for it are let go
      */
     static void cancel(ServerLevel level, UUID settler, Predicate<Request> requests, Predicate<ItemKey> held) {
+        cancel(level, ReservedFor.settler(settler), requests, held);
+    }
+
+    /** Like {@link #cancel(ServerLevel, UUID, Predicate, Predicate)} for any holder of requests and stock. */
+    static void cancel(ServerLevel level, ReservedFor me, Predicate<Request> requests, Predicate<ItemKey> held) {
         SettlementData data = SettlementData.get(level);
-        ReservedFor me = ReservedFor.settler(settler);
         for (Settlement settlement : data.settlements()) {
             for (Request request : settlement.requests().stream().filter(found -> found.reservedFor().filter(me::equals).isPresent() && requests.test(found)).toList()) {
                 Requests.withdrawReserved(data, settlement, request.id());

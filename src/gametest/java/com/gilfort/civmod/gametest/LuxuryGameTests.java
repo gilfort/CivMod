@@ -111,7 +111,19 @@ public final class LuxuryGameTests {
     static void satisfy(GameTestHelper helper, Settler settler) {
         put(helper, FOOT.west(), Blocks.CARPET.pick(DyeColor.RED).defaultBlockState());
         put(helper, FOOT.east(), Blocks.TORCH.defaultBlockState());
-        settler.getWork().setLuxury(new Luxury(-1, Set.of(HomePart.CARPET, HomePart.LIGHT, HomePart.BED_SPACING), 0, -1));
+        satisfied(settler, -1);
+    }
+
+    /**
+     * {@link #satisfy} without the blocks, for a settler without a bed: the home of 4 points counts as looked at for good, so
+     * the settler meets every tier and its luxury supply fetches nothing.
+     */
+    static void satisfy(Settler settler) {
+        satisfied(settler, Long.MAX_VALUE);
+    }
+
+    private static void satisfied(Settler settler, long homeSeen) {
+        settler.getWork().setLuxury(new Luxury(homeSeen, Set.of(HomePart.CARPET, HomePart.LIGHT, HomePart.BED_SPACING), 0, -1));
         own(settler, Items.GOLD_INGOT, Items.BOOK, Items.CAKE);
     }
 

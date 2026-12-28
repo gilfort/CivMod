@@ -39,6 +39,7 @@ final class SettlerNeeds {
     private final SettlerWork shell;
     private final Settler settler;
     private final ToolNeeds tools;
+    private final LuxuryOrders luxuryOrders = new LuxuryOrders();
     private NeedState state = NeedState.START;
     private Entertainment entertainment = Entertainment.START;
     private Luxury luxury = Luxury.START;
@@ -83,6 +84,7 @@ final class SettlerNeeds {
         int tier = tier();
         // Before the check: yesterday's wear and the pieces the collect inventory holds count for today.
         settler.getClothing().step(level, day, dayTime, tier);
+        luxuryOrders.step(level, settler, day, dayTime, tier);
         boolean morning = day > state.checkedDay();
         if (!morning && state.settled(tier)) {
             return;
