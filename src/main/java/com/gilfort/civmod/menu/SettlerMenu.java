@@ -12,6 +12,7 @@ import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.luxury.LuxuryPossessions;
+import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
@@ -97,6 +98,8 @@ public class SettlerMenu extends CivMenu {
     public static final int OFFHAND_X = 8 + 5 * 18;
     /** Number of settler slots in the menu (belt, offhand, pockets, then luxury). */
     private static final int SETTLER_SLOTS = Settler.ARMOR_START + Settler.LUXURY_SIZE;
+    /** Menu index of the first luxury slot: they are the last settler slots. */
+    private static final int FIRST_LUXURY_SLOT = SETTLER_SLOTS - Settler.LUXURY_SIZE;
 
     /** Distance (squared) within which the window stays open: 8 blocks, like a container. */
     private static final double REACH_SQUARED = 64.0;
@@ -534,8 +537,7 @@ public class SettlerMenu extends CivMenu {
         boolean moved = slotIndex < SETTLER_SLOTS
                 ? moveItemStackTo(stack, SETTLER_SLOTS, slots.size(), true)
                 // A luxury item goes to a luxury slot first, not into the pockets.
-                : stack.is(LuxuryPossessions.GOODS) && moveItemStackTo(stack, SETTLER_SLOTS - Settler.LUXURY_SIZE, SETTLER_SLOTS, false)
-                        || moveItemStackTo(stack, 0, SETTLER_SLOTS, false);
+                : moveToLuxury(stack) || moveItemStackTo(stack, 0, FIRST_LUXURY_SLOT, false);
         if (!moved) {
             return ItemStack.EMPTY;
         }
@@ -545,6 +547,21 @@ public class SettlerMenu extends CivMenu {
             slot.setChanged();
         }
         return original;
+    }
+
+    /**
+     * Shift-click puts a luxury item into a luxury slot only while no slot holds its group, which counts once; by hand the slots
+     * take any.
+     */
+    private boolean moveToLuxury(ItemStack stack) {
+        if (!stack.is(LuxuryPossessions.GOODS)) {
+            return false;
+        }
+        LuxuryRules rules = LuxuryRules.get();
+        Optional<String> group = rules.groupOf(stack);
+        boolean held = group.isPresent() && slots.subList(FIRST_LUXURY_SLOT, SETTLER_SLOTS).stream()
+                .anyMatch(slot -> rules.groupOf(slot.getItem()).equals(group));
+        return !held && moveItemStackTo(stack, FIRST_LUXURY_SLOT, SETTLER_SLOTS, false);
     }
 
     /**

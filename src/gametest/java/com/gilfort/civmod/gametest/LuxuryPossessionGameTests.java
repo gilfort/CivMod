@@ -145,6 +145,17 @@ public final class LuxuryPossessionGameTests {
         menu.quickMoveStack(player, first.index);
         helper.assertTrue(first.getItem().isEmpty() && player.getInventory().countItem(Items.GOLD_INGOT) == 1 + 2, "Taken out again");
         helper.assertTrue(score(settler, level) == 0, "Gone at once");
+        // A group counts once, so shift-click puts one item of it in a luxury slot, not the whole stack.
+        player.getInventory().setItem(9, new ItemStack(Items.GOLD_INGOT, 3));
+        menu.quickMoveStack(player, held.index);
+        helper.assertTrue(first.getItem().is(Items.GOLD_INGOT) && slot(menu, Settler.LUXURY_START + 1).getItem().isEmpty()
+                && slot(menu, Settler.LUXURY_START + 2).getItem().isEmpty(), "One ingot, the other slots stay empty");
+        menu.quickMoveStack(player, held.index);
+        helper.assertTrue(slot(menu, Settler.LUXURY_START + 1).getItem().isEmpty(), "The group is owned: not into a luxury slot");
+        player.getInventory().setItem(10, new ItemStack(Items.BOOK));
+        menu.quickMoveStack(player, menu.slots.stream().filter(slot -> slot.container instanceof Inventory && slot.getContainerSlot() == 10)
+                .findFirst().orElseThrow().index);
+        helper.assertTrue(slot(menu, Settler.LUXURY_START + 1).getItem().is(Items.BOOK), "Another group gets a slot");
 
         Settlement settlement = SettlementData.get(level).settlementAt(jobBlock).orElseThrow();
         Settler child = TestChildren.child(helper, settlement, "Kim", Gender.FEMALE, new BlockPos(2, 1, 2));
