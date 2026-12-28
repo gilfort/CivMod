@@ -1,0 +1,12 @@
+{
+  "percent_per_tier": 4,
+  "tiers": [
+    { "cost": 200, "min_skill": 0 },
+    { "cost": 500, "min_skill": 20 },
+    { "cost": 1000, "min_skill": 40 },
+    { "cost": 1800, "min_skill": 60 },
+    { "cost": 3000, "min_skill": 100 }
+  ],
+  "categories": ["resource_collection", "producing"],
+  "jobs": []
+}

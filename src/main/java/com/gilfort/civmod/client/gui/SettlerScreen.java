@@ -162,6 +162,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         List<SettlerJob> jobs = info.jobs();
         initTryAgain(info);
+        for (int i = 0; i < Math.min(info.jobs().size(), SettlerMenu.MAX_JOB_TABS); i++) {
+            for (Button button : ResearchRows.buttons(menu.containerId, i, state(info, i), leftPos + CivGui.PADDING,
+                    topPos + researchY(info, i) + font.lineHeight + 2, imageWidth - 2 * CivGui.PADDING)) {
+                addTabWidget(SettlerMenu.FIRST_JOB_TAB + i, button);
+            }
+        }
         int right = leftPos + imageWidth - CivGui.PADDING;
         if (switching >= 0 && switching < jobs.size()) {
             initSwitcher(info, switching);
@@ -197,6 +203,16 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                         .bounds(leftPos + imageWidth - CivGui.PADDING - width, topPos + TRY_AGAIN_Y, width, TRY_AGAIN_HEIGHT).build());
             }
         }
+    }
+
+    /** The Y of the research heading: below the last row of the buffer. */
+    private static int researchY(SettlerInfo info, int index) {
+        int rows = (bufferSlots(info, index) + BUFFER_COLUMNS - 1) / BUFFER_COLUMNS;
+        return Math.max(ResearchRows.MIN_Y, BUFFER_Y + rows * 18 + 4);
+    }
+
+    private static int bufferSlots(SettlerInfo info, int index) {
+        return state(info, index).map(state -> state.carry() > 0 ? state.carry() : 18).orElse(18);
     }
 
     /** The click only goes to the server; the window shows the job state again when the server sends it. */
@@ -497,8 +513,14 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         if (tab >= SettlerMenu.FIRST_JOB_TAB) {
             Component cap = Component.translatable("civmod.gui.settler.help.cap");
-            return waiting(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB) ? List.of(cap, Component.translatable("civmod.gui.settler.help.try_again"))
-                    : List.of(cap);
+            List<Component> lines = new ArrayList<>(List.of(cap));
+            if (waiting(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB)) {
+                lines.add(Component.translatable("civmod.gui.settler.help.try_again"));
+            }
+            if (state(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB).filter(state -> !state.research().isEmpty()).isPresent()) {
+                lines.add(Component.translatable("civmod.gui.settler.help.research"));
+            }
+            return lines;
         }
         if (tab == SettlerMenu.TAB_INVENTORY) {
             return List.of(Component.translatable("civmod.gui.settler.help.luxury"));
@@ -611,7 +633,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     }
                 }
             });
-            int slots = state(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB).map(state -> state.carry() > 0 ? state.carry() : 18).orElse(18);
+            int slots = bufferSlots(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB);
             for (int i = 0; i < slots; i++) {
                 CivGui.slot(graphics, leftPos + CivGui.PADDING + (i % BUFFER_COLUMNS) * 18, topPos + BUFFER_Y + (i / BUFFER_COLUMNS) * 18);
             }
@@ -625,6 +647,10 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         SettlerJob job = info.jobs().get(index);
         graphics.text(font, job.jobType().displayName(), CivGui.PADDING, 22, CivGui.LABEL_COLOR, false);
         state(info, index).ifPresent(state -> {
+            if (!state.research().isEmpty()) {
+                graphics.text(font, Component.translatable("civmod.gui.settler.research"), CivGui.PADDING, researchY(info, index),
+                        CivGui.LABEL_COLOR, false);
+            }
             graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.settler.status", state.text()),
                     imageWidth - 2 * CivGui.PADDING), CivGui.PADDING, 34, CivGui.LABEL_COLOR, false);
             SettlerInfo.SkillInfo skill = state.skill();

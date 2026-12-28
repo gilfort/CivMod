@@ -3,6 +3,8 @@ package com.gilfort.civmod.job;
 import com.gilfort.civmod.api.BiomeBonus;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.guard.GuardEffectRules;
+import com.gilfort.civmod.improvement.Improvements;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.Bonuses;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -40,8 +42,25 @@ public final class SettlerSpeed {
      * @return the speed factor, with the bonuses averaged over the span in catch-up
      */
     static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span) {
+        return speedFactor(work, level, span, 0.0);
+    }
+
+    /**
+     * The speed factor of collecting and producing, which the Quick Work improvement of the job adds to.
+     *
+     * @param work  the settler's work
+     * @param level the level
+     * @param span  the simulated work span, {@link SimulatedSpan#LIVE} in live play
+     * @param job   the job worked in
+     * @return the factor of {@link #speedFactor} with the improvement's share
+     */
+    static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span, SettlerJob job) {
+        return speedFactor(work, level, span, Improvements.share(work.settler(), job, Improvements.QUICK_WORK));
+    }
+
+    private static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span, double improvementShare) {
         return EntertainmentRules.get().speedFactor(work.entertainmentValue(),
-                blessingFactor(work, level, span) + speedBoostShare(work, level, span) + controlShare(work, level, span));
+                blessingFactor(work, level, span) + speedBoostShare(work, level, span) + controlShare(work, level, span) + improvementShare);
     }
 
     /**

@@ -3,6 +3,7 @@ package com.gilfort.civmod.npc;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.improvement.SettlerImprovements;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.clothing.ArmorWear;
@@ -173,6 +174,7 @@ public class Settler extends PathfinderMob {
     private final SettlerFood food = new SettlerFood();
     private final SettlerClothing clothing = new SettlerClothing(this);
     private final com.gilfort.civmod.job.SettlerSkills skills = new com.gilfort.civmod.job.SettlerSkills();
+    private final SettlerImprovements improvements = new SettlerImprovements();
     private final com.gilfort.civmod.job.SettlerXp xp = new com.gilfort.civmod.job.SettlerXp();
     private final SettlerPast past = new SettlerPast();
     private final VisitorDay visitorDay = new VisitorDay(this);
@@ -653,6 +655,13 @@ public class Settler extends PathfinderMob {
      */
     public com.gilfort.civmod.job.SettlerSkills getSkills() {
         return skills;
+    }
+
+    /**
+     * @return what the settler has learned and researches per job
+     */
+    public SettlerImprovements getImprovements() {
+        return improvements;
     }
 
     /**
@@ -1181,6 +1190,7 @@ public class Settler extends PathfinderMob {
         food.save(output);
         clothing.save(output);
         output.store("skills", com.gilfort.civmod.job.SettlerSkills.CODEC, skills.snapshot());
+        output.store("improvements", SettlerImprovements.CODEC, improvements.snapshot());
         output.putInt("xp", xp.points());
         output.store("needs", com.gilfort.civmod.job.NeedState.CODEC, work.needState());
         output.store("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST, work.toolNeedStates());
@@ -1210,6 +1220,7 @@ public class Settler extends PathfinderMob {
         food.load(input);
         clothing.load(input);
         input.read("skills", com.gilfort.civmod.job.SettlerSkills.CODEC).ifPresent(skills::restore);
+        input.read("improvements", SettlerImprovements.CODEC).ifPresent(improvements::restore);
         xp.restore(input.getIntOr("xp", 0));
         input.read("needs", com.gilfort.civmod.job.NeedState.CODEC).ifPresent(work::restoreNeeds);
         input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);

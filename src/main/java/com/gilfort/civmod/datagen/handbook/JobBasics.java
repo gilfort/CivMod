@@ -1,17 +1,21 @@
 package com.gilfort.civmod.datagen.handbook;
 
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.improvement.Improvement;
+import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.mojang.serialization.JsonOps;
 
 /** The pages of the core node of the Jobs map: what holds for every Job. */
 final class JobBasics {
@@ -23,7 +27,7 @@ final class JobBasics {
      * @return the pages in reading order
      */
     static HandbookPage[] pages() {
-        return Stream.of(assigning(), places(), skill(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+        return Stream.of(assigning(), places(), skill(), research(), upgrading(), stationTypes(), laborer(), biomes(), routine())
                 .flatMap(List::stream)
                 .toArray(HandbookPage[]::new);
     }
@@ -87,6 +91,29 @@ final class JobBasics {
                         """,
                         SettlementRules.SKILL_CAP_PER_LEVEL, SettlementRules.skillCap(1),
                         SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
+    }
+
+    private static List<HandbookPage> research() {
+        Improvement quickWork = Improvement.CODEC.parse(JsonOps.INSTANCE,
+                HandbookChapter.shippedData("civmod_improvements/quick_work.json")).getOrThrow();
+        List<Improvement.Tier> tiers = quickWork.tiers();
+        return List.of(
+                new HandbookPage.Text("research", "Research", HandbookChapter.text("""
+                        In a job tab of a settler, click an improvement. Its EXP now goes into that research instead of
+                        its skill. Click again to stop.
+
+                        Tiers cost %s EXP and need job skill %s (default). Until it has the skill, its EXP raises the skill.
+                        """,
+                        tiers.stream().map(tier -> String.valueOf(tier.cost())).collect(Collectors.joining(", ")),
+                        tiers.stream().map(tier -> String.valueOf(tier.minSkill()))
+                                .collect(Collectors.joining(", ")))),
+                new HandbookPage.Text("quick_work", "Quick Work", HandbookChapter.text("""
+                        A collecting or producing Job gets %d %% faster per tier (default).
+
+                        While two or more settlers of a settlement research the same tier for a Job, each is %d %% faster
+                        at it. Improvements stay with a settler for life and count only while it works that Job.
+                        """,
+                        quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)));
     }
 
     private static List<HandbookPage> upgrading() {

@@ -195,7 +195,7 @@ final class WorkRules {
         int cap = site.skillCap();
         int skillLevel = settler.getWork().effectiveLevel(job);
         BiomeBonus bonus = workplace.biomeBonus(level, job.jobType());
-        double speedFactor = SettlerSpeed.speedFactor(settler.getWork(), level, span);
+        double speedFactor = SettlerSpeed.speedFactor(settler.getWork(), level, span, job);
         double accumulated = workplace.production();
         double ticks = workTicks;
         // Entries with their own tool and the food of the rolls come from the collect inventory, read only when one asks.

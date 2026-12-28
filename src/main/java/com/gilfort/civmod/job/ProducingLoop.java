@@ -1566,7 +1566,7 @@ public final class ProducingLoop implements CategoryLoop {
     private double speed(ServerLevel level, SettlerJob job, SimulatedSpan span) {
         Workplace workplace = shell.workplace(job.jobBlock());
         return SettlerSpeed.withBiome(LumberjackOutput.speed(shell.effectiveLevel(job)) * workplace.jobFactor(level, job.jobType()),
-                workplace.biomeBonus(level, job.jobType()), SettlerSpeed.speedFactor(shell, level, span));
+                workplace.biomeBonus(level, job.jobType()), SettlerSpeed.speedFactor(shell, level, span, job));
     }
 
     private static ProducingProfile profile(SettlerJob job) {

@@ -2,7 +2,9 @@ package com.gilfort.civmod.origin;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
+import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.job.SettlerSkills;
@@ -71,7 +73,7 @@ public final class Talent {
     }
 
     /**
-     * Gives a settler skill EXP: the bonus of a favoured Job and the one of its education level are added up, and the first level-up
+     * Gives a settler skill EXP, or research EXP if it researches in the Job: the bonus of a favoured Job and the one of its education level are added up, and the first level-up
      * in a favoured Job confirms the talent with a diary entry. The confirmation does not depend on whether anybody watches; the caller shows the thought bubble.
      *
      * @param settler the settler
@@ -84,6 +86,11 @@ public final class Talent {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+        // The one place skill EXP goes through: research takes it before the skill does.
+        OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
+        if (researched.isPresent()) {
+            return new Gain(0, researched.getAsInt(), false);
+        }
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         if (added.levels() > 0) {
             SettlementRoster.record(settler);

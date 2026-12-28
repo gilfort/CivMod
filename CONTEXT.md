@@ -39,6 +39,13 @@ The part of a settler's behaviour shared by every Job Category (acting on the Sc
 Skill progress of a settler in one Job; fills the JobSkill Level. Separate from XP.
 _Avoid_: XP, experience
 
+**Improvement**:
+Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `data/<namespace>/civmod_improvements/<name>.json` (`Improvement`, loaded by `Improvements`: value per tier, cost and skill minimum per tier, the Job categories and Jobs it is for). What a settler has is its `SettlerImprovements` (tier and progress per improvement, one chosen research, per Job). `Improvements.share` is what an effect asks: it counts only while the settler holds that job at that JobBlock.
+_Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
+
+**Research**:
+The EXP of a Job going into the chosen Improvement instead of the skill. All skill EXP passes `Talent.gainExp`, which offers it to `Research.absorb` first. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
+
 **Job step**:
 What a category loop tells the Settler Shell its job wants next: walk to a target (and work there), deliver, wait, blocked (a status or a Blocking reason), skip, pause / hold the decision, worked this tick, done. Only the shell changes the settler's activity, walking target and active job, and it applies the status a step carries after the loop returned; a status outside a step goes through the job's Workplace (`SettlerWork.setStatus` passes it on). Besides returning a step and using the shared parts of the shell (EXP, delivery, tools), a loop makes three calls that reach beyond a step: `hold` (a display copy of a tool or an item in the settler's hand: `ResourceCollectionLoop`, `ProducingLoop`), `setStatus` (the status of its own job: `MissionLoop`, `ProducingLoop`) and `setAway` (`MissionLoop`, when the settler leaves for or returns from a Mission). Code: `JobStep`, applied in `SettlerWork.apply`.
 _Avoid_: Loops calling the shell to steer it beyond those calls (set the active job, start a walk, end a step)
