@@ -12,6 +12,7 @@ import java.util.Locale;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.inn.InnRules;
 import com.gilfort.civmod.job.JobBalancing;
 import com.gilfort.civmod.job.SkillRules;
@@ -177,5 +178,12 @@ abstract class HandbookChapter extends CategoryProvider {
      */
     static EntertainmentRules entertainmentRules() {
         return EntertainmentRules.merge(List.of(shippedData("civmod_entertainment/rules.json")));
+    }
+
+    /**
+     * @return the luxury rules CivMod ships
+     */
+    static LuxuryRules luxuryRules() {
+        return LuxuryRules.merge(List.of(shippedData("civmod_luxury/rules.json")));
     }
 }

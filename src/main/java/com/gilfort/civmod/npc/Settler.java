@@ -1164,6 +1164,7 @@ public class Settler extends PathfinderMob {
         output.store("needs", com.gilfort.civmod.job.NeedState.CODEC, work.needState());
         output.store("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST, work.toolNeedStates());
         output.store("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC, work.entertainment());
+        output.store("luxury", com.gilfort.civmod.luxury.Luxury.CODEC, work.luxury());
         output.store("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC, work.speedBoost());
         output.store("control", com.gilfort.civmod.guard.Control.CODEC, work.control());
         output.store("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC, work.controlTrades().saved());
@@ -1193,6 +1194,7 @@ public class Settler extends PathfinderMob {
         input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
+        input.read("luxury", com.gilfort.civmod.luxury.Luxury.CODEC).ifPresent(work::setLuxury);
         input.read("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC).ifPresent(work::setSpeedBoost);
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);

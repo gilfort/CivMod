@@ -66,6 +66,10 @@ _Avoid_: Reading the mining level of a tool component for a tier (`ToolTiers.tie
 **Material tier**:
 The item tags `civmod:material_tier/0` to `/4` that sort repair materials (a pack puts `#c:ingots/steel` into `/3`): an item whose `repairable` component lists a material of a tier, and no item tag or mining level that says otherwise, has that tier. The highest tier wins when an item lists materials of several.
 
+**Luxury**:
+A settler's score from 0 to 10, a need from tier 3 on (3 / 6 / 10 for tiers 3 / 4 / 5), Guards included. It has two parts, each at most 6. The **home** is what stands in a box of 7 by 7 blocks around the foot of the settler's own bed, from one block below to two above: carpet (tag `civmod:luxury_carpet`), light (`civmod:luxury_light`, a candle only while lit), picture (a painting or a filled item frame) and flower (`civmod:luxury_flower`) give 1 point each, once per kind, and at most one other bed in the box gives 2. It is looked at once a day at wake-up (`HomeSurvey`), also in catch-up, and keeps its last value while the box is not loaded. The **possessions** part is stored with it and counts at once; nothing fills it yet. Numbers come from `civmod_luxury/rules.json`. Code: `Luxury` (saved with the settler), `LuxuryRules`, `HomePart`, one `LuxuryNeed` per tier in `Needs.ALL`.
+_Avoid_: Searching the home in a need check (the check reads the stored parts)
+
 **Outfit**:
 What counts as a settler's clothing in its four armour slots: cloth (`ClothOutfit`) for most settlers, armor (`GuardArmor`) while it holds a Guard job. Both rank a piece, ask a minimum rank per need tier and are ordered the same way through `ClothingOrders`; armor ranks tier + 1, asks the tier of the staircase band of the need tier (T1 from tier 2 on, enchanted from tier 4) and does not wear in step 1.
 _Avoid_: Asking `ClothingRules` for what a Guard wears (ask `SettlerClothing.outfit()`)

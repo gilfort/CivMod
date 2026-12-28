@@ -22,6 +22,7 @@ import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
+import com.gilfort.civmod.luxury.Luxury;
 import com.gilfort.civmod.guard.Control;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
@@ -1738,6 +1739,16 @@ public final class SettlerWork {
     /** @param entertainment the Entertainment to keep: loaded from a save, or set by a source of Entertainment */
     public void setEntertainment(Entertainment entertainment) {
         needs.setEntertainment(entertainment);
+    }
+
+    /** @return the settler's luxury, the two parts of its score (saved with it) */
+    public Luxury luxury() {
+        return needs.luxury();
+    }
+
+    /** @param luxury the luxury to keep: loaded from a save, or set by a change of the settler's possessions */
+    public void setLuxury(Luxury luxury) {
+        needs.setLuxury(luxury);
     }
 
     /** Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}). */

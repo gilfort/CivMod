@@ -107,6 +107,7 @@ public final class EntertainmentGameTests {
         // Provisions: hunger must not limit a settler through a catch-up.
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.COOKED_BEEF, 64));
         ClothingNeedGameTests.dressInHighest(settler);
+        LuxuryGameTests.satisfy(helper, settler);
         return settler;
     }
 

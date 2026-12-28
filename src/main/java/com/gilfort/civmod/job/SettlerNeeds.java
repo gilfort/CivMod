@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
@@ -11,6 +12,9 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.entertainment.Entertainment;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
+import com.gilfort.civmod.luxury.HomeSurvey;
+import com.gilfort.civmod.luxury.Luxury;
+import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -36,6 +40,7 @@ final class SettlerNeeds {
     private final ToolNeeds tools;
     private NeedState state = NeedState.START;
     private Entertainment entertainment = Entertainment.START;
+    private Luxury luxury = Luxury.START;
     /** The need the settler complains about (not saved: found again by the re-check of a grace day). */
     private @Nullable Need missing;
     /** The item of the missing need's thought bubble, read when it was found (a clothing need shows the piece that is missing). */
@@ -71,6 +76,7 @@ final class SettlerNeeds {
         }
         entertainment = entertainment.decayed(day, EntertainmentRules.get());
         tools.step(day);
+        lookAtHome(level, day);
         int tier = tier();
         // Before the check: yesterday's wear and the pieces the collect inventory holds count for today.
         settler.getClothing().step(level, day, dayTime, tier);
@@ -92,6 +98,18 @@ final class SettlerNeeds {
         if (morning && missing != null && !shell.quiet()) {
             complain(level, missing);
         }
+    }
+
+    /**
+     * The home part of the luxury score, looked at once a day at wake-up. A settler without an own bed has none; while its
+     * surroundings are not loaded, what was seen last stays.
+     */
+    private void lookAtHome(ServerLevel level, long day) {
+        if (day <= luxury.day() || settler.isChild()) {
+            return;
+        }
+        shell.rest().ownBed(level).map(bed -> HomeSurvey.of(level, bed, LuxuryRules.get())).orElseGet(() -> Optional.of(Set.of()))
+                .ifPresent(home -> luxury = luxury.withHome(day, home));
     }
 
     private void complain(ServerLevel level, Need need) {
@@ -245,6 +263,20 @@ final class SettlerNeeds {
      */
     void setEntertainment(Entertainment entertainment) {
         this.entertainment = entertainment;
+    }
+
+    /**
+     * @return the settler's luxury (saved with it)
+     */
+    Luxury luxury() {
+        return luxury;
+    }
+
+    /**
+     * @param luxury the luxury to keep
+     */
+    void setLuxury(Luxury luxury) {
+        this.luxury = luxury;
     }
 
     /**

@@ -1,0 +1,18 @@
+{
+  "tier_3_threshold": 3,
+  "tier_4_threshold": 6,
+  "tier_5_threshold": 10,
+  "home_points": {
+    "carpet": 1,
+    "light": 1,
+    "picture": 1,
+    "flower": 1,
+    "bed_spacing": 2
+  },
+  "home_cap": 6,
+  "possessions_cap": 6,
+  "max_other_beds": 1,
+  "frame_radius": 3,
+  "frame_below": 1,
+  "frame_above": 2
+}
