@@ -159,7 +159,7 @@ public final class Holds {
     private static boolean valid(Settlement settlement, Hold hold) {
         return switch (hold.owner().kind()) {
             case REQUEST -> Requests.get(settlement, hold.owner().id()).isPresent();
-            case SETTLER -> settlement.members().contains(hold.owner().id());
+            case SETTLER, LUXURY -> settlement.members().contains(hold.owner().id());
             case DELIVERY -> Deliveries.get(settlement, hold.owner().id()).isPresent();
         };
     }

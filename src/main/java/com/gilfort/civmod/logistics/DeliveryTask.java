@@ -106,15 +106,17 @@ public record DeliveryTask(UUID id, BlockPos source, BlockPos jobBlock, long cre
      * @param to       where they go: the producer's collect inventory
      * @param carrier  the Deliveryman carrying them, empty while they wait at the source (saved: the load is saved too)
      * @param reserved whether a Deliveryman taking the task reserves the inputs
+     * @param keptFor  who the inputs are held for once they arrive; empty leaves them free in the destination
      */
-    public record Input(Map<ItemKey, Integer> items, BlockPos to, Optional<UUID> carrier, boolean reserved) {
+    public record Input(Map<ItemKey, Integer> items, BlockPos to, Optional<UUID> carrier, boolean reserved, Optional<ReservedFor> keptFor) {
 
         /** Save codec. */
         public static final Codec<Input> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ItemCounts.CODEC.fieldOf("items").forGetter(Input::items),
                 BlockPos.CODEC.fieldOf("to").forGetter(Input::to),
                 UUIDUtil.CODEC.optionalFieldOf("carrier").forGetter(Input::carrier),
-                Codec.BOOL.optionalFieldOf("reserved", true).forGetter(Input::reserved)
+                Codec.BOOL.optionalFieldOf("reserved", true).forGetter(Input::reserved),
+                ReservedFor.CODEC.optionalFieldOf("kept_for").forGetter(Input::keptFor)
         ).apply(instance, Input::new));
 
         /**
@@ -125,7 +127,7 @@ public record DeliveryTask(UUID id, BlockPos source, BlockPos jobBlock, long cre
          * @param carrier the Deliveryman carrying them
          */
         public Input(Map<ItemKey, Integer> items, BlockPos to, Optional<UUID> carrier) {
-            this(items, to, carrier, true);
+            this(items, to, carrier, true, Optional.empty());
         }
 
         /**
@@ -133,9 +135,26 @@ public record DeliveryTask(UUID id, BlockPos source, BlockPos jobBlock, long cre
          * @param to       the producer's collect inventory
          * @param carrier  the Deliveryman carrying them
          * @param reserved whether a Deliveryman taking the task reserves the inputs
+         * @param keptFor  who the inputs are held for once they arrive
          */
         public Input {
             items = Map.copyOf(items);
+        }
+
+        /**
+         * @param settler the Deliveryman who picked the inputs up
+         * @return the input, carried by it
+         */
+        public Input carriedBy(UUID settler) {
+            return new Input(items, to, Optional.of(settler), reserved, keptFor);
+        }
+
+        /**
+         * @param holder who the inputs are held for once they arrive
+         * @return the input, kept for it
+         */
+        public Input keptFor(ReservedFor holder) {
+            return new Input(items, to, carrier, reserved, Optional.of(holder));
         }
 
         /**

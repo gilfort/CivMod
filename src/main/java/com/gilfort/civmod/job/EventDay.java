@@ -43,6 +43,14 @@ final class EventDay {
     }
 
     /**
+     * @param live the day in live play
+     * @return the day of what happens now: the past day being worked through, else {@code live}
+     */
+    long or(long live) {
+        return pastDay.orElse(live);
+    }
+
+    /**
      * @param level the level
      * @return the day of what happens now
      */

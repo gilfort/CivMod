@@ -77,6 +77,7 @@ final class SettlersChapter extends HandbookChapter {
         BookEntryModel school = school().withLocation(12, 0).withParent(children);
         education().withLocation(14, 0).withParent(school);
         experience().withLocation(4, 4).withParent(tools);
+        LuxuryEntry.add(this, needs);
     }
 
     private BookEntryModel overview() {
@@ -134,9 +135,9 @@ final class SettlersChapter extends HandbookChapter {
 
                         - 1: food, fire
                         - 2: bed, food variety, entertainment, Simple Cloth
-                        - 3: more entertainment, Medium Cloth
-                        - 4: more variety
-                        - 5: still more variety, favourite meal, High Cloth
+                        - 3: more entertainment, Medium Cloth, luxury
+                        - 4: more variety, more luxury
+                        - 5: still more variety, favourite meal, High Cloth, most luxury
                         """),
                 new HandbookPage.Text("missing", "Something is missing", """
                         If a need is unmet in the morning, nearby players are told and the settler gets one day of grace.

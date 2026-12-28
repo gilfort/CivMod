@@ -187,7 +187,8 @@ final class Needs {
     static final List<Need> ALL = List.of(FOOD, FIRE, BED, new FoodVarietyNeed(Diet.THREE_FOODS_TIER), new FoodVarietyNeed(Diet.FIVE_FOODS_TIER),
             new FoodVarietyNeed(Diet.TEN_FOODS_TIER), new FavouriteMealNeed(),
             ENTERTAINMENT_2, ENTERTAINMENT_3, new GuardedNeed(2), new GuardedNeed(3), new GuardedNeed(4), new GuardedNeed(5),
-            new ClothingNeed(2), new ClothingNeed(3), new ClothingNeed(4), new ClothingNeed(5));
+            new ClothingNeed(2), new ClothingNeed(3), new ClothingNeed(4), new ClothingNeed(5), new LuxuryNeed(3), new LuxuryNeed(4),
+            new LuxuryNeed(5));
 
     private Needs() {
     }

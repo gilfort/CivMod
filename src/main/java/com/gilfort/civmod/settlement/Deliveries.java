@@ -126,9 +126,21 @@ public final class Deliveries {
             Map<ItemKey, Integer> items, boolean reserved, long gameTime) {
         UUID id = UUID.randomUUID();
         settlement.mutableDeliveries().add(new DeliveryTask(id, store.immutable(), jobBlock.immutable(), gameTime, false, Optional.empty(),
-                Optional.of(new DeliveryTask.Input(items, to.immutable(), Optional.empty(), reserved)), Optional.empty()));
+                Optional.of(new DeliveryTask.Input(items, to.immutable(), Optional.empty(), reserved, Optional.empty())), Optional.empty()));
         data.setDirty();
         return id;
+    }
+
+    /**
+     * Keeps what an input delivery carries for one holder: unloaded at its destination, it is held there, not free stock.
+     *
+     * @param data       the dimension's settlement data
+     * @param settlement the settlement
+     * @param id         the input delivery's id
+     * @param holder     who it is held for
+     */
+    public static void keepFor(SettlementData data, Settlement settlement, UUID id, ReservedFor holder) {
+        update(data, settlement, id, task -> task.withInput(task.input().orElseThrow().keptFor(holder)));
     }
 
     /**
@@ -564,7 +576,7 @@ public final class Deliveries {
         }
         Reservations.Pickup pickup = Reservations.pickUp(data, settlement, found.get().source(), id, stock, day);
         if (!pickup.failed()) {
-            update(data, settlement, id, task -> task.withInput(new DeliveryTask.Input(input.items(), input.to(), Optional.of(settler), input.reserved())));
+            update(data, settlement, id, task -> task.withInput(input.carriedBy(settler)));
         }
         return pickup;
     }
@@ -602,6 +614,8 @@ public final class Deliveries {
     public static void arrived(SettlementData data, Settlement settlement, UUID settler, BlockPos store) {
         for (DeliveryTask task : carriedBy(settlement, settler)) {
             if (task.input().isPresent() || task.result().orElseThrow().clerk().equals(store)) {
+                task.input().filter(input -> input.to().equals(store)).ifPresent(input -> input.keptFor().ifPresent(holder ->
+                        input.items().forEach((item, count) -> Holds.hold(settlement, store, holder, item, count))));
                 done(data, settlement, task.id());
             } else {
                 update(data, settlement, task.id(), found -> found.relayedAt(store));

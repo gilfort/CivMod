@@ -125,7 +125,8 @@ final class LogisticsChapter extends HandbookChapter {
                 new HandbookPage.Text("supply", "Auto supply", """
                         The Workers tab of the Clerk Block has an Auto supply switch, on at first.
 
-                        Settlers with this Home Clerk then get missing tools, clothing and Job supplies from the store.
+                        Settlers with this Home Clerk then get missing tools, clothing, luxury items and Job supplies from the
+                        store.
                         Missing things are ordered and end up in their collect inventory.
                         """));
     }

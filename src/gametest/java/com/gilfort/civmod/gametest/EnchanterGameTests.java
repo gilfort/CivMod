@@ -190,7 +190,10 @@ public final class EnchanterGameTests {
     }
 
     static Settler enchanterAt(GameTestHelper helper, Setup setup, BlockPos jobBlock) {
-        return worker(helper, setup, jobBlock, new BlockPos(2, 1, 7), "Edda", enchanter());
+        Settler settler = worker(helper, setup, jobBlock, new BlockPos(2, 1, 7), "Edda", enchanter());
+        // An Enchanter of a high tier would fetch a book of the store for itself: these tests count the books.
+        LuxuryGameTests.satisfy(settler);
+        return settler;
     }
 
     static int count(ServerLevel level, BlockPos clerk, Predicate<ItemStack> kind) {

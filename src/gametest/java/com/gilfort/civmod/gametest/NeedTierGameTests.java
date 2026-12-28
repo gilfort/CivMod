@@ -171,10 +171,10 @@ public final class NeedTierGameTests {
         helper.assertTrue(report.tier() == 3, "Tier from its job: " + report);
         helper.assertTrue(report.rows(1).size() == 2 && !report.rows(1).get(0).met(), "Tier 1 holds food (unmet) and fire: " + report);
         helper.assertTrue(report.rows(2).size() == 5, "Tier 2 holds bed, food variety, Entertainment, Guarded and clothing: " + report);
-        // Tier 3 holds the tool need of the Lumberjack (skill 45 is band 3), Entertainment, Guarded and clothing.
-        helper.assertTrue(report.rows(3).size() == 4, "Tier 3 holds the tool, Entertainment, Guarded and clothing rows: " + report);
-        helper.assertTrue(report.rows(4).size() == 3, "Tier 4 holds the food variety, Guarded and clothing rows: " + report.rows(4));
-        helper.assertTrue(report.rows(5).size() == 4, "Tier 5 holds the food variety, favourite meal, Guarded and clothing rows: " + report.rows(5));
+        // Tier 3 holds the tool need of the Lumberjack (skill 45 is band 3), Entertainment, Guarded, clothing and luxury.
+        helper.assertTrue(report.rows(3).size() == 5, "Tier 3 holds the tool, Entertainment, Guarded, clothing and luxury rows: " + report);
+        helper.assertTrue(report.rows(4).size() == 4, "Tier 4 holds the food variety, Guarded, clothing and luxury rows: " + report.rows(4));
+        helper.assertTrue(report.rows(5).size() == 5, "Tier 5 holds the food variety, favourite meal, Guarded, clothing and luxury rows: " + report.rows(5));
         settler.getWork().checkNeedsNow(level, 100L);
         settler.getWork().checkNeedsNow(level, 101L);
         settler.getWork().checkNeedsNow(level, 102L);
@@ -224,6 +224,7 @@ public final class NeedTierGameTests {
         level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_ALL);
         SettlementData data = SettlementData.get(level);
         SettlerBeds.assign(level, data, data.settlementAt(jobBlock), settler.getUUID(), head);
+        LuxuryGameTests.satisfy(helper, settler);
         for (Item food : List.of(Items.BREAD, Items.CARROT, Items.APPLE)) {
             settler.getFood().variety().record(BuiltInRegistries.ITEM.getKey(food), today);
         }

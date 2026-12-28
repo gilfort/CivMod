@@ -177,6 +177,23 @@ public final class SettlementRules {
     }
 
     /**
+     * @param blockJob the Job a JobBlock was made for
+     * @return whether the block has a till behind its storage slots: a Pantry
+     */
+    public static boolean hasTill(Job blockJob) {
+        return blockJob == ModJobs.TAVERN_HOST.get();
+    }
+
+    /**
+     * @param blockJob the Job a JobBlock was made for
+     * @param level    the JobBlock level
+     * @return all slots of the block's container: the storage, and behind it the till of a Pantry
+     */
+    public static int containerSlots(Job blockJob, int level) {
+        return storageSlots(blockJob, level) + (hasTill(blockJob) ? 1 : 0);
+    }
+
+    /**
      * Horizontal (cylinder) distance, ignoring the height difference.
      *
      * @param a first position

@@ -188,6 +188,8 @@ public final class ToolSupplyGameTests {
         settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_PICKAXE));
         // Clothing is not what these tests are about: a full set keeps the clothing need quiet.
         ClothingNeedGameTests.dressInHighest(settler);
+        // Luxury neither: with all it could want, the settler asks for none.
+        LuxuryGameTests.satisfy(settler);
         helper.assertTrue(TestAssignments.assign(data, jobBlock, settler.getUUID(), "Miner", settlement.id(), List.of()) == JobAssignments.AssignResult.OK,
                 "Miner assigned");
         settler.addJob(new SettlerJob(ModJobs.MINER.get(), jobBlock));
@@ -212,6 +214,8 @@ public final class ToolSupplyGameTests {
         settler.getInventory().setItem(Settler.BELT_START, belt);
         // Clothing is not what these tests are about: a full set keeps the clothing need quiet.
         ClothingNeedGameTests.dressInHighest(settler);
+        // Luxury neither: with all it could want, the settler asks for none.
+        LuxuryGameTests.satisfy(settler);
         helper.assertTrue(TestAssignments.assign(data, jobBlock, settler.getUUID(), "Worker", settlement.id(), List.of(), job) == JobAssignments.AssignResult.OK,
                 "Worker assigned");
         settler.addJob(new SettlerJob(job, jobBlock));

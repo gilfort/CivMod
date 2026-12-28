@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.job.SettlerDrinks;
@@ -33,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
  * on a free seat of the Tavern in turns ({@link VisitorSitting});</li>
  * <li>in the evening (from the end of work to its bedtime) it stands up, walks to the Pantry, eats one piece of food from the
  * Pantry's stock, and stays around the Pantry within the Tavern evening, never on a seat; there it fetches beer at the counter and
- * sips it standing ({@link VisitorDrinks});</li>
+ * sips it standing ({@link VisitorDrinks}); once on an evening on which it ate or drank it pays into the Pantry's till;</li>
  * <li>at night it walks to its guest bed and sleeps there until its waking time.</li>
  * </ul>
  * Its times are the daily times of a settler ({@link Schedule#dayTimes}), so visitors do not all go to bed at the same tick. Each
@@ -135,7 +136,9 @@ public final class VisitorDay {
      */
     public void aiStep(ServerLevel level) {
         visitor.getWork().socialTick();
-        drinks.tick(level);
+        if (drinks.tick(level)) {
+            payForDrink(level);
+        }
         if ((visitor.tickCount + visitor.getId()) % SettlerWork.DECISION_INTERVAL == 0) {
             decideNow(level);
         }
@@ -216,11 +219,32 @@ public final class VisitorDay {
     /** The meal: one piece of food from the Pantry. With nothing to eat the visitor leaves at the next morning check. */
     private void eat(ServerLevel level, SettlementData data, Settlement settlement, Visit visit, long day) {
         Visit meal = visit.fedOn(day);
-        if (!VisitorMeal.eat(level, visitor, visit.pantry())) {
+        if (VisitorMeal.eat(level, visitor, visit.pantry())) {
+            meal = paid(level, meal, day);
+        } else {
             meal = meal.sentAway(InnSlots.nextMorning(InnSlots.latest(level.getOverworldClockTime())));
         }
         Visit updated = meal;
         data.updateInn(settlement, inn -> inn.withVisit(updated));
+    }
+
+    /** A visitor that has not eaten tonight pays with its first drink. */
+    private void payForDrink(ServerLevel level) {
+        SettlementData data = SettlementData.get(level);
+        long day = DayClock.day(level.getOverworldClockTime());
+        data.settlement(visitor.getVisitedSettlementId()).ifPresent(settlement -> settlement.inn().visit(visitor.getUUID()).ifPresent(visit -> {
+            Visit updated = paid(level, visit, day);
+            data.updateInn(settlement, inn -> inn.withVisit(updated));
+        }));
+    }
+
+    /** Once an evening the visitor pays into the till of its Pantry. */
+    private static Visit paid(ServerLevel level, Visit visit, long day) {
+        if (visit.paidDay() == day || !(level.getBlockEntity(visit.pantry()) instanceof JobBlockEntity pantry)) {
+            return visit;
+        }
+        pantry.payIntoTill(InnRules.get().eveningPrice());
+        return visit.paidOn(day);
     }
 
     /** The night: to the guest bed and into it. A visitor without a bed stands where it is until morning. */

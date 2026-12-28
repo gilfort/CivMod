@@ -66,6 +66,10 @@ _Avoid_: Reading the mining level of a tool component for a tier (`ToolTiers.tie
 **Material tier**:
 The item tags `civmod:material_tier/0` to `/4` that sort repair materials (a pack puts `#c:ingots/steel` into `/3`): an item whose `repairable` component lists a material of a tier, and no item tag or mining level that says otherwise, has that tier. The highest tier wins when an item lists materials of several.
 
+**Luxury**:
+A settler's score from 0 to 10, a need from tier 3 on (3 / 6 / 10 for tiers 3 / 4 / 5), Guards included. It has two parts, each at most 6. The **home** is what stands in a box of 7 by 7 blocks around the foot of the settler's own bed, from one block below to two above: carpet (tag `civmod:luxury_carpet`), light (`civmod:luxury_light`, a candle only while lit), picture (a painting or a filled item frame) and flower (`civmod:luxury_flower`) give 1 point each, once per kind, and at most one other bed in the box gives 2. It is looked at once a day at wake-up (`HomeSurvey`), also in catch-up, and keeps its last value while the box is not loaded. The **possessions** part comes from the three **luxury slots** of the settler (`Settler.LUXURY_START`) and counts at once: a `LuxuryGroup` (by default good food, book, ornament; item tags `civmod:luxury_*`) gives its points once. A slot takes one item of the tag `civmod:luxury_goods`. An item of a group that runs out carries its `LuxuryLife` (data component) and loses days only in a slot (`LuxuryPossessions.age`). Numbers come from `civmod_luxury/rules.json`. Code: `Luxury` (saved with the settler), `LuxuryRules`, `HomePart`, one `LuxuryNeed` per tier in `Needs.ALL`.
+_Avoid_: Searching the home in a need check (the check reads the stored parts)
+
 **Outfit**:
 What counts as a settler's clothing in its four armour slots: cloth (`ClothOutfit`) for most settlers, armor (`GuardArmor`) while it holds a Guard job. Both rank a piece, ask a minimum rank per need tier and are ordered the same way through `ClothingOrders`; armor ranks tier + 1, asks the tier of the staircase band of the need tier (T1 from tier 2 on, enchanted from tier 4) and does not wear in step 1.
 _Avoid_: Asking `ClothingRules` for what a Guard wears (ask `SettlerClothing.outfit()`)
@@ -93,6 +97,10 @@ _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 **Seat**:
 A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
+
+**Till**:
+The one slot behind a Pantry's storage that holds the emeralds visitors pay, one payment per evening on which they ate or drank (`InnRules.eveningPrice`, saved as `Visit.paidDay`). Players and hoppers take from it, nothing is put in, and it is no stock: `JobBlockEntity.itemHandler(null)` shows the storage only. Code: `JobBlockEntity` (`tillSlot`, `payIntoTill`), `TillSlot`, `VisitorDay`.
+_Avoid_: Counting the till as storage or Clerk stock
 
 **Drink**:
 An item of the tag `civmod:tavern_drinks` (beer by default) that a Pantry holds next to its food. A seated Tavern guest fetches one at the counter (the queue and service time of a meal, the Tavern Host gains EXP), carries it to its seat and sips it in 3 to 5 sips; a finished drink gives `drink_points` while the Tavern condition holds. A drink is never food (`SettlerFood.isEdible`). Code: `TavernDrinks` (the tag), `SettlerDrinks` (one guest's trip, sips and catch-up), `Entertainment.DrinkMarks` (the drinks taken and their points per day, saved).
@@ -573,7 +581,7 @@ An addon's answer to "what does this enchanting table offer": `TableOfferProvide
 _Avoid_: Enchant hook
 
 **Hold**:
-An amount of an item in a Clerk's storage held for one holder (`ReservedFor`: a kind and an id, today only kind request): the delivered result of a sub-request waits for its parent request. Everybody else sees the stock minus holds (`ClerkStorage.stock`); the parent counts its hold into its plan and uses it up when it claims. A hold ends with its holder (a gone request) on the next read; not saved. Code: `Holds` (`hold`, `held`, `heldFor`, `consume`), made in `Requests.finish`. Not a Reservation (that belongs to a Delivery task).
+An amount of an item in a Clerk's storage held for one holder (`ReservedFor`: a kind and an id; a request, a settler, a settler's luxury supply or a Delivery task): the delivered result of a sub-request waits for its parent request. Everybody else sees the stock minus holds (`ClerkStorage.stock`); the parent counts its hold into its plan and uses it up when it claims. A hold ends with its holder (a gone request) on the next read; not saved. Code: `Holds` (`hold`, `held`, `heldFor`, `consume`), made in `Requests.finish`. Not a Reservation (that belongs to a Delivery task).
 _Avoid_: Reservation, claim
 
 **Job picker**:

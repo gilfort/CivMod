@@ -22,6 +22,7 @@ import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.XpGain;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.Entertainment;
+import com.gilfort.civmod.luxury.Luxury;
 import com.gilfort.civmod.guard.Control;
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.job.Schedule.Decision;
@@ -881,7 +882,7 @@ public final class SettlerWork {
     }
 
     /** @return this settler's day and day time then: a Clerk's day begins at its early waking time before 06:00 */
-    Schedule.Moment moment(long clock) {
+    public Schedule.Moment moment(long clock) {
         return Schedule.moment(clock, dayTimes(DayClock.day(clock) + 1));
     }
 
@@ -1436,6 +1437,15 @@ public final class SettlerWork {
     }
 
     /**
+     * @param level the level
+     * @return the day an item that comes into a luxury slot now has its days from: the missed day while it is caught up, else
+     *         the settler's day ({@link #moment})
+     */
+    public long slotDay(ServerLevel level) {
+        return eventDay.or(moment(level.getOverworldClockTime()).day());
+    }
+
+    /**
      * Dates what happens to the settler with a given day, for what is worked out for it by somebody else, such as the arrival of
      * the settler that a Priest's prayer of a missed day brings.
      */
@@ -1738,6 +1748,16 @@ public final class SettlerWork {
     /** @param entertainment the Entertainment to keep: loaded from a save, or set by a source of Entertainment */
     public void setEntertainment(Entertainment entertainment) {
         needs.setEntertainment(entertainment);
+    }
+
+    /** @return the settler's luxury, the two parts of its score (saved with it) */
+    public Luxury luxury() {
+        return needs.luxury();
+    }
+
+    /** @param luxury the luxury to keep: loaded from a save, or set by a change of the settler's possessions */
+    public void setLuxury(Luxury luxury) {
+        needs.setLuxury(luxury);
     }
 
     /** Adds points of Entertainment from a Service act, once per day and kind of act ({@link Entertainment#addCapped}). */

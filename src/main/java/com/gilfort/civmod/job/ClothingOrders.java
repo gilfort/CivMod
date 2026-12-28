@@ -46,13 +46,14 @@ public final class ClothingOrders {
     }
 
     /**
-     * Where a settler's clothing is supplied: the Job whose JobBlock has a Home Clerk with the supply switched on.
+     * Where a settler's clothing and luxury ({@link LuxuryOrders}) are supplied: the Job whose JobBlock has a Home Clerk with the
+     * supply switched on.
      *
      * @param job  the Job
      * @param site its JobBlock
      * @param home the Home Clerk
      */
-    private record Place(SettlerJob job, JobBlockSite site, BlockPos home) {
+    record Place(SettlerJob job, JobBlockSite site, BlockPos home) {
     }
 
     /**
@@ -76,7 +77,7 @@ public final class ClothingOrders {
     }
 
     /** The first Job of the settler whose JobBlock has a Home Clerk that supplies. */
-    private static Optional<Place> place(ServerLevel level, Settler settler) {
+    static Optional<Place> place(ServerLevel level, Settler settler) {
         for (SettlerJob job : settler.getJobs()) {
             Optional<Place> place = JobBlockSite.at(level, job.jobBlock())
                     .flatMap(site -> ToolOrders.supplyClerk(site).map(home -> new Place(job, site, home)));

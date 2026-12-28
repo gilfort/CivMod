@@ -20,6 +20,7 @@ import com.gilfort.civmod.job.InfirmaryBeds;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.job.WorkSave;
+import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.ownership.WindowAccess;
@@ -104,8 +105,12 @@ public class Settler extends PathfinderMob {
     public static final int ARMOR_START = POCKETS_START + POCKETS_SIZE;
     /** Number of armor slots. */
     public static final int ARMOR_SIZE = 4;
+    /** Inventory slots: luxury possessions ({@link LuxuryPossessions}). */
+    public static final int LUXURY_START = ARMOR_START + ARMOR_SIZE;
+    /** Number of luxury slots. */
+    public static final int LUXURY_SIZE = 3;
     /** Total inventory size. */
-    public static final int INVENTORY_SIZE = ARMOR_START + ARMOR_SIZE;
+    public static final int INVENTORY_SIZE = LUXURY_START + LUXURY_SIZE;
 
     /** Ticks between membership checks. */
     private static final int CHECK_INTERVAL = 200;
@@ -144,9 +149,18 @@ public class Settler extends PathfinderMob {
     /** Every change of the inventory puts what the settler wears and holds off hand on its body ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
         @Override
+        public void setItem(int slot, ItemStack stack) {
+            if (LuxuryPossessions.slots().anyMatch(luxury -> luxury == slot) && stack != getItem(slot) && level() instanceof ServerLevel server) {
+                LuxuryPossessions.inserted(stack, work.slotDay(server));
+            }
+            super.setItem(slot, stack);
+        }
+
+        @Override
         public void setChanged() {
             super.setChanged();
             clothing.showWorn();
+            countPossessions();
         }
     };
     private Identifier race = Races.HUMAN;
@@ -669,8 +683,15 @@ public class Settler extends PathfinderMob {
         return past;
     }
 
+    /** A luxury slot counts at once (vault {@code Systems/Needs.md}). */
+    private void countPossessions() {
+        if (level() instanceof ServerLevel server) {
+            LuxuryPossessions.changed(work, inventory, work.slotDay(server));
+        }
+    }
+
     /**
-     * @return the equipment (tool belt, offhand, pockets, armor; see the slot constants)
+     * @return the equipment (tool belt, offhand, pockets, armor, luxury; see the slot constants)
      */
     public SimpleContainer getInventory() {
         return inventory;
@@ -1164,6 +1185,7 @@ public class Settler extends PathfinderMob {
         output.store("needs", com.gilfort.civmod.job.NeedState.CODEC, work.needState());
         output.store("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST, work.toolNeedStates());
         output.store("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC, work.entertainment());
+        output.store("luxury", com.gilfort.civmod.luxury.Luxury.CODEC, work.luxury());
         output.store("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC, work.speedBoost());
         output.store("control", com.gilfort.civmod.guard.Control.CODEC, work.control());
         output.store("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC, work.controlTrades().saved());
@@ -1193,6 +1215,7 @@ public class Settler extends PathfinderMob {
         input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
+        input.read("luxury", com.gilfort.civmod.luxury.Luxury.CODEC).ifPresent(work::setLuxury);
         input.read("speed_boost", com.gilfort.civmod.job.SpeedBoost.CODEC).ifPresent(work::setSpeedBoost);
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
