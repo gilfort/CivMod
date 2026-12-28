@@ -1,15 +1,18 @@
 package com.gilfort.civmod.registry;
 
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.item.ScrollBinding;
+import com.gilfort.civmod.improvement.Knowledge;
 import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.luxury.LuxuryLife;
 import com.gilfort.civmod.mastery.MasterworkData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.Codec;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -68,4 +71,12 @@ public final class ModDataComponents {
     public static void register(IEventBus modEventBus) {
         DATA_COMPONENTS.register(modEventBus);
     }
+
+    /** What is written in a Book of Knowledge; an empty book has none. */
+    public static final Supplier<DataComponentType<Knowledge>> KNOWLEDGE = DATA_COMPONENTS.registerComponentType("knowledge",
+            builder -> builder.persistent(Knowledge.CODEC).networkSynchronized(Knowledge.STREAM_CODEC));
+
+    /** Marks the book a settler is writing or reading ({@code BookTask}). */
+    public static final Supplier<DataComponentType<UUID>> BOOK_TASK = DATA_COMPONENTS.registerComponentType("book_task",
+            builder -> builder.persistent(UUIDUtil.CODEC));
 }

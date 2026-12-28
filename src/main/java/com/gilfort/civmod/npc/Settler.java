@@ -3,7 +3,9 @@ package com.gilfort.civmod.npc;
 import java.util.List;
 import java.util.Optional;
 
+import com.gilfort.civmod.improvement.Learning;
 import com.gilfort.civmod.improvement.SettlerImprovements;
+import com.gilfort.civmod.item.BookOfKnowledgeItem;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
 import com.gilfort.civmod.clothing.ArmorWear;
@@ -174,7 +176,8 @@ public class Settler extends PathfinderMob {
     private final SettlerFood food = new SettlerFood();
     private final SettlerClothing clothing = new SettlerClothing(this);
     private final com.gilfort.civmod.job.SettlerSkills skills = new com.gilfort.civmod.job.SettlerSkills();
-    private final SettlerImprovements improvements = new SettlerImprovements();
+    private final SettlerImprovements improvements = new SettlerImprovements(
+            (job, improvement, tier) -> BookOfKnowledgeItem.addTier(getInventory(), job, improvement, tier));
     private final com.gilfort.civmod.job.SettlerXp xp = new com.gilfort.civmod.job.SettlerXp();
     private final SettlerPast past = new SettlerPast();
     private final VisitorDay visitorDay = new VisitorDay(this);
@@ -576,6 +579,8 @@ public class Settler extends PathfinderMob {
     /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
     private void jobsChanged() {
         GuardStride.apply(this);
+        // Knowledge for a Job waits until the settler first holds it.
+        Learning.settle(this);
         SettlementRoster.record(this);
     }
 
@@ -1181,6 +1186,7 @@ public class Settler extends PathfinderMob {
         setItemSlot(EquipmentSlot.MAINHAND, held);
         output.store("buffers", WorkSave.BuffersSnapshot.CODEC, work.snapshot());
         output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
+        work.bookTask().ifPresent(task -> output.store("book_task", com.gilfort.civmod.job.BookTask.CODEC, task));
         output.putString("race", race.toString());
         output.putInt("skin", getSkin());
         output.putInt("settlement", settlementId);
@@ -1224,6 +1230,7 @@ public class Settler extends PathfinderMob {
         xp.restore(input.getIntOr("xp", 0));
         input.read("needs", com.gilfort.civmod.job.NeedState.CODEC).ifPresent(work::restoreNeeds);
         input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
+        work.setBookTask(input.read("book_task", com.gilfort.civmod.job.BookTask.CODEC));
         input.read("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST).ifPresent(work::restoreToolNeeds);
         input.read("entertainment", com.gilfort.civmod.entertainment.Entertainment.CODEC).ifPresent(work::setEntertainment);
         input.read("luxury", com.gilfort.civmod.luxury.Luxury.CODEC).ifPresent(work::setLuxury);

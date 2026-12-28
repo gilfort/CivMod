@@ -127,6 +127,7 @@ public final class SettlerWork {
     private final SettlerDrinks drinks;
     private final SettlerTavern tavern;
     private final SettlerSchool school;
+    private final SettlerBookStudy books;
     /** Needs: the need tier and the limit it puts on the level the settler works at. */
     private final SettlerNeeds needs;
     /** Social life: the meeting check, the greetings and the conversations it leads to. */
@@ -170,6 +171,7 @@ public final class SettlerWork {
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
         school = new SettlerSchool(this);
+        books = new SettlerBookStudy(this, movement);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
         situation = new SocialSituation(this, loops, movement, school, social);
@@ -591,6 +593,7 @@ public final class SettlerWork {
         lastClock = clock;
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
+        books.observe(activity);
         if (loops.missions().departed() && (catchUp.pending() || !loops.missions().returnIfDue(level, clock))) {
             if (loops.missions().isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
@@ -1094,6 +1097,12 @@ public final class SettlerWork {
             return;
         }
         List<SettlerJob> jobs = settler.getJobs();
+        Optional<SettlerJob> desk = books.desk();
+        if (desk.isPresent()) {
+            // A Book of Knowledge is written or read instead of the job work, at the JobBlock of the first Job.
+            study(level, desk.get(), day, dayTime);
+            return;
+        }
         for (int i = 0; i < jobs.size(); i++) {
             SettlerJob job = jobs.get(i);
             if (workplace(job.jobBlock()).isBlocked(level.getGameTime())) {
@@ -1115,6 +1124,20 @@ public final class SettlerWork {
         if (!laborer.plan(level, day, dayTime)) {
             stop();
         }
+    }
+
+    private void study(ServerLevel level, SettlerJob desk, long day, long dayTime) {
+        laborer.interrupt(level);
+        for (SettlerJob job : settler.getJobs()) {
+            CategoryLoop loop = loop(job);
+            if (loop != null) {
+                loop.outranked(level, job, day, dayTime);
+            }
+        }
+        go(level, books.walk(desk));
+        // The Job it studies at is the active one, also while it walks there.
+        activeJob = desk;
+        setStatus(desk.jobBlock(), books.status());
     }
 
     /**
@@ -1500,6 +1523,31 @@ public final class SettlerWork {
         return school.bookedSeat(day);
     }
 
+    /**
+     * A player hands the settler a Book of Knowledge ({@link SettlerBookStudy#offer}).
+     *
+     * @param book the player's stack, which is not changed
+     * @return whether the settler took a copy of one, else why not
+     */
+    public BookOffer offerBook(ItemStack book) {
+        return books.offer(book);
+    }
+
+    /** @return the writing or reading in progress, to be saved */
+    public Optional<BookTask> bookTask() {
+        return books.task();
+    }
+
+    /** @param saved the saved task */
+    public void setBookTask(Optional<BookTask> saved) {
+        books.restore(saved);
+    }
+
+    /** @return the writing and reading of the settler */
+    SettlerBookStudy books() {
+        return books;
+    }
+
     /** @return the school days of a child */
     SettlerSchool school() {
         return school;
@@ -1880,6 +1928,12 @@ public final class SettlerWork {
             case FETCH_FOOD -> go(level, meals.atFoodPoint(level));
             case TAVERN -> go(level, tavern.arrived(level));
             case SCHOOL -> go(level, school.arrived(level));
+            case STUDY -> {
+                settler.getNavigation().stop();
+                if (activeJob != null) {
+                    countWorkTick(activeJob);
+                }
+            }
             case ORDER_DRINK -> {
                 BodyStep step = tavern.atCounter(level);
                 go(level, step);

@@ -10,6 +10,8 @@ import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.job.BiomeBonuses;
+import com.gilfort.civmod.job.BookRules;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.origin.Education;
@@ -27,7 +29,7 @@ final class JobBasics {
      * @return the pages in reading order
      */
     static HandbookPage[] pages() {
-        return Stream.of(assigning(), places(), skill(), research(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+        return Stream.of(assigning(), places(), skill(), research(), book(), upgrading(), stationTypes(), laborer(), biomes(), routine())
                 .flatMap(List::stream)
                 .toArray(HandbookPage[]::new);
     }
@@ -114,6 +116,26 @@ final class JobBasics {
                         at it. Improvements stay with a settler for life and count only while it works that Job.
                         """,
                         quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)));
+    }
+
+    private static List<HandbookPage> book() {
+        BookRules rules = BookRules.merge(List.of(HandbookChapter.shippedData("civmod_knowledge_book/rules.json")));
+        return List.of(
+                new HandbookPage.Text("book", "Book of Knowledge", HandbookChapter.text("""
+                        Craft it from a book and quill and your Scroll of Assignment. Click a settler with it: the settler
+                        writes down every tier it has, in all Jobs. Click another settler with the written book to have it read.
+
+                        Writing takes %d and reading %d hours of work at the settler's first JobBlock (default). The book stays
+                        in its pockets. Take it back there; it can be read again.
+                        """,
+                        rules.writeTicks() / DayClock.HOUR_TICKS, rules.readTicks() / DayClock.HOUR_TICKS)),
+                new HandbookPage.Text("learning", "Learning", HandbookChapter.text("""
+                        A reader gets one tier of each improvement at once. Higher tiers in the book fill while it works:
+                        skill EXP as usual, and the same EXP counts for the next tier at its full cost.
+
+                        A tier it lacks the job skill for waits, the first one too. Knowledge for a Job it does not hold waits
+                        until it takes that Job. A settler adds each new tier to the written books it carries.
+                        """)));
     }
 
     private static List<HandbookPage> upgrading() {

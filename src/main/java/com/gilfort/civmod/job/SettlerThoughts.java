@@ -189,7 +189,7 @@ final class SettlerThoughts {
             case STORY -> Items.WRITABLE_BOOK;
             case CARRYING -> Items.BONE;
             case NO_ARROWS -> Items.ARROW;
-            case JOB, TALENT, FAVOURITE_MEAL, NO_TOOL, NO_WORK_PLACE, BLOCKED, NEED_UNMET -> throw new IllegalArgumentException("Icon depends on the job or need: " + activity);
+            case JOB, TALENT, FAVOURITE_MEAL, KNOWLEDGE_BOOK, NO_TOOL, NO_WORK_PLACE, BLOCKED, NEED_UNMET -> throw new IllegalArgumentException("Icon depends on the job or need: " + activity);
         };
     }
 

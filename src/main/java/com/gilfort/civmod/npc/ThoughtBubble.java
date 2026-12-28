@@ -72,7 +72,9 @@ public enum ThoughtBubble {
     /** An Undertaker picks up a dead settler and carries it to its Mortuary: a bone. */
     CARRYING(Kind.ACTIVITY),
     /** Problem: an Archer has no arrows in its offhand slot (an arrow). It can show next to {@link #NO_TOOL}. */
-    NO_ARROWS(Kind.PROBLEM);
+    NO_ARROWS(Kind.PROBLEM),
+    /** The settler carries a written Book of Knowledge: the book, repeated while it has it. Hidden by "Problems only". */
+    KNOWLEDGE_BOOK(Kind.REMINDER);
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, ThoughtBubble> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], ThoughtBubble::ordinal);
@@ -95,7 +97,9 @@ public enum ThoughtBubble {
         /** A speech bubble for an activity, shown once. */
         SPEECH(false, true, false),
         /** A speech bubble repeated while it lasts, without the red mark. */
-        SPEECH_REPEATING(false, true, true);
+        SPEECH_REPEATING(false, true, true),
+        /** A thought bubble repeated while it lasts, without the red mark. */
+        REMINDER(false, false, true);
 
         private final boolean problem;
         private final boolean speech;

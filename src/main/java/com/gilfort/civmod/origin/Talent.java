@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
+import com.gilfort.civmod.improvement.Learning;
 import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
@@ -86,12 +87,16 @@ public final class Talent {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
-        // The one place skill EXP goes through: research takes it before the skill does.
+        // The one place skill EXP goes through: research takes it before the skill does, learning gets it either way.
+        Optional<Identifier> choice = settler.getImprovements().research(job);
         OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
         if (researched.isPresent()) {
+            Learning.learn(settler, job, amount, bonusPercent, choice);
             return new Gain(0, researched.getAsInt(), false);
         }
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
+        // After the skill: a level reached now lets waiting knowledge in.
+        Learning.learn(settler, job, amount, bonusPercent, Optional.empty());
         if (added.levels() > 0) {
             SettlementRoster.record(settler);
             if (settler.getSkills().get(job).level() == SkillRules.MAX_LEVEL) {

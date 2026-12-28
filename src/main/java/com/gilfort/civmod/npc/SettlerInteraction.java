@@ -5,6 +5,7 @@ import java.util.Optional;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.Hiring;
 import com.gilfort.civmod.item.DeliverySlipItem;
+import com.gilfort.civmod.job.BookOffer;
 import com.gilfort.civmod.job.PlayerTalk;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModItems;
@@ -21,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * What a player's right-click with the main hand does to a settler: a healing item heals it ({@link HandHealing}), a Delivery
- * Slip goes into the post of a Clerk, food in the hand feeds it, a piece of clothing in the hand puts it on, Shift with an
+ * Slip goes into the post of a Clerk, a Book of Knowledge is written or read, food in the hand feeds it, a piece of clothing in the hand puts it on, Shift with an
  * empty hand talks to it ({@link PlayerTalk}), anything else opens its window. A visitor of an inn ignores food, is hired
  * with the price stack ({@link Hiring}) and is asked to stay longer in its window.
  * <p>
@@ -39,7 +40,7 @@ final class SettlerInteraction {
      * @param held    the stack in the player's main hand
      */
     static void onRightClick(Settler settler, ServerPlayer player, ItemStack held) {
-        if (HandHealing.tryHeal(settler, player, held) || handOverSlip(settler, player, held)) {
+        if (HandHealing.tryHeal(settler, player, held) || handOverSlip(settler, player, held) || handOverBook(settler, player, held)) {
             return;
         }
         if (settler.isVisitor()) {
@@ -86,6 +87,24 @@ final class SettlerInteraction {
             }
             case NOT_FILLED -> refuseSlip(player, "civmod.slip.hand_over.not_filled");
             case NO_FREE_SLOT -> refuseSlip(player, "civmod.slip.hand_over.no_free_slot");
+        }
+        return true;
+    }
+
+    /** A Book of Knowledge goes into the settler's pockets to be written or read (vault {@code Systems/Job Improvements.md}). */
+    private static boolean handOverBook(Settler settler, ServerPlayer player, ItemStack held) {
+        if (!held.is(ModItems.BOOK_OF_KNOWLEDGE.get())) {
+            return false;
+        }
+        if (!SettlerAccess.mayChangeOrTell(player.level(), settler, player)) {
+            return true;
+        }
+        BookOffer offer = settler.getWork().offerBook(held);
+        if (offer == BookOffer.TAKEN) {
+            held.consume(1, player);
+            player.level().playSound(null, settler.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1.0F, 1.0F);
+        } else {
+            player.sendOverlayMessage(Component.translatable(offer.reason(), settler.getName()).withStyle(ChatFormatting.RED));
         }
         return true;
     }

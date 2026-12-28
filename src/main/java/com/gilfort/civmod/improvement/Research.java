@@ -49,7 +49,7 @@ public final class Research {
         if (researchedByOthers(settler, job, id, tier, next.get().minSkill())) {
             hundredths = hundredths * (100 + JOINT_BONUS_PERCENT) / 100;
         }
-        return OptionalInt.of(settler.getImprovements().study(job, id, improvement.get(), hundredths, skill));
+        return OptionalInt.of(settler.getImprovements().study(job, id, improvement.get(), hundredths, skill, Integer.MAX_VALUE));
     }
 
     /** Whether another loaded settler of the settlement holds the Job and researches the same tier of the improvement. */

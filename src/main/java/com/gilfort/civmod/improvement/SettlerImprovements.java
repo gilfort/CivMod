@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 
 /**
- * What a settler has learned and is researching, per Job (vault {@code Systems/Job Improvements.md}). It belongs to the
+ * What a settler has learned, is learning and is researching, per Job (vault {@code Systems/Job Improvements.md}). It belongs to the
  * settler, so it stays through a job change.
  */
 public final class SettlerImprovements {
@@ -37,29 +37,63 @@ public final class SettlerImprovements {
     }
 
     /**
+     * Knowledge of an improvement the settler was taught and does not have yet ({@link Learning}).
+     *
+     * @param tier  the highest tier it was taught
+     * @param owed  whether the tier it gets at once is still to come
+     */
+    public record Lesson(int tier, boolean owed) {
+
+        static final Codec<Lesson> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ExtraCodecs.POSITIVE_INT.fieldOf("tier").forGetter(Lesson::tier),
+                Codec.BOOL.optionalFieldOf("owed", false).forGetter(Lesson::owed)
+        ).apply(instance, Lesson::new));
+    }
+
+    /** Told about every tier a settler gains. */
+    public interface TierListener {
+
+        /**
+         * @param job         the Job
+         * @param improvement the id of the improvement
+         * @param tier        the tier the settler has now
+         */
+        void reached(Job job, Identifier improvement, int tier);
+    }
+
+    /**
      * The state of one Job.
      *
      * @param research     the improvement the player chose, empty if none
      * @param improvements the progress per improvement
+     * @param lessons      what the settler was taught and does not have yet, per improvement
      */
-    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements) {
+    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements, Map<Identifier, Lesson> lessons) {
 
-        private static final Learned NONE = new Learned(Optional.empty(), Map.of());
+        private static final Learned NONE = new Learned(Optional.empty(), Map.of(), Map.of());
 
         static final Codec<Learned> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.optionalFieldOf("research").forGetter(Learned::research),
-                Codec.unboundedMap(Identifier.CODEC, Progress.CODEC).optionalFieldOf("improvements", Map.of()).forGetter(Learned::improvements)
+                Codec.unboundedMap(Identifier.CODEC, Progress.CODEC).optionalFieldOf("improvements", Map.of()).forGetter(Learned::improvements),
+                Codec.unboundedMap(Identifier.CODEC, Lesson.CODEC).optionalFieldOf("lessons", Map.of()).forGetter(Learned::lessons)
         ).apply(instance, Learned::new));
 
-        /** Copies the map. */
+        /** Copies the maps. */
         public Learned {
             improvements = Map.copyOf(improvements);
+            lessons = Map.copyOf(lessons);
         }
 
         private Learned with(Identifier id, Progress progress, Optional<Identifier> choice) {
             Map<Identifier, Progress> changed = new HashMap<>(improvements);
             changed.put(id, progress);
-            return new Learned(choice, changed);
+            return new Learned(choice, changed, lessons);
+        }
+
+        private Learned with(Identifier id, Optional<Lesson> lesson) {
+            Map<Identifier, Lesson> changed = new HashMap<>(lessons);
+            lesson.ifPresentOrElse(found -> changed.put(id, found), () -> changed.remove(id));
+            return new Learned(research, improvements, changed);
         }
     }
 
@@ -67,6 +101,27 @@ public final class SettlerImprovements {
     public static final Codec<Map<Job, Learned>> CODEC = Codec.unboundedMap(Job.CODEC, Learned.CODEC);
 
     private final Map<Job, Learned> jobs = new HashMap<>();
+    private final TierListener listener;
+
+    /**
+     * @param listener told about every tier gained, however it was gained
+     */
+    public SettlerImprovements(TierListener listener) {
+        this.listener = listener;
+    }
+
+    /**
+     * @param job         a Job
+     * @param improvement the id of an improvement
+     * @return what the settler was taught of it and does not have yet, empty if nothing
+     */
+    public Optional<Lesson> lesson(Job job, Identifier improvement) {
+        return Optional.ofNullable(learned(job).lessons().get(improvement));
+    }
+
+    void setLesson(Job job, Identifier improvement, Optional<Lesson> lesson) {
+        jobs.put(job, learned(job).with(improvement, lesson));
+    }
 
     /**
      * @param job         a Job
@@ -102,7 +157,11 @@ public final class SettlerImprovements {
      * @param progress    the new state
      */
     public void set(Job job, Identifier improvement, Progress progress) {
+        int before = tier(job, improvement);
         jobs.put(job, learned(job).with(improvement, progress, research(job)));
+        if (progress.tier() > before) {
+            listener.reached(job, improvement, progress.tier());
+        }
     }
 
     /**
@@ -119,34 +178,47 @@ public final class SettlerImprovements {
                 return false;
             }
         }
-        jobs.put(job, new Learned(choice, learned(job).improvements()));
+        jobs.put(job, new Learned(choice, learned(job).improvements(), learned(job).lessons()));
         return true;
     }
 
     /**
-     * Adds research EXP to an improvement. Every tier that is paid for and whose skill level the settler has is completed,
-     * the rest carries over to the next one; after the last tier the choice is dropped.
+     * Adds EXP to an improvement, from research or from learning. Every tier up to {@code upTo} that is paid for and whose skill
+     * level the settler has is completed, the rest carries over; after the last tier a choice to research it is dropped.
      *
      * @param job         the Job
      * @param id          the id of the improvement
      * @param improvement the improvement
      * @param hundredths  the EXP in hundredths of a point
      * @param skillLevel  the settler's skill level in the Job
+     * @param upTo        the highest tier this EXP may complete
      * @return the whole points added
      */
-    int study(Job job, Identifier id, Improvement improvement, int hundredths, int skillLevel) {
+    int study(Job job, Identifier id, Improvement improvement, int hundredths, int skillLevel, int upTo) {
         Progress before = progress(job, id);
         int earned = hundredths + before.carry();
         int tier = before.tier();
         int exp = before.exp() + earned / 100;
         Optional<Improvement.Tier> next = improvement.after(tier);
-        while (next.isPresent() && exp >= next.get().cost() && skillLevel >= next.get().minSkill()) {
+        while (tier < upTo && next.isPresent() && exp >= next.get().cost() && skillLevel >= next.get().minSkill()) {
             exp -= next.get().cost();
             next = improvement.after(++tier);
         }
-        Progress after = next.isPresent() ? new Progress(tier, exp, earned % 100) : new Progress(tier, 0, 0);
-        jobs.put(job, learned(job).with(id, after, next.isPresent() ? research(job) : Optional.empty()));
+        store(job, id, improvement, next.isPresent() ? new Progress(tier, exp, earned % 100) : new Progress(tier, 0, 0));
         return earned / 100;
+    }
+
+    /** Gives the next tier at once; the EXP paid towards it is gone with it. */
+    void grant(Job job, Identifier id, Improvement improvement) {
+        store(job, id, improvement, new Progress(tier(job, id) + 1, 0, 0));
+    }
+
+    private void store(Job job, Identifier id, Improvement improvement, Progress progress) {
+        boolean done = improvement.after(progress.tier()).isEmpty();
+        set(job, id, progress);
+        if (done && research(job).filter(id::equals).isPresent()) {
+            choose(job, Optional.empty());
+        }
     }
 
     /**
@@ -162,6 +234,10 @@ public final class SettlerImprovements {
     public void restore(Map<Job, Learned> saved) {
         jobs.clear();
         jobs.putAll(saved);
+    }
+
+    Map<Identifier, Lesson> lessons(Job job) {
+        return learned(job).lessons();
     }
 
     private Learned learned(Job job) {

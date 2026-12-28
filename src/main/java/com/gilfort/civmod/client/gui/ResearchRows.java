@@ -51,11 +51,26 @@ final class ResearchRows {
             buttons[i] = Button.builder(label(improvement, skill), b ->
                     ClientPacketDistributor.sendToServer(new SettlerMenu.ChooseResearch(containerId, index, choice)))
                     .bounds(x, top + i * (BUTTON_HEIGHT + 1), width, BUTTON_HEIGHT).build();
-            buttons[i].setTooltip(Tooltip.create(Component.translatable(
-                    Util.makeDescriptionId("civmod_improvement", improvement.id()) + ".description", improvement.percentPerTier())));
+            buttons[i].setTooltip(Tooltip.create(tooltip(improvement, skill)));
             buttons[i].active = improvement.cost() > 0;
         }
         return List.of(buttons);
+    }
+
+    /** What a tier does, and what still waits from a book. */
+    private static Component tooltip(ResearchInfo improvement, int skill) {
+        Component description = Component.translatable(
+                Util.makeDescriptionId("civmod_improvement", improvement.id()) + ".description", improvement.percentPerTier());
+        if (improvement.taught() == 0) {
+            return description;
+        }
+        Component taught = Component.translatable("civmod.gui.settler.research.taught",
+                Component.translatable("enchantment.level." + improvement.taught()));
+        Component line = Component.empty().append(description).append(CommonComponents.NEW_LINE).append(taught);
+        return skill < improvement.minSkill()
+                ? Component.empty().append(line).append(CommonComponents.NEW_LINE)
+                        .append(Component.translatable("civmod.gui.settler.research.taught_waits", improvement.minSkill()))
+                : line;
     }
 
     /** "Quick Work II: 35/500", with a mark on the chosen one; the skill it waits for, or just the tier after the last one. */
@@ -66,9 +81,17 @@ final class ResearchRows {
         if (improvement.cost() == 0) {
             return name;
         }
+        if (improvement.taught() > 0 && skill < improvement.minSkill()) {
+            return Component.translatable("civmod.gui.settler.research.waiting", name,
+                    Component.translatable("enchantment.level." + improvement.taught()), improvement.minSkill());
+        }
         Component line = skill < improvement.minSkill()
                 ? Component.translatable("civmod.gui.settler.research.needs_skill", name, improvement.minSkill())
                 : Component.translatable("civmod.gui.settler.research.progress", name, improvement.exp(), improvement.cost());
+        if (improvement.taught() > 0) {
+            line = Component.translatable("civmod.gui.settler.research.learning", line,
+                    Component.translatable("enchantment.level." + improvement.taught()));
+        }
         return improvement.chosen() ? Component.translatable("civmod.gui.settler.research.chosen", line) : line;
     }
 }

@@ -297,7 +297,9 @@ final class SettlerCatchUp {
         if (decide(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
             // The blessing counts where it falls into the simulated work time.
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
-            rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
+            // Writing and reading a book take their time off the job work.
+            long jobWork = work - shell.books().catchUp(work);
+            rolls = simulateWork(level, day, jobWork * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
         shell.healing().catchUpHour(level, dayTime);
         bedRest.releaseIfFull(level);

@@ -46,6 +46,14 @@ _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 **Research**:
 The EXP of a Job going into the chosen Improvement instead of the skill. All skill EXP passes `Talent.gainExp`, which offers it to `Research.absorb` first. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
 
+**Book of Knowledge**:
+The item a settler writes its Improvement tiers into (all Jobs, `Knowledge`) and another reads. Writing and reading are a `BookTask`, worked on at the JobBlock of the first Job (`SettlerBookStudy`). Every tier gained is added to the written books the settler carries.
+_Avoid_: Research book, skill book
+
+**Lesson**:
+What a settler was taught of an Improvement and does not have yet (`SettlerImprovements.Lesson`, rules in `Learning`): one tier at once, higher ones with the EXP of the Job alongside skill or Research. It waits for the tier's skill level. Books and apprenticeship teach through `Learning.teach`.
+_Avoid_: Waiting knowledge (in code; the window may say it)
+
 **Job step**:
 What a category loop tells the Settler Shell its job wants next: walk to a target (and work there), deliver, wait, blocked (a status or a Blocking reason), skip, pause / hold the decision, worked this tick, done. Only the shell changes the settler's activity, walking target and active job, and it applies the status a step carries after the loop returned; a status outside a step goes through the job's Workplace (`SettlerWork.setStatus` passes it on). Besides returning a step and using the shared parts of the shell (EXP, delivery, tools), a loop makes three calls that reach beyond a step: `hold` (a display copy of a tool or an item in the settler's hand: `ResourceCollectionLoop`, `ProducingLoop`), `setStatus` (the status of its own job: `MissionLoop`, `ProducingLoop`) and `setAway` (`MissionLoop`, when the settler leaves for or returns from a Mission). Code: `JobStep`, applied in `SettlerWork.apply`.
 _Avoid_: Loops calling the shell to steer it beyond those calls (set the active job, start a walk, end a step)
