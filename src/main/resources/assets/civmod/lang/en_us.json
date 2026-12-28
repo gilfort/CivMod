@@ -181,7 +181,7 @@
   "civmod.gui.settler.offhand": "Offhand",
   "civmod.gui.settler.pockets": "Pockets",
   "civmod.gui.settler.luxury": "Luxury",
-  "civmod.gui.settler.help.luxury": "Luxury slots take good food, books and ornaments, one item each. Food and books run out after some days.",
+  "civmod.gui.settler.help.luxury": "Luxury slots: good food, book or ornament",
   "civmod.gui.settler.dismiss": "Dismiss",
   "civmod.gui.settler.dismiss.title": "Dismiss %s?",
   "civmod.gui.settler.dismiss.message": "The settler leaves for good and drops everything they carry.",
