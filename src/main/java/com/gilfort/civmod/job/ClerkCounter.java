@@ -123,7 +123,7 @@ final class ClerkCounter {
      * @return the level its settler works at (the Tavern Host's level gives the Pantry's meal bonus), 1 without one
      */
     static int clerkSkill(ServerLevel level, BlockPos clerk) {
-        return clerkSettler(level, clerk).flatMap(settler -> settler.getJobs().stream().filter(job -> job.jobBlock().equals(clerk)).findFirst()
+        return clerkSettler(level, clerk).flatMap(settler -> settler.getWorkingJobs().stream().filter(job -> job.jobBlock().equals(clerk)).findFirst()
                 .map(job -> settler.getWork().effectiveLevel(job))).orElse(1);
     }
 

@@ -51,7 +51,7 @@ record Guarded(int value, boolean atBed, List<Post> posts) {
             List<SettlementBlock> posts = settlement.blocks().stream().filter(Guarded::isMannedPost).toList();
             GuardedRules rules = GuardEffectRules.get().guarded();
             Guarded best = rest.ownBed(level).map(bed -> at(bed, true, posts, rules)).orElse(NONE);
-            for (SettlerJob job : settler.getJobs()) {
+            for (SettlerJob job : settler.getWorkingJobs()) {
                 Guarded work = at(job.jobBlock(), false, posts, rules);
                 if (work.value() > best.value()) {
                     best = work;

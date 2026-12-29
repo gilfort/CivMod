@@ -126,6 +126,22 @@ public final class SettlementRules {
         return EXCLUSION_RADIUS_PER_LEVEL * level;
     }
 
+    /** The JobBlock level of the first apprentice place. */
+    public static final int FIRST_APPRENTICE_LEVEL = 4;
+    /** The JobBlock level of the second apprentice place. */
+    public static final int SECOND_APPRENTICE_LEVEL = 5;
+
+    /**
+     * @param level a JobBlock level
+     * @return the apprentice places of a JobBlock at that level, on top of its normal places
+     */
+    public static int apprenticePlaces(int level) {
+        if (level >= SECOND_APPRENTICE_LEVEL) {
+            return 2;
+        }
+        return level >= FIRST_APPRENTICE_LEVEL ? 1 : 0;
+    }
+
     /**
      * @param level the JobBlock level
      * @return the maximum skill level an NPC can reach at this JobBlock

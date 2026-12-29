@@ -28,7 +28,7 @@ public final class GuardDuty {
      * @return its Job of the Guard category, of which it holds at most one
      */
     static Optional<SettlerJob> guardJob(Settler settler) {
-        return settler.getJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst();
+        return settler.getWorkingJobs().stream().filter(job -> job.jobType().category() == JobCategory.GUARD).findFirst();
     }
 
     /**

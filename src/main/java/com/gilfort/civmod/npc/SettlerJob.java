@@ -16,14 +16,16 @@ import net.minecraft.network.codec.StreamCodec;
  * @param jobBlock the position of the JobBlock offering it
  * @param auto     the "Auto" switch of a Deliveryman job: whether the Deliveryman also takes the automatic tasks; off, it
  *                 works Delivery Slips only (vault {@code Jobs/Deliveryman.md}); no meaning for other Jobs
+ * @param apprentice whether the settler holds the job on an apprentice place: it does no work of its own
  */
-public record SettlerJob(Job jobType, BlockPos jobBlock, boolean auto) {
+public record SettlerJob(Job jobType, BlockPos jobBlock, boolean auto, boolean apprentice) {
 
     /** Save codec. */
     public static final Codec<SettlerJob> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Job.CODEC.fieldOf("job").forGetter(SettlerJob::jobType),
             BlockPos.CODEC.fieldOf("block").forGetter(SettlerJob::jobBlock),
-            Codec.BOOL.optionalFieldOf("auto", true).forGetter(SettlerJob::auto)
+            Codec.BOOL.optionalFieldOf("auto", true).forGetter(SettlerJob::auto),
+            Codec.BOOL.optionalFieldOf("apprentice", false).forGetter(SettlerJob::apprentice)
     ).apply(instance, SettlerJob::new));
 
     /** Network codec. */
@@ -31,6 +33,7 @@ public record SettlerJob(Job jobType, BlockPos jobBlock, boolean auto) {
             Job.STREAM_CODEC, SettlerJob::jobType,
             BlockPos.STREAM_CODEC, SettlerJob::jobBlock,
             ByteBufCodecs.BOOL, SettlerJob::auto,
+            ByteBufCodecs.BOOL, SettlerJob::apprentice,
             SettlerJob::new);
 
     /**
@@ -38,7 +41,16 @@ public record SettlerJob(Job jobType, BlockPos jobBlock, boolean auto) {
      * @param jobBlock the position of the JobBlock offering it
      */
     public SettlerJob(Job jobType, BlockPos jobBlock) {
-        this(jobType, jobBlock, true);
+        this(jobType, jobBlock, true, false);
+    }
+
+    /**
+     * @param jobType  the job
+     * @param jobBlock the position of the JobBlock offering it
+     * @return the job on an apprentice place
+     */
+    public static SettlerJob apprentice(Job jobType, BlockPos jobBlock) {
+        return new SettlerJob(jobType, jobBlock, true, true);
     }
 
     /**
@@ -46,6 +58,6 @@ public record SettlerJob(Job jobType, BlockPos jobBlock, boolean auto) {
      * @return this job with the switch set
      */
     public SettlerJob withAuto(boolean on) {
-        return new SettlerJob(jobType, jobBlock, on);
+        return new SettlerJob(jobType, jobBlock, on, apprentice);
     }
 }

@@ -93,7 +93,7 @@ final class CounterAccess {
      * @return the Pantry this settler works as Tavern Host, if any (a Tavern Host eats from its Pantry without queueing)
      */
     Optional<BlockPos> ownPantry() {
-        return settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.TAVERN_HOST.get()).map(SettlerJob::jobBlock)
+        return settler.getWorkingJobs().stream().filter(job -> job.jobType() == ModJobs.TAVERN_HOST.get()).map(SettlerJob::jobBlock)
                 .findFirst();
     }
 

@@ -86,7 +86,7 @@ public final class ToolNeeds {
      */
     void step(long day) {
         Set<BlockPos> current = new HashSet<>();
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             Optional<ToolKind> kind = judgedKind(job);
             if (kind.isEmpty()) {
                 continue;
@@ -320,7 +320,7 @@ public final class ToolNeeds {
      * @return the names of the unmet tool needs, each with its Job: those a row of the Needs tab shows as unmet
      */
     List<Component> missing() {
-        return settler.getJobs().stream().filter(job -> judgedKind(job).isPresent() && view(job) != View.HAPPY)
+        return settler.getWorkingJobs().stream().filter(job -> judgedKind(job).isPresent() && view(job) != View.HAPPY)
                 .<Component>map(job -> Component.translatable("civmod.need.tool.of", job.jobType().displayName())).distinct().toList();
     }
 
@@ -329,7 +329,7 @@ public final class ToolNeeds {
      */
     List<NeedsReport.Row> rows() {
         List<NeedsReport.Row> rows = new ArrayList<>();
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             Optional<ToolKind> kind = judgedKind(job);
             if (kind.isPresent()) {
                 rows.add(ToolTexts.row(NeedState.tierOf(shell.cappedLevel(job)), job.jobType().displayName(),

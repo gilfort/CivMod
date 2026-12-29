@@ -1,8 +1,11 @@
 package com.gilfort.civmod.improvement;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.gilfort.civmod.api.Job;
 import com.mojang.serialization.Codec;
@@ -67,33 +70,37 @@ public final class SettlerImprovements {
      * @param research     the improvement the player chose, empty if none
      * @param improvements the progress per improvement
      * @param lessons      what the settler was taught and does not have yet, per improvement
+     * @param apprenticed  the improvements a master has passed on to it before: they owe it no further tier at once
      */
-    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements, Map<Identifier, Lesson> lessons) {
+    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements, Map<Identifier, Lesson> lessons,
+            Set<Identifier> apprenticed) {
 
-        private static final Learned NONE = new Learned(Optional.empty(), Map.of(), Map.of());
+        private static final Learned NONE = new Learned(Optional.empty(), Map.of(), Map.of(), Set.of());
 
         static final Codec<Learned> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.optionalFieldOf("research").forGetter(Learned::research),
                 Codec.unboundedMap(Identifier.CODEC, Progress.CODEC).optionalFieldOf("improvements", Map.of()).forGetter(Learned::improvements),
-                Codec.unboundedMap(Identifier.CODEC, Lesson.CODEC).optionalFieldOf("lessons", Map.of()).forGetter(Learned::lessons)
-        ).apply(instance, Learned::new));
+                Codec.unboundedMap(Identifier.CODEC, Lesson.CODEC).optionalFieldOf("lessons", Map.of()).forGetter(Learned::lessons),
+                Identifier.CODEC.listOf().optionalFieldOf("apprenticed", List.of()).forGetter(learned -> List.copyOf(learned.apprenticed()))
+        ).apply(instance, (research, improvements, lessons, apprenticed) -> new Learned(research, improvements, lessons, Set.copyOf(apprenticed))));
 
-        /** Copies the maps. */
+        /** Copies the collections. */
         public Learned {
             improvements = Map.copyOf(improvements);
             lessons = Map.copyOf(lessons);
+            apprenticed = Set.copyOf(apprenticed);
         }
 
         private Learned with(Identifier id, Progress progress, Optional<Identifier> choice) {
             Map<Identifier, Progress> changed = new HashMap<>(improvements);
             changed.put(id, progress);
-            return new Learned(choice, changed, lessons);
+            return new Learned(choice, changed, lessons, apprenticed);
         }
 
         private Learned with(Identifier id, Optional<Lesson> lesson) {
             Map<Identifier, Lesson> changed = new HashMap<>(lessons);
             lesson.ifPresentOrElse(found -> changed.put(id, found), () -> changed.remove(id));
-            return new Learned(research, improvements, changed);
+            return new Learned(research, improvements, changed, apprenticed);
         }
     }
 
@@ -121,6 +128,17 @@ public final class SettlerImprovements {
 
     void setLesson(Job job, Identifier improvement, Optional<Lesson> lesson) {
         jobs.put(job, learned(job).with(improvement, lesson));
+    }
+
+    boolean apprenticed(Job job, Identifier improvement) {
+        return learned(job).apprenticed().contains(improvement);
+    }
+
+    void setApprenticed(Job job, Identifier improvement) {
+        Learned before = learned(job);
+        Set<Identifier> changed = new HashSet<>(before.apprenticed());
+        changed.add(improvement);
+        jobs.put(job, new Learned(before.research(), before.improvements(), before.lessons(), changed));
     }
 
     /**
@@ -178,7 +196,7 @@ public final class SettlerImprovements {
                 return false;
             }
         }
-        jobs.put(job, new Learned(choice, learned(job).improvements(), learned(job).lessons()));
+        jobs.put(job, new Learned(choice, learned(job).improvements(), learned(job).lessons(), learned(job).apprenticed()));
         return true;
     }
 

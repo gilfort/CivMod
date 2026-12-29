@@ -16,6 +16,7 @@ import com.gilfort.civmod.block.SettlementLanternBlock;
 import com.gilfort.civmod.block.SettlementLanternBlockEntity;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.inn.Inns;
+import com.gilfort.civmod.job.Apprenticeship;
 import com.gilfort.civmod.job.InfirmaryQueue;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.mission.MissionOffer;
@@ -271,6 +272,12 @@ public final class SettlementWorld {
         }
         SettlementBlock block = found.get();
         Job base = block.jobType();
+        if (block.apprentice(id).isPresent()) {
+            // The Job it learns is gone, and with it the apprenticeship.
+            JobAssignments.unassign(data, jobBlock, id);
+            settler.ifPresent(loaded -> loaded.removeJob(jobBlock));
+            return;
+        }
         if (JobAssignments.holdsElsewhere(data, jobBlock, id, base)) {
             JobAssignments.unassign(data, jobBlock, id);
             settler.ifPresent(loaded -> loaded.removeJob(jobBlock));
@@ -324,6 +331,32 @@ public final class SettlementWorld {
         if (result == JobAssignments.AssignResult.OK) {
             settler.addJob(new SettlerJob(job, jobBlock));
         }
+        return result;
+    }
+
+    /**
+     * Assigns a settler to an apprentice place of a JobBlock ({@link Apprentices}).
+     *
+     * @param level    the dimension
+     * @param jobBlock the JobBlock position
+     * @param settler  the settler
+     * @param job      the Job it learns
+     * @return the result
+     */
+    public static JobAssignments.AssignResult apprentice(ServerLevel level, BlockPos jobBlock, Settler settler, Job job) {
+        SettlementData data = SettlementData.get(level);
+        JobAssignments.AssignResult result = JobAssignments.apprenticeRefusal(data, jobBlock, settler.getUUID(), settler.getSettlementId(),
+                settler.getJobs().stream().map(SettlerJob::jobType).toList(), job);
+        if (result != JobAssignments.AssignResult.OK) {
+            return result;
+        }
+        if (Apprentices.knownTiers(level, jobBlock, job).filter(known -> Apprentices.learnedAll(settler, job, known)).isPresent()) {
+            return JobAssignments.AssignResult.NOTHING_TO_LEARN;
+        }
+        Apprentices.add(data, jobBlock, settler, job);
+        settler.addJob(SettlerJob.apprentice(job, jobBlock));
+        // The master passes on what it knows at once.
+        Apprenticeship.draw(level, settler, jobBlock);
         return result;
     }
 

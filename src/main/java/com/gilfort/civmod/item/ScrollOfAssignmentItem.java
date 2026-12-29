@@ -552,6 +552,12 @@ public class ScrollOfAssignmentItem extends Item {
 
     private static Component message(JobAssignments.AssignResult result, SettlementBlock block, Settler settler, Job job) {
         return switch (result) {
+            case APPRENTICE_LEVEL -> Component.translatable("civmod.scroll.assign.apprentice_level", SettlementRules.FIRST_APPRENTICE_LEVEL)
+                    .withStyle(ChatFormatting.RED);
+            case APPRENTICE_FULL -> Component.translatable("civmod.scroll.assign.apprentice_full").withStyle(ChatFormatting.RED);
+            case NO_MASTER -> Component.translatable("civmod.scroll.assign.no_master", job.displayName()).withStyle(ChatFormatting.RED);
+            case NOTHING_TO_LEARN -> Component.translatable("civmod.scroll.assign.nothing_to_learn", settler.getName(), job.displayName())
+                    .withStyle(ChatFormatting.RED);
             case OK -> Component.translatable("civmod.scroll.assigned", job.displayName(), settler.getName());
             case NO_JOB_BLOCK -> Component.translatable("civmod.scroll.binding_lost").withStyle(ChatFormatting.RED);
             case UNCONNECTED -> Component.translatable("civmod.scroll.assign.unconnected").withStyle(ChatFormatting.RED);

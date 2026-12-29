@@ -55,7 +55,7 @@ public final class Stage {
      */
     public static boolean playsBard(Settler settler) {
         boolean bard = false;
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (job.jobType() == ModJobs.TAVERN_HOST.get()) {
                 return false;
             }

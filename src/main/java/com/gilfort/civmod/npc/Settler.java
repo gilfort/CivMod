@@ -505,6 +505,11 @@ public class Settler extends PathfinderMob {
         return jobs;
     }
 
+    /** @return the jobs the settler does work in, in priority order: every job but the apprenticeships */
+    public List<SettlerJob> getWorkingJobs() {
+        return jobs.stream().filter(job -> !job.apprentice()).toList();
+    }
+
     /**
      * @param jobBlock a JobBlock position
      * @return the job the settler holds at that JobBlock, empty if none

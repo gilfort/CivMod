@@ -5,6 +5,7 @@ import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.guard.GuardEffectRules;
 import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.Bonuses;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -46,7 +47,8 @@ public final class SettlerSpeed {
     }
 
     /**
-     * The speed factor of collecting and producing, which the Quick Work improvement of the job adds to.
+     * The speed factor of collecting and producing, which the Quick Work improvement of the job adds to and the apprentices of
+     * a master take from.
      *
      * @param work  the settler's work
      * @param level the level
@@ -55,7 +57,8 @@ public final class SettlerSpeed {
      * @return the factor of {@link #speedFactor} with the improvement's share
      */
     static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span, SettlerJob job) {
-        return speedFactor(work, level, span, Improvements.share(work.settler(), job, Improvements.QUICK_WORK));
+        return speedFactor(work, level, span, Improvements.share(work.settler(), job, Improvements.QUICK_WORK))
+                * Apprentices.speedFactor(level, work.settler(), job);
     }
 
     private static double speedFactor(SettlerWork work, ServerLevel level, SimulatedSpan span, double improvementShare) {

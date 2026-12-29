@@ -74,6 +74,14 @@ public final class JobAssignments {
 
     /** Result of assigning a JobBlock to a settler. */
     public enum AssignResult {
+        /** Apprentice places open at JobBlock level 4. */
+        APPRENTICE_LEVEL,
+        /** Every apprentice place of the JobBlock is taken. */
+        APPRENTICE_FULL,
+        /** No settler at the JobBlock works the Job, so nobody can teach it. */
+        NO_MASTER,
+        /** The master of the Job has nothing the settler does not know. */
+        NOTHING_TO_LEARN,
         /** Assigned. */
         OK,
         /** The JobBlock is not registered. */
@@ -395,7 +403,7 @@ public final class JobAssignments {
         if (!Participation.JOBS.includes(data, settler)) {
             return AssignResult.NO_JOBS;
         }
-        if (block.isAssignee(settler)) {
+        if (block.holds(settler)) {
             return AssignResult.SAME_BLOCK;
         }
         return AssignResult.OK;
@@ -466,6 +474,26 @@ public final class JobAssignments {
         MissionOffers.removeAssignee(data, jobBlock, holder);
         add(data, jobBlock, block, settler, settlerName, job);
         return AssignResult.OK;
+    }
+
+    /**
+     * The refusals of an apprentice assignment that the settlement data alone decides ({@link Apprentices}).
+     */
+    static AssignResult apprenticeRefusal(SettlementData data, BlockPos jobBlock, UUID settler, int settlementId, Collection<Job> currentJobs,
+            Job job) {
+        AssignResult refused = refusal(data, jobBlock, settler, settlementId, currentJobs, job);
+        if (refused != AssignResult.OK) {
+            return refused;
+        }
+        SettlementBlock block = JobBlockSite.blockAt(data, jobBlock).orElseThrow();
+        int places = SettlementRules.apprenticePlaces(block.level());
+        if (places == 0) {
+            return AssignResult.APPRENTICE_LEVEL;
+        }
+        if (block.apprentices().size() >= places) {
+            return AssignResult.APPRENTICE_FULL;
+        }
+        return block.assignees().stream().noneMatch(assignee -> assignee.job() == job) ? AssignResult.NO_MASTER : AssignResult.OK;
     }
 
     /** Every refusal of an assignment except a full Job. */
@@ -569,7 +597,8 @@ public final class JobAssignments {
     public static boolean holdsElsewhere(SettlementData data, BlockPos jobBlock, UUID settler, Job job) {
         return JobBlockSite.at(data, jobBlock).stream().flatMap(site -> site.settlement().blocks().stream())
                 .filter(block -> !block.pos().equals(jobBlock))
-                .anyMatch(block -> block.assignee(settler).filter(assignee -> assignee.job() == job).isPresent());
+                .anyMatch(block -> block.assignee(settler).filter(assignee -> assignee.job() == job).isPresent()
+                        || block.apprentice(settler).filter(apprentice -> apprentice.job() == job).isPresent());
     }
 
     private static Job base(Job job) {
@@ -587,7 +616,7 @@ public final class JobAssignments {
      */
     static List<UUID> unassign(SettlementData data, BlockPos jobBlock) {
         Optional<SettlementBlock> block = JobBlockSite.blockAt(data, jobBlock);
-        List<UUID> previous = block.map(b -> b.assignees().stream().map(SettlementBlock.Assignee::id).toList()).orElse(List.of());
+        List<UUID> previous = block.map(SettlementBlock::everyone).orElse(List.of());
         if (!previous.isEmpty()) {
             block.get().clearAssignees();
             previous.forEach(settler -> MissionOffers.removeAssignee(data, jobBlock, settler));
@@ -736,9 +765,9 @@ public final class JobAssignments {
      * @param data     the dimension's settlement data
      * @param jobBlock a JobBlock position
      * @param settler  a settler UUID
-     * @return whether the settler is an assignee of that JobBlock
+     * @return whether the settler is an assignee or apprentice of that JobBlock
      */
     public static boolean isAssignee(SettlementData data, BlockPos jobBlock, UUID settler) {
-        return JobBlockSite.blockAt(data, jobBlock).filter(block -> block.isAssignee(settler)).isPresent();
+        return JobBlockSite.blockAt(data, jobBlock).filter(block -> block.holds(settler)).isPresent();
     }
 }

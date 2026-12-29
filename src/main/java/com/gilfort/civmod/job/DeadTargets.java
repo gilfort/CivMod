@@ -88,7 +88,7 @@ final class DeadTargets {
 
     private static boolean goesTo(ServerLevel level, UUID settler, UUID dead) {
         return level.getEntity(settler) instanceof Settler found && found.isAlive()
-                && found.getJobs().stream().anyMatch(job -> job.jobType() == ModJobs.UNDERTAKER.get())
+                && found.getWorkingJobs().stream().anyMatch(job -> job.jobType() == ModJobs.UNDERTAKER.get())
                 && found.getWork().undertakerLoop().goesTo(dead);
     }
 }

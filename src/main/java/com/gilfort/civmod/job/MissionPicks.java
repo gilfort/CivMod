@@ -113,7 +113,7 @@ final class MissionPicks {
         asking.stream().filter(MissionLoop::tooHurt).forEach(settler -> settler.getWork().missions().noMission(level, board));
         List<Candidate> candidates = asking.stream()
                 .filter(settler -> !MissionLoop.tooHurt(settler))
-                .flatMap(settler -> MissionLoop.missionJob(settler.getJobs(), board)
+                .flatMap(settler -> MissionLoop.missionJob(settler.getWorkingJobs(), board)
                         .map(job -> new Candidate(settler, job, settler.getWork().effectiveLevel(job))).stream())
                 .toList();
         for (Candidate candidate : MissionRules.order(candidates, Candidate::skill, level.getRandom())) {

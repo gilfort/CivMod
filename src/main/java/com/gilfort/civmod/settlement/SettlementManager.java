@@ -430,10 +430,9 @@ public final class SettlementManager {
      * @return the settlement the block belonged to, if any
      */
     public static Optional<Settlement> remove(SettlementData data, BlockPos pos, long day, Listener listener) {
-        List<SettlementBlock.Assignee> assignees = JobBlockSite.at(data, pos).map(site -> site.block().assignees())
-                .map(List::copyOf).orElse(List.of());
+        List<UUID> holders = JobBlockSite.at(data, pos).map(site -> site.block().everyone()).orElse(List.of());
         Optional<Settlement> removed = unregister(data, pos, listener);
-        assignees.forEach(assignee -> listener.jobRemoved(assignee.id(), pos));
+        holders.forEach(holder -> listener.jobRemoved(holder, pos));
         removed.ifPresent(settlement -> {
             if (!settlement.hasCenter() && settlement.centerGrace().isEmpty()) {
                 settlement.setCenterGrace(Optional.of(new Settlement.CenterGrace(pos.immutable(), day + SettlementRules.CENTERLESS_DAYS + 1)));

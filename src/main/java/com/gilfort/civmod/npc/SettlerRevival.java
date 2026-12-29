@@ -125,7 +125,9 @@ public final class SettlerRevival {
 
     private static void takeBackJob(ServerLevel level, Settler settler, FallenSettler.OldJob old) {
         SettlerJob job = old.job();
-        if (SettlementWorld.assign(level, job.jobBlock(), settler, job.jobType()) != JobAssignments.AssignResult.OK) {
+        JobAssignments.AssignResult result = job.apprentice() ? SettlementWorld.apprentice(level, job.jobBlock(), settler, job.jobType())
+                : SettlementWorld.assign(level, job.jobBlock(), settler, job.jobType());
+        if (result != JobAssignments.AssignResult.OK) {
             return;
         }
         settler.setJobAuto(job.jobBlock(), job.auto());

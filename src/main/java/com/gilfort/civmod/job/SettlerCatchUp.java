@@ -177,7 +177,7 @@ final class SettlerCatchUp {
             }
         }
         long clock = level.getOverworldClockTime();
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock()).filter(found -> found.settlement() == settlement.get());
             CategoryLoop loop = shell.loop(job);
             if (site.isEmpty() || loop == null || !site.get().block().connected()) {
@@ -288,7 +288,7 @@ final class SettlerCatchUp {
         long work = Math.max(0, Math.min(to, workEndTick) - from);
 
         double share = Fatigue.expectedWorkShare();
-        double factor = settler.getJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
+        double factor = settler.getWorkingJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
                 .map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
         meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
@@ -394,7 +394,7 @@ final class SettlerCatchUp {
     private int simulateWork(ServerLevel level, long day, double workTicks, SimulatedSpan span) {
         int rolls = 0;
         double remaining = workTicks;
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (ended(job) || remaining <= 0.0 || !SettlerWork.connected(level, job)) {
                 continue;
             }
@@ -407,7 +407,8 @@ final class SettlerCatchUp {
             rolls += simulated.rolls();
             remaining = simulated.remaining();
         }
-        if (remaining > 0.0) {
+        boolean onlyApprentice = settler.getWorkingJobs().isEmpty() && !settler.getJobs().isEmpty();
+        if (remaining > 0.0 && !onlyApprentice) {
             // No Job of the list can use the time left: the Laborer helps, at a fraction of the speed.
             rolls += shell.laborer().simulate(level, day, remaining, span);
         }

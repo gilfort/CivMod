@@ -50,6 +50,30 @@ public final class Learning {
     }
 
     /**
+     * {@link #teach} by a master, who passes on what it knows again and again while it advances: only the first time an
+     * improvement is passed on, a tier comes at once. Later tiers all fill with the apprentice's EXP.
+     *
+     * @param learner     the apprentice
+     * @param job         the Job
+     * @param improvement the id of the improvement
+     * @param tier        the tier the master knows
+     */
+    public static void apprentice(Settler learner, Job job, Identifier improvement, int tier) {
+        if (!isNew(learner, job, improvement, tier)) {
+            return;
+        }
+        SettlerImprovements own = learner.getImprovements();
+        if (own.apprenticed(job, improvement)) {
+            boolean owed = own.lesson(job, improvement).map(SettlerImprovements.Lesson::owed).orElse(false);
+            own.setLesson(job, improvement, Optional.of(new SettlerImprovements.Lesson(tier, owed)));
+            settle(learner);
+            return;
+        }
+        own.setApprenticed(job, improvement);
+        teach(learner, job, improvement, tier);
+    }
+
+    /**
      * Gives the tiers owed at once whose Job the settler holds and whose skill level it has, and drops lessons that are
      * learned. To be called when the settler's Jobs or skill changed.
      *

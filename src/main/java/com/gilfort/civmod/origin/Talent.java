@@ -8,6 +8,7 @@ import com.gilfort.civmod.improvement.Learning;
 import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.job.Apprenticeship;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.npc.Settler;
@@ -87,6 +88,8 @@ public final class Talent {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+        // An apprentice gets its share of what its master earns, judged by the skill the master has now.
+        Apprenticeship.share(settler, job, amount);
         // The one place skill EXP goes through: research takes it before the skill does, learning gets it either way.
         Optional<Identifier> choice = settler.getImprovements().research(job);
         OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
