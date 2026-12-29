@@ -184,7 +184,7 @@ public final class Schedule {
      * there and the wait for the Doctor ({@link SettlerPatient}); {@code SCHOOL} is a child on its way to its seat in class or on it
      * ({@link SettlerSchool}).
      */
-    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK, PATIENT, SCHOOL }
+    public enum Activity { IDLE, JOB, DELIVER, GO_TO_BED, SLEEP, FETCH_FOOD, EATING, FORAGE, WAIT_FOR_FOOD, TAVERN, ORDER_DRINK, TALK, PATIENT, SCHOOL, STUDY }
 
     /** Why a settler walks to a food point. */
     public enum MealPurpose { MORNING, HUNGRY, EVENING }

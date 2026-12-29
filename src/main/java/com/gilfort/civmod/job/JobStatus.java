@@ -98,7 +98,13 @@ public enum JobStatus {
     /** An Undertaker on its way to a grave to revive the settler in it ("Going to the grave of <name>"). */
     GOING_TO_A_GRAVE("going_to_a_grave"),
     /** A Teacher at its desk. */
-    TEACHING("teaching");
+    TEACHING("teaching"),
+    /** Writing its knowledge into a Book of Knowledge. */
+    WRITING_BOOK("writing_book"),
+    /** Reading a Book of Knowledge. */
+    READING_BOOK("reading_book"),
+    /** Holding an apprentice place: no work of its own. */
+    APPRENTICE("apprentice");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);

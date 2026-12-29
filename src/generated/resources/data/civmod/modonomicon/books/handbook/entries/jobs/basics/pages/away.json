@@ -5,7 +5,7 @@
   },
   "id": "away",
   "show_title_separator": true,
-  "sort_number": 18,
+  "sort_number": 25,
   "text": "book.civmod.handbook.jobs.basics.away.text",
   "title": "book.civmod.handbook.jobs.basics.away.title"
 }

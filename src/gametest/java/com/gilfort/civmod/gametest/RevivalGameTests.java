@@ -188,7 +188,7 @@ public final class RevivalGameTests {
         helper.assertTrue(revived.getSettlementId() == settlement.id() && settlement.members().contains(fixture.id()), "A member again");
         helper.assertTrue(revived.getJobs().equals(fixture.jobs()), "Its jobs in their order, with the switch: " + revived.getJobs());
         for (SettlerJob job : fixture.jobs()) {
-            helper.assertTrue(JobAssignments.isAssignee(data, job.jobBlock(), fixture.id()), "Assigned again: " + job);
+            helper.assertTrue(JobAssignments.holds(data, job.jobBlock(), fixture.id()), "Assigned again: " + job);
         }
         helper.assertTrue(JobBlockSite.blockAt(level, fixture.craft()).orElseThrow().workerLimit(ModJobs.CRAFTSPERSON.get(), fixture.id())
                 .equals(Optional.of(CorpseGameTests.LIBRARY_LIMIT)), "Its library limit");
@@ -300,8 +300,8 @@ public final class RevivalGameTests {
 
         SettlerJob post = fixture.jobs().get(1);
         helper.assertTrue(revived.getJobs().equals(List.of(post)), "Only the job that is free comes back: " + revived.getJobs());
-        helper.assertFalse(JobAssignments.isAssignee(data, fixture.craft(), fixture.id()), "The Craftsperson place stays with the newcomer");
-        helper.assertTrue(JobAssignments.isAssignee(data, fixture.craft(), newcomer.getUUID()), "and the newcomer keeps it");
+        helper.assertFalse(JobAssignments.holds(data, fixture.craft(), fixture.id()), "The Craftsperson place stays with the newcomer");
+        helper.assertTrue(JobAssignments.holds(data, fixture.craft(), newcomer.getUUID()), "and the newcomer keeps it");
         helper.assertTrue(settlement.bedOf(fixture.id()).isEmpty() && settlement.bedOf(newcomer.getUUID()).equals(Optional.of(fixture.bed())),
                 "The newcomer keeps the bed");
         helper.assertTrue(settlement.members().contains(fixture.id()), "It is a member all the same");

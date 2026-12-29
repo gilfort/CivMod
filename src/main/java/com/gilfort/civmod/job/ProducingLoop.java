@@ -1371,7 +1371,7 @@ public final class ProducingLoop implements CategoryLoop {
         });
         // Unbreaking as usual (like a Resource Collection tool); a profile can ask for more than 1 durability per execution.
         int wear = recipe.isPresent() ? profile(job).toolWear(produced) : 1;
-        worn.ifPresent(stack -> SettlerTools.wear(level, settler, stack, wear));
+        worn.ifPresent(stack -> SettlerTools.wear(level, settler, job, stack, wear));
         shell.collectXp(level, job, xp, worn.orElse(ItemStack.EMPTY), moment.span());
         shell.gainExp(level, job, job.jobType().baseExp() * site.level(), site.skillCap());
         innate.flatMap(JobCraftingRecipe::stationAfter).ifPresent(after -> shell.workplace(job.jobBlock()).replaceStation(level, execution.station(), after));
@@ -1566,7 +1566,7 @@ public final class ProducingLoop implements CategoryLoop {
     private double speed(ServerLevel level, SettlerJob job, SimulatedSpan span) {
         Workplace workplace = shell.workplace(job.jobBlock());
         return SettlerSpeed.withBiome(LumberjackOutput.speed(shell.effectiveLevel(job)) * workplace.jobFactor(level, job.jobType()),
-                workplace.biomeBonus(level, job.jobType()), SettlerSpeed.speedFactor(shell, level, span));
+                workplace.biomeBonus(level, job.jobType()), SettlerSpeed.speedFactor(shell, level, span, job));
     }
 
     private static ProducingProfile profile(SettlerJob job) {

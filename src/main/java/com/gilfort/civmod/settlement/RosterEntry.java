@@ -1,6 +1,8 @@
 package com.gilfort.civmod.settlement;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 
 /**
  * What a settlement last saw of one of its settlers, as the Roster tab of the Administrator window lists it (vault
@@ -27,18 +30,36 @@ public record RosterEntry(Component name, List<JobLevel> jobs, List<Component> m
      *
      * @param job   the id of the Job
      * @param level the settler's skill level in it
+     * @param tiers the tiers it has of the Job's improvements, which say what it can teach while it is not loaded
      */
-    public record JobLevel(Identifier job, int level) {
+    public record JobLevel(Identifier job, int level, Map<Identifier, Integer> tiers) {
 
         private static final Codec<JobLevel> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.fieldOf("job").forGetter(JobLevel::job),
-                Codec.INT.fieldOf("level").forGetter(JobLevel::level)
+                Codec.INT.fieldOf("level").forGetter(JobLevel::level),
+                Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("tiers", Map.of()).forGetter(JobLevel::tiers)
         ).apply(instance, JobLevel::new));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, JobLevel> STREAM_CODEC = StreamCodec.composite(
                 Identifier.STREAM_CODEC, JobLevel::job,
                 ByteBufCodecs.VAR_INT, JobLevel::level,
+                ByteBufCodecs.map(HashMap::new, Identifier.STREAM_CODEC, ByteBufCodecs.VAR_INT), JobLevel::tiers,
                 JobLevel::new);
+
+        /** Copies the map. */
+        public JobLevel {
+            tiers = Map.copyOf(tiers);
+        }
+
+        /**
+         * A Job without improvements.
+         *
+         * @param job   the id of the Job
+         * @param level the settler's skill level in it
+         */
+        public JobLevel(Identifier job, int level) {
+            this(job, level, Map.of());
+        }
     }
 
     /** Save codec. */

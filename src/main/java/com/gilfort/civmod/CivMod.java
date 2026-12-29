@@ -12,6 +12,7 @@ import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModItems;
+import com.gilfort.civmod.registry.ModImprovements;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.registry.ModRecipes;
@@ -56,6 +57,7 @@ public final class CivMod {
         ModAttachments.register(modEventBus);
         ModEntityTypes.register(modEventBus);
         ModJobs.register(modEventBus);
+        ModImprovements.register(modEventBus);
         ModDiaryEntryTypes.register(modEventBus);
         ModSettlementEntryTypes.register(modEventBus);
         ModRecipes.register(modEventBus);

@@ -189,7 +189,7 @@ public final class ScrollGameTests {
             }
         });
         helper.assertTrue(lostJob.equals(List.of(BOB)), "Bob should lose the job of the removed JobBlock: " + lostJob);
-        helper.assertFalse(JobAssignments.isAssignee(data, second, BOB), "No assignment left at the removed block");
+        helper.assertFalse(JobAssignments.holds(data, second, BOB), "No assignment left at the removed block");
         helper.succeed();
     }
 

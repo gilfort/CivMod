@@ -1,9 +1,11 @@
 package com.gilfort.civmod.client.gui;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -70,6 +72,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private static final int FAMILY_Y = 122;
     /** Distance between the family rows; the education level follows them. */
     private static final int FAMILY_LINE_HEIGHT = 12;
+    /** Y of the first button of a job tab's research list. */
+    private static final int RESEARCH_TOP = 34;
     /** Y of the job switcher's first Job button. */
     private static final int SWITCH_TOP = 34;
     private static final int SWITCH_ICON = 16;
@@ -81,12 +85,16 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
 
     /** The job whose switcher the Jobs tab shows, -1 for the priority list. */
     private int switching = -1;
+    /** The job whose tab shows the research list in place of the buffer, -1 for none. */
+    private int researching = -1;
     private final StorageTabView storage;
     private final ChronicleTabView chronicle;
     private final NeedsTabView needs;
     /** The "Manage settlement" button of the Overview tab, null without one: it only opens a window, so a stranger may press it. */
     @Nullable
     private Button administratorButton;
+    /** The buttons that open and close a list: they only change what the window shows. */
+    private final Set<AbstractWidget> viewButtons = new HashSet<>();
 
     /**
      * @param menu      the menu
@@ -137,7 +145,11 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
 
     /** The full-width button at the bottom of the Overview tab (dismiss a settler, ask a visitor to stay longer, open the Administrator window). */
     private Button bottomButton(String labelKey, Button.OnPress onPress) {
-        return Button.builder(Component.translatable(labelKey), onPress)
+        return bottomButton(Component.translatable(labelKey), onPress);
+    }
+
+    private Button bottomButton(Component label, Button.OnPress onPress) {
+        return Button.builder(label, onPress)
                 .bounds(leftPos + CivGui.PADDING, topPos + imageHeight - BOTTOM_BUTTON_OFFSET, imageWidth - 2 * CivGui.PADDING, BOTTOM_BUTTON_HEIGHT).build();
     }
 
@@ -148,6 +160,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         needs.init(imageWidth, imageHeight);
         SettlerInfo info = menu.getInfo();
         administratorButton = null;
+        viewButtons.clear();
         if (info.dismissable()) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
         }
@@ -162,6 +175,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         List<SettlerJob> jobs = info.jobs();
         initTryAgain(info);
+        initResearch(info);
         int right = leftPos + imageWidth - CivGui.PADDING;
         if (switching >= 0 && switching < jobs.size()) {
             initSwitcher(info, switching);
@@ -192,11 +206,43 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         int width = minecraft.font.width(label) + TRY_AGAIN_MARGIN;
         for (int i = 0; i < Math.min(info.jobs().size(), SettlerMenu.MAX_JOB_TABS); i++) {
             int index = i;
-            if (waiting(info, i)) {
+            if (i != researching && waiting(info, i)) {
                 addTabWidget(SettlerMenu.FIRST_JOB_TAB + i, Button.builder(label, b -> tryAgain(index))
                         .bounds(leftPos + imageWidth - CivGui.PADDING - width, topPos + TRY_AGAIN_Y, width, TRY_AGAIN_HEIGHT).build());
             }
         }
+    }
+
+    /**
+     * The research of every job tab with improvements: a button at the bottom opens the list in place of the buffer, so it
+     * fits however long the buffer of the job is.
+     */
+    private void initResearch(SettlerInfo info) {
+        if (researching >= info.jobs().size()) {
+            researching = -1;
+        }
+        for (int i = 0; i < Math.min(info.jobs().size(), SettlerMenu.MAX_JOB_TABS); i++) {
+            Optional<SettlerInfo.JobState> state = state(info, i).filter(found -> !found.research().isEmpty());
+            if (state.isEmpty()) {
+                continue;
+            }
+            int index = i;
+            int tab = SettlerMenu.FIRST_JOB_TAB + i;
+            if (researching != i) {
+                viewButtons.add(addTabWidget(tab, bottomButton(ResearchRows.openLabel(state.get()), button -> showResearch(index))));
+                continue;
+            }
+            for (Button button : ResearchRows.buttons(menu.containerId, i, state.get(), leftPos + CivGui.PADDING,
+                    topPos + RESEARCH_TOP, imageWidth - 2 * CivGui.PADDING)) {
+                addTabWidget(tab, button);
+            }
+            viewButtons.add(addTabWidget(tab, bottomButton(CommonComponents.GUI_BACK, button -> showResearch(-1))));
+        }
+    }
+
+    private void showResearch(int index) {
+        researching = index;
+        rebuildWidgets();
     }
 
     /** The click only goes to the server; the window shows the job state again when the server sends it. */
@@ -473,12 +519,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     }
 
     /**
-     * A stranger still searches and sorts the Storage tab (both only change what the window shows) and opens the Administrator
-     * window, which is read-only for him as well.
+     * A stranger still searches and sorts the Storage tab and opens the research list (all only change what the window shows)
+     * and opens the Administrator window, which is read-only for him as well.
      */
     @Override
     protected boolean greyedWhenReadOnly(AbstractWidget widget) {
-        return widget != administratorButton && !storage.onlyLooks(widget);
+        return widget != administratorButton && !viewButtons.contains(widget) && !storage.onlyLooks(widget);
     }
 
     /** The Storage tab's grid takes clicks that take and store items, so a stranger's window greys it out. */
@@ -497,8 +543,14 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         if (tab >= SettlerMenu.FIRST_JOB_TAB) {
             Component cap = Component.translatable("civmod.gui.settler.help.cap");
-            return waiting(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB) ? List.of(cap, Component.translatable("civmod.gui.settler.help.try_again"))
-                    : List.of(cap);
+            List<Component> lines = new ArrayList<>(List.of(cap));
+            if (waiting(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB)) {
+                lines.add(Component.translatable("civmod.gui.settler.help.try_again"));
+            }
+            if (state(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB).filter(state -> !state.research().isEmpty()).isPresent()) {
+                lines.add(Component.translatable("civmod.gui.settler.help.research"));
+            }
+            return lines;
         }
         if (tab == SettlerMenu.TAB_INVENTORY) {
             return List.of(Component.translatable("civmod.gui.settler.help.luxury"));
@@ -596,7 +648,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         if (tab == SettlerMenu.TAB_NEEDS) {
             needs.extractBackground(graphics, leftPos, topPos);
         }
-        if (tab >= SettlerMenu.FIRST_JOB_TAB) {
+        if (tab >= SettlerMenu.FIRST_JOB_TAB && tab - SettlerMenu.FIRST_JOB_TAB != researching) {
             state(menu.getInfo(), tab - SettlerMenu.FIRST_JOB_TAB).ifPresent(state -> {
                 SettlerInfo.SkillInfo skill = state.skill();
                 if (!skill.atCap()) {
@@ -623,6 +675,11 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             return;
         }
         SettlerJob job = info.jobs().get(index);
+        if (index == researching) {
+            graphics.text(font, Component.translatable("civmod.gui.settler.research.title", job.jobType().displayName()),
+                    CivGui.PADDING, 22, CivGui.LABEL_COLOR, false);
+            return;
+        }
         graphics.text(font, job.jobType().displayName(), CivGui.PADDING, 22, CivGui.LABEL_COLOR, false);
         state(info, index).ifPresent(state -> {
             graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.settler.status", state.text()),

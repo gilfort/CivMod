@@ -138,7 +138,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
                 continue;
             }
             settler.getWork().missionTrip().ifPresent(trip -> taken.add(new TakenMission(assignee.name(), trip.mission(), trip.departed())));
-            settler.getJobs().stream().filter(job -> job.jobBlock().equals(pos) && job.jobType().category() == JobCategory.MISSION).findFirst()
+            settler.getWorkingJobs().stream().filter(job -> job.jobBlock().equals(pos) && job.jobType().category() == JobCategory.MISSION).findFirst()
                     .ifPresent(job -> settlers.add(new MissionSettler(assignee.id(), assignee.name(), job.jobType(),
                             settler.getWork().effectiveLevel(job))));
         }

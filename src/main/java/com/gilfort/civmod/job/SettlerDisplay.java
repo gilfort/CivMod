@@ -12,6 +12,7 @@ import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.registry.ModItems;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -129,6 +130,9 @@ final class SettlerDisplay {
         }
         if (SettlerHealing.isSevere(settler)) {
             on.put(ThoughtBubble.SEVERELY_INJURED, SettlerThoughts.problemIcon(ThoughtBubble.SEVERELY_INJURED));
+        }
+        if (shell.books().hasWrittenBook()) {
+            on.put(ThoughtBubble.KNOWLEDGE_BOOK, ModItems.BOOK_OF_KNOWLEDGE.get());
         }
         if (settler.level() instanceof ServerLevel level && sharesStory(level)) {
             on.put(ThoughtBubble.STORY, SettlerThoughts.problemIcon(ThoughtBubble.STORY));

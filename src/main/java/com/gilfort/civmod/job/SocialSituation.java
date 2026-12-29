@@ -41,7 +41,7 @@ final class SocialSituation {
     boolean interruptible(ServerLevel level) {
         Activity activity = shell.activity();
         // A conversation would break off a treatment, a waiting patient would lose its place and a pupil would leave its class.
-        boolean serving = settler.getJobs().stream().anyMatch(job -> loops.of(job) == loops.clerks() && ClerkCounter.busy(level, job.jobBlock()))
+        boolean serving = settler.getWorkingJobs().stream().anyMatch(job -> loops.of(job) == loops.clerks() && ClerkCounter.busy(level, job.jobBlock()))
                 || loops.doctors().treating(level.getGameTime()) || loops.undertakers().busy() || activity == Activity.PATIENT && movement.isAtTarget()
                 || school.sitsAtSeat(activity);
         return SocialRules.interruptible(new SocialRules.Situation(asleep(), unseen(), loops.missions().departed(), loops.missions().leading(), serving,

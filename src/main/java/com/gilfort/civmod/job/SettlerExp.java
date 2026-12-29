@@ -77,7 +77,7 @@ final class SettlerExp {
      * @param effects whether to show the swing and sound
      */
     void handedOut(ServerLevel level, BlockPos clerk, boolean effects) {
-        Optional<SettlerJob> job = settler.getJobs().stream().filter(found -> found.jobBlock().equals(clerk)).findFirst();
+        Optional<SettlerJob> job = settler.getWorkingJobs().stream().filter(found -> found.jobBlock().equals(clerk)).findFirst();
         if (job.isEmpty()) {
             return;
         }

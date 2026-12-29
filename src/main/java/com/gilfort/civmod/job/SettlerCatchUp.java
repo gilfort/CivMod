@@ -177,7 +177,7 @@ final class SettlerCatchUp {
             }
         }
         long clock = level.getOverworldClockTime();
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock()).filter(found -> found.settlement() == settlement.get());
             CategoryLoop loop = shell.loop(job);
             if (site.isEmpty() || loop == null || !site.get().block().connected()) {
@@ -288,8 +288,8 @@ final class SettlerCatchUp {
         long work = Math.max(0, Math.min(to, workEndTick) - from);
 
         double share = Fatigue.expectedWorkShare();
-        double factor = settler.getJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
-                .map(job -> job.jobType().hungerFactor()).orElse(0.0);
+        double factor = settler.getWorkingJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
+                .map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
         meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
         // After the hour's hunger: a meal if hungry; starving stops the work.
@@ -297,7 +297,9 @@ final class SettlerCatchUp {
         if (decide(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
             // The blessing counts where it falls into the simulated work time.
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
-            rolls = simulateWork(level, day, work * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
+            // Writing and reading a book take their time off the job work.
+            long jobWork = work - shell.books().catchUp(work);
+            rolls = simulateWork(level, day, jobWork * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
         shell.healing().catchUpHour(level, dayTime);
         bedRest.releaseIfFull(level);
@@ -392,7 +394,7 @@ final class SettlerCatchUp {
     private int simulateWork(ServerLevel level, long day, double workTicks, SimulatedSpan span) {
         int rolls = 0;
         double remaining = workTicks;
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (ended(job) || remaining <= 0.0 || !SettlerWork.connected(level, job)) {
                 continue;
             }
@@ -405,7 +407,8 @@ final class SettlerCatchUp {
             rolls += simulated.rolls();
             remaining = simulated.remaining();
         }
-        if (remaining > 0.0) {
+        boolean onlyApprentice = settler.getWorkingJobs().isEmpty() && !settler.getJobs().isEmpty();
+        if (remaining > 0.0 && !onlyApprentice) {
             // No Job of the list can use the time left: the Laborer helps, at a fraction of the speed.
             rolls += shell.laborer().simulate(level, day, remaining, span);
         }

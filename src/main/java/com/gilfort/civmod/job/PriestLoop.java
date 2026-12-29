@@ -140,7 +140,7 @@ public final class PriestLoop implements CategoryLoop {
      * @param random  the random source of the rolls
      */
     public static void catchUpDay(ServerLevel level, Settler settler, long day, long until, RandomSource random) {
-        Optional<SettlerJob> priest = settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.PRIEST.get()).findFirst();
+        Optional<SettlerJob> priest = settler.getWorkingJobs().stream().filter(job -> job.jobType() == ModJobs.PRIEST.get()).findFirst();
         Optional<JobBlockSite> site = priest.flatMap(job -> JobBlockSite.at(level, job.jobBlock())).filter(found -> found.block().connected());
         // A Priest in bed does no work in missed time.
         if (site.isEmpty() || site.get().settlement().shrine().endedDay() == day || settler.getWork().bedRest().keptInBed(level)) {

@@ -1,17 +1,25 @@
 package com.gilfort.civmod.datagen.handbook;
 
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.improvement.Improvement;
+import com.gilfort.civmod.improvement.Research;
+import com.gilfort.civmod.job.Apprenticeship;
 import com.gilfort.civmod.job.BiomeBonuses;
+import com.gilfort.civmod.job.BookRules;
+import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.mojang.serialization.JsonOps;
 
 /** The pages of the core node of the Jobs map: what holds for every Job. */
 final class JobBasics {
@@ -23,7 +31,7 @@ final class JobBasics {
      * @return the pages in reading order
      */
     static HandbookPage[] pages() {
-        return Stream.of(assigning(), places(), skill(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+        return Stream.of(assigning(), places(), skill(), research(), book(), apprentices(), upgrading(), stationTypes(), laborer(), biomes(), routine())
                 .flatMap(List::stream)
                 .toArray(HandbookPage[]::new);
     }
@@ -80,13 +88,91 @@ final class JobBasics {
                         Education.EXP_PERCENT_PER_LEVEL)),
                 new HandbookPage.Text("cap", "Skill cap", HandbookChapter.text("""
                         A JobBlock allows %d skill levels per block level, so %d at a new block and %d at level %d. At
-                        that cap, further EXP is lost.
+                        that cap, further skill EXP is lost. Research and learning still get it.
 
                         A settler with more skill than that works at the cap. Unmet needs and a weak tool can lower the
                         level further.
                         """,
                         SettlementRules.SKILL_CAP_PER_LEVEL, SettlementRules.skillCap(1),
                         SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
+    }
+
+    private static Improvement shippedImprovement(String name) {
+        return Improvement.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_improvements/" + name + ".json"))
+                .getOrThrow();
+    }
+
+    private static List<HandbookPage> research() {
+        Improvement quickWork = shippedImprovement("quick_work");
+        Improvement careful = shippedImprovement("careful_hands");
+        Improvement hearty = shippedImprovement("hearty_worker");
+        Improvement brisk = shippedImprovement("brisk_step");
+        List<Improvement.Tier> tiers = quickWork.tiers();
+        return List.of(
+                new HandbookPage.Text("research", "Research", HandbookChapter.text("""
+                        In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that
+                        research instead of its skill. Click again to stop.
+
+                        Tiers cost %s EXP and need job skill %s (default). Until it has the skill, its EXP raises the skill.
+                        """,
+                        tiers.stream().map(tier -> String.valueOf(tier.cost())).collect(Collectors.joining(", ")),
+                        tiers.stream().map(tier -> String.valueOf(tier.minSkill()))
+                                .collect(Collectors.joining(", ")))),
+                new HandbookPage.Text("quick_work", "Quick Work", HandbookChapter.text("""
+                        A collecting or producing Job gets %d %% faster per tier (default).
+
+                        While two or more loaded settlers of a settlement research the same tier for a Job, each is %d %%
+                        faster at it. Improvements stay with a settler for life and count only while it works that Job.
+                        """,
+                        quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)),
+                new HandbookPage.Text("care_and_stride", "Care and Stride", HandbookChapter.text("""
+                        Per tier (default):
+
+                        Careful Hands: %d %% less wear on tools and weapons.
+                        Hearty Worker: %d %% less hunger from work.
+                        Brisk Step: %d %% faster walking, while that Job is the one being worked.
+                        """,
+                        careful.percentPerTier(), hearty.percentPerTier(), brisk.percentPerTier())));
+    }
+
+    private static List<HandbookPage> book() {
+        BookRules rules = BookRules.merge(List.of(HandbookChapter.shippedData("civmod_knowledge_book/rules.json")));
+        return List.of(
+                new HandbookPage.Text("book", "Book of Knowledge", HandbookChapter.text("""
+                        Craft it from a book and quill and your Scroll of Assignment. Click a settler with it: the settler
+                        writes down every tier it has, in all Jobs. Click another settler with the written book to have it read.
+
+                        Writing takes %d and reading %d hours of work at the settler's first JobBlock (default). The book stays
+                        in its pockets. Take it back there; it can be read again.
+                        """,
+                        rules.writeTicks() / DayClock.HOUR_TICKS, rules.readTicks() / DayClock.HOUR_TICKS)),
+                new HandbookPage.Text("learning", "Learning", HandbookChapter.text("""
+                        The first time a settler is taught an improvement, it gets one tier at once. Every higher tier fills
+                        while it works: skill EXP as usual, and the same EXP counts for the next tier at its full cost.
+
+                        A tier it lacks the job skill for waits, the first one too. Knowledge for a Job it does not hold waits
+                        until it takes that Job. A settler adds each new tier to the written books it carries.
+                        """)));
+    }
+
+    private static List<HandbookPage> apprentices() {
+        return List.of(
+                new HandbookPage.Text("apprentices", "Apprentices", HandbookChapter.text("""
+                        A JobBlock has one apprentice place from level %d and two from level %d, on top of its normal places.
+
+                        Click a settler with the bound scroll, then "Apprentice places". The master is the most skilled settler
+                        in that Job there who can still teach it something. An apprentice does no work there and slows its
+                        master's collecting or producing by %d %%.
+                        """,
+                        SettlementRules.FIRST_APPRENTICE_LEVEL, SettlementRules.SECOND_APPRENTICE_LEVEL,
+                        Apprentices.MASTER_SLOWDOWN_PERCENT)),
+                new HandbookPage.Text("apprenticeship", "Apprenticeship", HandbookChapter.text("""
+                        It gets %d %% of the EXP its master earns, and %d %% while the master is at level %d.
+
+                        It learns like a reader: one tier at once, once per improvement, higher ones with that EXP. It leaves the
+                        place once nobody there can teach it more. Automatic assignment fills these places last.
+                        """,
+                        Apprenticeship.EXP_PERCENT, Apprenticeship.MASTERED_EXP_PERCENT, SkillRules.MAX_LEVEL)));
     }
 
     private static List<HandbookPage> upgrading() {
@@ -133,8 +219,8 @@ final class JobBasics {
 
     private static List<HandbookPage> laborer() {
         return List.of(new HandbookPage.Text("laborer", "The Laborer", HandbookChapter.text("""
-                A settler with no Job, or with nothing to do in its Jobs, works as a Laborer. It helps at a collecting
-                JobBlock, such as the Lumberjack Block, at %d %% of the usual speed.
+                A settler with no Job, or with nothing to do in its Jobs, works as a Laborer; one that is only an
+                apprentice does not. It helps at a collecting JobBlock, such as the Lumberjack Block, at %d %% of the usual speed.
 
                 A block takes up to %d Laborers (default). Blocks without a worker come first.
                 """,

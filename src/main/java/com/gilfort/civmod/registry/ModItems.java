@@ -7,6 +7,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.StarterTools;
+import com.gilfort.civmod.item.BookOfKnowledgeItem;
 import com.gilfort.civmod.item.DeliverySlipItem;
 import com.gilfort.civmod.item.JobBlockUpgradeItem;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
@@ -94,6 +95,10 @@ public final class ModItems {
     /** The Delivery Slip: a written order for the Deliverymen of a Warehouse (vault {@code Jobs/Deliveryman.md}). */
     public static final DeferredItem<DeliverySlipItem> DELIVERY_SLIP = ITEMS.registerItem("delivery_slip", DeliverySlipItem::new,
             properties -> properties.stacksTo(1));
+
+    /** The Book of Knowledge: a settler writes its job improvements into it, another reads them (vault {@code Systems/Job Improvements.md}). */
+    public static final DeferredItem<BookOfKnowledgeItem> BOOK_OF_KNOWLEDGE = ITEMS.registerItem("book_of_knowledge",
+            BookOfKnowledgeItem::new, properties -> properties.stacksTo(1));
 
     // The Upgrade items follow the scroll, so the creative tab lists them right after it.
     /** JobBlock Upgrade Lv 2 (iron). */

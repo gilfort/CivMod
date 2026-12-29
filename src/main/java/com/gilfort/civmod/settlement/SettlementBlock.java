@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -333,10 +334,11 @@ public final class SettlementBlock implements BorderBlock {
      * @param treasure   whether a Fisherman may catch treasure
      * @param guard      the mode and the picks of a Guard Post
      * @param infirmary  the beds and the heal pool of an Infirmary, nothing for every other JobBlock
+     * @param apprentices the settlers on the apprentice places
      */
     private record PlaceFields(List<Job> autoAssign, List<Identifier> legacyExcluded, Optional<SavedScan> legacyScan, List<Item> stationTypes,
             List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure,
-            GuardPost.Saved guard, InfirmaryState infirmary) {
+            GuardPost.Saved guard, InfirmaryState infirmary, List<Apprentice> apprentices) {
 
         static final MapCodec<PlaceFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Job.CODEC.listOf().optionalFieldOf("auto_assign", List.of()).forGetter(PlaceFields::autoAssign),
@@ -348,11 +350,12 @@ public final class SettlementBlock implements BorderBlock {
                 BlockPos.CODEC.optionalFieldOf("sound_center").forGetter(PlaceFields::soundCenter),
                 Codec.BOOL.optionalFieldOf("treasure", true).forGetter(PlaceFields::treasure),
                 GuardPost.Saved.CODEC.optionalFieldOf("guard", GuardPost.Saved.NONE).forGetter(PlaceFields::guard),
-                InfirmaryState.CODEC.optionalFieldOf("infirmary", InfirmaryState.NONE).forGetter(PlaceFields::infirmary)
+                InfirmaryState.CODEC.optionalFieldOf("infirmary", InfirmaryState.NONE).forGetter(PlaceFields::infirmary),
+                Apprentice.CODEC.listOf().lenientOptionalFieldOf("apprentices", List.of()).forGetter(PlaceFields::apprentices)
         ).apply(instance, PlaceFields::new));
 
         static final PlaceFields NONE = new PlaceFields(List.of(), List.of(), Optional.empty(), List.of(), List.of(), Optional.empty(), Optional.empty(), true,
-                GuardPost.Saved.NONE, InfirmaryState.NONE);
+                GuardPost.Saved.NONE, InfirmaryState.NONE, List.of());
     }
 
     /**
@@ -402,6 +405,7 @@ public final class SettlementBlock implements BorderBlock {
     private Optional<BlockPos> collect;
     private Optional<BlockPos> dropOff;
     private final List<Assignee> assignees = new ArrayList<>();
+    private final List<Apprentice> apprentices = new ArrayList<>();
     private boolean collectLeaves;
     private boolean treasure = true;
     /** The mode and the picks of a Guard Post (vault {@code Jobs/Guard.md}); plain defaults for every other JobBlock. */
@@ -492,6 +496,7 @@ public final class SettlementBlock implements BorderBlock {
         this.treasure = place.treasure();
         this.guard = new GuardPost(place.guard());
         this.infirmary = place.infirmary();
+        this.apprentices.addAll(place.apprentices());
         place.found().forEach(saved -> {
             FoundState state = foundState(saved.job());
             state.excluded.addAll(saved.excluded());
@@ -512,7 +517,7 @@ public final class SettlementBlock implements BorderBlock {
         List<SavedFound> saved = found.entrySet().stream()
                 .map(entry -> new SavedFound(entry.getKey(), entry.getValue().excluded.stream().sorted().toList(), entry.getValue().scan)).toList();
         return new PlaceFields(List.copyOf(autoAssign), List.of(), Optional.empty(), List.copyOf(stationTypes), saved, centerRace, soundCenter, treasure,
-                guard.saved(), infirmary);
+                guard.saved(), infirmary, List.copyOf(apprentices));
     }
 
     /**
@@ -995,6 +1000,43 @@ public final class SettlementBlock implements BorderBlock {
         return assignee(settler).isPresent();
     }
 
+    /** @return the settlers on the apprentice places, in assignment order */
+    public List<Apprentice> apprentices() {
+        return Collections.unmodifiableList(apprentices);
+    }
+
+    /**
+     * @param settler a settler UUID
+     * @return its apprenticeship here, empty if it is no apprentice of this JobBlock
+     */
+    public Optional<Apprentice> apprentice(UUID settler) {
+        return apprentices.stream().filter(apprentice -> apprentice.id().equals(settler)).findFirst();
+    }
+
+    /**
+     * @param settler a settler UUID
+     * @return whether the settler works this JobBlock or is its apprentice
+     */
+    public boolean holds(UUID settler) {
+        return isAssignee(settler) || apprentice(settler).isPresent();
+    }
+
+    /** @return everybody who holds a place here, workers first, then apprentices */
+    List<UUID> everyone() {
+        return Stream.concat(assignees.stream().map(Assignee::id), apprentices.stream().map(Apprentice::id)).toList();
+    }
+
+    /** Adds an apprentice or replaces its entry. */
+    void putApprentice(Apprentice apprentice) {
+        for (int i = 0; i < apprentices.size(); i++) {
+            if (apprentices.get(i).id().equals(apprentice.id())) {
+                apprentices.set(i, apprentice);
+                return;
+            }
+        }
+        apprentices.add(apprentice);
+    }
+
     void setLevel(int level) {
         this.level = SettlementRules.clampLevel(level);
     }
@@ -1045,7 +1087,8 @@ public final class SettlementBlock implements BorderBlock {
     boolean removeAssignee(UUID settler) {
         assignee(settler).ifPresent(assignee -> forgetWorker(assignee.job(), settler));
         guard.forget(settler);
-        return assignees.removeIf(assignee -> assignee.id().equals(settler));
+        boolean apprentice = apprentices.removeIf(found -> found.id().equals(settler));
+        return assignees.removeIf(assignee -> assignee.id().equals(settler)) || apprentice;
     }
 
     /**
@@ -1053,6 +1096,7 @@ public final class SettlementBlock implements BorderBlock {
      */
     void clearAssignees() {
         assignees.clear();
+        apprentices.clear();
         libraries.values().forEach(library -> library.workerLimits().clear());
     }
 

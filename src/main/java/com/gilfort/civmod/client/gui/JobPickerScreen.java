@@ -1,5 +1,6 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.gilfort.civmod.item.JobPicker;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 /**
  * The job picker (vault {@code Systems/Scroll of Assignment.md}): one button per Job of the JobBlock with taken /
  * places ("Deliveryman 2/4"); a click assigns the Job and closes the window; a full Job opens the replace window instead.
+ * A block with apprentice places has one more button below, which turns the Job buttons into apprentice buttons and back.
  */
 public class JobPickerScreen extends CivScreen {
 
@@ -26,11 +28,15 @@ public class JobPickerScreen extends CivScreen {
 
     private final JobPicker.Open picker;
 
+    /** Whether a click on a Job takes an apprentice place. */
+    private boolean apprentice;
+
     /**
      * @param picker what the server sent
      */
     private JobPickerScreen(JobPicker.Open picker) {
-        super(Component.translatable("civmod.gui.job_picker.title", picker.settlerName()), WIDTH, TOP + picker.lines().size() * ROW_HEIGHT + 6);
+        super(Component.translatable("civmod.gui.job_picker.title", picker.settlerName()), WIDTH,
+                TOP + (picker.lines().size() + (picker.apprenticePlaces() > 0 ? 1 : 0)) * ROW_HEIGHT + 6);
         this.picker = picker;
     }
 
@@ -50,11 +56,23 @@ public class JobPickerScreen extends CivScreen {
         int width = imageWidth - 2 * CivGui.PADDING - ICON_SIZE - 4;
         for (int i = 0; i < picker.lines().size(); i++) {
             JobPlaces.Line line = picker.lines().get(i);
-            Button button = addRenderableWidget(Button.builder(label(line), b -> choose(line))
+            Component label = apprentice
+                    ? Component.translatable("civmod.gui.job_picker.apprentice_line", line.job().displayName())
+                    : label(line);
+            Button button = addRenderableWidget(Button.builder(label, b -> choose(line))
                     .bounds(x, topPos + TOP + i * ROW_HEIGHT, width, 20).build());
-            if (line.full()) {
+            if (apprentice ? picker.apprentices() >= picker.apprenticePlaces() : line.full()) {
                 button.setTooltip(Tooltip.create(Component.translatable("civmod.gui.job_picker.full")));
             }
+        }
+        if (picker.apprenticePlaces() > 0) {
+            Component toggle = apprentice
+                    ? Component.translatable("civmod.gui.job_picker.normal_places")
+                    : Component.translatable("civmod.gui.job_picker.apprentice_places", picker.apprentices(), picker.apprenticePlaces());
+            addRenderableWidget(Button.builder(toggle, b -> {
+                apprentice = !apprentice;
+                rebuildWidgets();
+            }).bounds(x, topPos + TOP + picker.lines().size() * ROW_HEIGHT, width, 20).build());
         }
     }
 
@@ -67,7 +85,8 @@ public class JobPickerScreen extends CivScreen {
     }
 
     private void choose(JobPlaces.Line line) {
-        ClientPacketDistributor.sendToServer(new JobPicker.Choose(picker.jobBlock(), picker.settlerId(), line.job()));
+        ClientPacketDistributor.sendToServer(new JobPicker.Choose(picker.jobBlock(), picker.settlerId(), line.job(),
+                apprentice ? JobPicker.Place.APPRENTICE : JobPicker.Place.WORKER));
         onClose();
     }
 
@@ -80,6 +99,11 @@ public class JobPickerScreen extends CivScreen {
 
     @Override
     protected List<Component> helpLines() {
-        return List.of(Component.translatable("civmod.gui.job_picker.help.choose"), Component.translatable("civmod.gui.job_picker.help.change"));
+        List<Component> help = new ArrayList<>(List.of(Component.translatable("civmod.gui.job_picker.help.choose"),
+                Component.translatable("civmod.gui.job_picker.help.change")));
+        if (picker.apprenticePlaces() > 0) {
+            help.add(Component.translatable("civmod.gui.job_picker.help.apprentice"));
+        }
+        return help;
     }
 }

@@ -292,9 +292,10 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
      * @param skill    level and EXP in this job
      * @param switchTo the Jobs the job switcher offers instead at the same JobBlock (empty: no switcher)
      * @param toolBand the tool band of the skill in this job (1-5), 0 for a job without tool progression
+     * @param research the improvements of this job
      */
     public record JobState(JobStatus status, Component text, int carry, int buffered, List<ItemStack> preview,
-            SkillInfo skill, List<Job> switchTo, int toolBand) {
+            SkillInfo skill, List<Job> switchTo, int toolBand, List<ResearchInfo> research) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, JobState> STREAM_CODEC = StreamCodec.composite(
@@ -306,6 +307,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 SkillInfo.STREAM_CODEC, JobState::skill,
                 Job.STREAM_CODEC.apply(ByteBufCodecs.list()), JobState::switchTo,
                 ByteBufCodecs.VAR_INT, JobState::toolBand,
+                ResearchInfo.STREAM_CODEC.apply(ByteBufCodecs.list()), JobState::research,
                 JobState::new);
 
         /**
@@ -317,10 +319,12 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
          * @param skill    level and EXP in this job
          * @param switchTo the Jobs the job switcher offers instead
          * @param toolBand the tool band, 0 for none
+         * @param research the improvements
          */
         public JobState {
             preview = List.copyOf(preview);
             switchTo = List.copyOf(switchTo);
+            research = List.copyOf(research);
         }
 
         /**
@@ -331,7 +335,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
         JobState switched(Job job, Job old) {
             List<Job> options = new ArrayList<>(switchTo);
             options.replaceAll(option -> option == job ? old : option);
-            return new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(), SkillInfo.NONE, options, 0);
+            return new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(), SkillInfo.NONE, options, 0, List.of());
         }
     }
 
@@ -416,7 +420,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
             List<Job> switchTo = settler.level() instanceof ServerLevel level ? SettlementWorld.switchOptions(level, job.jobBlock(), settler) : List.of();
             return new JobState(settler.getWork().status(job.jobBlock()), settler.getWork().statusText(job.jobBlock()), carry, buffer.count(),
                     buffer.stacks().stream().limit(Math.max(18, carry)).map(ItemStack::copy).toList(), skillInfo(settler, job), switchTo,
-                    settler.getWork().toolBand(job));
+                    settler.getWork().toolBand(job), ResearchInfo.of(settler, job.jobType()));
         }).toList();
         com.gilfort.civmod.food.SettlerFood food = settler.getFood();
         float appetite = food.appetite(settler.getRandom(), com.gilfort.civmod.config.CivModConfig.APPETITE_MIN.get(),
@@ -476,7 +480,7 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
         List<JobState> states = jobs.stream().map(job -> {
             int index = this.jobs.indexOf(job);
             return index >= 0 && index < jobStates.size() ? jobStates.get(index) : new JobState(JobStatus.IDLE, JobStatus.IDLE.displayName(), 0, 0, List.of(),
-                    SkillInfo.NONE, List.of(), 0);
+                    SkillInfo.NONE, List.of(), 0, List.of());
         }).toList();
         return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(jobs), states, bed, food, health, mission, needs, xp, helping, visiting);
     }

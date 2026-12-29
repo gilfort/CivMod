@@ -22,7 +22,6 @@ import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Births;
 import com.gilfort.civmod.settlement.Dues;
-import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -184,8 +183,9 @@ public final class SettlerSchool {
     private void counted(ServerLevel level, SchoolRecord.Lesson lesson, RandomSource random) {
         Education.schoolDay(settler, lesson.teacherLevel(), random);
         SettlementData data = SettlementData.get(level);
-        // A Teacher that is not loaded takes the day once it is; one that gave up the desk is owed nothing.
-        if (!JobAssignments.isAssignee(data, lesson.desk(), lesson.teacher())) {
+        // A Teacher that is not loaded takes the day once it is; one that gave up the desk is owed nothing, also if it is
+        // now an apprentice there.
+        if (JobBlockSite.blockAt(level, lesson.desk()).filter(block -> block.isAssignee(lesson.teacher())).isEmpty()) {
             return;
         }
         data.dues().addTaughtDay(lesson.teacher(), new Dues.TaughtDay(lesson.day(), lesson.desk()));

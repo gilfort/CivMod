@@ -135,10 +135,7 @@ public final class AutoAssignment {
                 if (!line.auto() || !which.test(block, line.job())) {
                     continue;
                 }
-                Vec3 center = Vec3.atCenterOf(block.pos());
-                Comparator<Settler> best = Comparator.<Settler>comparingInt(settler -> settler.getSkills().get(line.job()).level()).reversed()
-                        .thenComparing(settler -> !Talent.favours(settler, line.job()))
-                        .thenComparingDouble(settler -> settler.distanceToSqr(center));
+                Comparator<Settler> best = best(line.job(), block.pos());
                 while (!candidates.isEmpty() && JobPlaces.line(block, line.job()).filter(current -> !current.full()).isPresent()) {
                     Settler settler = candidates.stream().min(best).orElseThrow();
                     if (SettlementWorld.assign(level, block.pos(), settler, line.job()) != JobAssignments.AssignResult.OK) {
@@ -150,6 +147,36 @@ public final class AutoAssignment {
                 }
             }
         }
+        // The apprentice places come after every normal place.
+        for (SettlementBlock block : List.copyOf(settlement.blocks())) {
+            if (block.connected()) {
+                fillApprentices(level, block, candidates, which);
+            }
+        }
+    }
+
+    private static void fillApprentices(ServerLevel level, SettlementBlock block, List<Settler> candidates,
+            BiPredicate<SettlementBlock, Job> which) {
+        for (JobPlaces.Line line : JobPlaces.lines(block)) {
+            if (!line.auto() || !which.test(block, line.job())) {
+                continue;
+            }
+            // Somebody with nothing to learn here is passed over, not the end of the search.
+            for (Settler settler : candidates.stream().sorted(best(line.job(), block.pos())).toList()) {
+                if (SettlementWorld.apprentice(level, block.pos(), settler, line.job()) == JobAssignments.AssignResult.OK) {
+                    candidates.remove(settler);
+                    notifyPlayers(level, block.pos(), Component.translatable("civmod.auto_assign.apprentice", settler.getName(),
+                            line.job().displayName()));
+                }
+            }
+        }
+    }
+
+    private static Comparator<Settler> best(Job job, BlockPos jobBlock) {
+        Vec3 center = Vec3.atCenterOf(jobBlock);
+        return Comparator.<Settler>comparingInt(settler -> settler.getSkills().get(job).level()).reversed()
+                .thenComparing(settler -> !Talent.favours(settler, job))
+                .thenComparingDouble(settler -> settler.distanceToSqr(center));
     }
 
     /**

@@ -127,6 +127,7 @@ public final class SettlerWork {
     private final SettlerDrinks drinks;
     private final SettlerTavern tavern;
     private final SettlerSchool school;
+    private final SettlerBookStudy books;
     /** Needs: the need tier and the limit it puts on the level the settler works at. */
     private final SettlerNeeds needs;
     /** Social life: the meeting check, the greetings and the conversations it leads to. */
@@ -170,6 +171,7 @@ public final class SettlerWork {
         drinks = new SettlerDrinks(this);
         tavern = new SettlerTavern(this, drinks);
         school = new SettlerSchool(this);
+        books = new SettlerBookStudy(this, movement);
         needs = new SettlerNeeds(this);
         social = new SettlerSocial(settler);
         situation = new SocialSituation(this, loops, movement, school, social);
@@ -253,7 +255,7 @@ public final class SettlerWork {
         }
         // A Service Job's windows: one that ends after the end of work keeps the settler at work, a stationary act that
         // opens after it is the evening appointment (the Bard's stage act).
-        times = ServiceActs.dayTimes(settler.getJobs().stream().map(SettlerJob::jobType).toList(), times);
+        times = ServiceActs.dayTimes(settler.getWorkingJobs().stream().map(SettlerJob::jobType).toList(), times);
         OptionalLong returned = loops.missions().returnedOn(day);
         if (returned.isPresent() && returned.getAsLong() < times.workEnd()) {
             times = times.withWorkEnd(returned.getAsLong());
@@ -546,6 +548,7 @@ public final class SettlerWork {
     private void decide(ServerLevel level) {
         // A settler loaded without the job it carried a dead settler for puts it down first.
         loops.undertakers().putDownWithoutJob(level);
+        Apprenticeship.review(level, settler);
         startDecision();
         decideStep(level);
         endDecision();
@@ -572,6 +575,7 @@ public final class SettlerWork {
                 settler.sitDown(settler.position(), settler.getYRot());
             }
         }
+        BriskStride.apply(settler);
         observe();
     }
 
@@ -591,6 +595,7 @@ public final class SettlerWork {
         lastClock = clock;
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
+        books.observe(activity);
         if (loops.missions().departed() && (catchUp.pending() || !loops.missions().returnIfDue(level, clock))) {
             if (loops.missions().isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).
@@ -1065,7 +1070,7 @@ public final class SettlerWork {
      */
     private void keepAppointment(ServerLevel level, long day, long dayTime) {
         tavern.leave();
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (loop(job) == loops.services() && !workplace(job.jobBlock()).isBlocked(level.getGameTime()) && plan(level, job, day, dayTime)) {
                 return;
             }
@@ -1093,7 +1098,15 @@ public final class SettlerWork {
             go(level, school.lesson(level));
             return;
         }
-        List<SettlerJob> jobs = settler.getJobs();
+        settler.getJobs().stream().filter(SettlerJob::apprentice)
+                .forEach(job -> setStatus(job.jobBlock(), JobStatus.APPRENTICE));
+        List<SettlerJob> jobs = settler.getWorkingJobs();
+        Optional<SettlerJob> desk = books.desk();
+        if (desk.isPresent()) {
+            // A Book of Knowledge is written or read instead of the job work, at the JobBlock of the first Job.
+            study(level, desk.get(), day, dayTime);
+            return;
+        }
         for (int i = 0; i < jobs.size(); i++) {
             SettlerJob job = jobs.get(i);
             if (workplace(job.jobBlock()).isBlocked(level.getGameTime())) {
@@ -1111,10 +1124,25 @@ public final class SettlerWork {
                 return;
             }
         }
-        // No job can work: the Laborer fallback helps at a Resource Collection JobBlock, else the settler idles.
-        if (!laborer.plan(level, day, dayTime)) {
+        // No job can work: the Laborer fallback helps at a Resource Collection JobBlock, else the settler idles. Somebody who is
+        // nothing but an apprentice does no work.
+        if (jobs.isEmpty() && !settler.getJobs().isEmpty() || !laborer.plan(level, day, dayTime)) {
             stop();
         }
+    }
+
+    private void study(ServerLevel level, SettlerJob desk, long day, long dayTime) {
+        laborer.interrupt(level);
+        for (SettlerJob job : settler.getWorkingJobs()) {
+            CategoryLoop loop = loop(job);
+            if (loop != null) {
+                loop.outranked(level, job, day, dayTime);
+            }
+        }
+        go(level, books.walk(desk));
+        // The Job it studies at is the active one, also while it walks there.
+        activeJob = desk;
+        setStatus(desk.jobBlock(), books.status());
     }
 
     /**
@@ -1284,7 +1312,7 @@ public final class SettlerWork {
 
     /** @return the settler's jobs in priority order */
     List<SettlerJob> jobs() {
-        return settler.getJobs();
+        return settler.getWorkingJobs();
     }
 
     /**
@@ -1500,6 +1528,31 @@ public final class SettlerWork {
         return school.bookedSeat(day);
     }
 
+    /**
+     * A player hands the settler a Book of Knowledge ({@link SettlerBookStudy#offer}).
+     *
+     * @param book the player's stack, which is not changed
+     * @return whether the settler took a copy of one, else why not
+     */
+    public BookOffer offerBook(ItemStack book) {
+        return books.offer(book);
+    }
+
+    /** @return the writing or reading in progress, to be saved */
+    public Optional<BookTask> bookTask() {
+        return books.task();
+    }
+
+    /** @param saved the saved task */
+    public void setBookTask(Optional<BookTask> saved) {
+        books.restore(saved);
+    }
+
+    /** @return the writing and reading of the settler */
+    SettlerBookStudy books() {
+        return books;
+    }
+
     /** @return the school days of a child */
     SettlerSchool school() {
         return school;
@@ -1578,7 +1631,7 @@ public final class SettlerWork {
      *         until the end of the shift, the later one with both jobs ({@link ClerkStorage#shiftEnd}); empty without
      */
     private OptionalLong shiftEnd() {
-        return settler.getJobs().stream().map(SettlerJob::jobType).flatMapToLong(type -> ClerkStorage.shiftEnd(type).stream()).max();
+        return settler.getWorkingJobs().stream().map(SettlerJob::jobType).flatMapToLong(type -> ClerkStorage.shiftEnd(type).stream()).max();
     }
 
     /** Feeds the settler one item by a player: eaten if allowed, otherwise stored as provisions. */
@@ -1880,6 +1933,12 @@ public final class SettlerWork {
             case FETCH_FOOD -> go(level, meals.atFoodPoint(level));
             case TAVERN -> go(level, tavern.arrived(level));
             case SCHOOL -> go(level, school.arrived(level));
+            case STUDY -> {
+                settler.getNavigation().stop();
+                if (activeJob != null) {
+                    countWorkTick(activeJob);
+                }
+            }
             case ORDER_DRINK -> {
                 BodyStep step = tavern.atCounter(level);
                 go(level, step);

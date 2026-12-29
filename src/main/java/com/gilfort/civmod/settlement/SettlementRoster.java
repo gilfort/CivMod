@@ -75,7 +75,8 @@ public final class SettlementRoster {
     /** The Jobs of a settler by priority; the same Job at two JobBlocks is one. */
     private static List<RosterEntry.JobLevel> jobs(Settler settler) {
         return settler.getJobs().stream()
-                .map(job -> new RosterEntry.JobLevel(job.jobType().id(), settler.getSkills().get(job.jobType()).level()))
+                .map(job -> new RosterEntry.JobLevel(job.jobType().id(), settler.getSkills().get(job.jobType()).level(),
+                        Apprentices.tiers(settler, job.jobType())))
                 .distinct().toList();
     }
 

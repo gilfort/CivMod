@@ -422,7 +422,7 @@ public record ClerkTabData(int level, int ledgers, List<StockRule> rules, List<T
         if (!(level.getEntity(taker.settler()) instanceof Settler settler)) {
             return ItemStack.EMPTY;
         }
-        return settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.DELIVERYMAN.get())
+        return settler.getWorkingJobs().stream().filter(job -> job.jobType() == ModJobs.DELIVERYMAN.get())
                 .flatMap(job -> settler.getWork().buffer(job.jobBlock()).stacks().stream()).findFirst().map(ItemStack::copy).orElse(ItemStack.EMPTY);
     }
 

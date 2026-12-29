@@ -31,6 +31,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -425,6 +426,65 @@ public class SettlerMenu extends CivMenu {
         info = SettlerInfo.of(settler);
         refreshAt = level.getGameTime() + REFRESH_DELAY_TICKS;
         return true;
+    }
+
+    /**
+     * Chooses what the settler researches for the job at an index (vault {@code Systems/Job Improvements.md}). The client
+     * predicts nothing: the server sends the job state back.
+     *
+     * @param player the player using the window
+     * @param index  the index of the job in the priority list
+     * @param choice the improvement, empty to research nothing
+     * @return whether the choice was taken; false for a player who may not change the settler or is out of reach
+     */
+    public boolean chooseResearch(Player player, int index, Optional<Identifier> choice) {
+        if (!mayChange(player) || settler == null || index < 0 || index >= info.jobs().size()
+                || !(settler.level() instanceof ServerLevel level) || !stillValid(player)) {
+            return false;
+        }
+        Job job = info.jobs().get(index).jobType();
+        if (!settler.holds(job) || !settler.getImprovements().choose(job, choice)) {
+            return false;
+        }
+        info = SettlerInfo.of(settler);
+        refreshAt = level.getGameTime();
+        return true;
+    }
+
+    /**
+     * Client → server: a click on an improvement in a job tab.
+     *
+     * @param containerId the settler window's container id
+     * @param index       the index of the job in the priority list
+     * @param choice      the improvement to research, empty to stop
+     */
+    public record ChooseResearch(int containerId, int index, Optional<Identifier> choice) implements CustomPacketPayload {
+
+        /** Payload type. */
+        public static final Type<ChooseResearch> TYPE = new Type<>(CivMod.id("settler_choose_research"));
+
+        /** Network codec. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, ChooseResearch> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ChooseResearch::containerId,
+                ByteBufCodecs.VAR_INT, ChooseResearch::index,
+                ByteBufCodecs.optional(Identifier.STREAM_CODEC), ChooseResearch::choice,
+                ChooseResearch::new);
+
+        @Override
+        public Type<ChooseResearch> type() {
+            return TYPE;
+        }
+
+        /**
+         * Applies the choice to the player's open settler window.
+         *
+         * @param player the player
+         */
+        public void handle(ServerPlayer player) {
+            if (player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId) {
+                menu.chooseResearch(player, index, choice);
+            }
+        }
     }
 
     /**

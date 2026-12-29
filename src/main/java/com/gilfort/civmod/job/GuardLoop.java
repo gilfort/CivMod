@@ -331,7 +331,7 @@ final class GuardLoop implements CategoryLoop {
      * @param until the clock value up to which it lay
      */
     void restedInCatchUp(long until) {
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (loopOf(job)) {
                 duties.computeIfAbsent(job.jobBlock(), pos -> new Duty()).catchUpPaidUntil = until;
             }
@@ -341,7 +341,7 @@ final class GuardLoop implements CategoryLoop {
     /** Pays the missed time after the last simulated hour (the night at the end of the window, or all of a short window). */
     @Override
     public void catchUpFinished(ServerLevel level) {
-        for (SettlerJob job : settler.getJobs()) {
+        for (SettlerJob job : settler.getWorkingJobs()) {
             if (loopOf(job) && JobBlockSite.blockAt(level, job.jobBlock()).filter(block -> block.connected()).isPresent()) {
                 Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
                 long from = duty.catchUpPaidUntil == NOT_PAID ? catchUpStart : duty.catchUpPaidUntil;
