@@ -75,6 +75,7 @@ public final class BookOfKnowledgeGameTests {
             TestFunctions.register(helper, "book_refuses", BookOfKnowledgeGameTests::refuses);
             TestFunctions.register(helper, "book_grows", BookOfKnowledgeGameTests::grows);
             TestFunctions.register(helper, "book_saved", BookOfKnowledgeGameTests::saved);
+            TestFunctions.register(helper, "book_addon", BookOfKnowledgeGameTests::addonImprovement);
             TestFunctions.register(helper, "book_catch_up", BookOfKnowledgeGameTests::catchUp);
         });
     }
@@ -300,6 +301,24 @@ public final class BookOfKnowledgeGameTests {
         helper.assertValueEqual(lesson(loaded, lumberjackJob()), Optional.of(new Lesson(3, false)), "Lesson");
         helper.assertValueEqual(loaded.getWork().bookTask(), settler.getWork().bookTask(), "Task");
         helper.assertTrue(loaded.getWork().bookTask().orElseThrow().ticks() > 0, "With its time");
+        helper.succeed();
+    }
+
+    /** An improvement an add-on registered goes through a book like CivMod's own. */
+    private static void addonImprovement(GameTestHelper helper) {
+        Identifier ringing = Identifier.fromNamespaceAndPath("civmod_example", "long_ringing");
+        Job ringer = ModJobs.REGISTRY.getValue(Identifier.fromNamespaceAndPath("civmod_example", "bell_ringer"));
+        Settlement settlement = settlement(helper);
+        Settler writer = lumberjack(helper, settlement);
+        writer.getImprovements().set(ringer, ringing, new Progress(2, 0, 0));
+        study(helper, writer, emptyBook());
+        Settler reader = lumberjack(helper, settlement, new BlockPos(3, 1, 2));
+        study(helper, reader, carriedBook(writer).orElseThrow());
+        reader.addJob(new SettlerJob(ringer, helper.absolutePos(new BlockPos(5, 1, 5))));
+        helper.assertValueEqual(reader.getImprovements().tier(ringer, ringing), 1, "Tier I at once");
+        helper.assertValueEqual(reader.getImprovements().lesson(ringer, ringing), Optional.of(new Lesson(2, false)), "Tier II on the job");
+        writer.discard();
+        reader.discard();
         helper.succeed();
     }
 
