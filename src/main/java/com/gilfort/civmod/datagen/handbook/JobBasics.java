@@ -95,14 +95,21 @@ final class JobBasics {
                         SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
     }
 
+    private static Improvement shippedImprovement(String name) {
+        return Improvement.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_improvements/" + name + ".json"))
+                .getOrThrow();
+    }
+
     private static List<HandbookPage> research() {
-        Improvement quickWork = Improvement.CODEC.parse(JsonOps.INSTANCE,
-                HandbookChapter.shippedData("civmod_improvements/quick_work.json")).getOrThrow();
+        Improvement quickWork = shippedImprovement("quick_work");
+        Improvement careful = shippedImprovement("careful_hands");
+        Improvement hearty = shippedImprovement("hearty_worker");
+        Improvement brisk = shippedImprovement("brisk_step");
         List<Improvement.Tier> tiers = quickWork.tiers();
         return List.of(
                 new HandbookPage.Text("research", "Research", HandbookChapter.text("""
-                        In a job tab of a settler, click an improvement. Its EXP now goes into that research instead of
-                        its skill. Click again to stop.
+                        In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that
+                        research instead of its skill. Click again to stop.
 
                         Tiers cost %s EXP and need job skill %s (default). Until it has the skill, its EXP raises the skill.
                         """,
@@ -115,7 +122,15 @@ final class JobBasics {
                         While two or more settlers of a settlement research the same tier for a Job, each is %d %% faster
                         at it. Improvements stay with a settler for life and count only while it works that Job.
                         """,
-                        quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)));
+                        quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)),
+                new HandbookPage.Text("care_and_stride", "Care and Stride", HandbookChapter.text("""
+                        Per tier (default):
+
+                        Careful Hands: %d %% less wear on tools and weapons.
+                        Hearty Worker: %d %% less hunger from work.
+                        Brisk Step: %d %% faster walking, while that Job is the one being worked.
+                        """,
+                        careful.percentPerTier(), hearty.percentPerTier(), brisk.percentPerTier())));
     }
 
     private static List<HandbookPage> book() {

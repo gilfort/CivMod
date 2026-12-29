@@ -194,7 +194,8 @@ public final class BookOfKnowledgeGameTests {
         study(helper, settler, writtenBook(lumberjackJob(), 3));
         helper.assertValueEqual(tier(settler, lumberjackJob()), 1, "Tier I at once");
         helper.assertValueEqual(lesson(settler, lumberjackJob()), Optional.of(new Lesson(3, false)), "The rest is learned on the job");
-        helper.assertValueEqual(SettlerInfo.of(settler).jobStates().get(0).research().get(0).taught(), 3, "The window shows it");
+        helper.assertValueEqual(SettlerInfo.of(settler).jobStates().get(0).research().stream()
+                .filter(info -> info.id().equals(QUICK)).findFirst().orElseThrow().taught(), 3, "The window shows it");
         helper.assertTrue(carriedBook(settler).isPresent(), "The book stays");
         skill(settler, 20);
         gain(settler, 499);

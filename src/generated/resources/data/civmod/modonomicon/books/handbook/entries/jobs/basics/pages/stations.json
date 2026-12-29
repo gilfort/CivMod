@@ -5,7 +5,7 @@
   },
   "id": "stations",
   "show_title_separator": true,
-  "sort_number": 16,
+  "sort_number": 17,
   "text": "book.civmod.handbook.jobs.basics.stations.text",
   "title": "book.civmod.handbook.jobs.basics.stations.title"
 }

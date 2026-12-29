@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -27,11 +29,13 @@ final class CollectTools implements JobDrops.Tools {
     private final ServerLevel level;
     private final @Nullable LivingEntity settler;
     private final Supplier<Stock> collect;
+    private final double wearPerUse;
     private @Nullable Stock stock;
 
-    private CollectTools(ServerLevel level, @Nullable LivingEntity settler, Supplier<Stock> collect) {
+    private CollectTools(ServerLevel level, @Nullable LivingEntity settler, double wearPerUse, Supplier<Stock> collect) {
         this.level = level;
         this.settler = settler;
+        this.wearPerUse = wearPerUse;
         this.collect = collect;
     }
 
@@ -42,7 +46,12 @@ final class CollectTools implements JobDrops.Tools {
      * @return the view
      */
     static CollectTools of(ServerLevel level, @Nullable LivingEntity settler, Supplier<Stock> collect) {
-        return new CollectTools(level, settler, collect);
+        return new CollectTools(level, settler, 1.0, collect);
+    }
+
+    /** As {@link #of(ServerLevel, LivingEntity, Supplier)}, with the Careful Hands of the job the tools are used for. */
+    static CollectTools of(ServerLevel level, Settler settler, SettlerJob job, Supplier<Stock> collect) {
+        return new CollectTools(level, settler, SettlerTools.careful(settler, job), collect);
     }
 
     /** Reads the collect inventory again at the next question: something was put into it or released there. */
@@ -72,7 +81,10 @@ final class CollectTools implements JobDrops.Tools {
         if (tool.isEmpty()) {
             return;
         }
-        tool.hurtAndBreak(1, level, settler, item -> { });
+        int damage = SettlerTools.damage(level, wearPerUse);
+        if (damage > 0) {
+            tool.hurtAndBreak(damage, level, settler, item -> { });
+        }
         if (!tool.isEmpty()) {
             ItemStack rest = stock().insert(tool);
             if (!rest.isEmpty()) {

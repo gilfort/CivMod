@@ -427,7 +427,7 @@ public final class GuardFight extends Goal {
         show(weapon);
         nextHit = now + with.attack().strike(level, settler, mob, weapon, shell.effectiveLevel(guardJob));
         backOff.attacked();
-        SettlerTools.wear(level, settler, weapon);
+        SettlerTools.wear(level, settler, guardJob, weapon);
         if (weapon.isEmpty()) {
             // The belt weapon broke: the hand shows nothing, the next decision sees to a new one.
             shell.hold(ItemStack.EMPTY);

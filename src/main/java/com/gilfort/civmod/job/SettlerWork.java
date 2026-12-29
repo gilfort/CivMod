@@ -574,6 +574,7 @@ public final class SettlerWork {
                 settler.sitDown(settler.position(), settler.getYRot());
             }
         }
+        BriskStride.apply(settler);
         observe();
     }
 

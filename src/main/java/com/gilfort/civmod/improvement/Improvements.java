@@ -35,6 +35,12 @@ public final class Improvements {
 
     /** Faster collecting and producing. */
     public static final Identifier QUICK_WORK = CivMod.id("quick_work");
+    /** Less wear on the tools and weapons used. */
+    public static final Identifier CAREFUL_HANDS = CivMod.id("careful_hands");
+    /** Less hunger from work. */
+    public static final Identifier HEARTY_WORKER = CivMod.id("hearty_worker");
+    /** Faster walking while the job is the active one. */
+    public static final Identifier BRISK_STEP = CivMod.id("brisk_step");
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_improvements");
     private static Map<Identifier, Improvement> current = Map.of();

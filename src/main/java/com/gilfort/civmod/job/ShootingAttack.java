@@ -64,7 +64,7 @@ interface ShootingAttack extends GuardAttack {
         ammo.shrink(ArcherArrows.usedUp(level, guard, weapon, ammo));
         guard.getInventory().setChanged();
         // Vanilla wears the weapon once an arrow; the fight does the first.
-        SettlerTools.wear(level, guard, weapon, arrows - 1);
+        SettlerTools.wear(level, guard, GuardDuty.guardJob(guard).orElse(null), weapon, arrows - 1);
         level.playSound(null, guard.blockPosition(), launcher.shotSound(), SoundSource.NEUTRAL, 1.0F, 1.0F);
         return Math.max(GuardCombat.MIN_HIT_INTERVAL_TICKS, GuardCombat.shotInterval(launcher.shotTicks(weapon), skill));
     }

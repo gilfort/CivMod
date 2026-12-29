@@ -6,10 +6,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -289,15 +293,15 @@ final class SettlerTools {
     }
 
     /**
-     * Wears a tool by the configured multiplier.
+     * Wears a tool by the configured multiplier, less with the Careful Hands of the job.
      *
      * @param level   the level
      * @param settler the settler using the tool
+     * @param job     the job the tool is used for, null for none
      * @param tool    the tool
      */
-    static void wear(ServerLevel level, Settler settler, ItemStack tool) {
-        double multiplier = CivModConfig.TOOL_WEAR_MULTIPLIER.get();
-        int damage = (int) multiplier + (level.getRandom().nextDouble() < multiplier - Math.floor(multiplier) ? 1 : 0);
+    static void wear(ServerLevel level, Settler settler, @Nullable SettlerJob job, ItemStack tool) {
+        int damage = damage(level, CivModConfig.TOOL_WEAR_MULTIPLIER.get() * careful(settler, job));
         if (damage > 0) {
             tool.hurtAndBreak(damage, level, settler, item -> { });
         }
@@ -308,13 +312,24 @@ final class SettlerTools {
      *
      * @param level   the level
      * @param settler the settler using the tool
+     * @param job     the job the tool is used for, null for none
      * @param tool    the tool
      * @param times   how many durability points an execution uses (before the multiplier)
      */
-    static void wear(ServerLevel level, Settler settler, ItemStack tool, int times) {
+    static void wear(ServerLevel level, Settler settler, @Nullable SettlerJob job, ItemStack tool, int times) {
         for (int used = 0; used < times && !tool.isEmpty(); used++) {
-            wear(level, settler, tool);
+            wear(level, settler, job, tool);
         }
+    }
+
+    /** @return the share of the usual wear that using a tool in that job costs, 1 without Careful Hands */
+    static double careful(Settler settler, @Nullable SettlerJob job) {
+        return job == null ? 1.0 : 1.0 - Improvements.share(settler, job, Improvements.CAREFUL_HANDS);
+    }
+
+    /** @return the whole durability points of a wear, the fraction rolled */
+    static int damage(ServerLevel level, double wear) {
+        return (int) wear + (level.getRandom().nextDouble() < wear - Math.floor(wear) ? 1 : 0);
     }
 
     /**
