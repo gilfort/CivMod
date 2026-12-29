@@ -1,9 +1,11 @@
 package com.gilfort.civmod.client.gui;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -91,6 +93,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     /** The "Manage settlement" button of the Overview tab, null without one: it only opens a window, so a stranger may press it. */
     @Nullable
     private Button administratorButton;
+    /** The buttons that open and close a list: they only change what the window shows. */
+    private final Set<AbstractWidget> viewButtons = new HashSet<>();
 
     /**
      * @param menu      the menu
@@ -156,6 +160,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         needs.init(imageWidth, imageHeight);
         SettlerInfo info = menu.getInfo();
         administratorButton = null;
+        viewButtons.clear();
         if (info.dismissable()) {
             addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
         }
@@ -224,14 +229,14 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             int index = i;
             int tab = SettlerMenu.FIRST_JOB_TAB + i;
             if (researching != i) {
-                addTabWidget(tab, bottomButton(ResearchRows.openLabel(state.get()), button -> showResearch(index)));
+                viewButtons.add(addTabWidget(tab, bottomButton(ResearchRows.openLabel(state.get()), button -> showResearch(index))));
                 continue;
             }
             for (Button button : ResearchRows.buttons(menu.containerId, i, state.get(), leftPos + CivGui.PADDING,
                     topPos + RESEARCH_TOP, imageWidth - 2 * CivGui.PADDING)) {
                 addTabWidget(tab, button);
             }
-            addTabWidget(tab, bottomButton(CommonComponents.GUI_BACK, button -> showResearch(-1)));
+            viewButtons.add(addTabWidget(tab, bottomButton(CommonComponents.GUI_BACK, button -> showResearch(-1))));
         }
     }
 
@@ -514,12 +519,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     }
 
     /**
-     * A stranger still searches and sorts the Storage tab (both only change what the window shows) and opens the Administrator
-     * window, which is read-only for him as well.
+     * A stranger still searches and sorts the Storage tab and opens the research list (all only change what the window shows)
+     * and opens the Administrator window, which is read-only for him as well.
      */
     @Override
     protected boolean greyedWhenReadOnly(AbstractWidget widget) {
-        return widget != administratorButton && !storage.onlyLooks(widget);
+        return widget != administratorButton && !viewButtons.contains(widget) && !storage.onlyLooks(widget);
     }
 
     /** The Storage tab's grid takes clicks that take and store items, so a stranger's window greys it out. */

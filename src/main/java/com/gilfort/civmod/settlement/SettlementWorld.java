@@ -350,7 +350,7 @@ public final class SettlementWorld {
         if (result != JobAssignments.AssignResult.OK) {
             return result;
         }
-        if (Apprentices.knownTiers(level, jobBlock, job).filter(known -> Apprentices.learnedAll(settler, job, known)).isPresent()) {
+        if (!Apprentices.canLearn(level, jobBlock, job, settler.getUUID())) {
             return JobAssignments.AssignResult.NOTHING_TO_LEARN;
         }
         Apprentices.add(data, jobBlock, settler, job);

@@ -3,6 +3,7 @@ package com.gilfort.civmod.improvement;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
@@ -12,7 +13,8 @@ import net.minecraft.resources.Identifier;
 /**
  * Learning what another settler knows (vault {@code Systems/Job Improvements.md}), wherever it was taught: the next tier comes
  * at once, higher ones fill with the EXP of the Job, alongside what the EXP does otherwise. Both wait for the skill level the
- * tier needs, and the tier that comes at once also waits until the settler holds the Job.
+ * tier needs, and the tier that comes at once also waits until the settler holds the Job. A settler gets one tier at once per
+ * improvement, ever: whatever it is taught after that, by a book or a master, fills with EXP.
  */
 public final class Learning {
 
@@ -33,8 +35,8 @@ public final class Learning {
     }
 
     /**
-     * Teaches a settler an improvement up to a tier. Nothing happens unless it {@link #isNew is new}; otherwise the settler is
-     * owed one tier at once, and gets it right away if it can.
+     * Teaches a settler an improvement up to a tier. Nothing happens unless it {@link #isNew is new}. A settler that never got
+     * a tier of it at once is owed one, and gets it right away if it can.
      *
      * @param learner     the settler
      * @param job         the Job
@@ -45,32 +47,8 @@ public final class Learning {
         if (!isNew(learner, job, improvement, tier)) {
             return;
         }
-        learner.getImprovements().setLesson(job, improvement, Optional.of(new SettlerImprovements.Lesson(tier, true)));
+        learner.getImprovements().setLesson(job, improvement, OptionalInt.of(tier));
         settle(learner);
-    }
-
-    /**
-     * {@link #teach} by a master, who passes on what it knows again and again while it advances: only the first time an
-     * improvement is passed on, a tier comes at once. Later tiers all fill with the apprentice's EXP.
-     *
-     * @param learner     the apprentice
-     * @param job         the Job
-     * @param improvement the id of the improvement
-     * @param tier        the tier the master knows
-     */
-    public static void apprentice(Settler learner, Job job, Identifier improvement, int tier) {
-        if (!isNew(learner, job, improvement, tier)) {
-            return;
-        }
-        SettlerImprovements own = learner.getImprovements();
-        if (own.apprenticed(job, improvement)) {
-            boolean owed = own.lesson(job, improvement).map(SettlerImprovements.Lesson::owed).orElse(false);
-            own.setLesson(job, improvement, Optional.of(new SettlerImprovements.Lesson(tier, owed)));
-            settle(learner);
-            return;
-        }
-        own.setApprenticed(job, improvement);
-        teach(learner, job, improvement, tier);
     }
 
     /**
@@ -81,20 +59,19 @@ public final class Learning {
      */
     public static void settle(Settler learner) {
         SettlerImprovements own = learner.getImprovements();
-        own.snapshot().forEach((job, learned) -> learned.lessons().forEach((id, lesson) -> {
+        own.snapshot().keySet().forEach(job -> own.lessons(job).forEach((id, lesson) -> {
             Optional<Improvement> improvement = Improvements.get(id, job);
             if (improvement.isEmpty()) {
                 return;
             }
-            boolean owed = lesson.owed();
             Optional<Improvement.Tier> next = improvement.get().after(own.tier(job, id));
-            if (owed && own.tier(job, id) < lesson.tier() && learner.holds(job)
+            if (lesson.owed() && own.tier(job, id) < lesson.tier() && learner.holds(job)
                     && next.filter(found -> learner.getSkills().get(job).level() >= found.minSkill()).isPresent()) {
                 own.grant(job, id, improvement.get());
-                owed = false;
             }
-            own.setLesson(job, id, own.tier(job, id) >= lesson.tier() ? Optional.empty()
-                    : Optional.of(new SettlerImprovements.Lesson(lesson.tier(), owed)));
+            if (own.tier(job, id) >= lesson.tier()) {
+                own.setLesson(job, id, OptionalInt.empty());
+            }
         }));
     }
 

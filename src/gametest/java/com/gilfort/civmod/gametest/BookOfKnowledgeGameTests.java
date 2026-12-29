@@ -71,6 +71,7 @@ public final class BookOfKnowledgeGameTests {
             TestFunctions.register(helper, "book_recipe", BookOfKnowledgeGameTests::recipe);
             TestFunctions.register(helper, "book_write", BookOfKnowledgeGameTests::write);
             TestFunctions.register(helper, "book_read", BookOfKnowledgeGameTests::read);
+            TestFunctions.register(helper, "book_instant_once", BookOfKnowledgeGameTests::instantOnce);
             TestFunctions.register(helper, "book_waits", BookOfKnowledgeGameTests::waits);
             TestFunctions.register(helper, "book_refuses", BookOfKnowledgeGameTests::refuses);
             TestFunctions.register(helper, "book_grows", BookOfKnowledgeGameTests::grows);
@@ -216,6 +217,22 @@ public final class BookOfKnowledgeGameTests {
         helper.assertTrue(settler.getImprovements().choose(lumberjackJob(), Optional.of(QUICK)), "Researched");
         gain(settler, 100);
         helper.assertValueEqual(settler.getImprovements().progress(lumberjackJob(), QUICK).exp(), 100, "Not twice");
+        settler.discard();
+        helper.succeed();
+    }
+
+    /** One tier at once per improvement, however many books; EXP already paid stays. */
+    private static void instantOnce(GameTestHelper helper) {
+        Settler settler = lumberjack(helper, settlement(helper));
+        helper.assertTrue(settler.getImprovements().choose(lumberjackJob(), Optional.of(QUICK)), "Researched");
+        gain(settler, 150);
+        study(helper, settler, writtenBook(lumberjackJob(), 1));
+        helper.assertValueEqual(settler.getImprovements().progress(lumberjackJob(), QUICK), new Progress(1, 150, 0), "The EXP stays");
+        skill(settler, 40);
+        study(helper, settler, writtenBook(lumberjackJob(), 2));
+        study(helper, settler, writtenBook(lumberjackJob(), 3));
+        helper.assertValueEqual(tier(settler, lumberjackJob()), 1, "No second tier at once");
+        helper.assertValueEqual(lesson(settler, lumberjackJob()), Optional.of(new Lesson(3, false)), "Learned on the job");
         settler.discard();
         helper.succeed();
     }

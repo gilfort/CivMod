@@ -29,23 +29,41 @@ public final class Apprentices {
     }
 
     /**
-     * The master of a Job at a JobBlock: of the settlers working it there, the one with the highest skill in it (the first
-     * assigned of several). The skill of a settler that is not loaded is the one the settlement saw last.
+     * The master of an apprentice: of the settlers working its Job at the JobBlock who can still teach it something, the one
+     * with the highest skill in the Job (the first assigned of several). A settler that is not loaded counts as the settlement
+     * saw it last.
      *
+     * @param level      the dimension
+     * @param jobBlock   the JobBlock position
+     * @param apprentice the apprentice
+     * @return the master, empty if it is no apprentice there or nobody can teach it
+     */
+    public static Optional<SettlementBlock.Assignee> master(ServerLevel level, BlockPos jobBlock, UUID apprentice) {
+        return JobBlockSite.at(SettlementData.get(level), jobBlock).flatMap(site -> site.block().apprentice(apprentice)
+                .flatMap(entry -> teacher(level, site, entry.job(), apprentice)));
+    }
+
+    /**
      * @param level    the dimension
      * @param jobBlock the JobBlock position
-     * @param job      the Job
-     * @return the master, empty if nobody works that Job there
+     * @param job      a Job
+     * @param learner  a settler
+     * @return whether somebody working the Job at the JobBlock can teach the settler something
      */
-    public static Optional<SettlementBlock.Assignee> master(ServerLevel level, BlockPos jobBlock, Job job) {
-        Optional<JobBlockSite> site = JobBlockSite.at(SettlementData.get(level), jobBlock);
+    static boolean canLearn(ServerLevel level, BlockPos jobBlock, Job job, UUID learner) {
+        return JobBlockSite.at(SettlementData.get(level), jobBlock).flatMap(site -> teacher(level, site, job, learner)).isPresent();
+    }
+
+    private static Optional<SettlementBlock.Assignee> teacher(ServerLevel level, JobBlockSite site, Job job, UUID learner) {
+        Map<Identifier, Integer> learned = tiers(level, site.settlement(), learner, job);
         SettlementBlock.Assignee best = null;
         int bestSkill = -1;
-        for (SettlementBlock.Assignee assignee : site.map(found -> found.block().assignees()).orElse(List.of())) {
-            if (assignee.job() != job) {
+        for (SettlementBlock.Assignee assignee : site.block().assignees()) {
+            if (assignee.job() != job || tiers(level, site.settlement(), assignee.id(), job).entrySet().stream()
+                    .noneMatch(entry -> entry.getValue() > learned.getOrDefault(entry.getKey(), 0))) {
                 continue;
             }
-            int skill = skill(level, site.orElseThrow().settlement(), assignee);
+            int skill = skill(level, site.settlement(), assignee);
             if (skill > bestSkill) {
                 best = assignee;
                 bestSkill = skill;
@@ -58,20 +76,26 @@ public final class Apprentices {
         if (level.getEntity(assignee.id()) instanceof Settler settler) {
             return settler.getSkills().get(assignee.job()).level();
         }
-        return settlement.rosterEntry(assignee.id()).stream().flatMap(entry -> entry.jobs().stream())
-                .filter(found -> found.job().equals(assignee.job().id()))
-                .mapToInt(RosterEntry.JobLevel::level).findFirst().orElse(0);
+        return seen(settlement, assignee.id(), assignee.job()).map(RosterEntry.JobLevel::level).orElse(0);
     }
 
-    /**
-     * @param master a settler
-     * @param job    a Job
-     * @return the tiers it has of the improvements of the Job
-     */
-    public static Map<Identifier, Integer> tiers(Settler master, Job job) {
+    private static Map<Identifier, Integer> tiers(ServerLevel level, Settlement settlement, UUID id, Job job) {
+        if (level.getEntity(id) instanceof Settler settler) {
+            return tiers(settler, job);
+        }
+        return seen(settlement, id, job).map(RosterEntry.JobLevel::tiers).orElse(Map.of());
+    }
+
+    private static Optional<RosterEntry.JobLevel> seen(Settlement settlement, UUID id, Job job) {
+        return settlement.rosterEntry(id).stream().flatMap(entry -> entry.jobs().stream())
+                .filter(found -> found.job().equals(job.id())).findFirst();
+    }
+
+    /** The tiers a settler has of the improvements of a Job. */
+    static Map<Identifier, Integer> tiers(Settler settler, Job job) {
         Map<Identifier, Integer> known = new HashMap<>();
         Improvements.forJob(job).keySet().forEach(id -> {
-            int tier = master.getImprovements().tier(job, id);
+            int tier = settler.getImprovements().tier(job, id);
             if (tier > 0) {
                 known.put(id, tier);
             }
@@ -79,54 +103,42 @@ public final class Apprentices {
         return known;
     }
 
-    /** @return the tiers of the master of a Job at a JobBlock, empty while there is no loaded master */
-    static Optional<Map<Identifier, Integer>> knownTiers(ServerLevel level, BlockPos jobBlock, Job job) {
-        return master(level, jobBlock, job)
-                .flatMap(master -> level.getEntity(master.id()) instanceof Settler loaded ? Optional.of(tiers(loaded, job)) : Optional.empty());
-    }
-
-    /**
-     * @param apprentice a settler
-     * @param job        a Job
-     * @param known      the tiers of a master
-     * @return whether the settler has all of them
-     */
-    public static boolean learnedAll(Settler apprentice, Job job, Map<Identifier, Integer> known) {
-        return known.entrySet().stream().allMatch(entry -> apprentice.getImprovements().tier(job, entry.getKey()) >= entry.getValue());
-    }
-
     static void add(SettlementData data, BlockPos jobBlock, Settler settler, Job job) {
         SettlementBlock block = JobBlockSite.blockAt(data, jobBlock).orElseThrow();
-        block.putApprentice(new Apprentice(settler.getUUID(), settler.getName().getString(), job, 0, Optional.empty()));
+        block.putApprentice(new Apprentice(settler.getUUID(), settler.getName().getString(), job, 0));
         data.changed();
     }
 
     /**
-     * Keeps EXP a master earned for its apprentices at a JobBlock until they receive it, with what the master knows now.
+     * Keeps EXP a master earned for its apprentices at a JobBlock until they receive it.
      *
      * @param level      the dimension
      * @param jobBlock   the JobBlock position
      * @param job        the Job
-     * @param hundredths the EXP for each apprentice, in hundredths of a point
-     * @param known      the tiers of the master
-     * @return the apprentices of that Job there
+     * @param master     the settler that earned it
+     * @param hundredths the EXP for each of its apprentices, in hundredths of a point
+     * @return its apprentices of that Job there
      */
-    public static List<UUID> earn(ServerLevel level, BlockPos jobBlock, Job job, int hundredths, Map<Identifier, Integer> known) {
+    public static List<UUID> earn(ServerLevel level, BlockPos jobBlock, Job job, UUID master, int hundredths) {
         SettlementData data = SettlementData.get(level);
         Optional<SettlementBlock> block = JobBlockSite.blockAt(data, jobBlock);
-        List<Apprentice> learners = block.map(found -> found.apprentices().stream().filter(entry -> entry.job() == job).toList())
+        List<Apprentice> learners = block.map(found -> found.apprentices().stream()
+                        .filter(entry -> entry.job() == job && teaches(level, jobBlock, entry, master)).toList())
                 .orElse(List.of());
         learners.forEach(entry -> block.orElseThrow()
-                .putApprentice(new Apprentice(entry.id(), entry.name(), job, entry.owed() + hundredths, Optional.of(known))));
+                .putApprentice(new Apprentice(entry.id(), entry.name(), job, entry.owed() + hundredths)));
         if (!learners.isEmpty()) {
             data.changed();
         }
         return learners.stream().map(Apprentice::id).toList();
     }
 
+    private static boolean teaches(ServerLevel level, BlockPos jobBlock, Apprentice apprentice, UUID master) {
+        return master(level, jobBlock, apprentice.id()).filter(found -> found.id().equals(master)).isPresent();
+    }
+
     /**
-     * Hands an apprentice what is waiting for it: the whole points are taken, the rest stays. What the master knows is looked
-     * up again if it is loaded.
+     * Hands an apprentice what is waiting for it: the whole points are taken, the rest stays.
      *
      * @param level    the dimension
      * @param jobBlock the JobBlock position
@@ -135,11 +147,12 @@ public final class Apprentices {
      */
     public static Optional<Delivery> take(ServerLevel level, BlockPos jobBlock, UUID settler) {
         SettlementData data = SettlementData.get(level);
-        Optional<SettlementBlock> block = JobBlockSite.blockAt(data, jobBlock);
-        return block.flatMap(found -> found.apprentice(settler)).map(entry -> {
-            Optional<Map<Identifier, Integer>> known = knownTiers(level, jobBlock, entry.job()).or(entry::known);
-            if (entry.owed() >= 100 || !known.equals(entry.known())) {
-                block.orElseThrow().putApprentice(new Apprentice(entry.id(), entry.name(), entry.job(), entry.owed() % 100, known));
+        Optional<JobBlockSite> site = JobBlockSite.at(data, jobBlock);
+        return site.flatMap(found -> found.block().apprentice(settler)).map(entry -> {
+            Map<Identifier, Integer> known = master(level, jobBlock, settler)
+                    .map(master -> tiers(level, site.orElseThrow().settlement(), master.id(), entry.job())).orElse(Map.of());
+            if (entry.owed() >= 100) {
+                site.orElseThrow().block().putApprentice(new Apprentice(entry.id(), entry.name(), entry.job(), entry.owed() % 100));
                 data.changed();
             }
             return new Delivery(entry.job(), entry.owed() / 100, known);
@@ -151,9 +164,9 @@ public final class Apprentices {
      *
      * @param job    the Job it learns
      * @param points EXP the master earned for it
-     * @param known  the tiers of the master, empty before anybody saw them
+     * @param known  the tiers of its master, empty while nobody can teach it
      */
-    public record Delivery(Job job, int points, Optional<Map<Identifier, Integer>> known) {
+    public record Delivery(Job job, int points, Map<Identifier, Integer> known) {
     }
 
     /**
@@ -164,10 +177,9 @@ public final class Apprentices {
      */
     public static double speedFactor(ServerLevel level, Settler master, SettlerJob job) {
         long apprentices = JobBlockSite.blockAt(SettlementData.get(level), job.jobBlock())
-                .map(block -> block.apprentices().stream().filter(entry -> entry.job() == job.jobType()).count()).orElse(0L);
-        if (apprentices == 0 || master(level, job.jobBlock(), job.jobType()).filter(found -> found.id().equals(master.getUUID())).isEmpty()) {
-            return 1.0;
-        }
+                .map(block -> block.apprentices().stream()
+                        .filter(entry -> entry.job() == job.jobType() && teaches(level, job.jobBlock(), entry, master.getUUID())).count())
+                .orElse(0L);
         return 1.0 - apprentices * MASTER_SLOWDOWN_PERCENT / 100.0;
     }
 }

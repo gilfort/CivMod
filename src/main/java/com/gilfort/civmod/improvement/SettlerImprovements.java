@@ -5,7 +5,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.gilfort.civmod.api.Job;
 import com.mojang.serialization.Codec;
@@ -46,11 +49,6 @@ public final class SettlerImprovements {
      * @param owed  whether the tier it gets at once is still to come
      */
     public record Lesson(int tier, boolean owed) {
-
-        static final Codec<Lesson> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                ExtraCodecs.POSITIVE_INT.fieldOf("tier").forGetter(Lesson::tier),
-                Codec.BOOL.optionalFieldOf("owed", false).forGetter(Lesson::owed)
-        ).apply(instance, Lesson::new));
     }
 
     /** Told about every tier a settler gains. */
@@ -69,38 +67,38 @@ public final class SettlerImprovements {
      *
      * @param research     the improvement the player chose, empty if none
      * @param improvements the progress per improvement
-     * @param lessons      what the settler was taught and does not have yet, per improvement
-     * @param apprenticed  the improvements a master has passed on to it before: they owe it no further tier at once
+     * @param lessons      the highest tier the settler was taught and does not have yet, per improvement
+     * @param instant      the improvements it has had a tier of at once: whatever it is taught of them now fills with EXP
      */
-    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements, Map<Identifier, Lesson> lessons,
-            Set<Identifier> apprenticed) {
+    public record Learned(Optional<Identifier> research, Map<Identifier, Progress> improvements, Map<Identifier, Integer> lessons,
+            Set<Identifier> instant) {
 
         private static final Learned NONE = new Learned(Optional.empty(), Map.of(), Map.of(), Set.of());
 
         static final Codec<Learned> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Identifier.CODEC.optionalFieldOf("research").forGetter(Learned::research),
                 Codec.unboundedMap(Identifier.CODEC, Progress.CODEC).optionalFieldOf("improvements", Map.of()).forGetter(Learned::improvements),
-                Codec.unboundedMap(Identifier.CODEC, Lesson.CODEC).optionalFieldOf("lessons", Map.of()).forGetter(Learned::lessons),
-                Identifier.CODEC.listOf().optionalFieldOf("apprenticed", List.of()).forGetter(learned -> List.copyOf(learned.apprenticed()))
-        ).apply(instance, (research, improvements, lessons, apprenticed) -> new Learned(research, improvements, lessons, Set.copyOf(apprenticed))));
+                Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("lessons", Map.of()).forGetter(Learned::lessons),
+                Identifier.CODEC.listOf().optionalFieldOf("instant", List.of()).forGetter(learned -> List.copyOf(learned.instant()))
+        ).apply(instance, (research, improvements, lessons, instant) -> new Learned(research, improvements, lessons, Set.copyOf(instant))));
 
         /** Copies the collections. */
         public Learned {
             improvements = Map.copyOf(improvements);
             lessons = Map.copyOf(lessons);
-            apprenticed = Set.copyOf(apprenticed);
+            instant = Set.copyOf(instant);
         }
 
         private Learned with(Identifier id, Progress progress, Optional<Identifier> choice) {
             Map<Identifier, Progress> changed = new HashMap<>(improvements);
             changed.put(id, progress);
-            return new Learned(choice, changed, lessons, apprenticed);
+            return new Learned(choice, changed, lessons, instant);
         }
 
-        private Learned with(Identifier id, Optional<Lesson> lesson) {
-            Map<Identifier, Lesson> changed = new HashMap<>(lessons);
-            lesson.ifPresentOrElse(found -> changed.put(id, found), () -> changed.remove(id));
-            return new Learned(research, improvements, changed, apprenticed);
+        private Learned withLesson(Identifier id, OptionalInt tier) {
+            Map<Identifier, Integer> changed = new HashMap<>(lessons);
+            tier.ifPresentOrElse(found -> changed.put(id, found), () -> changed.remove(id));
+            return new Learned(research, improvements, changed, instant);
         }
     }
 
@@ -123,22 +121,22 @@ public final class SettlerImprovements {
      * @return what the settler was taught of it and does not have yet, empty if nothing
      */
     public Optional<Lesson> lesson(Job job, Identifier improvement) {
-        return Optional.ofNullable(learned(job).lessons().get(improvement));
+        Learned learned = learned(job);
+        return Optional.ofNullable(learned.lessons().get(improvement))
+                .map(tier -> new Lesson(tier, !learned.instant().contains(improvement)));
     }
 
-    void setLesson(Job job, Identifier improvement, Optional<Lesson> lesson) {
-        jobs.put(job, learned(job).with(improvement, lesson));
+    void setLesson(Job job, Identifier improvement, OptionalInt tier) {
+        jobs.put(job, learned(job).withLesson(improvement, tier));
     }
 
-    boolean apprenticed(Job job, Identifier improvement) {
-        return learned(job).apprenticed().contains(improvement);
-    }
-
-    void setApprenticed(Job job, Identifier improvement) {
-        Learned before = learned(job);
-        Set<Identifier> changed = new HashSet<>(before.apprenticed());
-        changed.add(improvement);
-        jobs.put(job, new Learned(before.research(), before.improvements(), before.lessons(), changed));
+    /**
+     * @param job a Job
+     * @return whether EXP of the Job goes anywhere but into the skill: a research is chosen or something is being learned
+     */
+    public boolean studies(Job job) {
+        Learned learned = learned(job);
+        return learned.research().isPresent() || !learned.lessons().isEmpty();
     }
 
     /**
@@ -196,7 +194,7 @@ public final class SettlerImprovements {
                 return false;
             }
         }
-        jobs.put(job, new Learned(choice, learned(job).improvements(), learned(job).lessons(), learned(job).apprenticed()));
+        jobs.put(job, new Learned(choice, learned(job).improvements(), learned(job).lessons(), learned(job).instant()));
         return true;
     }
 
@@ -226,9 +224,16 @@ public final class SettlerImprovements {
         return earned / 100;
     }
 
-    /** Gives the next tier at once; the EXP paid towards it is gone with it. */
+    /** Gives the one tier at once of an improvement; the EXP already paid stays and counts for the tier after it. */
     void grant(Job job, Identifier id, Improvement improvement) {
-        store(job, id, improvement, new Progress(tier(job, id) + 1, 0, 0));
+        Learned before = learned(job);
+        Set<Identifier> instant = new HashSet<>(before.instant());
+        instant.add(id);
+        jobs.put(job, new Learned(before.research(), before.improvements(), before.lessons(), instant));
+        Progress paid = progress(job, id);
+        int tier = paid.tier() + 1;
+        store(job, id, improvement, improvement.after(tier).isPresent() ? new Progress(tier, paid.exp(), paid.carry())
+                : new Progress(tier, 0, 0));
     }
 
     private void store(Job job, Identifier id, Improvement improvement, Progress progress) {
@@ -254,8 +259,10 @@ public final class SettlerImprovements {
         jobs.putAll(saved);
     }
 
+    /** The lessons of a Job by improvement. */
     Map<Identifier, Lesson> lessons(Job job) {
-        return learned(job).lessons();
+        return learned(job).lessons().keySet().stream()
+                .collect(Collectors.toMap(Function.identity(), id -> lesson(job, id).orElseThrow()));
     }
 
     private Learned learned(Job job) {

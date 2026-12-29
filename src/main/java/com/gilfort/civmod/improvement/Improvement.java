@@ -21,7 +21,8 @@ import net.minecraft.util.Util;
  * A job improvement as its data file {@code data/<namespace>/civmod_improvements/<name>.json} describes it (vault
  * {@code Systems/Job Improvements.md}).
  *
- * @param percentPerTier what one tier changes, in percent; what it changes is up to the code that asks for the tier
+ * @param percentPerTier what one tier changes, in percent; what it changes is up to the code that asks for the tier. All tiers
+ *                       together change at most 100 %, as a tier may take something away from a whole
  * @param tiers          the tiers in the order they are researched, the first is tier I
  * @param categories     the Job categories the improvement is for
  * @param jobs           further Jobs it is for, by id
@@ -38,12 +39,18 @@ public record Improvement(int percentPerTier, List<Tier> tiers, List<JobCategory
     }, category -> category.name().toLowerCase(Locale.ROOT));
 
     /** The data file. */
-    public static final Codec<Improvement> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<Improvement> CODEC = RecordCodecBuilder.<Improvement>create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("percent_per_tier").forGetter(Improvement::percentPerTier),
             Tier.CODEC.listOf(1, JobImprovement.MAX_TIERS).fieldOf("tiers").forGetter(Improvement::tiers),
             CATEGORY.listOf().optionalFieldOf("categories", List.of()).forGetter(Improvement::categories),
             Identifier.CODEC.listOf().optionalFieldOf("jobs", List.of()).forGetter(Improvement::jobs)
-    ).apply(instance, Improvement::new));
+    ).apply(instance, Improvement::new)).validate(Improvement::checked);
+
+    private static DataResult<Improvement> checked(Improvement improvement) {
+        return (long) improvement.percentPerTier() * improvement.tiers().size() <= 100 ? DataResult.success(improvement)
+                : DataResult.error(() -> "percent_per_tier " + improvement.percentPerTier() + " times " + improvement.tiers().size()
+                        + " tiers is more than 100");
+    }
 
     /**
      * One tier.

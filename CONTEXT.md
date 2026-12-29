@@ -51,8 +51,16 @@ The item a settler writes its Improvement tiers into (all Jobs, `Knowledge`) and
 _Avoid_: Research book, skill book
 
 **Lesson**:
-What a settler was taught of an Improvement and does not have yet (`SettlerImprovements.Lesson`, rules in `Learning`): one tier at once, higher ones with the EXP of the Job alongside skill or Research. It waits for the tier's skill level. Books and apprenticeship teach through `Learning.teach`.
+What a settler was taught of an Improvement and does not have yet (`SettlerImprovements.Lesson`, rules in `Learning`): one tier at once, higher ones with the EXP of the Job alongside skill or Research. It waits for the tier's skill level. The one tier at once comes once per improvement and settler, ever. Books and apprenticeship teach through `Learning.teach`.
 _Avoid_: Waiting knowledge (in code; the window may say it)
+
+**Apprentice**:
+A settler on an apprentice place of a JobBlock of level 4 or higher (`settlement.Apprentice`, `SettlerJob.apprentice`). It holds the Job but does not work it; it gets a share of its Master's EXP and is taught the Master's tiers (`job.Apprenticeship`). It leaves the place once no worker of the Job there can teach it more.
+_Avoid_: Trainee, student (that is school)
+
+**Master**:
+Of the workers of the Job at the apprentice's JobBlock who can still teach it something, the one with the highest skill (`Apprentices.master`). Two apprentices of one block may have different masters.
+_Avoid_: Mentor, teacher (that is the Teacher)
 
 **Job step**:
 What a category loop tells the Settler Shell its job wants next: walk to a target (and work there), deliver, wait, blocked (a status or a Blocking reason), skip, pause / hold the decision, worked this tick, done. Only the shell changes the settler's activity, walking target and active job, and it applies the status a step carries after the loop returned; a status outside a step goes through the job's Workplace (`SettlerWork.setStatus` passes it on). Besides returning a step and using the shared parts of the shell (EXP, delivery, tools), a loop makes three calls that reach beyond a step: `hold` (a display copy of a tool or an item in the settler's hand: `ResourceCollectionLoop`, `ProducingLoop`), `setStatus` (the status of its own job: `MissionLoop`, `ProducingLoop`) and `setAway` (`MissionLoop`, when the settler leaves for or returns from a Mission). Code: `JobStep`, applied in `SettlerWork.apply`.

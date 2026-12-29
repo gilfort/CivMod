@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -12,6 +13,7 @@ import com.gilfort.civmod.gametest.CatchUpGameTests;
 import com.gilfort.civmod.gametest.LumberjackGameTests;
 import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.improvement.Improvements;
+import com.gilfort.civmod.improvement.Learning;
 import com.gilfort.civmod.improvement.SettlerImprovements.Progress;
 import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.npc.Settler;
@@ -23,6 +25,8 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.TestSettlements;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -66,6 +70,7 @@ public final class ImprovementGameTests {
             register(helper, "improvement_saved", ImprovementGameTests::saved);
             register(helper, "improvement_speed", ImprovementGameTests::speed);
             register(helper, "improvement_catch_up", ImprovementGameTests::catchUp);
+            register(helper, "improvement_lump", ImprovementGameTests::lump);
         });
     }
 
@@ -127,7 +132,14 @@ public final class ImprovementGameTests {
         helper.assertValueEqual(quick.tiers().stream().map(Improvement.Tier::minSkill).toList(), List.of(0, 20, 40, 60, 100), "skill minimums");
         helper.assertTrue(quick.isFor(ModJobs.LUMBERJACK.get()) && quick.isFor(ModJobs.CARPENTER.get()), "Collecting and producing Jobs");
         helper.assertFalse(quick.isFor(ModJobs.GUARD.get()) || quick.isFor(ModJobs.CLERK.get()), "Not the others");
+        helper.assertTrue(parses(20) && !parses(21), "Five tiers change at most 100 % together");
         helper.succeed();
+    }
+
+    private static boolean parses(int percentPerTier) {
+        String tier = "{\"cost\": 1}";
+        return Improvement.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"percent_per_tier\": " + percentPerTier
+                + ", \"tiers\": [" + String.join(",", Collections.nCopies(5, tier)) + "]}")).isSuccess();
     }
 
     /** Without a choice the skill gets the EXP; with one the research does, at the skill cap too. */
@@ -153,12 +165,15 @@ public final class ImprovementGameTests {
     private static void tiers(GameTestHelper helper) {
         Settler settler = lumberjack(helper, settlement(helper), new BlockPos(2, 1, 4));
         research(helper, settler);
+        // Skill 10 takes more EXP for a level than the test gives.
+        skill(settler, 10);
         gain(settler, 230);
-        helper.assertTrue(progress(settler).tier() == 1 && progress(settler).exp() == 30, "Tier I with 30 over: " + progress(settler));
+        helper.assertTrue(progress(settler).tier() == 1 && progress(settler).exp() == 0, "Tier I: " + progress(settler));
+        helper.assertValueEqual(skillExp(settler), 30, "Tier II waits for skill 20, so the rest goes to the skill");
         gain(settler, 7);
-        helper.assertTrue(progress(settler).exp() == 30 && skillExp(settler) == 7, "Below skill 20 the skill gets the EXP");
+        helper.assertTrue(progress(settler).exp() == 0 && skillExp(settler) == 37, "Below skill 20 the skill gets the EXP");
         skill(settler, 20);
-        gain(settler, 470);
+        gain(settler, 500);
         helper.assertTrue(progress(settler).tier() == 2 && progress(settler).exp() == 0, "Tier II: " + progress(settler));
         settler.getImprovements().set(lumberjackJob(), QUICK, new Progress(4, 2999, 0));
         skill(settler, 100);
@@ -167,6 +182,31 @@ public final class ImprovementGameTests {
         helper.assertTrue(settler.getImprovements().research(lumberjackJob()).isEmpty(), "The choice is dropped");
         helper.assertFalse(settler.getImprovements().choose(lumberjackJob(), Optional.of(QUICK)), "Nothing left to research");
         settler.discard();
+        helper.succeed();
+    }
+
+    /** EXP paid in one lump lands where the same EXP paid action by action would. */
+    private static void lump(GameTestHelper helper) {
+        Settlement settlement = settlement(helper);
+        Settler researcher = lumberjack(helper, settlement, new BlockPos(2, 1, 4));
+        research(helper, researcher);
+        skill(researcher, 10);
+        gain(researcher, 300);
+        helper.assertValueEqual(progress(researcher), new Progress(1, 0, 0), "Tier I");
+        Settler twin = lumberjack(helper, settlement, new BlockPos(3, 1, 4));
+        skill(twin, 10);
+        gain(twin, 100);
+        helper.assertValueEqual(researcher.getSkills().get(lumberjackJob()), twin.getSkills().get(lumberjackJob()), "Beyond the skill minimum");
+        Settler learner = lumberjack(helper, settlement, new BlockPos(4, 1, 4));
+        skill(learner, 20);
+        Learning.teach(learner, lumberjackJob(), QUICK, 2);
+        Learning.teach(learner, lumberjackJob(), Improvements.HEARTY_WORKER, 2);
+        gain(learner, 600);
+        helper.assertValueEqual(learner.getImprovements().tier(lumberjackJob(), Improvements.HEARTY_WORKER), 2, "One lesson");
+        helper.assertValueEqual(progress(learner), new Progress(1, 100, 0), "The other gets the rest");
+        researcher.discard();
+        twin.discard();
+        learner.discard();
         helper.succeed();
     }
 

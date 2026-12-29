@@ -147,8 +147,8 @@ final class JobBasics {
                         """,
                         rules.writeTicks() / DayClock.HOUR_TICKS, rules.readTicks() / DayClock.HOUR_TICKS)),
                 new HandbookPage.Text("learning", "Learning", HandbookChapter.text("""
-                        A reader gets one tier of each improvement at once. Higher tiers in the book fill while it works:
-                        skill EXP as usual, and the same EXP counts for the next tier at its full cost.
+                        The first time a settler is taught an improvement, it gets one tier at once. Every higher tier fills
+                        while it works: skill EXP as usual, and the same EXP counts for the next tier at its full cost.
 
                         A tier it lacks the job skill for waits, the first one too. Knowledge for a Job it does not hold waits
                         until it takes that Job. A settler adds each new tier to the written books it carries.
@@ -160,17 +160,17 @@ final class JobBasics {
                 new HandbookPage.Text("apprentices", "Apprentices", HandbookChapter.text("""
                         A JobBlock has one apprentice place from level %d and two from level %d, on top of its normal places.
 
-                        Click a settler with the bound scroll, then "Apprentice places". The most skilled settler in that Job
-                        there is the master. An apprentice does no work there and slows its master's collecting or
-                        producing by %d %%.
+                        Click a settler with the bound scroll, then "Apprentice places". The master is the most skilled settler
+                        in that Job there who can still teach it something. An apprentice does no work there and slows its
+                        master's collecting or producing by %d %%.
                         """,
                         SettlementRules.FIRST_APPRENTICE_LEVEL, SettlementRules.SECOND_APPRENTICE_LEVEL,
                         Apprentices.MASTER_SLOWDOWN_PERCENT)),
                 new HandbookPage.Text("apprenticeship", "Apprenticeship", HandbookChapter.text("""
                         It gets %d %% of the EXP its master earns, and %d %% while the master is at level %d.
 
-                        It learns like a reader: one tier of each improvement at once, higher ones with that EXP. It leaves the
-                        place once it has everything, or when there is no master. Automatic assignment fills these places last.
+                        It learns like a reader: one tier at once, once per improvement, higher ones with that EXP. It leaves the
+                        place once nobody there can teach it more. Automatic assignment fills these places last.
                         """,
                         Apprenticeship.EXP_PERCENT, Apprenticeship.MASTERED_EXP_PERCENT, SkillRules.MAX_LEVEL)));
     }

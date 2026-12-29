@@ -64,6 +64,7 @@ public final class ApprenticeshipGameTests {
             register(helper, "apprentice_slows_master", ApprenticeshipGameTests::slowsMaster);
             register(helper, "apprentice_learns", ApprenticeshipGameTests::learns);
             register(helper, "apprentice_ends", ApprenticeshipGameTests::ends);
+            register(helper, "apprentice_teacher", ApprenticeshipGameTests::teacher);
             register(helper, "apprentice_unloaded", ApprenticeshipGameTests::unloaded);
             register(helper, "apprentice_auto", ApprenticeshipGameTests::auto);
             register(helper, "apprentice_catch_up", ApprenticeshipGameTests::catchUp);
@@ -244,6 +245,41 @@ public final class ApprenticeshipGameTests {
         helper.assertTrue(first.getJobs().isEmpty() && block(helper).apprentices().isEmpty(), "No master any more");
         master.discard();
         first.discard();
+        helper.succeed();
+    }
+
+    /**
+     * The master is the best holder that can still teach something, loaded or not; the apprenticeship ends only when nobody
+     * can.
+     */
+    private static void teacher(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(BLOCK);
+        TestSettlements.place(helper, pos, ModJobs.CLERK.get(), 4);
+        Settlement settlement = SettlementData.get(level).settlementAt(pos).orElseThrow();
+        Job carrying = ModJobs.DELIVERYMAN.get();
+        Settler best = settler(helper, settlement, 1);
+        Settler other = settler(helper, settlement, 2);
+        helper.assertValueEqual(SettlementWorld.assign(level, pos, best, carrying), AssignResult.OK, "best");
+        helper.assertValueEqual(SettlementWorld.assign(level, pos, other, carrying), AssignResult.OK, "other");
+        best.getSkills().set(carrying, new SettlerSkills.Skill(50, 0));
+        other.getImprovements().set(carrying, HEARTY, new Progress(3, 0, 0));
+        Settler learner = settler(helper, settlement, 3);
+        helper.assertValueEqual(SettlementWorld.apprentice(level, pos, learner, carrying), AssignResult.OK, "apprentice");
+        Talent.gainExp(best, carrying, 10, 100);
+        helper.assertValueEqual(learner.getSkills().get(carrying).exp(), 0, "The best has nothing to teach");
+        Talent.gainExp(other, carrying, 10, 100);
+        helper.assertValueEqual(learner.getSkills().get(carrying).exp(), 5, "The other teaches");
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        other.saveWithoutId(output);
+        other.discard();
+        learner.getWork().decideNow(level);
+        helper.assertFalse(learner.getJobs().isEmpty(), "An unloaded holder can still teach");
+        learner.getImprovements().set(carrying, HEARTY, new Progress(3, 0, 0));
+        learner.getWork().decideNow(level);
+        helper.assertTrue(learner.getJobs().isEmpty(), "Nobody can teach any more: " + learner.getJobs());
+        best.discard();
+        learner.discard();
         helper.succeed();
     }
 

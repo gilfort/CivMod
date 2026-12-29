@@ -90,7 +90,27 @@ public final class Talent {
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
         // An apprentice gets its share of what its master earns, judged by the skill the master has now.
         Apprenticeship.share(settler, job, amount);
-        // The one place skill EXP goes through: research takes it before the skill does, learning gets it either way.
+        // While anything is researched or learned, a lump (an apprentice's owed EXP, missed guard duty) is paid point by
+        // point, so it changes over at the same tier and skill boundaries as live work.
+        int step = settler.getImprovements().studies(job) ? 1 : Math.max(amount, 1);
+        int levels = 0;
+        int exp = 0;
+        for (int left = amount; left > 0; left -= step) {
+            Gain gain = pay(settler, job, step, cap, rules, bonusPercent);
+            levels += gain.levels();
+            exp += gain.exp();
+        }
+        if (levels > 0) {
+            SettlementRoster.record(settler);
+            if (settler.getSkills().get(job).level() == SkillRules.MAX_LEVEL) {
+                SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.LEVEL_100.get(), job);
+            }
+        }
+        return new Gain(levels, exp, levels > 0 && favoured && confirm(settler, job));
+    }
+
+    /** The one place skill EXP goes through: research takes it before the skill does, learning gets it either way. */
+    private static Gain pay(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent) {
         Optional<Identifier> choice = settler.getImprovements().research(job);
         OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
         if (researched.isPresent()) {
@@ -100,13 +120,7 @@ public final class Talent {
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         // After the skill: a level reached now lets waiting knowledge in.
         Learning.learn(settler, job, amount, bonusPercent, Optional.empty());
-        if (added.levels() > 0) {
-            SettlementRoster.record(settler);
-            if (settler.getSkills().get(job).level() == SkillRules.MAX_LEVEL) {
-                SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.LEVEL_100.get(), job);
-            }
-        }
-        return new Gain(added.levels(), added.exp(), added.levels() > 0 && favoured && confirm(settler, job));
+        return new Gain(added.levels(), added.exp(), false);
     }
 
     /**

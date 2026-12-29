@@ -177,8 +177,11 @@ public class Settler extends PathfinderMob {
     private final SettlerFood food = new SettlerFood();
     private final SettlerClothing clothing = new SettlerClothing(this);
     private final com.gilfort.civmod.job.SettlerSkills skills = new com.gilfort.civmod.job.SettlerSkills();
-    private final SettlerImprovements improvements = new SettlerImprovements(
-            (job, improvement, tier) -> BookOfKnowledgeItem.addTier(getInventory(), job, improvement, tier));
+    private final SettlerImprovements improvements = new SettlerImprovements((job, improvement, tier) -> {
+        BookOfKnowledgeItem.addTier(getInventory(), job, improvement, tier);
+        // The settlement knows what a settler that is not loaded can teach.
+        SettlementRoster.record(this);
+    });
     private final com.gilfort.civmod.job.SettlerXp xp = new com.gilfort.civmod.job.SettlerXp();
     private final SettlerPast past = new SettlerPast();
     private final VisitorDay visitorDay = new VisitorDay(this);
