@@ -22,6 +22,7 @@ import com.gilfort.civmod.npc.SettlerBeds;
 import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.registry.ModDataComponents;
+import com.gilfort.civmod.settlement.Apprentice;
 import com.gilfort.civmod.settlement.GraveSpots;
 import com.gilfort.civmod.settlement.GuardPosts;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -519,6 +520,29 @@ public class ScrollOfAssignmentItem extends Item {
     }
 
     /**
+     * Gives the settler an apprentice place for the Job chosen in the job picker and tells the player the result.
+     *
+     * @param player   the player
+     * @param jobBlock the JobBlock the scroll is bound to
+     * @param settler  the settler
+     * @param job      the Job to learn
+     */
+    static void apprentice(ServerPlayer player, BlockPos jobBlock, Settler settler, Job job) {
+        if (!mayAssign(player, jobBlock, settler)) {
+            return;
+        }
+        Optional<SettlementBlock> block = JobBlockSite.blockAt(player.level(), jobBlock);
+        if (block.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("civmod.scroll.binding_lost").withStyle(ChatFormatting.RED));
+            return;
+        }
+        JobAssignments.AssignResult result = SettlementWorld.apprentice(player.level(), jobBlock, settler, job);
+        player.sendOverlayMessage(result == JobAssignments.AssignResult.OK
+                ? Component.translatable("civmod.auto_assign.apprentice", settler.getName(), job.displayName())
+                : message(result, block.get(), settler, job));
+    }
+
+    /**
      * Replaces a holder of a full Job with the settler (replace window) and tells the player the result.
      *
      * @param player   the player
@@ -567,7 +591,9 @@ public class ScrollOfAssignmentItem extends Item {
                     JobPlaces.places(block.jobType(), job, block.level())).withStyle(ChatFormatting.RED);
             case NOT_OFFERED -> Component.translatable("civmod.scroll.assign.not_offered", job.displayName()).withStyle(ChatFormatting.RED);
             case SAME_BLOCK -> Component.translatable("civmod.scroll.assign.same_block", settler.getName(),
-                    block.assignee(settler.getUUID()).map(assignee -> assignee.job().displayName()).orElse(Component.literal("?"))).withStyle(ChatFormatting.RED);
+                    block.assignee(settler.getUUID()).map(assignee -> assignee.job())
+                            .or(() -> block.apprentice(settler.getUUID()).map(Apprentice::job))
+                            .map(Job::displayName).orElse(Component.literal("?"))).withStyle(ChatFormatting.RED);
             case MISSION_JOB -> Component.translatable("civmod.scroll.assign.mission_job", settler.getName()).withStyle(ChatFormatting.RED);
             case GUARD_JOB -> Component.translatable("civmod.scroll.assign.guard_job", settler.getName()).withStyle(ChatFormatting.RED);
             case OTHER_SETTLEMENT -> Component.translatable("civmod.scroll.assign.other_settlement", settler.getName()).withStyle(ChatFormatting.RED);

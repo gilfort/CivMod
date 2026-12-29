@@ -7,16 +7,25 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.improvement.Improvements;
+import com.gilfort.civmod.improvement.SettlerImprovements;
+import com.gilfort.civmod.item.JobPicker;
+import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModDataComponents;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
-import com.gilfort.civmod.settlement.JobAssignments.AssignResult;
 import com.gilfort.civmod.settlement.JobAssignments;
+import com.gilfort.civmod.settlement.JobAssignments.AssignResult;
 import com.gilfort.civmod.settlement.JobPlaces;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.gilfort.civmod.settlement.TestSettlements;
 import com.google.gson.JsonObject;
@@ -27,7 +36,12 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -62,11 +76,35 @@ public final class JobPickerGameTests {
             register(helper, "job_picker_mission_board", JobPickerGameTests::missionBoard);
             register(helper, "job_picker_clerk_assignee", JobPickerGameTests::clerkAssignee);
             register(helper, "job_picker_persistence", JobPickerGameTests::persistence);
+            register(helper, "job_picker_apprentice", JobPickerGameTests::apprentice);
         });
     }
 
     private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
         helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
+    }
+
+    /** The picker's apprentice choice gives an apprentice place of a level 4 JobBlock. */
+    private static void apprentice(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos desk = helper.absolutePos(new BlockPos(2, 1, 2));
+        TestSettlements.place(helper, desk, ModJobs.LUMBERJACK.get(), 4);
+        Settlement settlement = SettlementData.get(level).settlementAt(desk).orElseThrow();
+        Settler master = ServiceGameTests.settler(helper, settlement, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 4))),
+                "Master", true);
+        Settler learner = ServiceGameTests.settler(helper, settlement, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 1, 4))),
+                "Learner", true);
+        SettlementWorld.assign(level, desk, master, ModJobs.LUMBERJACK.get());
+        master.getImprovements().set(ModJobs.LUMBERJACK.get(), Improvements.QUICK_WORK, new SettlerImprovements.Progress(2, 0, 0));
+        ServerPlayer player = TestPlayers.add(helper, learner.position(), message -> { }, message -> { });
+        ItemStack scroll = new ItemStack(ModItems.SCROLL_OF_ASSIGNMENT.get());
+        scroll.set(ModDataComponents.SCROLL_BINDING.get(), ScrollBinding.jobBlock(desk, "Lumberjack"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, scroll);
+        JobPicker.choose(player, new JobPicker.Choose(desk, learner.getId(), ModJobs.LUMBERJACK.get(), true));
+        helper.assertTrue(learner.jobAt(desk).filter(SettlerJob::apprentice).isPresent(), "Apprentice: " + learner.getJobs());
+        master.discard();
+        learner.discard();
+        helper.succeed();
     }
 
     private static Settlement place(SettlementData data, BlockPos pos, Job jobType, int level) {

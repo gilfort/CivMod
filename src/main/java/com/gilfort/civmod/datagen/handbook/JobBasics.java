@@ -9,12 +9,14 @@ import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.improvement.Research;
+import com.gilfort.civmod.job.Apprenticeship;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.BookRules;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.mojang.serialization.JsonOps;
@@ -29,7 +31,7 @@ final class JobBasics {
      * @return the pages in reading order
      */
     static HandbookPage[] pages() {
-        return Stream.of(assigning(), places(), skill(), research(), book(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+        return Stream.of(assigning(), places(), skill(), research(), book(), apprentices(), upgrading(), stationTypes(), laborer(), biomes(), routine())
                 .flatMap(List::stream)
                 .toArray(HandbookPage[]::new);
     }
@@ -151,6 +153,25 @@ final class JobBasics {
                         A tier it lacks the job skill for waits, the first one too. Knowledge for a Job it does not hold waits
                         until it takes that Job. A settler adds each new tier to the written books it carries.
                         """)));
+    }
+
+    private static List<HandbookPage> apprentices() {
+        return List.of(
+                new HandbookPage.Text("apprentices", "Apprentices", HandbookChapter.text("""
+                        A JobBlock has one apprentice place from level %d and two from level %d, on top of its normal places.
+
+                        Click a settler with the bound scroll, then "Apprentice places". The most skilled settler in that Job
+                        there is the master. An apprentice does no work and slows its master by %d %%.
+                        """,
+                        SettlementRules.FIRST_APPRENTICE_LEVEL, SettlementRules.SECOND_APPRENTICE_LEVEL,
+                        Apprentices.MASTER_SLOWDOWN_PERCENT)),
+                new HandbookPage.Text("apprenticeship", "Apprenticeship", HandbookChapter.text("""
+                        It gets %d %% of the EXP its master earns, and %d %% while the master is at level %d.
+
+                        It learns like a reader: one tier of each improvement at once, higher ones with that EXP. It leaves the
+                        place once it has everything, or when there is no master. Automatic assignment fills these places last.
+                        """,
+                        Apprenticeship.EXP_PERCENT, Apprenticeship.MASTERED_EXP_PERCENT, SkillRules.MAX_LEVEL)));
     }
 
     private static List<HandbookPage> upgrading() {

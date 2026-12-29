@@ -1,6 +1,7 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,7 +41,7 @@ public final class Apprentices {
         Optional<JobBlockSite> site = JobBlockSite.at(SettlementData.get(level), jobBlock);
         SettlementBlock.Assignee best = null;
         int bestSkill = -1;
-        for (SettlementBlock.Assignee assignee : site.map(found -> found.block().assignees()).orElse(java.util.List.of())) {
+        for (SettlementBlock.Assignee assignee : site.map(found -> found.block().assignees()).orElse(List.of())) {
             if (assignee.job() != job) {
                 continue;
             }
@@ -110,11 +111,11 @@ public final class Apprentices {
      * @param known      the tiers of the master
      * @return the apprentices of that Job there
      */
-    public static java.util.List<UUID> earn(ServerLevel level, BlockPos jobBlock, Job job, int hundredths, Map<Identifier, Integer> known) {
+    public static List<UUID> earn(ServerLevel level, BlockPos jobBlock, Job job, int hundredths, Map<Identifier, Integer> known) {
         SettlementData data = SettlementData.get(level);
         Optional<SettlementBlock> block = JobBlockSite.blockAt(data, jobBlock);
-        java.util.List<Apprentice> learners = block.map(found -> found.apprentices().stream().filter(entry -> entry.job() == job).toList())
-                .orElse(java.util.List.of());
+        List<Apprentice> learners = block.map(found -> found.apprentices().stream().filter(entry -> entry.job() == job).toList())
+                .orElse(List.of());
         learners.forEach(entry -> block.orElseThrow()
                 .putApprentice(new Apprentice(entry.id(), entry.name(), job, entry.owed() + hundredths, Optional.of(known))));
         if (!learners.isEmpty()) {

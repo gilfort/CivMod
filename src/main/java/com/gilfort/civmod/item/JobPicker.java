@@ -9,6 +9,7 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobPlaces;
 import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * The job picker (vault {@code Systems/Scroll of Assignment.md}): right-clicking a settler with a scroll bound to a
  * JobBlock opens a window listing the block's Jobs with taken / places ({@link JobPlaces}); the player's choice is
  * assigned like every assignment ({@link com.gilfort.civmod.settlement.JobAssignments#assign}). A Job whose places are
- * all taken opens the replace window instead: the player picks the holder the settler replaces.
+ * all taken opens the replace window instead: the player picks the holder the settler replaces. From JobBlock level
+ * {@value com.gilfort.civmod.settlement.SettlementRules#FIRST_APPRENTICE_LEVEL} on the window also offers the apprentice
+ * places ({@link com.gilfort.civmod.settlement.Apprentices}).
  */
 public final class JobPicker {
 
@@ -45,8 +48,11 @@ public final class JobPicker {
      * @param settlerId   the settler's entity id
      * @param settlerName the settler's name
      * @param lines       the block's Jobs with taken / places
+     * @param apprentices      how many apprentice places of the block are taken
+     * @param apprenticePlaces how many apprentice places it has
      */
-    public record Open(BlockPos jobBlock, int settlerId, Component settlerName, List<JobPlaces.Line> lines) implements CustomPacketPayload {
+    public record Open(BlockPos jobBlock, int settlerId, Component settlerName, List<JobPlaces.Line> lines, int apprentices,
+            int apprenticePlaces) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Open> TYPE = new Type<>(CivMod.id("job_picker_open"));
@@ -57,6 +63,8 @@ public final class JobPicker {
                 ByteBufCodecs.VAR_INT, Open::settlerId,
                 ComponentSerialization.STREAM_CODEC, Open::settlerName,
                 JobPlaces.Line.STREAM_CODEC.apply(ByteBufCodecs.list()), Open::lines,
+                ByteBufCodecs.VAR_INT, Open::apprentices,
+                ByteBufCodecs.VAR_INT, Open::apprenticePlaces,
                 Open::new);
 
         @Override
@@ -70,9 +78,10 @@ public final class JobPicker {
      *
      * @param jobBlock  the JobBlock the picker was opened for
      * @param settlerId the settler's entity id
-     * @param job       the chosen Job
+     * @param job        the chosen Job
+     * @param apprentice whether the settler takes an apprentice place for it
      */
-    public record Choose(BlockPos jobBlock, int settlerId, Job job) implements CustomPacketPayload {
+    public record Choose(BlockPos jobBlock, int settlerId, Job job, boolean apprentice) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Choose> TYPE = new Type<>(CivMod.id("job_picker_choose"));
@@ -82,7 +91,19 @@ public final class JobPicker {
                 BlockPos.STREAM_CODEC, Choose::jobBlock,
                 ByteBufCodecs.VAR_INT, Choose::settlerId,
                 Job.STREAM_CODEC, Choose::job,
+                ByteBufCodecs.BOOL, Choose::apprentice,
                 Choose::new);
+
+        /**
+         * The choice of a normal place.
+         *
+         * @param jobBlock  the JobBlock the picker was opened for
+         * @param settlerId the settler's entity id
+         * @param job       the chosen Job
+         */
+        public Choose(BlockPos jobBlock, int settlerId, Job job) {
+            this(jobBlock, settlerId, job, false);
+        }
 
         @Override
         public Type<Choose> type() {
@@ -172,7 +193,8 @@ public final class JobPicker {
      * @param settler the settler
      */
     static void open(ServerPlayer player, SettlementBlock block, Settler settler) {
-        PacketDistributor.sendToPlayer(player, new Open(block.pos(), settler.getId(), settler.getName(), JobPlaces.lines(block)));
+        PacketDistributor.sendToPlayer(player, new Open(block.pos(), settler.getId(), settler.getName(), JobPlaces.lines(block),
+                block.apprentices().size(), SettlementRules.apprenticePlaces(block.level())));
     }
 
     /**
@@ -204,7 +226,11 @@ public final class JobPicker {
     public static void choose(ServerPlayer player, Choose choice) {
         if (bound(player, choice.jobBlock()) && player.level().getEntity(choice.settlerId()) instanceof Settler settler
                 && settler.distanceTo(player) <= MAX_DISTANCE) {
-            ScrollOfAssignmentItem.assign(player, choice.jobBlock(), settler, choice.job());
+            if (choice.apprentice()) {
+                ScrollOfAssignmentItem.apprentice(player, choice.jobBlock(), settler, choice.job());
+            } else {
+                ScrollOfAssignmentItem.assign(player, choice.jobBlock(), settler, choice.job());
+            }
         }
     }
 

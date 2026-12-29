@@ -23,6 +23,7 @@ import com.gilfort.civmod.settlement.JobPlaces;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestSettlements;
 
@@ -113,6 +114,10 @@ public final class ApprenticeshipGameTests {
         return JobBlockSite.blockAt(helper.getLevel(), helper.absolutePos(BLOCK)).orElseThrow();
     }
 
+    private static void upgrade(GameTestHelper helper, BlockPos pos, int level) {
+        SettlementManager.setLevel(SettlementData.get(helper.getLevel()), pos, level, SettlementManager.Listener.NONE);
+    }
+
     private static void gain(Settler settler, int amount) {
         Talent.gainExp(settler, job(), amount, 100);
     }
@@ -140,14 +145,14 @@ public final class ApprenticeshipGameTests {
         Settler first = settler(helper, settlement, 2);
         Settler second = settler(helper, settlement, 3);
         helper.assertValueEqual(apprentice(helper, first), AssignResult.APPRENTICE_LEVEL, "level 3");
-        TestSettlements.place(helper, helper.absolutePos(BLOCK), job(), 4);
+        upgrade(helper, helper.absolutePos(BLOCK), 4);
         int normal = JobPlaces.taken(block(helper), job());
         helper.assertValueEqual(apprentice(helper, first), AssignResult.OK, "level 4");
         helper.assertValueEqual(JobPlaces.taken(block(helper), job()), normal, "No normal place used");
         helper.assertTrue(first.jobAt(helper.absolutePos(BLOCK)).orElseThrow().apprentice(), "Held as apprentice");
         helper.assertValueEqual(apprentice(helper, second), AssignResult.APPRENTICE_FULL, "one place at level 4");
         helper.assertValueEqual(apprentice(helper, first), AssignResult.SAME_BLOCK, "twice");
-        TestSettlements.place(helper, helper.absolutePos(BLOCK), job(), 5);
+        upgrade(helper, helper.absolutePos(BLOCK), 5);
         helper.assertValueEqual(apprentice(helper, second), AssignResult.OK, "two places at level 5");
         SettlementWorld.unassignAll(helper.getLevel(), second);
         helper.assertValueEqual(block(helper).apprentices().size(), 1, "Removing frees the place");
@@ -228,7 +233,7 @@ public final class ApprenticeshipGameTests {
         master.getImprovements().set(job(), QUICK, new Progress(1, 0, 0));
         helper.assertValueEqual(apprentice(helper, first), AssignResult.OK, "apprentice");
         first.getWork().decideNow(level);
-        helper.assertTrue(first.getJobs().isEmpty() && block(helper).apprentices().isEmpty(), "Everything passed on: " + first.getJobs());
+        helper.assertTrue(first.getJobs().isEmpty() && block(helper).apprentices().isEmpty(), "Everything passed on: " + first.getJobs() + " tier " + tier(first, QUICK) + " " + block(helper).apprentices());
         helper.assertValueEqual(tier(first, QUICK), 1, "It keeps the tier");
         helper.assertValueEqual(apprentice(helper, first), AssignResult.NOTHING_TO_LEARN, "nothing left");
         master.getImprovements().set(job(), QUICK, new Progress(2, 0, 0));
@@ -289,7 +294,7 @@ public final class ApprenticeshipGameTests {
         ServerLevel level = helper.getLevel();
         Settler master = CatchUpGameTests.lumberjack(helper, LumberjackGameTests.forceChunks(helper));
         BlockPos pos = master.getJobs().get(0).jobBlock();
-        TestSettlements.place(helper, pos, job(), 4);
+        upgrade(helper, pos, 4);
         master.getImprovements().set(job(), QUICK, new Progress(3, 0, 0));
         Settler first = settler(helper, SettlementData.get(level).settlementAt(pos).orElseThrow(), 2);
         helper.assertValueEqual(SettlementWorld.apprentice(level, pos, first, job()), AssignResult.OK, "apprentice");
