@@ -88,7 +88,7 @@ final class JobBasics {
                         Education.EXP_PERCENT_PER_LEVEL)),
                 new HandbookPage.Text("cap", "Skill cap", HandbookChapter.text("""
                         A JobBlock allows %d skill levels per block level, so %d at a new block and %d at level %d. At
-                        that cap, further EXP is lost.
+                        that cap, further skill EXP is lost. Research and learning still get it.
 
                         A settler with more skill than that works at the cap. Unmet needs and a weak tool can lower the
                         level further.
@@ -121,8 +121,8 @@ final class JobBasics {
                 new HandbookPage.Text("quick_work", "Quick Work", HandbookChapter.text("""
                         A collecting or producing Job gets %d %% faster per tier (default).
 
-                        While two or more settlers of a settlement research the same tier for a Job, each is %d %% faster
-                        at it. Improvements stay with a settler for life and count only while it works that Job.
+                        While two or more loaded settlers of a settlement research the same tier for a Job, each is %d %%
+                        faster at it. Improvements stay with a settler for life and count only while it works that Job.
                         """,
                         quickWork.percentPerTier(), Research.JOINT_BONUS_PERCENT)),
                 new HandbookPage.Text("care_and_stride", "Care and Stride", HandbookChapter.text("""
@@ -161,7 +161,8 @@ final class JobBasics {
                         A JobBlock has one apprentice place from level %d and two from level %d, on top of its normal places.
 
                         Click a settler with the bound scroll, then "Apprentice places". The most skilled settler in that Job
-                        there is the master. An apprentice does no work and slows its master by %d %%.
+                        there is the master. An apprentice does no work there and slows its master's collecting or
+                        producing by %d %%.
                         """,
                         SettlementRules.FIRST_APPRENTICE_LEVEL, SettlementRules.SECOND_APPRENTICE_LEVEL,
                         Apprentices.MASTER_SLOWDOWN_PERCENT)),
@@ -218,8 +219,8 @@ final class JobBasics {
 
     private static List<HandbookPage> laborer() {
         return List.of(new HandbookPage.Text("laborer", "The Laborer", HandbookChapter.text("""
-                A settler with no Job, or with nothing to do in its Jobs, works as a Laborer. It helps at a collecting
-                JobBlock, such as the Lumberjack Block, at %d %% of the usual speed.
+                A settler with no Job, or with nothing to do in its Jobs, works as a Laborer; one that is only an
+                apprentice does not. It helps at a collecting JobBlock, such as the Lumberjack Block, at %d %% of the usual speed.
 
                 A block takes up to %d Laborers (default). Blocks without a worker come first.
                 """,
