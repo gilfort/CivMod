@@ -28,7 +28,7 @@ public final class Learning {
      */
     public static boolean isNew(Settler learner, Job job, Identifier improvement, int tier) {
         SettlerImprovements own = learner.getImprovements();
-        return Improvements.get(improvement).filter(found -> found.isFor(job)).isPresent()
+        return Improvements.get(improvement, job).isPresent()
                 && tier > Math.max(own.tier(job, improvement), own.lesson(job, improvement).map(SettlerImprovements.Lesson::tier).orElse(0));
     }
 
@@ -82,13 +82,13 @@ public final class Learning {
     public static void settle(Settler learner) {
         SettlerImprovements own = learner.getImprovements();
         own.snapshot().forEach((job, learned) -> learned.lessons().forEach((id, lesson) -> {
-            Optional<Improvement> improvement = Improvements.get(id).filter(found -> found.isFor(job));
+            Optional<Improvement> improvement = Improvements.get(id, job);
             if (improvement.isEmpty()) {
                 return;
             }
             boolean owed = lesson.owed();
             Optional<Improvement.Tier> next = improvement.get().after(own.tier(job, id));
-            if (owed && own.tier(job, id) < lesson.tier() && learner.getJobs().stream().anyMatch(held -> held.jobType() == job)
+            if (owed && own.tier(job, id) < lesson.tier() && learner.holds(job)
                     && next.filter(found -> learner.getSkills().get(job).level() >= found.minSkill()).isPresent()) {
                 own.grant(job, id, improvement.get());
                 owed = false;
@@ -117,7 +117,7 @@ public final class Learning {
         int skill = learner.getSkills().get(job).level();
         own.lessons(job).entrySet().stream()
                 .filter(entry -> !entry.getValue().owed() && researched.filter(entry.getKey()::equals).isEmpty())
-                .filter(entry -> Improvements.get(entry.getKey()).filter(found -> found.isFor(job))
+                .filter(entry -> Improvements.get(entry.getKey(), job)
                         .flatMap(found -> found.after(own.tier(job, entry.getKey())))
                         .filter(next -> skill >= next.minSkill()).isPresent())
                 .min(Comparator.<Map.Entry<Identifier, SettlerImprovements.Lesson>>comparingInt(entry -> own.tier(job, entry.getKey()))

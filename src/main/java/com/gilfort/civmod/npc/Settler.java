@@ -670,6 +670,14 @@ public class Settler extends PathfinderMob {
     }
 
     /**
+     * @param job a Job
+     * @return whether the settler holds it, as a worker or an apprentice
+     */
+    public boolean holds(Job job) {
+        return jobs.stream().anyMatch(held -> held.jobType() == job);
+    }
+
+    /**
      * @return what the settler has learned and researches per job
      */
     public SettlerImprovements getImprovements() {
@@ -1026,7 +1034,7 @@ public class Settler extends PathfinderMob {
                 countDaysFrom(data, settlement.get());
                 updateHome(settlement.get());
                 // Drop jobs whose JobBlock vanished or was given to someone else while this settler was unloaded.
-                List<SettlerJob> valid = jobs.stream().filter(job -> JobAssignments.isAssignee(data, job.jobBlock(), getUUID())).toList();
+                List<SettlerJob> valid = jobs.stream().filter(job -> JobAssignments.holds(data, job.jobBlock(), getUUID())).toList();
                 if (valid.size() != jobs.size()) {
                     setJobs(valid);
                 }

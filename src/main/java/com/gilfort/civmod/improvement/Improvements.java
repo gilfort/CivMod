@@ -57,6 +57,15 @@ public final class Improvements {
     }
 
     /**
+     * @param id  the id of an improvement
+     * @param job a Job
+     * @return the improvement, empty if no pack has it for that Job
+     */
+    public static Optional<Improvement> get(Identifier id, Job job) {
+        return get(id).filter(found -> found.isFor(job));
+    }
+
+    /**
      * @param job a Job
      * @return the improvements a settler can research for it, ordered by id
      */
@@ -85,7 +94,7 @@ public final class Improvements {
         if (!held) {
             return 0.0;
         }
-        return get(improvement).filter(found -> found.isFor(job.jobType()))
+        return get(improvement, job.jobType())
                 .map(found -> found.percentPerTier() * settler.getImprovements().tier(job.jobType(), improvement) / 100.0)
                 .orElse(0.0);
     }

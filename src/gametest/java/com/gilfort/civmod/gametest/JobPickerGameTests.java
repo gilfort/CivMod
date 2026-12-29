@@ -100,7 +100,7 @@ public final class JobPickerGameTests {
         ItemStack scroll = new ItemStack(ModItems.SCROLL_OF_ASSIGNMENT.get());
         scroll.set(ModDataComponents.SCROLL_BINDING.get(), ScrollBinding.jobBlock(desk, "Lumberjack"));
         player.setItemInHand(InteractionHand.MAIN_HAND, scroll);
-        JobPicker.choose(player, new JobPicker.Choose(desk, learner.getId(), ModJobs.LUMBERJACK.get(), true));
+        JobPicker.choose(player, new JobPicker.Choose(desk, learner.getId(), ModJobs.LUMBERJACK.get(), JobPicker.Place.APPRENTICE));
         helper.assertTrue(learner.jobAt(desk).filter(SettlerJob::apprentice).isPresent(), "Apprentice: " + learner.getJobs());
         master.discard();
         learner.discard();

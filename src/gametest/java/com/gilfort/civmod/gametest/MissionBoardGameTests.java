@@ -158,8 +158,8 @@ public final class MissionBoardGameTests {
             assign(data, settlement, i, List.of());
         }
         helper.assertTrue(TestAssignments.unassign(data, BOARD, SETTLERS[1]), "Settler 1 leaves");
-        helper.assertFalse(JobAssignments.isAssignee(data, BOARD, SETTLERS[1]), "Settler 1 is gone");
-        helper.assertTrue(JobAssignments.isAssignee(data, BOARD, SETTLERS[0]) && JobAssignments.isAssignee(data, BOARD, SETTLERS[2]),
+        helper.assertFalse(JobAssignments.holds(data, BOARD, SETTLERS[1]), "Settler 1 is gone");
+        helper.assertTrue(JobAssignments.holds(data, BOARD, SETTLERS[0]) && JobAssignments.holds(data, BOARD, SETTLERS[2]),
                 "The others stay");
         List<UUID> lostJob = new java.util.ArrayList<>();
         SettlementManager.remove(data, BOARD, 0L, new SettlementManager.Listener() {

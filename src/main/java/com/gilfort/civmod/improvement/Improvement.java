@@ -2,6 +2,7 @@ package com.gilfort.civmod.improvement;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
@@ -70,8 +71,8 @@ public record Improvement(int percentPerTier, List<Tier> tiers, List<JobCategory
      * @param tier a tier the settler has, 0 for none
      * @return the tier to research next, empty after the last one
      */
-    public java.util.Optional<Tier> after(int tier) {
-        return tier < tiers.size() ? java.util.Optional.of(tiers.get(tier)) : java.util.Optional.empty();
+    public Optional<Tier> after(int tier) {
+        return tier < tiers.size() ? Optional.of(tiers.get(tier)) : Optional.empty();
     }
 
     /**

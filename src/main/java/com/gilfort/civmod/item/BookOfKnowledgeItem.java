@@ -1,5 +1,7 @@
 package com.gilfort.civmod.item;
 
+import java.util.Comparator;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.api.Job;
@@ -35,7 +37,7 @@ public class BookOfKnowledgeItem extends Item {
      * @return what is written in it, empty knowledge for an empty book
      */
     public static Knowledge knowledge(ItemStack book) {
-        return book.getOrDefault(ModDataComponents.KNOWLEDGE.get(), new Knowledge(java.util.Map.of()));
+        return book.getOrDefault(ModDataComponents.KNOWLEDGE.get(), new Knowledge(Map.of()));
     }
 
     /**
@@ -73,8 +75,8 @@ public class BookOfKnowledgeItem extends Item {
         Knowledge knowledge = knowledge(stack);
         lines.accept(Component.translatable(knowledge.isEmpty() ? "civmod.tooltip.book.empty" : "civmod.tooltip.book.written")
                 .withStyle(ChatFormatting.DARK_GRAY));
-        knowledge.tiers().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey(java.util.Comparator.comparing(Job::id)))
-                .forEach(job -> job.getValue().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
+        knowledge.tiers().entrySet().stream().sorted(Map.Entry.comparingByKey(Comparator.comparing(Job::id)))
+                .forEach(job -> job.getValue().entrySet().stream().sorted(Map.Entry.comparingByKey())
                         .forEach(entry -> lines.accept(Component.translatable("civmod.tooltip.book.line", job.getKey().displayName(),
                                 Improvement.name(entry.getKey()), Component.translatable("enchantment.level." + entry.getValue()))
                                 .withStyle(ChatFormatting.GRAY))));

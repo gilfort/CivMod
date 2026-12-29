@@ -88,8 +88,8 @@ public final class CivModApi {
      */
     public static int improvementTier(Entity entity, Job job, Identifier improvement) {
         if (entity instanceof Settler settler && settler.level() instanceof ServerLevel
-                && settler.getJobs().stream().anyMatch(held -> held.jobType() == job)
-                && Improvements.get(improvement).filter(found -> found.isFor(job)).isPresent()) {
+                && settler.holds(job)
+                && Improvements.get(improvement, job).isPresent()) {
             return settler.getImprovements().tier(job, improvement);
         }
         return 0;

@@ -192,7 +192,7 @@ public final class SettlerImprovements {
     public boolean choose(Job job, Optional<Identifier> choice) {
         if (choice.isPresent()) {
             Identifier id = choice.get();
-            if (!Improvements.get(id).filter(found -> found.isFor(job) && found.after(tier(job, id)).isPresent()).isPresent()) {
+            if (Improvements.get(id, job).flatMap(found -> found.after(tier(job, id))).isEmpty()) {
                 return false;
             }
         }

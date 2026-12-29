@@ -443,7 +443,7 @@ public class SettlerMenu extends CivMenu {
             return false;
         }
         Job job = info.jobs().get(index).jobType();
-        if (settler.getJobs().stream().noneMatch(held -> held.jobType() == job) || !settler.getImprovements().choose(job, choice)) {
+        if (!settler.holds(job) || !settler.getImprovements().choose(job, choice)) {
             return false;
         }
         info = SettlerInfo.of(settler);

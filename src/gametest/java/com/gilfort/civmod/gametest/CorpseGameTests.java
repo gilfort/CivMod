@@ -187,7 +187,7 @@ public final class CorpseGameTests {
         helper.assertTrue(same(fallen.gear(level), gear), "The gear of the corpse: " + fallen.gear(level));
 
         for (BlockPos jobBlock : List.of(post, clerk, craft)) {
-            helper.assertFalse(JobAssignments.isAssignee(data, jobBlock, id), "Released: " + jobBlock);
+            helper.assertFalse(JobAssignments.holds(data, jobBlock, id), "Released: " + jobBlock);
         }
         helper.assertTrue(JobBlockSite.blockAt(level, craft).orElseThrow().workerLimit(ModJobs.CRAFTSPERSON.get(), id).isEmpty(),
                 "The library forgot it");

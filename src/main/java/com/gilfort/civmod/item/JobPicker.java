@@ -24,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
  * The job picker (vault {@code Systems/Scroll of Assignment.md}): right-clicking a settler with a scroll bound to a
@@ -73,15 +74,23 @@ public final class JobPicker {
         }
     }
 
+    /** The kind of place a settler takes for a Job. */
+    public enum Place {
+        /** A normal place. */
+        WORKER,
+        /** An apprentice place. */
+        APPRENTICE
+    }
+
     /**
      * Client → server: assign the chosen Job.
      *
      * @param jobBlock  the JobBlock the picker was opened for
      * @param settlerId the settler's entity id
      * @param job        the chosen Job
-     * @param apprentice whether the settler takes an apprentice place for it
+     * @param place      the kind of place the settler takes for it
      */
-    public record Choose(BlockPos jobBlock, int settlerId, Job job, boolean apprentice) implements CustomPacketPayload {
+    public record Choose(BlockPos jobBlock, int settlerId, Job job, Place place) implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Choose> TYPE = new Type<>(CivMod.id("job_picker_choose"));
@@ -91,7 +100,7 @@ public final class JobPicker {
                 BlockPos.STREAM_CODEC, Choose::jobBlock,
                 ByteBufCodecs.VAR_INT, Choose::settlerId,
                 Job.STREAM_CODEC, Choose::job,
-                ByteBufCodecs.BOOL, Choose::apprentice,
+                NeoForgeStreamCodecs.enumCodec(Place.class), Choose::place,
                 Choose::new);
 
         /**
@@ -102,7 +111,7 @@ public final class JobPicker {
          * @param job       the chosen Job
          */
         public Choose(BlockPos jobBlock, int settlerId, Job job) {
-            this(jobBlock, settlerId, job, false);
+            this(jobBlock, settlerId, job, Place.WORKER);
         }
 
         @Override
@@ -226,7 +235,7 @@ public final class JobPicker {
     public static void choose(ServerPlayer player, Choose choice) {
         if (bound(player, choice.jobBlock()) && player.level().getEntity(choice.settlerId()) instanceof Settler settler
                 && settler.distanceTo(player) <= MAX_DISTANCE) {
-            if (choice.apprentice()) {
+            if (choice.place() == Place.APPRENTICE) {
                 ScrollOfAssignmentItem.apprentice(player, choice.jobBlock(), settler, choice.job());
             } else {
                 ScrollOfAssignmentItem.assign(player, choice.jobBlock(), settler, choice.job());

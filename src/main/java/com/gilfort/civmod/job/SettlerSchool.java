@@ -185,7 +185,7 @@ public final class SettlerSchool {
         Education.schoolDay(settler, lesson.teacherLevel(), random);
         SettlementData data = SettlementData.get(level);
         // A Teacher that is not loaded takes the day once it is; one that gave up the desk is owed nothing.
-        if (!JobAssignments.isAssignee(data, lesson.desk(), lesson.teacher())) {
+        if (!JobAssignments.holds(data, lesson.desk(), lesson.teacher())) {
             return;
         }
         data.dues().addTaughtDay(lesson.teacher(), new Dues.TaughtDay(lesson.day(), lesson.desk()));

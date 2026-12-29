@@ -85,7 +85,8 @@ public class JobPickerScreen extends CivScreen {
     }
 
     private void choose(JobPlaces.Line line) {
-        ClientPacketDistributor.sendToServer(new JobPicker.Choose(picker.jobBlock(), picker.settlerId(), line.job(), apprentice));
+        ClientPacketDistributor.sendToServer(new JobPicker.Choose(picker.jobBlock(), picker.settlerId(), line.job(),
+                apprentice ? JobPicker.Place.APPRENTICE : JobPicker.Place.WORKER));
         onClose();
     }
 

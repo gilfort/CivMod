@@ -38,7 +38,7 @@ public final class Research {
             return OptionalInt.empty();
         }
         Identifier id = choice.get();
-        Optional<Improvement> improvement = Improvements.get(id).filter(found -> found.isFor(job));
+        Optional<Improvement> improvement = Improvements.get(id, job);
         int tier = settler.getImprovements().tier(job, id);
         int skill = settler.getSkills().get(job).level();
         Optional<Improvement.Tier> next = improvement.flatMap(found -> found.after(tier));
@@ -62,6 +62,6 @@ public final class Research {
                         && other.getImprovements().research(job).filter(id::equals).isPresent()
                         && other.getImprovements().tier(job, id) == tier
                         && other.getSkills().get(job).level() >= minSkill
-                        && other.getJobs().stream().anyMatch(held -> held.jobType() == job))).orElse(false);
+                        && other.holds(job))).orElse(false);
     }
 }

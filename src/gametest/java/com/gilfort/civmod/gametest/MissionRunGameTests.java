@@ -458,7 +458,7 @@ public final class MissionRunGameTests {
         BlockPos board = helper.absolutePos(BOARD);
         Settlement settlement = data.settlementAt(board).orElseThrow();
         helper.assertTrue(settler.isRemoved(), "The settler does not come back");
-        helper.assertFalse(JobAssignments.isAssignee(data, board, settler.getUUID()), "Mission Board slot freed");
+        helper.assertFalse(JobAssignments.holds(data, board, settler.getUUID()), "Mission Board slot freed");
         helper.assertTrue(settlement.bedOf(settler.getUUID()).isEmpty() && !settlement.beds().containsKey(helper.absolutePos(BED)), "Bed freed");
         helper.assertFalse(settlement.members().contains(settler.getUUID()), "Gone from the settlement");
         helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BOARD)).inflate(32)).isEmpty(),

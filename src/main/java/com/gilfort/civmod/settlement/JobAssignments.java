@@ -74,7 +74,7 @@ public final class JobAssignments {
 
     /** Result of assigning a JobBlock to a settler. */
     public enum AssignResult {
-        /** Apprentice places open at JobBlock level 4. */
+        /** The JobBlock level has no apprentice places yet. */
         APPRENTICE_LEVEL,
         /** Every apprentice place of the JobBlock is taken. */
         APPRENTICE_FULL,
@@ -767,7 +767,7 @@ public final class JobAssignments {
      * @param settler  a settler UUID
      * @return whether the settler is an assignee or apprentice of that JobBlock
      */
-    public static boolean isAssignee(SettlementData data, BlockPos jobBlock, UUID settler) {
+    public static boolean holds(SettlementData data, BlockPos jobBlock, UUID settler) {
         return JobBlockSite.blockAt(data, jobBlock).filter(block -> block.holds(settler)).isPresent();
     }
 }
