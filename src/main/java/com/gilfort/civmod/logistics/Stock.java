@@ -166,7 +166,7 @@ public final class Stock {
             ResourceHandler<ItemResource> handler = part.handler();
             for (int i = 0; i < handler.size(); i++) {
                 ItemResource resource = handler.getResource(i);
-                stacks.add(resource.isEmpty() || !hidden.isEmpty() && hidden.contains(ItemKey.of(resource)) ? ItemStack.EMPTY : resource.toStack());
+                stacks.add(resource.isEmpty() || (!hidden.isEmpty() && hidden.contains(ItemKey.of(resource))) ? ItemStack.EMPTY : resource.toStack());
             }
         }
         return stacks;
