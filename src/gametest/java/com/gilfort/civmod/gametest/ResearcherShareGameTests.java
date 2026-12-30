@@ -218,11 +218,14 @@ public final class ResearcherShareGameTests {
 
     /** A Researcher that also teaches, set up, catches up a day with that many bricks in its desk. */
     static void study(GameTestHelper helper, int bricks, Consumer<Settler> setUp, Consumer<Settler> check) {
+        study(helper, new ItemStack(Items.NETHER_BRICK, bricks), setUp, check);
+    }
+
+    /** {@link #study(GameTestHelper, int, Consumer, Consumer)} with another material in the desk. */
+    static void study(GameTestHelper helper, ItemStack material, Consumer<Settler> setUp, Consumer<Settler> check) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
-        Settler settler = researcher(helper, new ItemStack(Items.NETHER_BRICK, bricks));
-        TestSettlements.setBlock(helper, TEACHERS_DESK, ModBlocks.TEACHERS_DESK.get());
-        assignTeacher(helper, settler, TEACHERS_DESK);
+        Settler settler = teachingResearcher(helper, material);
         setUp.accept(settler);
         long clock = level.getOverworldClockTime();
         settler.getWork().setCatchUp(clock - DAY, clock);
@@ -230,6 +233,14 @@ public final class ResearcherShareGameTests {
         check.accept(settler);
         done(helper, settler, forced);
         helper.succeed();
+    }
+
+    /** A Researcher that is also the Teacher of the desk beside it, with the material in its own desk. */
+    static Settler teachingResearcher(GameTestHelper helper, ItemStack material) {
+        Settler settler = researcher(helper, material);
+        TestSettlements.setBlock(helper, TEACHERS_DESK, ModBlocks.TEACHERS_DESK.get());
+        assignTeacher(helper, settler, TEACHERS_DESK);
+        return settler;
     }
 
     private static void assignTeacher(GameTestHelper helper, Settler settler, BlockPos desk) {
@@ -258,7 +269,7 @@ public final class ResearcherShareGameTests {
         return progresses(settler).filter(progress -> progress.exp() > 0).count();
     }
 
-    private static java.util.stream.Stream<Progress> progresses(Settler settler) {
+    static java.util.stream.Stream<Progress> progresses(Settler settler) {
         return java.util.stream.Stream.of(ModJobs.RESEARCHER.get(), ModJobs.TEACHER.get())
                 .flatMap(job -> Improvements.forJob(job).keySet().stream().map(id -> settler.getImprovements().progress(job, id)));
     }
