@@ -195,7 +195,7 @@
   "civmod.gui.settler.try_again": "Try again",
   "civmod.gui.settler.switch.title": "Switch %s to:",
   "civmod.gui.settler.help.switch": "⇄: switch to another Job of the same JobBlock",
-  "civmod.gui.settler.help.hours": "⌚: the hours a job is worked in; outside them the next job takes over",
+  "civmod.gui.settler.help.hours": "⌚: the hours a job is worked in",
   "civmod.gui.settler.tools": "Tools",
   "civmod.gui.settler.offhand": "Offhand",
   "civmod.gui.settler.pockets": "Pockets",
