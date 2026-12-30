@@ -251,7 +251,7 @@
   "book.civmod.handbook.jobs.basics.name": "How Jobs work",
   "book.civmod.handbook.jobs.basics.quick_work.text": "A collecting or producing Job gets 4 %% faster per tier (default).\n\nWhile two or more loaded settlers of a settlement research the same tier for a Job, each is 20 %%\nfaster at it. Improvements stay with a settler for life and count only while it works that Job.\n",
   "book.civmod.handbook.jobs.basics.quick_work.title": "Quick Work",
-  "book.civmod.handbook.jobs.basics.research.text": "In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that\nresearch instead of its skill. Click again to stop. A Researcher also advances it by studying.\n\nTiers cost 200, 500, 1000, 1800, 3000 EXP and need job skill 0, 20, 40, 60, 100 (default). Until it has the skill, its EXP raises the skill.\n",
+  "book.civmod.handbook.jobs.basics.research.text": "In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that\nresearch instead of its skill. Click again to stop. A Researcher also advances it by studying;\nthe EXP for studying always goes to the Researcher skill.\n\nTiers cost 200, 500, 1000, 1800, 3000 EXP and need job skill 0, 20, 40, 60, 100 (default). Until it has the skill, its EXP raises the skill.\n",
   "book.civmod.handbook.jobs.basics.research.title": "Research",
   "book.civmod.handbook.jobs.basics.several.text": "One settler can have Jobs at several JobBlocks, with at most one mission Job and one guard Job.\n\nIt works the first Job on its list that has something to do. Open the Jobs tab of its window to\nreorder or remove them.\n",
   "book.civmod.handbook.jobs.basics.several.title": "Several Jobs",
