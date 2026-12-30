@@ -442,13 +442,21 @@ final class CollectingAndServiceJobEntries {
                         Craft the Researcher's Desk from 2 planks, a book, 2 bookshelves and a barrel.
                         """),
                 new HandbookPage.Text("material", "Material", HandbookChapter.text("""
-                        Put material into the desk. One item takes %d seconds.
+                        Material lies in the desk. One item takes %d seconds.
 
                         Books and quill go first (%d EXP), then books (%d), then paper (%d). A book and quill with writing in it stays.
 
                         Without material the settler goes to its next job.
                         """,
                         StudyMaterials.STUDY_TICKS / 20, writableBook.exp(), book.exp(), paper.exp())),
+                new HandbookPage.Text("supply", "Supply", HandbookChapter.text("""
+                        The desk is kept stocked from the Home Clerk: %d books and quill, %d books and %d paper (default). A kind is fetched once less than half is left.
+
+                        A Deliveryman brings it; without one the settler carries it.
+
+                        On the Materials tab of the desk, a click switches a kind off: it is neither studied nor ordered.
+                        """,
+                        writableBook.stock(), book.stock(), paper.stock())),
                 new HandbookPage.Text("keeping", "Keeping material", HandbookChapter.text("""
                         Sometimes the item is not used up; the EXP counts all the same. The chance grows with the level the Researcher works at, from 1 to %d (default):
 
@@ -470,7 +478,7 @@ final class CollectingAndServiceJobEntries {
                 new HandbookPage.Text("share_rules", "What counts", """
                         Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.
 
-                        With nothing left to research, the settler goes to its next job and keeps its material.
+                        With nothing left to research, the settler orders nothing, keeps its material and goes to its next job.
                         """),
                 new HandbookPage.Text("surprise", "Surprise", HandbookChapter.text("""
                         Rarely (%d %% per item) studying brings a surprise: %d EXP into an improvement of one of its jobs that you did not choose.

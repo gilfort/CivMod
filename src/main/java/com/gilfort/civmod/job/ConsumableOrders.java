@@ -13,6 +13,7 @@ import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
@@ -24,7 +25,7 @@ import net.minecraft.world.item.Item;
 
 /**
  * What a Job's work uses up, fetched like a tool ({@link ToolOrders}): the Animal Farmer's food and shears (vault
- * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the Doctor's stock ({@link DoctorSupply}). A thing that lies
+ * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the stocks of the Doctor ({@link DoctorSupply}) and the Researcher ({@link ResearcherSupply}). A thing that lies
  * in the Home Clerk's store is held for the settler first; otherwise a request goes to the Home Clerk, reserved for the
  * settler, for the first item of the kind a producer of the settlement can make (or the first one when none can). The
  * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest} says what becomes of
@@ -109,6 +110,18 @@ final class ConsumableOrders {
         Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount(),
                 Rest.LATER);
         return fetch(who, ReservedFor.settler(who.settler().getUUID()), home, wanted);
+    }
+
+    /**
+     * @param site the JobBlock
+     * @param me   a holder
+     * @param kind the things asked about
+     * @return whether a request or held stock of the kind is reserved for the holder
+     */
+    static boolean waitsFor(JobBlockSite site, ReservedFor me, Predicate<ItemKey> kind) {
+        boolean asked = site.settlement().requests().stream()
+                .anyMatch(request -> request.reservedFor().filter(me::equals).isPresent() && kind.test(request.item()));
+        return asked || Holds.heldFor(site.settlement(), me).values().stream().anyMatch(held -> held.keySet().stream().anyMatch(kind));
     }
 
     /**

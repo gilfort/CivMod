@@ -335,6 +335,9 @@ public final class ToolOrders {
         if (job.jobType() == ModJobs.UNDERTAKER.get()) {
             cancel(level, settler.getUUID(), UndertakerSupply::isGravestone);
         }
+        if (job.jobType() == ModJobs.RESEARCHER.get()) {
+            cancel(level, settler.getUUID(), ResearcherSupply::isSupply);
+        }
         List<Ingredient> recipeTools = InnateRecipes.of(level, job.jobType()).stream().flatMap(holder -> holder.value().tool().stream()).toList();
         if (!recipeTools.isEmpty()) {
             cancel(level, settler.getUUID(), key -> recipeTools.stream().anyMatch(tool -> kindOf(tool).test(key.item())));
