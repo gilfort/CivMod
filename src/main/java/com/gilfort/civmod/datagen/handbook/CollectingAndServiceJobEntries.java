@@ -1,8 +1,10 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.improvement.StudyShare;
@@ -434,11 +436,14 @@ final class CollectingAndServiceJobEntries {
     }
 
     private static HandbookPage[] researcher() {
+        return Stream.of(researcherStudying(), researcherImproving()).flatMap(Arrays::stream).toArray(HandbookPage[]::new);
+    }
+
+    /** The job, its material and what becomes of it. */
+    private static HandbookPage[] researcherStudying() {
         StudyMaterial writableBook = studyMaterial("writable_book");
         StudyMaterial book = studyMaterial("book");
         StudyMaterial paper = studyMaterial("paper");
-        Improvement deepStudy = JobBasics.shippedImprovement("deep_study");
-        List<Improvement.Tier> deepTiers = deepStudy.tiers();
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Researcher", """
                         Studies at its desk during the work day. One Researcher per desk.
@@ -472,7 +477,15 @@ final class CollectingAndServiceJobEntries {
                         HandbookChapter.percent(paper.keepChance(1)), HandbookChapter.percent(paper.keepChance(SkillRules.MAX_LEVEL)),
                         HandbookChapter.percent(book.keepChance(1)), HandbookChapter.percent(book.keepChance(SkillRules.MAX_LEVEL)),
                         HandbookChapter.percent(writableBook.keepChance(1)),
-                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL)))),
+                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL))))
+        };
+    }
+
+    /** What studying does for the settler's improvements. */
+    private static HandbookPage[] researcherImproving() {
+        Improvement deepStudy = JobBasics.shippedImprovement("deep_study");
+        List<Improvement.Tier> deepTiers = deepStudy.tiers();
+        return new HandbookPage[] {
                 new HandbookPage.Text("share", "Improvements", HandbookChapter.text("""
                         On top, each item puts %d %% of its EXP (%d %% at level %d) into one improvement of one of its jobs, the Researcher included. No other job gains skill EXP.
 
