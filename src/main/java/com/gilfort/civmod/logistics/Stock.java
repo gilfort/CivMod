@@ -327,7 +327,8 @@ public final class Stock {
     }
 
     /**
-     * Takes up to {@code count} items of a kind, container by container, leaving what is reserved for others. A
+     * Takes up to {@code count} items of a kind, container by container, leaving what is reserved for others. Stacks
+     * without any changed component go first, so a renamed one is only taken once no unchanged one is left. A
      * container left behind with items still to take has none of them left; if its stock view still counts some, it is
      * re-read.
      *
@@ -338,32 +339,42 @@ public final class Stock {
     public List<ItemStack> take(ItemKey key, int count) {
         List<ItemStack> taken = new ArrayList<>();
         int rest = reserved.containsKey(key) ? Math.min(count, available(key)) : count;
+        ItemResource unchanged = ItemResource.of(key.toStack());
+        for (Part part : parts) {
+            rest = take(part, unchanged::equals, rest, taken);
+        }
         for (Part part : parts) {
             if (rest <= 0) {
                 break;
             }
-            ResourceHandler<ItemResource> handler = part.handler();
-            for (int i = 0; i < handler.size() && rest > 0; i++) {
-                ItemResource resource = handler.getResource(i);
-                if (!key.matches(resource)) {
-                    continue;
-                }
-                long mark = part.tracker().mark();
-                try (Transaction transaction = Transaction.openRoot()) {
-                    int extracted = handler.extract(i, resource, rest, transaction);
-                    transaction.commit();
-                    if (extracted > 0) {
-                        part.tracker().changed(mark, resource, -extracted);
-                        taken.add(resource.toStack(extracted));
-                        rest -= extracted;
-                    }
-                }
-            }
+            rest = take(part, key::matches, rest, taken);
             if (rest > 0) {
                 part.tracker().drained(key.item());
             }
         }
         return taken;
+    }
+
+    /** Takes up to {@code rest} of the fitting resources out of one container and returns what is left to take. */
+    private static int take(Part part, Predicate<ItemResource> fits, int rest, List<ItemStack> taken) {
+        ResourceHandler<ItemResource> handler = part.handler();
+        for (int i = 0; i < handler.size() && rest > 0; i++) {
+            ItemResource resource = handler.getResource(i);
+            if (!fits.test(resource)) {
+                continue;
+            }
+            long mark = part.tracker().mark();
+            try (Transaction transaction = Transaction.openRoot()) {
+                int extracted = handler.extract(i, resource, rest, transaction);
+                transaction.commit();
+                if (extracted > 0) {
+                    part.tracker().changed(mark, resource, -extracted);
+                    taken.add(resource.toStack(extracted));
+                    rest -= extracted;
+                }
+            }
+        }
+        return rest;
     }
 
     /**

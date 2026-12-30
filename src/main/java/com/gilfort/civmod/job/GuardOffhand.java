@@ -169,7 +169,7 @@ final class GuardOffhand {
         }
         int missing = gear.missing(who.settler().getInventory().getItem(Settler.OFFHAND));
         return ConsumableOrders.fetch(who, ReservedFor.settler(who.settler().getUUID()), home.get(), new ConsumableOrders.Wanted(
-                gear.orderable(), List.of(ItemKey.of(gear.ordered().get())), missing, ConsumableOrders.Rest.AT_ONCE));
+                gear.orderable(), List.of(ItemKey.of(gear.ordered().get())), missing, ConsumableOrders.Rest.AT_ONCE, ConsumableOrders.Stacks.ANY));
     }
 
     /** The gear of the Job, while a supply is due and what the slot holds instead has a free pocket to go to. */

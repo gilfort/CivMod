@@ -23,6 +23,7 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -58,6 +59,7 @@ public final class ResearcherSupplyGameTests {
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "researcher_supply_from_store", ResearcherSupplyGameTests::fromStore);
+            register(helper, "researcher_supply_renamed", ResearcherSupplyGameTests::renamed);
             register(helper, "researcher_supply_catch_up", ResearcherSupplyGameTests::catchUp);
             register(helper, "researcher_supply_nothing_left", ResearcherSupplyGameTests::nothingLeft);
             register(helper, "researcher_supply_switched_off", ResearcherSupplyGameTests::switchedOff);
@@ -83,6 +85,20 @@ public final class ResearcherSupplyGameTests {
         helper.assertValueEqual(library.atDesk(Items.PAPER), 32, "Paper at the desk");
         helper.assertValueEqual(count(helper, DESK, stack -> stack.has(DataComponents.WRITABLE_BOOK_CONTENT)
                 && !stack.get(DataComponents.WRITABLE_BOOK_CONTENT).pages().isEmpty()), 0, "The written book is not fetched");
+        library.close();
+        helper.succeed();
+    }
+
+    /** Renamed books lie first in the store: they are passed over, the plain ones are fetched and the rest is asked for. */
+    private static void renamed(GameTestHelper helper) {
+        ItemStack named = new ItemStack(Items.BOOK, 20);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("My diary"));
+        Library library = library(helper, named, new ItemStack(Items.BOOK, 3));
+        library.decide();
+        library.decide();
+        helper.assertValueEqual(library.atDesk(Items.BOOK), 3, "Only the plain books at the desk");
+        helper.assertValueEqual(count(helper, STORE, stack -> stack.has(DataComponents.CUSTOM_NAME)), 20, "Renamed books stay in the store");
+        helper.assertValueEqual(library.asked(Items.BOOK), 13, "Books asked for");
         library.close();
         helper.succeed();
     }

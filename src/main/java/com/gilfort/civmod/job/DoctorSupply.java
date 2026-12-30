@@ -100,7 +100,7 @@ final class DoctorSupply {
             } else if (orderer.isPresent() || belowHalf(there, most)) {
                 // An order that runs goes on until the stock is full, also past the half.
                 ConsumableOrders.fetch(who, orderer.orElse(ReservedFor.settler(who.settler().getUUID())), home.get(),
-                        new ConsumableOrders.Wanted(kind::matches, kind.preferred(), most - there, ConsumableOrders.Rest.AT_ONCE));
+                        new ConsumableOrders.Wanted(kind::matches, kind.preferred(), most - there, ConsumableOrders.Rest.AT_ONCE, ConsumableOrders.Stacks.ANY));
             }
         }
     }

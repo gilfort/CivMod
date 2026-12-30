@@ -16,7 +16,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 /**
  * The material of a Researcher (vault {@code Jobs/Researcher.md}): of every switched-on material a stock of
  * {@link StudyMaterial#stock} in the collect inventory of its desk, fetched through the Home Clerk like the Doctor's
- * stock ({@link ConsumableOrders}). A material is fetched once less than half of its stock is left, then up to the full
+ * stock ({@link ConsumableOrders}). Only unchanged stacks count, at the desk and in the store: a renamed book is not
+ * studied, so it is not fetched either. A material is fetched once less than half of its stock is left, then up to the full
  * number. A switched-off one ({@link StudyMaterialSwitch}) is not asked for.
  */
 final class ResearcherSupply {
@@ -64,7 +65,8 @@ final class ResearcherSupply {
         } else if (2 * there < material.stock() || ConsumableOrders.waitsFor(who.site(), me, item::equals)) {
             // An order that runs goes on until the stock is full, also past the half.
             ConsumableOrders.fetch(who, me, home,
-                    new ConsumableOrders.Wanted(item::equals, List.of(item), (int) (material.stock() - there), ConsumableOrders.Rest.AT_ONCE));
+                    new ConsumableOrders.Wanted(item::equals, List.of(item), (int) (material.stock() - there), ConsumableOrders.Rest.AT_ONCE,
+                            ConsumableOrders.Stacks.UNCHANGED));
         }
     }
 }
