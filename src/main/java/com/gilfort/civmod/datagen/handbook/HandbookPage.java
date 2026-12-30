@@ -1,6 +1,7 @@
 package com.gilfort.civmod.datagen.handbook;
 
-import org.jspecify.annotations.Nullable;
+
+import java.util.Optional;
 
 import net.minecraft.resources.Identifier;
 
@@ -22,12 +23,16 @@ sealed interface HandbookPage {
      *
      * @param id     the page id
      * @param first  the upper recipe
-     * @param second the lower recipe, null for a page with one
+     * @param second the lower recipe, empty for a page with one
      */
-    record Recipes(String id, Identifier first, @Nullable Identifier second) implements HandbookPage {
+    record Recipes(String id, Identifier first, Optional<Identifier> second) implements HandbookPage {
+
+        Recipes(String id, Identifier first, Identifier second) {
+            this(id, first, Optional.of(second));
+        }
 
         Recipes(String id, Identifier only) {
-            this(id, only, null);
+            this(id, only, Optional.empty());
         }
     }
 }

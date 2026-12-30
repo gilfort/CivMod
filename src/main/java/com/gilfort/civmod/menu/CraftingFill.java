@@ -35,6 +35,14 @@ public record CraftingFill(int containerId, List<List<ItemStack>> slots, boolean
     /** The most choices one slot sends; a tag with more items is cut off. */
     public static final int MAX_CHOICES = 256;
 
+    /** How far a fill goes. */
+    public enum Amount {
+        /** One item in every slot of the recipe. */
+        ONE_EACH,
+        /** The stacks filled evenly as far as the items reach. */
+        AS_MANY_AS_POSSIBLE
+    }
+
     /** Payload type. */
     public static final Type<CraftingFill> TYPE = new Type<>(CivMod.id("storage_terminal_crafting_fill"));
 
@@ -60,7 +68,7 @@ public record CraftingFill(int containerId, List<List<ItemStack>> slots, boolean
      */
     public boolean handle(ServerPlayer player) {
         return !slots.stream().allMatch(List::isEmpty) && player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
-                && menu.fillCraftingGrid(player, gridSlots(player.level()), max);
+                && menu.fillCraftingGrid(player, gridSlots(player.level()), max ? Amount.AS_MANY_AS_POSSIBLE : Amount.ONE_EACH);
     }
 
     /**

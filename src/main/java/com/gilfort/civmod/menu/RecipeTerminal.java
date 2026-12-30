@@ -8,7 +8,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.block.ClerkUpgrade;
-import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -74,6 +74,24 @@ public final class RecipeTerminal {
                 State::new);
     }
 
+    /** Whether the recipe tab is the selected one. */
+    public enum Tab {
+        /** It is selected: the list of blocks is read. */
+        OPEN,
+        /** Another tab is selected. */
+        CLOSED
+    }
+
+    /**
+     * The open settler window as the recipe tab sees it.
+     *
+     * @param clerk       the JobBlock of the settler's first Clerk job
+     * @param tab         whether the recipe tab is selected
+     * @param containerId the window's container id
+     */
+    public record Window(Optional<BlockPos> clerk, Tab tab, int containerId) {
+    }
+
     private State state = State.NONE;
     private boolean wasActive;
     private int syncIn;
@@ -93,21 +111,20 @@ public final class RecipeTerminal {
     }
 
     /** Server, every tick of the open window. */
-    void tick(ServerPlayer player, ServerLevel level, Optional<BlockPos> clerk, boolean tabActive, int containerId, long dayTime) {
-        update(level, clerk, tabActive, containerId, dayTime).ifPresent(sync -> PacketDistributor.sendToPlayer(player, sync));
+    void tick(ServerPlayer player, ServerLevel level, Window window, long dayTime) {
+        update(level, window, dayTime).ifPresent(sync -> PacketDistributor.sendToPlayer(player, sync));
     }
 
     /**
      * Server: works out what to send now; reads at once when the tab opens.
      *
-     * @param level       the level
-     * @param clerk       the JobBlock of the settler's first Clerk job
-     * @param tabActive   whether the recipe tab is selected
-     * @param containerId the window's container id
-     * @param dayTime     the day time
+     * @param level   the level
+     * @param window  the open settler window
+     * @param dayTime the day time
      * @return what to send, empty if nothing is due or nothing changed
      */
-    public Optional<Sync> update(ServerLevel level, Optional<BlockPos> clerk, boolean tabActive, int containerId, long dayTime) {
+    public Optional<Sync> update(ServerLevel level, Window window, long dayTime) {
+        boolean tabActive = window.tab() == Tab.OPEN;
         if (tabActive && !wasActive) {
             syncIn = 0;
         }
@@ -116,21 +133,17 @@ public final class RecipeTerminal {
             return Optional.empty();
         }
         syncIn = SYNC_INTERVAL;
-        State now = clerk.filter(pos -> upgraded(level, pos)).map(pos -> read(level, pos, tabActive, dayTime)).orElse(State.NONE);
+        State now = window.clerk().filter(pos -> ClerkUpgrades.blockWith(level, pos, ClerkUpgrade.RECIPE).isPresent())
+                .map(pos -> read(level, pos, window.tab(), dayTime)).orElse(State.NONE);
         if (now.equals(state)) {
             return Optional.empty();
         }
         state = now;
-        return Optional.of(new Sync(containerId, now));
+        return Optional.of(new Sync(window.containerId(), now));
     }
 
-    /** Whether the Clerk JobBlock at the position has the Recipe Upgrade. */
-    static boolean upgraded(ServerLevel level, BlockPos clerk) {
-        return level.isLoaded(clerk) && level.getBlockEntity(clerk) instanceof JobBlockEntity block && block.hasUpgrade(ClerkUpgrade.RECIPE);
-    }
-
-    private static State read(ServerLevel level, BlockPos clerk, boolean tabActive, long dayTime) {
-        List<Row> rows = tabActive
+    private static State read(ServerLevel level, BlockPos clerk, Tab tab, long dayTime) {
+        List<Row> rows = tab == Tab.OPEN
                 ? producing(level, clerk).stream()
                         .map(block -> new Row(block.pos(), block.jobType(), block.level(), level.isLoaded(block.pos())))
                         .toList()

@@ -1,9 +1,9 @@
 package com.gilfort.civmod.entertainment;
 
-import com.gilfort.civmod.logistics.ClerkStorage;
-import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.job.SettlerWork;
+import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;

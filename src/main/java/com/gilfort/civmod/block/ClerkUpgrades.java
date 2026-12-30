@@ -1,5 +1,8 @@
 package com.gilfort.civmod.block;
 
+import java.util.Optional;
+import java.util.Set;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -10,9 +13,32 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /** Using a {@link ClerkUpgrade} item on a Clerk JobBlock (vault {@code Jobs/Clerk.md}). */
-final class ClerkUpgrades {
+public final class ClerkUpgrades {
 
     private ClerkUpgrades() {
+    }
+
+    /**
+     * @param level   the dimension
+     * @param clerk   a Clerk JobBlock
+     * @param upgrade an upgrade
+     * @return the block entity of the JobBlock while it is loaded and has the upgrade
+     */
+    public static Optional<JobBlockEntity> blockWith(ServerLevel level, BlockPos clerk, ClerkUpgrade upgrade) {
+        return loaded(level, clerk).filter(block -> block.hasUpgrade(upgrade));
+    }
+
+    /**
+     * @param level the dimension
+     * @param clerk a Clerk JobBlock
+     * @return its upgrades while it is loaded, else none
+     */
+    public static Set<ClerkUpgrade> at(ServerLevel level, BlockPos clerk) {
+        return loaded(level, clerk).map(JobBlockEntity::getUpgrades).orElse(Set.of());
+    }
+
+    private static Optional<JobBlockEntity> loaded(ServerLevel level, BlockPos clerk) {
+        return level.isLoaded(clerk) && level.getBlockEntity(clerk) instanceof JobBlockEntity block ? Optional.of(block) : Optional.empty();
     }
 
     /**

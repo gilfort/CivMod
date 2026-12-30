@@ -33,7 +33,7 @@ public enum ClerkUpgrade implements StringRepresentable {
     public static final Codec<Set<ClerkUpgrade>> SET_CODEC = CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 
     /** The network codec of the upgrades of one block. */
-    public static final StreamCodec<ByteBuf, Set<ClerkUpgrade>> SET_STREAM_CODEC = STREAM_CODEC.apply(ByteBufCodecs.list(8))
+    public static final StreamCodec<ByteBuf, Set<ClerkUpgrade>> SET_STREAM_CODEC = STREAM_CODEC.apply(ByteBufCodecs.list(values().length))
             .map(Set::copyOf, List::copyOf);
 
     private final Supplier<Item> item;

@@ -8,12 +8,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.api.Job;
-import com.gilfort.civmod.npc.SettlerJob;
-import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.api.ServiceAct;
 import com.gilfort.civmod.api.ServiceEffect;
 import com.gilfort.civmod.api.ServiceProfile;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.TimeWindow;
 
 /**
  * The Service acts of a Job as they are played: the profile's acts with the numbers of the datapack
@@ -102,22 +102,14 @@ public final class ServiceActs {
      * Fits the acts of a settler's Jobs (datapack numbers included) into its day (vault {@code Systems/Job Categories.md},
      * Decisions of 2026-11-07 and 2026-11-09). A stationary act that opens at or after the usual end of work is an evening
      * appointment: work ends as usual and the settler is called to the act when it opens (the first one with several). Any
-     * other window that ends after the usual end of work keeps the settler at work until it closes.
+     * other window that ends after the usual end of work keeps the settler at work until it closes. A job's time window cuts
+     * its acts down to the hours inside it.
      *
      * @param jobs  the settler's Jobs
      * @param usual the settler's times without the acts
      * @return the times with the acts fitted in; the same times without a Job with a Service profile
      */
-    public static Schedule.DayTimes dayTimes(List<Job> jobs, Schedule.DayTimes usual) {
-        Schedule.DayTimes times = usual;
-        for (Job job : jobs) {
-            times = fit(job, Optional.empty(), usual, times);
-        }
-        return times;
-    }
-
-    /** {@link #dayTimes} for the jobs a settler holds: a time window cuts the acts of its job down to the hours inside it. */
-    static Schedule.DayTimes dayTimesWithin(List<SettlerJob> jobs, Schedule.DayTimes usual) {
+    public static Schedule.DayTimes dayTimes(List<SettlerJob> jobs, Schedule.DayTimes usual) {
         Schedule.DayTimes times = usual;
         for (SettlerJob held : jobs) {
             times = fit(held.jobType(), held.window(), usual, times);

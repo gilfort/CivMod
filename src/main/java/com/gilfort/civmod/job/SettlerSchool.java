@@ -20,6 +20,7 @@ import com.gilfort.civmod.npc.SettlerDues;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.settlement.Births;
 import com.gilfort.civmod.settlement.Dues;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -34,7 +35,7 @@ import net.minecraft.util.RandomSource;
 
 /**
  * School for one settler (vault {@code Systems/Children.md}, {@code Jobs/Teacher.md}). In the school hours
- * ({@link ChildRules.SchoolHours}) a child books a seat near a Teacher's Desk with a Teacher, walks there and sits down; at
+ * ({@link ChildRules#schoolHours}) a child books a seat near a Teacher's Desk with a Teacher, walks there and sits down; at
  * every decision on that seat with the Teacher at work the time counts. At the end of school it gives the seat up. In the
  * evening the day counts if that was at least half of the school time and the child misses nothing.
  * A counted day gives the child its roll for a higher education level, and the Teacher is paid for it here too.
@@ -98,7 +99,7 @@ public final class SettlerSchool {
      * @return whether it has a seat in class
      */
     boolean attends(ServerLevel level, long day, long dayTime) {
-        if (!settler.isChild() || !ChildRules.get().schoolHours().includes(dayTime)) {
+        if (!settler.isChild() || !ChildRules.get().schoolHours().covers(dayTime)) {
             return false;
         }
         Booking current = booking;
@@ -152,7 +153,7 @@ public final class SettlerSchool {
         if (dayTime >= shell.dayTimes(day).workEnd()) {
             booking = null;
             endDay(level, day, level.getRandom());
-        } else if (current != null && !ChildRules.get().schoolHours().includes(dayTime)) {
+        } else if (current != null && !ChildRules.get().schoolHours().covers(dayTime)) {
             leaveSeat();
         } else if (current != null && current.day() == day && sitsAtSeat(activity)) {
             count(level, current);
@@ -174,7 +175,8 @@ public final class SettlerSchool {
         }
         SchoolRecord.Lesson lesson = open.get();
         record = new SchoolRecord(Optional.of(lesson.close()), record.paidDay());
-        boolean counts = settler.isChild() && 2L * lesson.ticks() >= ChildRules.get().schoolHours().ticks() && !shell.missesNeed(level);
+        TimeWindow school = ChildRules.get().schoolHours();
+        boolean counts = settler.isChild() && 2L * lesson.ticks() >= school.end() - school.start() && !shell.missesNeed(level);
         if (counts) {
             counted(level, lesson, random);
         }

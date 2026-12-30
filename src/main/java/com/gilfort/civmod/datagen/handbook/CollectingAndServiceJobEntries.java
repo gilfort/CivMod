@@ -420,7 +420,7 @@ final class CollectingAndServiceJobEntries {
 
                         Craft the Teacher's Desk from 4 planks, a barrel and a book. One Teacher per desk.
                         """,
-                        HandbookChapter.clock(rules.schoolHours().startTime()), HandbookChapter.clock(rules.schoolHours().endTime()))),
+                        HandbookChapter.clock(rules.schoolHours().start()), HandbookChapter.clock(rules.schoolHours().end()))),
                 new HandbookPage.Text("class", "The class", HandbookChapter.text("""
                         Children sit on Cushions within %d blocks of the desk, one per seat. A Teacher has %d places
                         (default). The oldest children get them first.

@@ -2,12 +2,16 @@ package com.gilfort.civmod.menu;
 
 import java.util.Optional;
 
+import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.block.ClerkUpgrade;
+import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.block.JobBlock;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -54,8 +58,10 @@ final class RemotePatterns {
         return settler.level() instanceof ServerLevel level && player.level() == level
                 && SettlerMenu.inReach(player, settler, Optional.of(clerk))
                 && ClerkStorage.working(level, clerk, DayClock.dayTime(level))
-                && RecipeTerminal.upgraded(level, clerk)
+                && ClerkUpgrades.blockWith(level, clerk, ClerkUpgrade.RECIPE).isPresent()
                 && level.isLoaded(pos)
-                && RecipeTerminal.producing(level, clerk).stream().anyMatch(block -> block.pos().equals(pos));
+                // Looked up directly: this is asked every tick of the open window.
+                && JobBlockSite.at(level, clerk).flatMap(site -> site.settlement().block(pos))
+                        .filter(block -> block.jobType().category() == JobCategory.PRODUCING).isPresent();
     }
 }

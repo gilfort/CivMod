@@ -23,7 +23,7 @@ final class TeacherLoop implements CategoryLoop {
 
     @Override
     public JobStep plan(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
-        if (!ChildRules.get().schoolHours().includes(dayTime)) {
+        if (!ChildRules.get().schoolHours().covers(dayTime)) {
             return JobStep.skip(JobStatus.IDLE);
         }
         return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.TEACHING);
@@ -49,6 +49,6 @@ final class TeacherLoop implements CategoryLoop {
     public SimulatedWork simulateWork(ServerLevel level, SettlerJob job, long day, double workTicks, SimulatedSpan span) {
         // No school in missed time. The Teacher spends the school hours at its desk as it would live; the time outside them is
         // left for the next job.
-        return new SimulatedWork(0, ChildRules.get().schoolHours().includes(span.dayTime()) ? 0.0 : workTicks);
+        return new SimulatedWork(0, ChildRules.get().schoolHours().covers(span.dayTime()) ? 0.0 : workTicks);
     }
 }

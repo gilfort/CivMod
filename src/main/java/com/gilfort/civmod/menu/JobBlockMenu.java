@@ -107,12 +107,8 @@ public class JobBlockMenu extends CivMenu {
      * @param reach       whether the player may still have the window open
      */
     JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info, Predicate<Player> reach) {
-        this(containerId, inventory, container, info, reach,
-                info.patternsOnly() ? JobBlockTabs.patternsOnly(info.jobType()) : JobBlockTabs.of(info.jobType()));
-    }
-
-    private JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info, Predicate<Player> reach,
-            List<JobBlockTab> tabs) {
+        // The tab count goes to the super class, so the tabs are made before it.
+        List<JobBlockTab> tabs = info.patternsOnly() ? JobBlockTabs.patternsOnly(info.jobType()) : JobBlockTabs.of(info.jobType());
         super(ModMenuTypes.JOB_BLOCK.get(), containerId, tabs.size());
         // A window without a Storage tab has no storage slots; the player inventory starts at slot 0 then.
         this.storageSlots = tabs.stream().anyMatch(StorageTab.class::isInstance) ? SettlementRules.storageSlots(info.jobType(), info.level()) : 0;

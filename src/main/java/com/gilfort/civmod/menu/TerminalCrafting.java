@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.block.ClerkUpgrade;
+import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -54,6 +55,8 @@ final class TerminalCrafting {
     private final GridView grid = new GridView();
     private final ResultView result = new ResultView();
     private Slot resultSlot;
+    /** Server: the Clerk JobBlock found last, so that a slot read does not look it up again. */
+    private Optional<JobBlockEntity> lastBlock = Optional.empty();
     /** Client: the order panel lies over the grid, which is hidden then. */
     private boolean covered;
 
@@ -97,9 +100,13 @@ final class TerminalCrafting {
 
     /** Server: the grid of the Clerk JobBlock while the block is loaded and has the upgrade. */
     private Optional<CraftingGrid> blockGrid() {
-        return serverLevel().flatMap(level -> clerk().filter(level::isLoaded)
-                .flatMap(pos -> level.getBlockEntity(pos) instanceof JobBlockEntity block && block.hasUpgrade(ClerkUpgrade.CRAFTING)
-                        ? Optional.of(block.craftingGrid()) : Optional.empty()));
+        return serverLevel().flatMap(level -> clerk().flatMap(pos -> {
+            // A removed or unloaded block entity is marked as removed; the job or the settler's dimension may change.
+            Optional<JobBlockEntity> known = lastBlock.filter(block -> !block.isRemoved() && block.getLevel() == level
+                    && block.getBlockPos().equals(pos) && block.hasUpgrade(ClerkUpgrade.CRAFTING));
+            lastBlock = known.isPresent() ? known : ClerkUpgrades.blockWith(level, pos, ClerkUpgrade.CRAFTING);
+            return lastBlock.map(JobBlockEntity::craftingGrid);
+        }));
     }
 
     /**
@@ -158,10 +165,10 @@ final class TerminalCrafting {
      *
      * @param player  the player
      * @param choices per grid slot the items it takes, empty for a free slot
-     * @param max     whether to fill the stacks as far as the items reach
+     * @param amount  one item per slot, or the stacks filled as far as the items reach
      * @return whether the grid was filled; false where a click on the grid is refused, also before the storage is open
      */
-    boolean fill(Player player, List<List<ItemStack>> choices, boolean max) {
+    boolean fill(Player player, List<List<ItemStack>> choices, CraftingFill.Amount amount) {
         Optional<Stock> found = usable(player) && choices.size() <= CraftingGrid.SIZE ? serverLevel().flatMap(this::storage)
                 : Optional.empty();
         if (found.isEmpty()) {
@@ -169,7 +176,7 @@ final class TerminalCrafting {
         }
         Stock stock = found.get();
         clear(player, stock);
-        int rounds = max ? Integer.MAX_VALUE : 1;
+        int rounds = amount == CraftingFill.Amount.AS_MANY_AS_POSSIBLE ? Integer.MAX_VALUE : 1;
         boolean another = true;
         for (int round = 0; another && round < rounds; round++) {
             another = addRound(player, stock, choices);
@@ -338,7 +345,7 @@ final class TerminalCrafting {
     }
 
     /** What the result was last worked out from. */
-    private record Input(@Nullable CraftingGrid grid, int revision, boolean onShift) {
+    private record Input(Optional<CraftingGrid> grid, int revision, boolean onShift) {
     }
 
     /** The result of the grid, worked out on the server when it is read and the grid or the shift changed. */
@@ -354,10 +361,10 @@ final class TerminalCrafting {
 
         private void refresh(ServerLevel level) {
             Optional<CraftingGrid> found = blockGrid();
-            Input input = new Input(found.orElse(null), found.map(CraftingGrid::revision).orElse(0), onShift(level));
+            Input input = new Input(found, found.map(CraftingGrid::revision).orElse(0), onShift(level));
             if (!input.equals(computedFor)) {
                 computedFor = input;
-                setItem(0, input.grid() != null && input.onShift() ? craft(level, input.grid().asCraftInput()) : ItemStack.EMPTY);
+                setItem(0, input.grid().filter(grid -> input.onShift()).map(grid -> craft(level, grid.asCraftInput())).orElse(ItemStack.EMPTY));
             }
         }
 

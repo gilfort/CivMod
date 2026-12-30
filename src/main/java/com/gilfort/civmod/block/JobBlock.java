@@ -2,6 +2,7 @@ package com.gilfort.civmod.block;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -131,41 +132,32 @@ public class JobBlock extends BaseEntityBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
             BlockHitResult hitResult) {
         if (stack.is(ModItems.LEDGER.get()) && getJobType() == ModJobs.CLERK.get()) {
-            if (!(level instanceof ServerLevel serverLevel)) {
-                return InteractionResult.SUCCESS_SERVER;
-            }
-            if (!JobBlockAccess.mayChangeOrTell(serverLevel, pos, player)) {
-                return InteractionResult.CONSUME;
-            }
-            boolean added = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock && Ledgers.use(serverLevel, pos, jobBlock, player, stack);
-            return added ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
+            return change(level, pos, player, (serverLevel, jobBlock) -> Ledgers.use(serverLevel, pos, jobBlock, player, stack));
         }
         Optional<ClerkUpgrade> clerkUpgrade = ClerkUpgrade.of(stack);
         if (clerkUpgrade.isPresent() && getJobType() == ModJobs.CLERK.get()) {
-            return useClerkUpgrade(stack, level, pos, player, clerkUpgrade.get());
+            return change(level, pos, player,
+                    (serverLevel, jobBlock) -> ClerkUpgrades.use(serverLevel, jobBlock, player, stack, clerkUpgrade.get()));
         }
         if (!(stack.getItem() instanceof JobBlockUpgradeItem upgrade)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
         }
-        if (!(level instanceof ServerLevel serverLevel)) {
-            return InteractionResult.SUCCESS_SERVER;
-        }
-        if (!JobBlockAccess.mayChangeOrTell(serverLevel, pos, player)) {
-            return InteractionResult.CONSUME;
-        }
-        boolean upgraded = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
-                && JobBlockUpgrade.use(serverLevel, pos, jobBlock, player, stack, upgrade.targetLevel());
-        return upgraded ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
+        return change(level, pos, player,
+                (serverLevel, jobBlock) -> JobBlockUpgrade.use(serverLevel, pos, jobBlock, player, stack, upgrade.targetLevel()));
     }
 
-    /** A {@link ClerkUpgrade} item on a Clerk JobBlock, refused for a stranger as a Ledger is. */
-    private static InteractionResult useClerkUpgrade(ItemStack stack, Level level, BlockPos pos, Player player, ClerkUpgrade upgrade) {
+    /**
+     * An item that changes the block is used on it: a stranger is refused, the click is consumed either way.
+     *
+     * @param change what the item does, true if it changed the block
+     */
+    private static InteractionResult change(Level level, BlockPos pos, Player player, BiPredicate<ServerLevel, JobBlockEntity> change) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return InteractionResult.SUCCESS_SERVER;
         }
-        boolean added = JobBlockAccess.mayChangeOrTell(serverLevel, pos, player) && level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
-                && ClerkUpgrades.use(serverLevel, jobBlock, player, stack, upgrade);
-        return added ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
+        boolean changed = JobBlockAccess.mayChangeOrTell(serverLevel, pos, player) && level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
+                && change.test(serverLevel, jobBlock);
+        return changed ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
     }
 
     @Override

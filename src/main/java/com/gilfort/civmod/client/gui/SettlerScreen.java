@@ -170,18 +170,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         SettlerInfo info = menu.getInfo();
         administratorButton = null;
         viewButtons.clear();
-        if (info.dismissable()) {
-            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
-        }
-        if (info.visiting() == SettlerInfo.Visiting.CAN_ASK) {
-            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.ask_stay", button -> clickButton(SettlerMenu.BUTTON_ASK_STAY)));
-        }
-        // A homeless settler and a visitor, who have the buttons above, hold no job.
-        if (AdministratorMenu.holdsJob(info.jobs())) {
-            // Only the server opens the window, so the click is not applied here.
-            administratorButton = addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.administrator",
-                    button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, SettlerMenu.BUTTON_ADMINISTRATOR)));
-        }
+        initOverviewButtons(info);
         List<SettlerJob> jobs = info.jobs();
         initTryAgain(info);
         initResearch(info);
@@ -197,24 +186,44 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         }
         hours.close();
         for (int i = 0; i < jobs.size(); i++) {
-            int y = topPos + 22 + rowOffset(info, i);
-            int index = i;
-            if (state(info, i).filter(state -> !state.switchTo().isEmpty()).isPresent()) {
-                Button change = addTabWidget(SettlerMenu.TAB_JOBS, Button.builder(Component.literal("⇄"), b -> {
-                    switching = index;
-                    rebuildWidgets();
-                }).bounds(right - rowButtons(info, i) * (SMALL_BUTTON + 2) + 2, y, SMALL_BUTTON, SMALL_BUTTON).build());
-                change.setTooltip(Tooltip.create(Component.translatable("civmod.gui.settler.job.switch")));
-            }
-            if (TimeWindow.allowedFor(jobs.get(i).jobType())) {
-                hoursButton(jobs.get(i), index, right - 4 * SMALL_BUTTON - 6, y);
-            }
-            Button up = jobButton("▲", "civmod.gui.settler.job.up", SettlerJobs.MOVE_UP + i, right - 3 * SMALL_BUTTON - 4, y);
-            up.active = i > 0;
-            Button down = jobButton("▼", "civmod.gui.settler.job.down", SettlerJobs.MOVE_DOWN + i, right - 2 * SMALL_BUTTON - 2, y);
-            down.active = i < jobs.size() - 1;
-            jobButton("✕", "civmod.gui.settler.job.remove", SettlerJobs.REMOVE + i, right - SMALL_BUTTON, y);
+            initJobRow(info, i, right);
         }
+    }
+
+    private void initOverviewButtons(SettlerInfo info) {
+        if (info.dismissable()) {
+            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.dismiss", button -> confirmDismiss()));
+        }
+        if (info.visiting() == SettlerInfo.Visiting.CAN_ASK) {
+            addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.ask_stay", button -> clickButton(SettlerMenu.BUTTON_ASK_STAY)));
+        }
+        // A homeless settler and a visitor, who have the buttons above, hold no job.
+        if (AdministratorMenu.holdsJob(info.jobs())) {
+            // Only the server opens the window, so the click is not applied here.
+            administratorButton = addTabWidget(SettlerMenu.TAB_OVERVIEW, bottomButton("civmod.gui.settler.administrator",
+                    button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, SettlerMenu.BUTTON_ADMINISTRATOR)));
+        }
+    }
+
+    /** The buttons of one row of the Jobs tab, from the right edge of the panel. */
+    private void initJobRow(SettlerInfo info, int index, int right) {
+        List<SettlerJob> jobs = info.jobs();
+        int y = topPos + 22 + rowOffset(info, index);
+        if (state(info, index).filter(state -> !state.switchTo().isEmpty()).isPresent()) {
+            Button change = addTabWidget(SettlerMenu.TAB_JOBS, Button.builder(Component.literal("⇄"), b -> {
+                switching = index;
+                rebuildWidgets();
+            }).bounds(right - rowButtons(info, index) * (SMALL_BUTTON + 2) + 2, y, SMALL_BUTTON, SMALL_BUTTON).build());
+            change.setTooltip(Tooltip.create(Component.translatable("civmod.gui.settler.job.switch")));
+        }
+        if (TimeWindow.allowedFor(jobs.get(index).jobType())) {
+            hoursButton(jobs.get(index), index, right - 4 * SMALL_BUTTON - 6, y);
+        }
+        Button up = jobButton("▲", "civmod.gui.settler.job.up", SettlerJobs.MOVE_UP + index, right - 3 * SMALL_BUTTON - 4, y);
+        up.active = index > 0;
+        Button down = jobButton("▼", "civmod.gui.settler.job.down", SettlerJobs.MOVE_DOWN + index, right - 2 * SMALL_BUTTON - 2, y);
+        down.active = index < jobs.size() - 1;
+        jobButton("✕", "civmod.gui.settler.job.remove", SettlerJobs.REMOVE + index, right - SMALL_BUTTON, y);
     }
 
     /** The number of buttons of a Jobs tab row: up, down, remove, and the hours and the switcher where the job has them. */

@@ -110,7 +110,7 @@ public class SettlerMenu extends CivMenu {
     private static final int FIRST_LUXURY_SLOT = SETTLER_SLOTS - Settler.LUXURY_SIZE;
 
     /** Menu index after the player inventory, which follows the settler slots. */
-    private static final int INVENTORY_END = SETTLER_SLOTS + 36;
+    private static final int INVENTORY_END = SETTLER_SLOTS + Inventory.INVENTORY_SIZE;
     /** Menu index of the first slot of the crafting grid (Storage tab, Crafting Upgrade). */
     public static final int CRAFT_GRID_START = INVENTORY_END;
     /** Menu index of the result slot of the crafting grid. */
@@ -307,11 +307,11 @@ public class SettlerMenu extends CivMenu {
      *
      * @param player  the player using the window
      * @param choices per grid slot the items it takes
-     * @param max     whether to fill the stacks
+     * @param amount  one item per slot, or the stacks filled as far as the items reach
      * @return whether the grid was filled
      */
-    public boolean fillCraftingGrid(Player player, List<List<ItemStack>> choices, boolean max) {
-        return mayChange(player) && crafting.fill(player, choices, max);
+    public boolean fillCraftingGrid(Player player, List<List<ItemStack>> choices, CraftingFill.Amount amount) {
+        return mayChange(player) && crafting.fill(player, choices, amount);
     }
 
     @Override
@@ -330,8 +330,9 @@ public class SettlerMenu extends CivMenu {
     public void broadcastChanges() {
         super.broadcastChanges();
         if (settler != null && settler.level() instanceof ServerLevel level && player instanceof ServerPlayer serverPlayer) {
-            recipes.tick(serverPlayer, level, StorageTerminal.clerkOf(settler.getJobs()), getActiveTab() == TAB_RECIPES && stillValid(player),
-                    containerId, DayClock.dayTime(level));
+            RecipeTerminal.Tab tab = getActiveTab() == TAB_RECIPES && stillValid(player) ? RecipeTerminal.Tab.OPEN : RecipeTerminal.Tab.CLOSED;
+            recipes.tick(serverPlayer, level, new RecipeTerminal.Window(StorageTerminal.clerkOf(settler.getJobs()), tab, containerId),
+                    DayClock.dayTime(level));
         }
         if (settler != null && player instanceof ServerPlayer serverPlayer) {
             terminal.tick(serverPlayer, settler, getActiveTab() == TAB_STORAGE && stillValid(player), containerId,

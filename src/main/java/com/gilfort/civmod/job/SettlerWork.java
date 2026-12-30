@@ -258,7 +258,7 @@ public final class SettlerWork {
         }
         // A Service Job's windows: one that ends after the end of work keeps the settler at work, a stationary act that
         // opens after it is the evening appointment (the Bard's stage act).
-        times = ServiceActs.dayTimesWithin(settler.getWorkingJobs(), times);
+        times = ServiceActs.dayTimes(settler.getWorkingJobs(), times);
         OptionalLong returned = loops.missions().returnedOn(day);
         if (returned.isPresent() && returned.getAsLong() < times.workEnd()) {
             times = times.withWorkEnd(returned.getAsLong());

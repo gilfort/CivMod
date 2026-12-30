@@ -299,7 +299,7 @@ public final class CraftingGridGameTests {
         helper.assertTrue(counter.menu().getCarried().isEmpty() && at(counter, GRID).getCount() == 1, "Nothing taken off shift");
         place(counter, player, 1, new ItemStack(Items.STICK));
         helper.assertTrue(at(counter, GRID + 1).isEmpty(), "Nothing put in off shift");
-        helper.assertFalse(counter.menu().fillCraftingGrid(player, List.of(List.of(new ItemStack(Items.STICK))), false), "No filling off shift");
+        helper.assertFalse(counter.menu().fillCraftingGrid(player, List.of(List.of(new ItemStack(Items.STICK))), CraftingFill.Amount.ONE_EACH), "No filling off shift");
         ServiceGameTests.setDayTime(level, morning);
 
         close(helper, counter, player);
@@ -323,7 +323,7 @@ public final class CraftingGridGameTests {
         helper.assertFalse(counter.menu().getSlot(GRID).isActive() || counter.menu().getSlot(RESULT).isActive(), "No grid");
         place(counter, player, 0, new ItemStack(Items.STICK));
         helper.assertTrue(at(counter, GRID).isEmpty() && counter.menu().getCarried().getCount() == 1, "Nothing put in");
-        helper.assertFalse(counter.menu().fillCraftingGrid(player, sticks(), false), "Nothing filled");
+        helper.assertFalse(counter.menu().fillCraftingGrid(player, sticks(), CraftingFill.Amount.ONE_EACH), "Nothing filled");
         close(helper, counter, player);
         helper.succeed();
     }
@@ -336,7 +336,7 @@ public final class CraftingGridGameTests {
         player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 5));
         place(counter, player, 8, new ItemStack(Items.EMERALD, 2));
 
-        helper.assertTrue(counter.menu().fillCraftingGrid(player, sticks(), false), "Filled");
+        helper.assertTrue(counter.menu().fillCraftingGrid(player, sticks(), CraftingFill.Amount.ONE_EACH), "Filled");
         helper.assertTrue(stored(helper, Items.EMERALD) == 2 && at(counter, GRID + 8).isEmpty(), "The old content went to the storage");
         helper.assertTrue(at(counter, GRID).getCount() == 1 && at(counter, GRID + 3).getCount() == 1, "One plank each");
         helper.assertTrue(stored(helper, Items.OAK_PLANKS) == 0, "The storage gave its plank first");
@@ -353,7 +353,7 @@ public final class CraftingGridGameTests {
         chest(helper).setItem(0, new ItemStack(Items.OAK_PLANKS, 6));
         player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
 
-        helper.assertTrue(counter.menu().fillCraftingGrid(player, sticks(), true), "Filled");
+        helper.assertTrue(counter.menu().fillCraftingGrid(player, sticks(), CraftingFill.Amount.AS_MANY_AS_POSSIBLE), "Filled");
         helper.assertTrue(at(counter, GRID).getCount() == 5 && at(counter, GRID + 3).getCount() == 5,
                 "Ten planks, five each: " + at(counter, GRID) + " " + at(counter, GRID + 3));
         helper.assertTrue(stored(helper, Items.OAK_PLANKS) == 0 && player.getInventory().countItem(Items.OAK_PLANKS) == 0, "All used");
@@ -366,8 +366,8 @@ public final class CraftingGridGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Counter counter = counter(helper, player);
 
-        counter.menu().fillCraftingGrid(player, List.of(), true);
-        counter.menu().fillCraftingGrid(player, Collections.nCopies(9, List.of()), true);
+        counter.menu().fillCraftingGrid(player, List.of(), CraftingFill.Amount.AS_MANY_AS_POSSIBLE);
+        counter.menu().fillCraftingGrid(player, Collections.nCopies(9, List.of()), CraftingFill.Amount.AS_MANY_AS_POSSIBLE);
 
         helper.assertTrue(at(counter, GRID).isEmpty(), "Nothing filled");
         close(helper, counter, player);
@@ -380,7 +380,7 @@ public final class CraftingGridGameTests {
         Counter counter = counter(helper, player);
         SettlerMenu early = new SettlerMenu(2, player.getInventory(), counter.clara(), SettlerInfo.of(counter.clara()));
 
-        helper.assertFalse(early.fillCraftingGrid(player, sticks(), false), "Refused before the storage is open");
+        helper.assertFalse(early.fillCraftingGrid(player, sticks(), CraftingFill.Amount.ONE_EACH), "Refused before the storage is open");
 
         early.removed(player);
         close(helper, counter, player);

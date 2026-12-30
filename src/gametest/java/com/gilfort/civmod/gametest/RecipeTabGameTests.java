@@ -167,17 +167,17 @@ public final class RecipeTabGameTests {
         SettlerMenu menu = office.open(player);
         long day = DayClock.dayTime(level);
 
-        helper.assertTrue(menu.recipes().update(level, Optional.of(office.clerk()), true, CONTAINER, day).isEmpty()
+        helper.assertTrue(menu.recipes().update(level, new RecipeTerminal.Window(Optional.of(office.clerk()), RecipeTerminal.Tab.OPEN, CONTAINER), day).isEmpty()
                 && !menu.recipes().available(), "No tab without the upgrade");
         office.upgrade(helper);
         SettlerMenu upgraded = office.open(player);
-        RecipeTerminal.Sync sync = upgraded.recipes().update(level, Optional.of(office.clerk()), true, CONTAINER, day).orElseThrow();
+        RecipeTerminal.Sync sync = upgraded.recipes().update(level, new RecipeTerminal.Window(Optional.of(office.clerk()), RecipeTerminal.Tab.OPEN, CONTAINER), day).orElseThrow();
         helper.assertTrue(sync.state().available() && sync.state().onShift(), "Shown and usable: " + sync.state());
         List<RecipeTerminal.Row> rows = sync.state().rows();
         helper.assertTrue(rows.size() == 2, "The two producing blocks: " + rows);
         helper.assertTrue(rows.contains(new RecipeTerminal.Row(office.far(), ModJobs.CRAFTSPERSON.get(), 1, true)), "The far one: " + rows);
         helper.assertTrue(rows.contains(new RecipeTerminal.Row(unloaded, ModJobs.SMITH.get(), 1, false)), "Unloaded is marked: " + rows);
-        helper.assertTrue(upgraded.recipes().update(level, Optional.of(office.clerk()), true, CONTAINER, day).isEmpty(), "Nothing changed");
+        helper.assertTrue(upgraded.recipes().update(level, new RecipeTerminal.Window(Optional.of(office.clerk()), RecipeTerminal.Tab.OPEN, CONTAINER), day).isEmpty(), "Nothing changed");
 
         SettlementManager.remove(data, unloaded, 0L, SettlementManager.Listener.NONE);
         SettlementManager.remove(data, foreign, 0L, SettlementManager.Listener.NONE);

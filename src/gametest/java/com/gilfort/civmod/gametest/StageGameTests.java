@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.Job;
@@ -183,10 +184,10 @@ public final class StageGameTests {
         }
         // The Bard ends work at the usual time; the stage act is its evening appointment.
         Schedule.DayTimes usual = ServiceGameTests.USUAL_TIMES;
-        Schedule.DayTimes times = ServiceActs.dayTimes(List.of(bard), usual);
+        Schedule.DayTimes times = ServiceActs.dayTimes(List.of(new SettlerJob(bard, BlockPos.ZERO)), usual);
         helper.assertTrue(times.workEnd() == 11700L && times.appointment().equals(new Schedule.Appointment(12500L, 14000L)),
                 "Work ends as usual, the stage act is the appointment: " + times);
-        helper.assertTrue(ServiceActs.dayTimes(List.of(ModJobs.PRIEST.get()), usual).equals(usual), "A Service Job without a profile changes nothing");
+        helper.assertTrue(ServiceActs.dayTimes(List.of(new SettlerJob(ModJobs.PRIEST.get(), BlockPos.ZERO)), usual).equals(usual), "A Service Job without a profile changes nothing");
         helper.succeed();
     }
 

@@ -20,12 +20,13 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.npc.Children;
-import com.gilfort.civmod.origin.Education;
-import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.VillagerConversion;
+import com.gilfort.civmod.origin.Education;
+import com.gilfort.civmod.origin.Lineage;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.social.SocialRules;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 import com.klikli_dev.modonomicon.api.datagen.book.BookIconModel;
@@ -283,7 +284,7 @@ final class SettlersChapter extends HandbookChapter {
     }
 
     private BookEntryModel school() {
-        ChildRules.SchoolHours hours = childRules().schoolHours();
+        TimeWindow hours = childRules().schoolHours();
         return node("school", "School", ModItems.TEACHERS_DESK.get(),
                 new HandbookPage.Text("class", "In class", text("""
                         With a Teacher at a Teacher's Desk, children go to class from %s to %s (default). They sit on
@@ -292,14 +293,14 @@ final class SettlersChapter extends HandbookChapter {
                         Until school ends, settlers and visitors leave a child's seat alone. If you sit on it, the child
                         looks for another.
                         """,
-                        clock(hours.startTime()), clock(hours.endTime()), SettlerSchool.SEAT_RADIUS_BLOCKS)),
+                        clock(hours.start()), clock(hours.end()), SettlerSchool.SEAT_RADIUS_BLOCKS)),
                 new HandbookPage.Text("day", "A school day", text("""
                         A day counts if the child sat in class, with the Teacher at the desk, for at least half of the
                         school time (%s hours by default), and misses neither food nor a hearth in the evening.
 
                         There is no school while the settlement is not loaded.
                         """,
-                        number(hours.ticks() / 2.0 / DayClock.HOUR_TICKS))));
+                        number((hours.end() - hours.start()) / 2.0 / DayClock.HOUR_TICKS))));
     }
 
     private BookEntryModel education() {

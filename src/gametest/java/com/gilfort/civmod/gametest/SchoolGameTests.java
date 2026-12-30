@@ -30,6 +30,7 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.gilfort.civmod.settlement.TestSettlements;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.google.gson.JsonParser;
 
 import net.minecraft.core.BlockPos;
@@ -404,10 +405,10 @@ public final class SchoolGameTests {
 
     /** The school hours come from the data pack, and so do the seats of a Teacher and its EXP. */
     private static void dataPack(GameTestHelper helper) {
-        ChildRules.SchoolHours late = ChildRules.merge(List.of(JsonParser.parseString("{\"school_start\": 10, \"school_end\": 12}")))
+        TimeWindow late = ChildRules.merge(List.of(JsonParser.parseString("{\"school_start\": 10, \"school_end\": 12}")))
                 .schoolHours();
-        helper.assertTrue(late.startTime() == 4000L && late.endTime() == 6000L && late.ticks() == 2000L, "Read from the file: " + late);
-        helper.assertTrue(ChildRules.FALLBACK.schoolHours().equals(new ChildRules.SchoolHours(8, 15)), "08:00 to 15:00 without a file");
+        helper.assertTrue(late.start() == 4000L && late.end() == 6000L, "Read from the file: " + late);
+        helper.assertTrue(ChildRules.FALLBACK.schoolHours().equals(new TimeWindow(8, 15)), "08:00 to 15:00 without a file");
         try {
             ChildRules.merge(List.of(JsonParser.parseString("{\"school_start\": 15}")));
             helper.fail("A school day that ends before it starts is refused");

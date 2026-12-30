@@ -19,15 +19,15 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
-import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.Reservations;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
-import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.settlement.WorkPoint;
 
 import net.minecraft.core.BlockPos;

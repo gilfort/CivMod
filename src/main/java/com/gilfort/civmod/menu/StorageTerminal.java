@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.ClerkUpgrade;
-import com.gilfort.civmod.block.JobBlockEntity;
+import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
 import com.gilfort.civmod.logistics.EnchantMark;
@@ -215,8 +215,7 @@ public final class StorageTerminal {
         }
         syncIn = SYNC_INTERVAL;
         boolean nowOnShift = ClerkStorage.working(level, viewing, dayTime);
-        Set<ClerkUpgrade> nowUpgrades = level.isLoaded(viewing) && level.getBlockEntity(viewing) instanceof JobBlockEntity block
-                ? block.getUpgrades() : Set.of();
+        Set<ClerkUpgrade> nowUpgrades = ClerkUpgrades.at(level, viewing);
         Map<ItemResource, Long> now = ClerkStorage.stock(level, viewing, true).entries();
         List<Entry> changed = new ArrayList<>();
         now.forEach((resource, amount) -> {
