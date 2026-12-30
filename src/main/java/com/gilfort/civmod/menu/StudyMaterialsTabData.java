@@ -50,7 +50,7 @@ public record StudyMaterialsTabData(List<Row> rows) {
      * @return the current tab of that JobBlock
      */
     public static StudyMaterialsTabData of(ServerLevel level, BlockPos pos) {
-        return new StudyMaterialsTabData(StudyMaterials.items().stream()
+        return new StudyMaterialsTabData(StudyMaterials.items().stream().limit(StudyMaterialsTab.MAX_SWITCHES)
                 .map(item -> new Row(item, StudyMaterialSwitch.isOn(level, pos, item))).toList());
     }
 

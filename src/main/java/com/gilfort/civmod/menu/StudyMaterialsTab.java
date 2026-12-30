@@ -19,8 +19,8 @@ import net.minecraft.world.item.Items;
  */
 public final class StudyMaterialsTab extends JobBlockTab {
 
-    /** The most materials that have a switch. */
-    private static final int MAX_SWITCHES = 64;
+    /** The most materials that have a switch; the tab shows no more rows than that. */
+    static final int MAX_SWITCHES = 64;
     /** Each switch has a button for off and one for on. */
     private static final int BUTTONS_PER_SWITCH = 2;
 
