@@ -62,7 +62,22 @@ final class SettlerExp {
      * @param cap    the skill cap of the job's JobBlock
      */
     void gain(ServerLevel level, SettlerJob job, int amount, int cap) {
-        Talent.Gain gain = Talent.gainExp(settler, job.jobType(), amount, cap);
+        announce(level, job, Talent.gainExp(settler, job.jobType(), amount, cap));
+    }
+
+    /**
+     * {@link #gain} for the EXP of a studied item, which no research takes ({@link Talent#gainStudyExp}).
+     *
+     * @param level  the level
+     * @param job    the job
+     * @param amount the EXP
+     * @param cap    the skill cap of the job's JobBlock
+     */
+    void gainByStudy(ServerLevel level, SettlerJob job, int amount, int cap) {
+        announce(level, job, Talent.gainStudyExp(settler, job.jobType(), amount, cap));
+    }
+
+    private void announce(ServerLevel level, SettlerJob job, Talent.Gain gain) {
         if (gain.levels() > 0 && !catchUp.quiet()) {
             showLevelUp(level, job, gain.confirmed());
         }

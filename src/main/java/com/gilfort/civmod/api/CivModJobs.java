@@ -35,6 +35,8 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> UNDERTAKER = job("undertaker");
     /** Service: teaches the children of the settlement at the Teacher's Desk. */
     public static final DeferredHolder<Job, Job> TEACHER = job("teacher");
+    /** Researcher */
+    public static final DeferredHolder<Job, Job> RESEARCHER = job("researcher");
     /** Logistics (internal): the storage terminal of a settlement. */
     public static final DeferredHolder<Job, Job> CLERK = job("clerk");
     /** Logistics (internal): carries items between JobBlocks; works on the Clerk JobBlock. */

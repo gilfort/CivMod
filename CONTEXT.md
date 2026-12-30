@@ -44,7 +44,11 @@ Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `da
 _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 
 **Research**:
-The EXP of a Job going into the chosen Improvement instead of the skill. All skill EXP passes `Talent.gainExp`, which offers it to `Research.absorb` first. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
+The EXP of a Job going into the chosen Improvement instead of the skill. The EXP of work passes `Talent.gainExp`, which offers it to `Research.absorb` first; the EXP of a studied item passes `Talent.gainStudyExp`, which does not. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
+
+**Study material**:
+What a Researcher studies, one item every 20 s: an item with its Researcher EXP, the chance to keep it at skill 1 and 100, and its place in the order. One file each in `data/<namespace>/civmod_study_materials/` (`StudyMaterial`, loaded by `StudyMaterials`). Only an item without changed components counts. Code: `ResearcherLoop`, `ResearcherStudy`.
+_Avoid_: Research item, fuel
 
 **Book of Knowledge**:
 The item a settler writes its Improvement tiers into (all Jobs, `Knowledge`) and another reads. Writing and reading are a `BookTask`, worked on at the JobBlock of the first Job (`SettlerBookStudy`). Every tier gained is added to the written books the settler carries.

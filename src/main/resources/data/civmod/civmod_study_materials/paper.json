@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:paper",
+  "exp": 1,
+  "keep_chance": {
+    "at_skill_1": 0.05,
+    "at_skill_100": 0.10
+  },
+  "order": 30
+}

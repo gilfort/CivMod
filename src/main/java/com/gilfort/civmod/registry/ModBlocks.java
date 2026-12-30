@@ -78,6 +78,9 @@ public final class ModBlocks {
     /** JobBlock offering the Teacher: the desk the children sit near in class. */
     public static final DeferredBlock<JobBlock> TEACHERS_DESK = jobBlock("teachers_desk", ModJobs.TEACHER);
 
+    /** JobBlock offering the Researcher: the desk it studies at. */
+    public static final DeferredBlock<JobBlock> RESEARCHER_BLOCK = jobBlock("researcher_block", ModJobs.RESEARCHER);
+
     /** The Blackboard: decoration that hangs on a wall, no JobBlock. */
     public static final DeferredBlock<BlackboardBlock> BLACKBOARD = BLOCKS.registerBlock("blackboard", BlackboardBlock::new,
             properties -> properties.mapColor(MapColor.WOOD).strength(1.0F).sound(SoundType.WOOD).noCollision().noOcclusion().ignitedByLava());

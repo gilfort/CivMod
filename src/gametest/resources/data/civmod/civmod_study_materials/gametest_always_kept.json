@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:brick",
+  "exp": 7,
+  "keep_chance": {
+    "at_skill_1": 1.0,
+    "at_skill_100": 1.0
+  },
+  "order": 110
+}

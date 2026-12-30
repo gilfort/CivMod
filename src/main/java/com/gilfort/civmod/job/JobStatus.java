@@ -104,7 +104,9 @@ public enum JobStatus {
     /** Reading a Book of Knowledge. */
     READING_BOOK("reading_book"),
     /** Holding an apprentice place: no work of its own. */
-    APPRENTICE("apprentice");
+    APPRENTICE("apprentice"),
+    /** A Researcher studying at its desk. */
+    STUDYING("studying");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);

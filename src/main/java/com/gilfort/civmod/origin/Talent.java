@@ -28,8 +28,9 @@ import net.minecraft.resources.Identifier;
  * confirms the talent to the player. Whether the player may see it is the {@link com.gilfort.civmod.chronicle.Chronicle}'s flag.
  * A settler without an origin has no talent.
  * <p>
- * {@link #gainExp} is the one place where a settler gains skill EXP, so the talent bonus, the {@link Education} bonus, the
- * confirmation and the chronicle line of level 100 apply to every EXP path, live and caught up.
+ * {@link #gainExp} and {@link #gainStudyExp} are the two places where a settler gains skill EXP, both through the same steps,
+ * so the talent bonus, the {@link Education} bonus, the confirmation and the chronicle line of level 100 apply to every EXP
+ * path, live and caught up.
  */
 public final class Talent {
 
@@ -85,6 +86,30 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainExp(Settler settler, Job job, int amount, int cap) {
+        return grant(settler, job, amount, cap, Talent::pay);
+    }
+
+    /**
+     * {@link #gainExp} for the EXP of a studied item (vault {@code Jobs/Researcher.md}): it always goes to the skill, also while
+     * the settler researches something in the Job.
+     *
+     * @param settler the settler
+     * @param job     the Job the EXP is for
+     * @param amount  the EXP of the action, without bonuses
+     * @param cap     the skill cap of the Job's JobBlock
+     * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
+     */
+    public static Gain gainStudyExp(Settler settler, Job job, int amount, int cap) {
+        return grant(settler, job, amount, cap, Talent::paySkill);
+    }
+
+    /** Where a step of EXP goes. */
+    private interface Payment {
+
+        Gain pay(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent);
+    }
+
+    private static Gain grant(Settler settler, Job job, int amount, int cap, Payment payment) {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
         int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
@@ -96,7 +121,7 @@ public final class Talent {
         int levels = 0;
         int exp = 0;
         for (int left = amount; left > 0; left -= step) {
-            Gain gain = pay(settler, job, step, cap, rules, bonusPercent);
+            Gain gain = payment.pay(settler, job, step, cap, rules, bonusPercent);
             levels += gain.levels();
             exp += gain.exp();
         }
@@ -109,7 +134,7 @@ public final class Talent {
         return new Gain(levels, exp, levels > 0 && favoured && confirm(settler, job));
     }
 
-    /** The one place skill EXP goes through: research takes it before the skill does, learning gets it either way. */
+    /** EXP of work: research takes it before the skill does, learning gets it either way. */
     private static Gain pay(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent) {
         Optional<Identifier> choice = settler.getImprovements().research(job);
         OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
@@ -117,6 +142,11 @@ public final class Talent {
             Learning.learn(settler, job, amount, bonusPercent, choice);
             return new Gain(0, researched.getAsInt(), false);
         }
+        return paySkill(settler, job, amount, cap, rules, bonusPercent);
+    }
+
+    /** EXP for the skill, past any research; learning gets it too. */
+    private static Gain paySkill(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent) {
         SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
         // After the skill: a level reached now lets waiting knowledge in.
         Learning.learn(settler, job, amount, bonusPercent, Optional.empty());

@@ -29,6 +29,8 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.job.UndertakerNumbers;
 import com.gilfort.civmod.job.UndertakerRules;
 import com.gilfort.civmod.job.SettlerSchool;
+import com.gilfort.civmod.job.StudyMaterial;
+import com.gilfort.civmod.job.StudyMaterials;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
@@ -110,6 +112,8 @@ final class CollectingAndServiceJobEntries {
         jobs.node("administrator", "Administrator", Items.WRITABLE_BOOK, administrator())
                 .withLocation(3, -8).withParent(branch(core));
         jobs.node("teacher", "Teacher", ModItems.TEACHERS_DESK.get(), teacher()).withLocation(5, -9).withParent(branch(core));
+        jobs.node("researcher", "Researcher", ModItems.RESEARCHER_BLOCK.get(), researcher())
+                .withLocation(3, -10).withParent(branch(core));
     }
 
     /** The line from the core node to a Base Job: up the middle of the map first, then sideways to the node. */
@@ -424,6 +428,44 @@ final class CollectingAndServiceJobEntries {
                         """,
                         rules.teacherExp()))
         };
+    }
+
+    private static HandbookPage[] researcher() {
+        StudyMaterial writableBook = studyMaterial("writable_book");
+        StudyMaterial book = studyMaterial("book");
+        StudyMaterial paper = studyMaterial("paper");
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Researcher", """
+                        Studies at its desk during the work day. One Researcher per desk.
+
+                        Craft the Researcher's Desk from 2 planks, a book, 2 bookshelves and a barrel.
+                        """),
+                new HandbookPage.Text("material", "Material", HandbookChapter.text("""
+                        Put material into the desk. One item takes %d seconds.
+
+                        Books and quill go first (%d EXP), then books (%d), then paper (%d). A book and quill with writing in it stays.
+
+                        Without material the settler goes to its next job.
+                        """,
+                        StudyMaterials.STUDY_TICKS / 20, writableBook.exp(), book.exp(), paper.exp())),
+                new HandbookPage.Text("keeping", "Keeping material", HandbookChapter.text("""
+                        Sometimes the item is not used up; the EXP counts all the same. The chance grows with the level the Researcher works at, from 1 to %d (default):
+
+                        Paper: %d %% to %d %%
+                        Book: %d %% to %d %%
+                        Book and quill: %d %% to %d %%
+                        """,
+                        SkillRules.MAX_LEVEL,
+                        HandbookChapter.percent(paper.keepChance(1)), HandbookChapter.percent(paper.keepChance(SkillRules.MAX_LEVEL)),
+                        HandbookChapter.percent(book.keepChance(1)), HandbookChapter.percent(book.keepChance(SkillRules.MAX_LEVEL)),
+                        HandbookChapter.percent(writableBook.keepChance(1)),
+                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL))))
+        };
+    }
+
+    private static StudyMaterial studyMaterial(String name) {
+        return StudyMaterial.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_study_materials/" + name + ".json"))
+                .getOrThrow();
     }
 
     private static HandbookPage[] doctor() {
