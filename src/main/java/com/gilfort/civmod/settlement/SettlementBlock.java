@@ -335,10 +335,11 @@ public final class SettlementBlock implements BorderBlock {
      * @param guard      the mode and the picks of a Guard Post
      * @param infirmary  the beds and the heal pool of an Infirmary, nothing for every other JobBlock
      * @param apprentices the settlers on the apprentice places
+     * @param studyOff   the study materials switched off at a Researcher's desk
      */
     private record PlaceFields(List<Job> autoAssign, List<Identifier> legacyExcluded, Optional<SavedScan> legacyScan, List<Item> stationTypes,
             List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure,
-            GuardPost.Saved guard, InfirmaryState infirmary, List<Apprentice> apprentices) {
+            GuardPost.Saved guard, InfirmaryState infirmary, List<Apprentice> apprentices, List<Item> studyOff) {
 
         static final MapCodec<PlaceFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Job.CODEC.listOf().optionalFieldOf("auto_assign", List.of()).forGetter(PlaceFields::autoAssign),
@@ -351,11 +352,12 @@ public final class SettlementBlock implements BorderBlock {
                 Codec.BOOL.optionalFieldOf("treasure", true).forGetter(PlaceFields::treasure),
                 GuardPost.Saved.CODEC.optionalFieldOf("guard", GuardPost.Saved.NONE).forGetter(PlaceFields::guard),
                 InfirmaryState.CODEC.optionalFieldOf("infirmary", InfirmaryState.NONE).forGetter(PlaceFields::infirmary),
-                Apprentice.CODEC.listOf().lenientOptionalFieldOf("apprentices", List.of()).forGetter(PlaceFields::apprentices)
+                Apprentice.CODEC.listOf().lenientOptionalFieldOf("apprentices", List.of()).forGetter(PlaceFields::apprentices),
+                BuiltInRegistries.ITEM.byNameCodec().listOf().lenientOptionalFieldOf("study_off", List.of()).forGetter(PlaceFields::studyOff)
         ).apply(instance, PlaceFields::new));
 
         static final PlaceFields NONE = new PlaceFields(List.of(), List.of(), Optional.empty(), List.of(), List.of(), Optional.empty(), Optional.empty(), true,
-                GuardPost.Saved.NONE, InfirmaryState.NONE, List.of());
+                GuardPost.Saved.NONE, InfirmaryState.NONE, List.of(), List.of());
     }
 
     /**
@@ -408,6 +410,8 @@ public final class SettlementBlock implements BorderBlock {
     private final List<Apprentice> apprentices = new ArrayList<>();
     private boolean collectLeaves;
     private boolean treasure = true;
+    /** The study materials switched off at a Researcher's desk (vault {@code Jobs/Researcher.md}). */
+    private final Set<Item> studyOff = new LinkedHashSet<>();
     /** The mode and the picks of a Guard Post (vault {@code Jobs/Guard.md}); plain defaults for every other JobBlock. */
     private final GuardPost guard;
     /** What an Infirmary keeps (vault {@code Jobs/Doctor.md}); {@link InfirmaryState#NONE} for every other JobBlock. */
@@ -497,6 +501,7 @@ public final class SettlementBlock implements BorderBlock {
         this.guard = new GuardPost(place.guard());
         this.infirmary = place.infirmary();
         this.apprentices.addAll(place.apprentices());
+        this.studyOff.addAll(place.studyOff());
         place.found().forEach(saved -> {
             FoundState state = foundState(saved.job());
             state.excluded.addAll(saved.excluded());
@@ -517,7 +522,7 @@ public final class SettlementBlock implements BorderBlock {
         List<SavedFound> saved = found.entrySet().stream()
                 .map(entry -> new SavedFound(entry.getKey(), entry.getValue().excluded.stream().sorted().toList(), entry.getValue().scan)).toList();
         return new PlaceFields(List.copyOf(autoAssign), List.of(), Optional.empty(), List.copyOf(stationTypes), saved, centerRace, soundCenter, treasure,
-                guard.saved(), infirmary, List.copyOf(apprentices));
+                guard.saved(), infirmary, List.copyOf(apprentices), List.copyOf(studyOff));
     }
 
     /**
@@ -541,6 +546,23 @@ public final class SettlementBlock implements BorderBlock {
      */
     public List<Item> stationTypes() {
         return Collections.unmodifiableList(stationTypes);
+    }
+
+    /**
+     * @param material a study material
+     * @return whether a Researcher studies and orders it at this JobBlock
+     */
+    public boolean studies(Item material) {
+        return !studyOff.contains(material);
+    }
+
+    /**
+     * @param material a study material
+     * @param on       whether it is studied at this JobBlock
+     * @return whether the switch changed; the caller marks the data dirty ({@code StudyMaterialSwitch})
+     */
+    public boolean setStudies(Item material, boolean on) {
+        return on ? studyOff.remove(material) : studyOff.add(material);
     }
 
     void setStationType(int slot, Item item) {

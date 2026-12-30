@@ -16,8 +16,9 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * One study action of a Researcher (vault {@code Jobs/Researcher.md}): it takes the first of the {@link StudyMaterials}
- * that lies in the collect inventory, uses it up unless the Researcher manages to keep it, pays its EXP to the
- * Researcher skill and on top the {@link StudyShare} into an improvement. Nothing is studied once nothing is left to research.
+ * that is switched on at the desk and lies in the collect inventory, uses it up unless the Researcher manages to keep it, pays
+ * its EXP to the Researcher skill and on top the {@link StudyShare} into an improvement. Nothing is studied once nothing is left
+ * to research.
  */
 final class ResearcherStudy {
 
@@ -25,7 +26,7 @@ final class ResearcherStudy {
     }
 
     private static Optional<StudyMaterial> next(ServerLevel level, JobBlockSite site) {
-        return next(atHand(level, site));
+        return next(atHand(level, site), site);
     }
 
     /**
@@ -54,7 +55,7 @@ final class ResearcherStudy {
             return;
         }
         Stock atHand = atHand(level, site);
-        next(atHand).ifPresent(material -> {
+        next(atHand, site).ifPresent(material -> {
             int workingLevel = shell.effectiveLevel(job);
             if (level.getRandom().nextDouble() >= material.keepChance(workingLevel)) {
                 atHand.take(material.resource(), 1);
@@ -64,9 +65,10 @@ final class ResearcherStudy {
         });
     }
 
-    private static Optional<StudyMaterial> next(Stock atHand) {
+    private static Optional<StudyMaterial> next(Stock atHand, JobBlockSite site) {
         Map<ItemResource, Long> held = atHand.entries();
-        return StudyMaterials.all().stream().filter(material -> held.containsKey(material.resource())).findFirst();
+        return StudyMaterials.all().stream().filter(material -> site.block().studies(material.item()) && held.containsKey(material.resource()))
+                .findFirst();
     }
 
     private static Stock atHand(ServerLevel level, JobBlockSite site) {

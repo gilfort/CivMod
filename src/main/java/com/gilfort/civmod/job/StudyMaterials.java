@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
@@ -38,6 +39,11 @@ public final class StudyMaterials {
     /** @return the materials in the order they are studied: by their order number, then by file id */
     public static List<StudyMaterial> all() {
         return current;
+    }
+
+    /** @return the items that can be studied, each once, in the order they are studied */
+    public static List<Item> items() {
+        return current.stream().map(StudyMaterial::item).distinct().toList();
     }
 
     @SubscribeEvent

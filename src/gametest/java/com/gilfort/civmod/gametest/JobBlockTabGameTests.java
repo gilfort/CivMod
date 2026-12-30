@@ -50,6 +50,7 @@ public final class JobBlockTabGameTests {
     private static final String BOOKS = "civmod.gui.books.tab";
     private static final String FUEL = "civmod.gui.fuel.tab";
     private static final String DEAD = "civmod.gui.job_block.tab.dead";
+    private static final String MATERIALS = "civmod.gui.materials.tab";
 
     private JobBlockTabGameTests() {
     }
@@ -64,6 +65,7 @@ public final class JobBlockTabGameTests {
             register(helper, "job_block_tabs_mission_board", JobBlockTabGameTests::missionBoard);
             register(helper, "job_block_tabs_standard", JobBlockTabGameTests::standard);
             register(helper, "job_block_tabs_undertaker", JobBlockTabGameTests::undertaker);
+            register(helper, "job_block_tabs_researcher", JobBlockTabGameTests::researcher);
         });
     }
 
@@ -234,6 +236,13 @@ public final class JobBlockTabGameTests {
     private static void undertaker(GameTestHelper helper) {
         assertTabs(helper, ModJobs.UNDERTAKER.get(), List.of(WORKERS, STORAGE, DEAD), List.of(Items.NAME_TAG, Items.CHEST, Items.BONE), false,
                 List.of(1));
+        helper.succeed();
+    }
+
+    /** The Researcher's Desk: Workers, Storage and the switches of its materials. */
+    private static void researcher(GameTestHelper helper) {
+        assertTabs(helper, ModJobs.RESEARCHER.get(), List.of(WORKERS, STORAGE, MATERIALS), List.of(Items.NAME_TAG, Items.CHEST, Items.PAPER),
+                false, List.of(1));
         helper.succeed();
     }
 }

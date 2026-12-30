@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:researcher_supply_switch_ends_order",
+  "max_ticks": 800,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

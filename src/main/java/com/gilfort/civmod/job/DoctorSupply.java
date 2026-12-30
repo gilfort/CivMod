@@ -13,7 +13,6 @@ import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
-import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
@@ -193,15 +192,8 @@ final class DoctorSupply {
         return site.block().assignees().stream()
                 .filter(assignee -> assignee.job() == ModJobs.DOCTOR.get())
                 .map(assignee -> ReservedFor.settler(assignee.id()))
-                .filter(doctor -> waitsFor(site, doctor, kind))
+                .filter(doctor -> ConsumableOrders.waitsFor(site, doctor, kind))
                 .findFirst();
-    }
-
-    /** Whether a request or held stock of the kind is reserved for the Doctor. */
-    private static boolean waitsFor(JobBlockSite site, ReservedFor doctor, Predicate<ItemKey> kind) {
-        boolean asked = site.settlement().requests().stream()
-                .anyMatch(request -> request.reservedFor().filter(doctor::equals).isPresent() && kind.test(request.item()));
-        return asked || Holds.heldFor(site.settlement(), doctor).values().stream().anyMatch(held -> held.keySet().stream().anyMatch(kind));
     }
 
     private static ItemKey waterBottle() {
