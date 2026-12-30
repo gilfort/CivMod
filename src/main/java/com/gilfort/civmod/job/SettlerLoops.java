@@ -16,7 +16,7 @@ import com.gilfort.civmod.registry.ModJobs;
 /**
  * The work loops of one settler and which job each one runs (vault {@code Systems/Job Categories.md}): one loop per
  * implemented Job Category, a second Logistics loop for the Deliveryman, and the Service loops of the Tavern Host,
- * Priest, Teacher, Doctor and Undertaker beside the one that plays the acts of a Service profile.
+ * Priest, Teacher, Researcher, Doctor and Undertaker beside the one that plays the acts of a Service profile.
  */
 final class SettlerLoops {
 
@@ -29,6 +29,7 @@ final class SettlerLoops {
     private final DeliverymanLoop deliverymen;
     private final PriestLoop priests;
     private final TeacherLoop teachers;
+    private final ResearcherLoop researchers;
     private final DoctorLoop doctors;
     private final UndertakerLoop undertakers;
     private final ServiceLoop services;
@@ -49,6 +50,7 @@ final class SettlerLoops {
         deliverymen = new DeliverymanLoop(shell);
         priests = new PriestLoop(shell);
         teachers = new TeacherLoop(shell);
+        researchers = new ResearcherLoop(shell);
         doctors = new DoctorLoop(shell);
         undertakers = new UndertakerLoop(shell);
         services = new ServiceLoop(shell);
@@ -63,6 +65,7 @@ final class SettlerLoops {
         all.add(deliverymen);
         all.add(priests);
         all.add(teachers);
+        all.add(researchers);
         all.add(doctors);
         all.add(undertakers);
         return all;
@@ -77,9 +80,9 @@ final class SettlerLoops {
             return deliverymen;
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk; the Doctor stays at its
-            // Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the acts of its profile; the
-            // Administrator has none and no work.
+            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk, the Researcher
+            // too; the Doctor stays at its Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the
+            // acts of its profile; the Administrator has none and no work.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
@@ -88,6 +91,9 @@ final class SettlerLoops {
             }
             if (job.jobType() == ModJobs.TEACHER.get()) {
                 return teachers;
+            }
+            if (job.jobType() == ModJobs.RESEARCHER.get()) {
+                return researchers;
             }
             if (job.jobType() == ModJobs.DOCTOR.get()) {
                 return doctors;

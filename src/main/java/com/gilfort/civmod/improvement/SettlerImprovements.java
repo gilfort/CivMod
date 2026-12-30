@@ -51,6 +51,23 @@ public final class SettlerImprovements {
     public record Lesson(int tier, boolean owed) {
     }
 
+    /**
+     * The improvement a Researcher drew to study while none it chose is open ({@link StudyShare}).
+     *
+     * @param job         the Job
+     * @param improvement the id of the improvement
+     * @param tier        the tier the settler had when it was drawn
+     */
+    public record Drawn(Job job, Identifier improvement, int tier) {
+
+        /** Saved form. */
+        public static final Codec<Drawn> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Job.CODEC.fieldOf("job").forGetter(Drawn::job),
+                Identifier.CODEC.fieldOf("improvement").forGetter(Drawn::improvement),
+                ExtraCodecs.NON_NEGATIVE_INT.fieldOf("tier").forGetter(Drawn::tier)
+        ).apply(instance, Drawn::new));
+    }
+
     /** Told about every tier a settler gains. */
     public interface TierListener {
 
@@ -107,6 +124,7 @@ public final class SettlerImprovements {
 
     private final Map<Job, Learned> jobs = new HashMap<>();
     private final TierListener listener;
+    private Optional<Drawn> drawn = Optional.empty();
 
     /**
      * @param listener told about every tier gained, however it was gained
@@ -245,7 +263,21 @@ public final class SettlerImprovements {
     }
 
     /**
-     * @return a copy of everything (saving)
+     * @return the drawn study target, empty if none was drawn
+     */
+    public Optional<Drawn> drawn() {
+        return drawn;
+    }
+
+    /**
+     * @param target the drawn study target, from {@link StudyShare} or a save
+     */
+    public void setDrawn(Optional<Drawn> target) {
+        drawn = target;
+    }
+
+    /**
+     * @return a copy of everything per Job (saving)
      */
     public Map<Job, Learned> snapshot() {
         return Map.copyOf(jobs);

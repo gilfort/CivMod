@@ -1,0 +1,10 @@
+{
+  "item": "minecraft:writable_book",
+  "exp": 15,
+  "keep_chance": {
+    "at_skill_1": 0.25,
+    "at_skill_100": 0.50
+  },
+  "order": 10,
+  "stock": 8
+}

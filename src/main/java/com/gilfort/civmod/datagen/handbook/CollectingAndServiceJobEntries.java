@@ -1,8 +1,13 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import com.gilfort.civmod.improvement.Improvement;
+import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.FarmCurve;
 import com.gilfort.civmod.api.Job;
@@ -29,6 +34,8 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.job.UndertakerNumbers;
 import com.gilfort.civmod.job.UndertakerRules;
 import com.gilfort.civmod.job.SettlerSchool;
+import com.gilfort.civmod.job.StudyMaterial;
+import com.gilfort.civmod.job.StudyMaterials;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
@@ -110,6 +117,8 @@ final class CollectingAndServiceJobEntries {
         jobs.node("administrator", "Administrator", Items.WRITABLE_BOOK, administrator())
                 .withLocation(3, -8).withParent(branch(core));
         jobs.node("teacher", "Teacher", ModItems.TEACHERS_DESK.get(), teacher()).withLocation(5, -9).withParent(branch(core));
+        jobs.node("researcher", "Researcher", ModItems.RESEARCHER_BLOCK.get(), researcher())
+                .withLocation(3, -10).withParent(branch(core));
     }
 
     /** The line from the core node to a Base Job: up the middle of the map first, then sideways to the node. */
@@ -424,6 +433,90 @@ final class CollectingAndServiceJobEntries {
                         """,
                         rules.teacherExp()))
         };
+    }
+
+    private static HandbookPage[] researcher() {
+        return Stream.of(researcherStudying(), researcherImproving()).flatMap(Arrays::stream).toArray(HandbookPage[]::new);
+    }
+
+    /** The job, its material and what becomes of it. */
+    private static HandbookPage[] researcherStudying() {
+        StudyMaterial writableBook = studyMaterial("writable_book");
+        StudyMaterial book = studyMaterial("book");
+        StudyMaterial paper = studyMaterial("paper");
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Researcher", """
+                        Studies at its desk during the work day. One Researcher per desk.
+
+                        Craft the Researcher's Desk from 2 planks, a book, 2 bookshelves and a barrel.
+                        """),
+                new HandbookPage.Text("material", "Material", HandbookChapter.text("""
+                        Material lies in the desk. One item takes %d seconds.
+
+                        Books and quill go first (%d EXP), then books (%d), then paper (%d). A book and quill with writing in it stays.
+
+                        Without material the settler goes to its next job.
+                        """,
+                        StudyMaterials.STUDY_TICKS / 20, writableBook.exp(), book.exp(), paper.exp())),
+                new HandbookPage.Text("supply", "Supply", HandbookChapter.text("""
+                        The desk is kept stocked from the Home Clerk: %d books and quill, %d books and %d paper (default). A kind is fetched once less than half is left.
+
+                        A Deliveryman brings it; without one the settler carries it.
+
+                        On the Materials tab of the desk, a click switches a kind off: it is neither studied nor ordered.
+                        """,
+                        writableBook.stock(), book.stock(), paper.stock())),
+                new HandbookPage.Text("keeping", "Keeping material", HandbookChapter.text("""
+                        Sometimes the item is not used up; the EXP counts all the same. The chance grows with the level the Researcher works at, from 1 to %d (default):
+
+                        Paper: %d %% to %d %%
+                        Book: %d %% to %d %%
+                        Book and quill: %d %% to %d %%
+                        """,
+                        SkillRules.MAX_LEVEL,
+                        HandbookChapter.percent(paper.keepChance(1)), HandbookChapter.percent(paper.keepChance(SkillRules.MAX_LEVEL)),
+                        HandbookChapter.percent(book.keepChance(1)), HandbookChapter.percent(book.keepChance(SkillRules.MAX_LEVEL)),
+                        HandbookChapter.percent(writableBook.keepChance(1)),
+                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL))))
+        };
+    }
+
+    /** What studying does for the settler's improvements. */
+    private static HandbookPage[] researcherImproving() {
+        Improvement deepStudy = JobBasics.shippedImprovement("deep_study");
+        List<Improvement.Tier> deepTiers = deepStudy.tiers();
+        return new HandbookPage[] {
+                new HandbookPage.Text("share", "Improvements", HandbookChapter.text("""
+                        On top, each item puts %d %% of its EXP (%d %% at level %d) into one improvement of one of its jobs, the Researcher included. No other job gains skill EXP.
+
+                        It draws among the ones you chose. Without an open choice it draws one and keeps it for one tier.
+                        """,
+                        StudyShare.PERCENT, StudyShare.MASTER_PERCENT, SkillRules.MAX_LEVEL)),
+                new HandbookPage.Text("share_rules", "What counts", """
+                        Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.
+
+                        With nothing left to research, the settler orders nothing, keeps its material and goes to its next job.
+                        """),
+                new HandbookPage.Text("deep_study", "Deep Study", HandbookChapter.text("""
+                        The Researcher's own improvement. Each tier adds %d points to the share, also while Deep Study itself is studied.
+
+                        Tiers cost %s EXP and need Researcher skill %s (default).
+                        """,
+                        deepStudy.percentPerTier(),
+                        deepTiers.stream().map(tier -> String.valueOf(tier.cost())).collect(Collectors.joining(", ")),
+                        deepTiers.stream().map(tier -> String.valueOf(tier.minSkill())).collect(Collectors.joining(", ")))),
+                new HandbookPage.Text("surprise", "Surprise", HandbookChapter.text("""
+                        Rarely (%d %% per item) studying brings a surprise: %d EXP into an improvement of one of its jobs that you did not choose.
+
+                        It fills tiers while the job skill allows; the rest is lost. A speech bubble and a diary line tell you.
+                        """,
+                        HandbookChapter.percent(StudyMaterial.SURPRISE_CHANCE), StudyShare.SURPRISE_EXP))
+        };
+    }
+
+    private static StudyMaterial studyMaterial(String name) {
+        return StudyMaterial.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_study_materials/" + name + ".json"))
+                .getOrThrow();
     }
 
     private static HandbookPage[] doctor() {

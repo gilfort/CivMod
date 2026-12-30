@@ -41,6 +41,8 @@ public final class Improvements {
     public static final Identifier HEARTY_WORKER = CivMod.id("hearty_worker");
     /** Faster walking while the job is the active one. */
     public static final Identifier BRISK_STEP = CivMod.id("brisk_step");
+    /** A larger share of the Researcher for the improvements it studies for. */
+    public static final Identifier DEEP_STUDY = CivMod.id("deep_study");
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_improvements");
     private static Map<Identifier, Improvement> current = Map.of();

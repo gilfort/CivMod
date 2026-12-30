@@ -74,7 +74,9 @@ public enum ThoughtBubble {
     /** Problem: an Archer has no arrows in its offhand slot (an arrow). It can show next to {@link #NO_TOOL}. */
     NO_ARROWS(Kind.PROBLEM),
     /** The settler carries a written Book of Knowledge: the book, repeated while it has it. Hidden by "Problems only". */
-    KNOWLEDGE_BOOK(Kind.REMINDER);
+    KNOWLEDGE_BOOK(Kind.REMINDER),
+    /** A Researcher's study brought a surprise: a speech bubble with an enchanted book, shown once. Hidden by "Problems only". */
+    RESEARCH_SURPRISE(Kind.SPEECH);
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, ThoughtBubble> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], ThoughtBubble::ordinal);

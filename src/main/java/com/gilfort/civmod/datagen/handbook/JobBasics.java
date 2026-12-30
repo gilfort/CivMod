@@ -97,7 +97,7 @@ final class JobBasics {
                         SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
     }
 
-    private static Improvement shippedImprovement(String name) {
+    static Improvement shippedImprovement(String name) {
         return Improvement.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_improvements/" + name + ".json"))
                 .getOrThrow();
     }
@@ -111,7 +111,8 @@ final class JobBasics {
         return List.of(
                 new HandbookPage.Text("research", "Research", HandbookChapter.text("""
                         In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that
-                        research instead of its skill. Click again to stop.
+                        research instead of its skill. Click again to stop. A Researcher also advances it by studying;
+                        the EXP for studying always goes to the Researcher skill.
 
                         Tiers cost %s EXP and need job skill %s (default). Until it has the skill, its EXP raises the skill.
                         """,

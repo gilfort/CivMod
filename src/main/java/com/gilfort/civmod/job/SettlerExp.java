@@ -5,10 +5,13 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 import com.gilfort.civmod.api.XpGain;
+import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.item.XpItems;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementRules;
 
@@ -62,7 +65,33 @@ final class SettlerExp {
      * @param cap    the skill cap of the job's JobBlock
      */
     void gain(ServerLevel level, SettlerJob job, int amount, int cap) {
-        Talent.Gain gain = Talent.gainExp(settler, job.jobType(), amount, cap);
+        announce(level, job, Talent.gainExp(settler, job.jobType(), amount, cap));
+    }
+
+    /**
+     * Writes a Researcher's surprise into the diary and shows its speech bubble, which catch-up leaves out.
+     *
+     * @param surprise what the surprise went into
+     */
+    void announceSurprise(StudyShare.Surprise surprise) {
+        Diary.add(settler, ModDiaryEntryTypes.RESEARCH_SURPRISE.get(),
+                List.of(surprise.improvement().toString(), surprise.job().id().toString()));
+        thoughts.researchSurprise(!catchUp.quiet());
+    }
+
+    /**
+     * {@link #gain} for the EXP of a studied item, which no research takes ({@link Talent#gainStudyExp}).
+     *
+     * @param level  the level
+     * @param job    the job
+     * @param amount the EXP
+     * @param cap    the skill cap of the job's JobBlock
+     */
+    void gainByStudy(ServerLevel level, SettlerJob job, int amount, int cap) {
+        announce(level, job, Talent.gainStudyExp(settler, job.jobType(), amount, cap));
+    }
+
+    private void announce(ServerLevel level, SettlerJob job, Talent.Gain gain) {
         if (gain.levels() > 0 && !catchUp.quiet()) {
             showLevelUp(level, job, gain.confirmed());
         }

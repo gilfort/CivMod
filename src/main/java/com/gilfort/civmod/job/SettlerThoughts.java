@@ -132,6 +132,15 @@ final class SettlerThoughts {
     }
 
     /**
+     * Shows the speech bubble of a Researcher's surprise.
+     *
+     * @param send false while caught up
+     */
+    void researchSurprise(boolean send) {
+        emit(ThoughtBubble.RESEARCH_SURPRISE, icon(ThoughtBubble.RESEARCH_SURPRISE), true, send);
+    }
+
+    /**
      * Shows the bubble of the first favourite meal: the food the settler ate.
      *
      * @param meal the favourite meal
@@ -187,6 +196,7 @@ final class SettlerThoughts {
             case CONVERSATION -> ThoughtBubble.NO_ICON;
             case PLAYING -> Items.NOTE_BLOCK;
             case STORY -> Items.WRITABLE_BOOK;
+            case RESEARCH_SURPRISE -> Items.ENCHANTED_BOOK;
             case CARRYING -> Items.BONE;
             case NO_ARROWS -> Items.ARROW;
             case JOB, TALENT, FAVOURITE_MEAL, KNOWLEDGE_BOOK, NO_TOOL, NO_WORK_PLACE, BLOCKED, NEED_UNMET -> throw new IllegalArgumentException("Icon depends on the job or need: " + activity);

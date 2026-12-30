@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:service_open",
+  "function": "civmod:researcher_materials",
+  "max_ticks": 20,
+  "structure": "minecraft:empty"
+}

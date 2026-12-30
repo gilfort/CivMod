@@ -5,7 +5,6 @@ import java.util.List;
 import com.gilfort.civmod.menu.DeadTab;
 import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.JobBlockTab;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,7 +33,7 @@ final class DeadTabView implements JobBlockTabView {
 
     private final JobBlockScreen screen;
     private final DeadTab dead;
-    private final ListScroller scroller;
+    private final InsetList list;
 
     /**
      * @param screen the screen showing the tab
@@ -43,47 +42,26 @@ final class DeadTabView implements JobBlockTabView {
     DeadTabView(JobBlockScreen screen, DeadTab tab) {
         this.screen = screen;
         this.dead = tab;
-        this.scroller = new ListScroller(screen);
+        this.list = new InsetList(screen, LIST_Y, ROW_HEIGHT, () -> rows().size());
     }
 
     private List<DeadTabData.Row> rows() {
         return dead.data().get().dead();
     }
 
-    /** Top of the first row (panel coordinates). */
-    private static int rowsY() {
-        return LIST_Y + CivGui.INSET_PADDING;
-    }
-
-    /** How many rows fit the inset. */
-    private int visible() {
-        return Math.max(1, (screen.panelHeight() - CivGui.PADDING - rowsY() - CivGui.INSET_PADDING) / ROW_HEIGHT);
-    }
-
-    private int maxOffset() {
-        return Math.max(0, rows().size() - visible());
-    }
-
-    /** Left edge of the scrollbar (panel coordinates): inside the inset's right edge. */
-    private int scrollbarX() {
-        return screen.panelWidth() - CivGui.PADDING - CivGui.INSET_PADDING - CivGui.SCROLLBAR_WIDTH;
-    }
-
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, JobBlockTab shown) {
-        CivGui.inset(graphics, screen.left() + CivGui.PADDING, screen.top() + LIST_Y, screen.panelWidth() - 2 * CivGui.PADDING,
-                screen.panelHeight() - LIST_Y - CivGui.PADDING);
+        list.extractBackground(graphics);
     }
 
     @Override
     public void onTabChanged() {
-        scroller.release();
+        list.release();
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event) {
-        return event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && scroller.press(event.x(), event.y(), scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.press(event);
     }
 
     /** The tab's only click is the scrollbar. */
@@ -94,17 +72,17 @@ final class DeadTabView implements JobBlockTabView {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        return scroller.wheel(scrollY, maxOffset());
+        return list.wheel(scrollY);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event) {
-        return scroller.drag(event.y(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.drag(event);
     }
 
     @Override
     public boolean mouseReleased() {
-        return scroller.release();
+        return list.release();
     }
 
     @Override
@@ -137,19 +115,18 @@ final class DeadTabView implements JobBlockTabView {
         int left = CivGui.PADDING + CivGui.INSET_PADDING;
         int right = screen.panelWidth() - left;
         if (rows.isEmpty()) {
-            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.dead.none"), right - left), left, rowsY() + 1,
+            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.dead.none"), right - left), left, list.rowsY() + 1,
                     CivGui.HINT_COLOR, false);
             return;
         }
-        int max = maxOffset();
-        int offset = scroller.offset(max);
-        if (max > 0) {
-            scroller.extract(graphics, scrollbarX(), rowsY(), visible() * ROW_HEIGHT, max);
-            right = scrollbarX() - SCROLLBAR_GAP;
+        int offset = list.offset();
+        if (list.maxOffset() > 0) {
+            list.extractScrollbar(graphics);
+            right = list.scrollbarX() - SCROLLBAR_GAP;
         }
-        for (int row = 0; row < Math.min(visible(), rows.size() - offset); row++) {
+        for (int row = 0; row < list.shown(); row++) {
             DeadTabData.Row entry = rows.get(offset + row);
-            int y = rowsY() + row * ROW_HEIGHT + 1;
+            int y = list.rowsY() + row * ROW_HEIGHT + 1;
             Component days = daysLeft(entry.daysLeft());
             int daysWidth = font.width(days);
             graphics.text(font, days, right - daysWidth, y, CivGui.LABEL_COLOR, false);

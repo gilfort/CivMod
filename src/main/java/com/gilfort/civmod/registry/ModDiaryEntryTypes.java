@@ -62,6 +62,10 @@ public final class ModDiaryEntryTypes {
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> FAVOURITE_MEAL = TYPES.register("favourite_meal",
             () -> new DiaryEntryType(Diary::favouriteMealText, false, false));
 
+    /** A Researcher's study brought a surprise: it advanced an improvement nobody chose. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> RESEARCH_SURPRISE = TYPES.register("research_surprise",
+            () -> new DiaryEntryType(Diary::researchSurpriseText, false, false));
+
     /** A settler was born here: the entry of the child, with its settlement, parents and generation. It never drops out. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> BORN = TYPES.register("born",
             () -> new DiaryEntryType(OriginText::born, false, true));

@@ -68,6 +68,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> MORTUARY = jobBlockItem(ModBlocks.MORTUARY);
     /** Item of the {@link ModBlocks#TEACHERS_DESK}. */
     public static final DeferredItem<BlockItem> TEACHERS_DESK = jobBlockItem(ModBlocks.TEACHERS_DESK);
+
+    /** Item of the {@link ModBlocks#RESEARCHER_BLOCK}. */
+    public static final DeferredItem<BlockItem> RESEARCHER_BLOCK = jobBlockItem(ModBlocks.RESEARCHER_BLOCK);
     /** Item of the {@link ModBlocks#BLACKBOARD}. */
     public static final DeferredItem<BlockItem> BLACKBOARD = ITEMS.registerSimpleBlockItem(ModBlocks.BLACKBOARD);
     /** Item of the {@link ModBlocks#CRAFTSPERSON_BLOCK}. */

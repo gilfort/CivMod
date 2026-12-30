@@ -49,7 +49,8 @@ final class UndertakerSupply {
             ToolOrders.cancel(who.level(), who.settler().getUUID(), UndertakerSupply::isGravestone);
         } else {
             ConsumableOrders.fetch(who, me, home.get(),
-                    new ConsumableOrders.Wanted(UndertakerSupply::isGravestone, List.of(GRAVESTONE), most - there, ConsumableOrders.Rest.AT_ONCE));
+                    new ConsumableOrders.Wanted(UndertakerSupply::isGravestone, List.of(GRAVESTONE), most - there, ConsumableOrders.Rest.AT_ONCE,
+                            ConsumableOrders.Stacks.ANY));
         }
     }
 

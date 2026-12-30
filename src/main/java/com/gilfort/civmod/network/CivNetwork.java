@@ -10,6 +10,7 @@ import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
 import com.gilfort.civmod.menu.BooksTabData;
+import com.gilfort.civmod.menu.StudyMaterialsTabData;
 import com.gilfort.civmod.menu.FoundTabData;
 import com.gilfort.civmod.menu.FuelTabData;
 import com.gilfort.civmod.menu.JobBlockPayloads;
@@ -179,6 +180,7 @@ public final class CivNetwork {
         registrar.playToClient(FoundTabData.Sync.TYPE, FoundTabData.Sync.STREAM_CODEC);
         registrar.playToClient(DeadTabData.Sync.TYPE, DeadTabData.Sync.STREAM_CODEC);
         registrar.playToClient(BooksTabData.Sync.TYPE, BooksTabData.Sync.STREAM_CODEC);
+        registrar.playToClient(StudyMaterialsTabData.Sync.TYPE, StudyMaterialsTabData.Sync.STREAM_CODEC);
         registrar.playToClient(GraveReading.TYPE, GraveReading.STREAM_CODEC);
         registrar.playToClient(WorkersTabData.Sync.TYPE, WorkersTabData.Sync.STREAM_CODEC);
         registrar.playToClient(MissionsTabData.Sync.TYPE, MissionsTabData.Sync.STREAM_CODEC);

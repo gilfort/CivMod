@@ -2,17 +2,20 @@ package com.gilfort.civmod.job;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
+import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
@@ -21,14 +24,15 @@ import com.gilfort.civmod.settlement.SettlementData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * What a Job's work uses up, fetched like a tool ({@link ToolOrders}): the Animal Farmer's food and shears (vault
- * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the Doctor's stock ({@link DoctorSupply}). A thing that lies
- * in the Home Clerk's store is held for the settler first; otherwise a request goes to the Home Clerk, reserved for the
- * settler, for the first item of the kind a producer of the settlement can make (or the first one when none can). The
- * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest} says what becomes of
- * the rest where the store has only a part.
+ * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the stocks of the Doctor ({@link DoctorSupply}) and the Researcher
+ * ({@link ResearcherSupply}). A thing that lies in the Home Clerk's store is held for the settler first; otherwise a request goes
+ * to the Home Clerk, reserved for the settler, for the first item of the kind a producer of the settlement can make (or the first
+ * one when none can). The result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest}
+ * says what becomes of the rest where the store has only a part.
  * <p>
  * The store is looked into also while a request is open: no producer takes a request for kelp, wheat and the like, so what
  * a collecting Job brought is taken from there. An open request shrinks to what is still missing, however the rest arrived;
@@ -57,8 +61,17 @@ final class ConsumableOrders {
      * @param preferred what is asked for, the first a producer can make; also the order in which the store is searched
      * @param amount    how many are missing
      * @param rest      what becomes of the rest where the store has only a part
+     * @param stacks    which stacks of the store count
      */
-    record Wanted(Predicate<ItemKey> kind, List<ItemKey> preferred, int amount, Rest rest) {
+    record Wanted(Predicate<ItemKey> kind, List<ItemKey> preferred, int amount, Rest rest, Stacks stacks) {
+    }
+
+    /** Which stacks of a thing in the store can be fetched. */
+    enum Stacks {
+        /** All of them: a custom name or lore does not matter. */
+        ANY,
+        /** Only those without any changed component, for work that takes no others. */
+        UNCHANGED
     }
 
     /** What becomes of the rest where the store has only a part of what is wanted. */
@@ -107,8 +120,20 @@ final class ConsumableOrders {
     private static boolean supply(Worker who, BlockPos home, ConsumablesProfile.Need need) {
         Set<Item> kind = Set.copyOf(need.items());
         Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount(),
-                Rest.LATER);
+                Rest.LATER, Stacks.ANY);
         return fetch(who, ReservedFor.settler(who.settler().getUUID()), home, wanted);
+    }
+
+    /**
+     * @param site the JobBlock
+     * @param me   a holder
+     * @param kind the things asked about
+     * @return whether a request or held stock of the kind is reserved for the holder
+     */
+    static boolean waitsFor(JobBlockSite site, ReservedFor me, Predicate<ItemKey> kind) {
+        boolean asked = site.settlement().requests().stream()
+                .anyMatch(request -> request.reservedFor().filter(me::equals).isPresent() && kind.test(request.item()));
+        return asked || Holds.heldFor(site.settlement(), me).values().stream().anyMatch(held -> held.keySet().stream().anyMatch(kind));
     }
 
     /**
@@ -159,8 +184,16 @@ final class ConsumableOrders {
         if (most <= 0 || home.equals(want.site().collect())) {
             return 0;
         }
+        int usable = wanted.stacks() == Stacks.UNCHANGED ? Math.min(most, unchanged(want.level(), home, wanted)) : most;
         return HeldSupply.holdFromStore(want, home, wanted.kind(),
-                Comparator.comparingInt((ItemKey key) -> preference(wanted, key)).thenComparing(ToolOrders.vanillaFirst()), most);
+                Comparator.comparingInt((ItemKey key) -> preference(wanted, key)).thenComparing(ToolOrders.vanillaFirst()), usable);
+    }
+
+    /** @return how many unchanged stacks of the preferred things the store holds */
+    private static int unchanged(ServerLevel level, BlockPos home, Wanted wanted) {
+        Map<ItemResource, Long> store = ClerkStorage.stock(level, home, true).entries();
+        long count = wanted.preferred().stream().mapToLong(key -> store.getOrDefault(ItemResource.of(key.toStack()), 0L)).sum();
+        return (int) Math.min(Integer.MAX_VALUE, count);
     }
 
     private static int preference(Wanted wanted, ItemKey key) {

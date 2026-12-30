@@ -1,0 +1,11 @@
+{
+  "item": "minecraft:nether_brick",
+  "exp": 3,
+  "keep_chance": {
+    "at_skill_1": 0.0,
+    "at_skill_100": 0.0
+  },
+  "order": 100,
+  "surprise_chance": 0.0,
+  "stock": 4
+}

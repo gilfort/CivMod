@@ -1,0 +1,10 @@
+{
+  "item": "minecraft:book",
+  "exp": 5,
+  "keep_chance": {
+    "at_skill_1": 0.10,
+    "at_skill_100": 0.20
+  },
+  "order": 20,
+  "stock": 16
+}

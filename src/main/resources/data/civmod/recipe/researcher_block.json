@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:barrel",
+    "K": "minecraft:book",
+    "P": "#minecraft:planks",
+    "S": "minecraft:bookshelf"
+  },
+  "pattern": [
+    "PKP",
+    "SBS"
+  ],
+  "result": {
+    "id": "civmod:researcher_block"
+  }
+}

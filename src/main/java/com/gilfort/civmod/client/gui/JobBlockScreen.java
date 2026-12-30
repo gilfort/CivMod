@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.menu.BooksTab;
 import com.gilfort.civmod.menu.BooksTabData;
+import com.gilfort.civmod.menu.StudyMaterialsTab;
+import com.gilfort.civmod.menu.StudyMaterialsTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.DeadTab;
 import com.gilfort.civmod.menu.DeadTabData;
@@ -108,6 +110,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
                 case StationTypesTab stations -> new StationTypesTabView(this, stations);
                 case FuelTab fuel -> new FuelTabView(this, fuel);
                 case BooksTab books -> new BooksTabView(this, books);
+                case StudyMaterialsTab materials -> new StudyMaterialsTabView(this, materials);
                 case PatternsTab _ -> library;
             });
         }
@@ -418,6 +421,16 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
      */
     public static void handleBooksTab(BooksTabData.Sync payload, IPayloadContext context) {
         receive(payload.containerId(), open -> open.tab(BooksTab.class).map(BooksTab::data), payload.tab());
+    }
+
+    /**
+     * Client handler of {@link StudyMaterialsTabData.Sync}: updates the Materials tab of the open JobBlock menu.
+     *
+     * @param payload the payload
+     * @param context the payload context
+     */
+    public static void handleStudyMaterialsTab(StudyMaterialsTabData.Sync payload, IPayloadContext context) {
+        receive(payload.containerId(), open -> open.tab(StudyMaterialsTab.class).map(StudyMaterialsTab::data), payload.tab());
     }
 
     /**
