@@ -149,6 +149,7 @@ final class StudyMaterialsTabView implements JobBlockTabView {
 
     @Override
     public List<Component> helpLines(JobBlockTab shown) {
-        return List.of(Component.translatable("civmod.gui.materials.help.switch"));
+        return List.of(Component.translatable("civmod.gui.materials.help.switch"),
+                Component.translatable("civmod.gui.materials.help.off"));
     }
 }
