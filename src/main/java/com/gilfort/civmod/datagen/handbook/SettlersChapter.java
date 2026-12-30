@@ -283,21 +283,23 @@ final class SettlersChapter extends HandbookChapter {
     }
 
     private BookEntryModel school() {
+        ChildRules.SchoolHours hours = childRules().schoolHours();
         return node("school", "School", ModItems.TEACHERS_DESK.get(),
                 new HandbookPage.Text("class", "In class", text("""
-                        With a Teacher at a Teacher's Desk, children go to class in the work day. They sit on Cushions
-                        within %d blocks of the desk.
+                        With a Teacher at a Teacher's Desk, children go to class from %s to %s (default). They sit on
+                        Cushions within %d blocks of the desk.
 
-                        Until the work day ends, settlers and visitors leave a child's seat alone. If you sit on it, the
-                        child looks for another.
+                        Until school ends, settlers and visitors leave a child's seat alone. If you sit on it, the child
+                        looks for another.
                         """,
-                        SettlerSchool.SEAT_RADIUS_BLOCKS)),
-                new HandbookPage.Text("day", "A school day", """
-                        A day counts if the child sat in class, with the Teacher at the desk, for at least half of the work
-                        day, and misses neither food nor a hearth in the evening.
+                        clock(hours.startTime()), clock(hours.endTime()), SettlerSchool.SEAT_RADIUS_BLOCKS)),
+                new HandbookPage.Text("day", "A school day", text("""
+                        A day counts if the child sat in class, with the Teacher at the desk, for at least half of the
+                        school time (%s hours by default), and misses neither food nor a hearth in the evening.
 
                         There is no school while the settlement is not loaded.
-                        """));
+                        """,
+                        number(hours.ticks() / 2.0 / DayClock.HOUR_TICKS))));
     }
 
     private BookEntryModel education() {

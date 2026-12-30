@@ -168,14 +168,18 @@ What came to a settler while it was not loaded, saved with the dimension by its 
 _Avoid_: Writing to an unloaded settler's save; a per-tick look for dues
 
 **School**:
-What a **Child** does in its work hours when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until its work day ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
+What a **Child** does in the **School hours** when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until school ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
 _Avoid_: Saving the seat; counting per tick; school in catch-up
 
+**School hours**:
+When **School** is held, in whole hours: 08:00 to 15:00, from `school_start` and `school_end` of `civmod_children/rules.json`. Outside them a child has no seat and the **Teacher** works its next Job. Code: `ChildRules.SchoolHours` (`includes`, `ticks`).
+_Avoid_: Work day, time window (that is a Job's)
+
 **School day**:
-One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the Teacher's work day and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
+One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the **School hours** and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
 
 **Teacher**:
-A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the work day. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
+A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the **School hours**. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
 _Avoid_: Teacher as a Producing or per-act Job; a profile or `civmod_jobs` base EXP for it
 
 **Blackboard**:
