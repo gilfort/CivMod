@@ -12,12 +12,16 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * One thing a Researcher can study, from a file in {@code data/<namespace>/civmod_study_materials/} (vault
  * {@code Jobs/Researcher.md}).
  *
- * @param item       the item; only an unchanged one is studied, so a book and quill with writing in it stays
- * @param exp        the Researcher EXP one item gives, not multiplied by the JobBlock level
- * @param keepChance the chance that the item is not used up
- * @param order      materials with a lower number are studied first
+ * @param item           the item; only an unchanged one is studied, so a book and quill with writing in it stays
+ * @param exp            the Researcher EXP one item gives, not multiplied by the JobBlock level
+ * @param keepChance     the chance that the item is not used up
+ * @param order          materials with a lower number are studied first
+ * @param surpriseChance the chance that studying one item brings a surprise, from 0 to 1
  */
-public record StudyMaterial(Item item, int exp, KeepChance keepChance, int order) {
+public record StudyMaterial(Item item, int exp, KeepChance keepChance, int order, double surpriseChance) {
+
+    /** The surprise chance of a material whose file names none. */
+    public static final double SURPRISE_CHANCE = 0.01;
 
     /**
      * The chance to keep an item, rising linearly with the Researcher's level.
@@ -38,7 +42,8 @@ public record StudyMaterial(Item item, int exp, KeepChance keepChance, int order
             BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(StudyMaterial::item),
             ExtraCodecs.POSITIVE_INT.fieldOf("exp").forGetter(StudyMaterial::exp),
             KeepChance.CODEC.fieldOf("keep_chance").forGetter(StudyMaterial::keepChance),
-            Codec.INT.fieldOf("order").forGetter(StudyMaterial::order)
+            Codec.INT.fieldOf("order").forGetter(StudyMaterial::order),
+            Codec.doubleRange(0.0, 1.0).optionalFieldOf("surprise_chance", SURPRISE_CHANCE).forGetter(StudyMaterial::surpriseChance)
     ).apply(instance, StudyMaterial::new));
 
     /**

@@ -50,6 +50,10 @@ The EXP of a Job going into the chosen Improvement instead of the skill. The EXP
 What a Researcher studies, one item every 20 s: an item with its Researcher EXP, the chance to keep it at skill 1 and 100, and its place in the order. One file each in `data/<namespace>/civmod_study_materials/` (`StudyMaterial`, loaded by `StudyMaterials`). Only an item without changed components counts. Code: `ResearcherLoop`, `ResearcherStudy`.
 _Avoid_: Research item, fuel
 
+**Surprise**:
+A Researcher's rare find: after a studied item (1 % unless the study material says otherwise), 500 EXP without bonuses into one open improvement of one of its jobs that the settler did not choose. Code: `StudyShare.surprise`.
+_Avoid_: Lucky research, critical study
+
 **Book of Knowledge**:
 The item a settler writes its Improvement tiers into (all Jobs, `Knowledge`) and another reads. Writing and reading are a `BookTask`, worked on at the JobBlock of the first Job (`SettlerBookStudy`). Every tier gained is added to the written books the settler carries.
 _Avoid_: Research book, skill book

@@ -5,10 +5,13 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 import com.gilfort.civmod.api.XpGain;
+import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.item.XpItems;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.registry.ModDiaryEntryTypes;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementRules;
 
@@ -63,6 +66,17 @@ final class SettlerExp {
      */
     void gain(ServerLevel level, SettlerJob job, int amount, int cap) {
         announce(level, job, Talent.gainExp(settler, job.jobType(), amount, cap));
+    }
+
+    /**
+     * Writes a Researcher's surprise into the diary and shows its speech bubble, which catch-up leaves out.
+     *
+     * @param surprise what the surprise went into
+     */
+    void announceSurprise(StudyShare.Surprise surprise) {
+        Diary.add(settler, ModDiaryEntryTypes.RESEARCH_SURPRISE.get(),
+                List.of(surprise.improvement().toString(), surprise.job().id().toString()));
+        thoughts.researchSurprise(!catchUp.quiet());
     }
 
     /**

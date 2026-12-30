@@ -420,6 +420,8 @@
   "book.civmod.handbook.jobs.researcher.share.title": "Improvements",
   "book.civmod.handbook.jobs.researcher.share_rules.text": "Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.\n\nWith nothing left to research, the settler goes to its next job and keeps its material.\n",
   "book.civmod.handbook.jobs.researcher.share_rules.title": "What counts",
+  "book.civmod.handbook.jobs.researcher.surprise.text": "Rarely (1 %% per item) studying brings a surprise: 500 EXP into an improvement of one of its jobs that you did not choose.\n\nIt fills tiers while the job skill allows; the rest is lost. A speech bubble and a diary line tell you.\n",
+  "book.civmod.handbook.jobs.researcher.surprise.title": "Surprise",
   "book.civmod.handbook.jobs.sifter.about.text": "Sifts gravel, sand and red sand. Each block gives one random find.\n\n- unlock: hopper\n- station: hopper\n- tool: shovel\n",
   "book.civmod.handbook.jobs.sifter.about.title": "Sifter",
   "book.civmod.handbook.jobs.sifter.description": "",

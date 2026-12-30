@@ -471,7 +471,13 @@ final class CollectingAndServiceJobEntries {
                         Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.
 
                         With nothing left to research, the settler goes to its next job and keeps its material.
-                        """)
+                        """),
+                new HandbookPage.Text("surprise", "Surprise", HandbookChapter.text("""
+                        Rarely (%d %% per item) studying brings a surprise: %d EXP into an improvement of one of its jobs that you did not choose.
+
+                        It fills tiers while the job skill allows; the rest is lost. A speech bubble and a diary line tell you.
+                        """,
+                        HandbookChapter.percent(StudyMaterial.SURPRISE_CHANCE), StudyShare.SURPRISE_EXP))
         };
     }
 

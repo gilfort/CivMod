@@ -17,7 +17,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 /**
  * One study action of a Researcher (vault {@code Jobs/Researcher.md}): it takes the first of the {@link StudyMaterials}
  * that lies in the collect inventory, uses it up unless the Researcher manages to keep it, pays its EXP to the
- * Researcher skill and on top the {@link StudyShare} into an improvement. Nothing is studied once nothing is left to research.
+ * Researcher skill and on top the {@link StudyShare} into an improvement; now and then a surprise follows. Nothing is studied
+ * once nothing is left to research.
  */
 final class ResearcherStudy {
 
@@ -61,6 +62,9 @@ final class ResearcherStudy {
             }
             shell.exp().gainByStudy(level, job, material.exp(), SettlementRules.skillCap(site.level()));
             StudyShare.pay(shell.settler(), material.exp() * StudyShare.percent(workingLevel));
+            if (shell.settler().getRandom().nextDouble() < material.surpriseChance()) {
+                StudyShare.surprise(shell.settler()).ifPresent(shell.exp()::announceSurprise);
+            }
         });
     }
 
