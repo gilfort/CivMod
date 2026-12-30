@@ -52,13 +52,14 @@ public record CraftingFill(int containerId, List<List<ItemStack>> slots, boolean
     }
 
     /**
-     * Fills the grid of the player's open settler window, if that is the window the payload names.
+     * Fills the grid of the player's open settler window, if that is the window the payload names. A payload that names no
+     * item is refused.
      *
      * @param player the player
      * @return whether the grid was filled
      */
     public boolean handle(ServerPlayer player) {
-        return player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
+        return !slots.stream().allMatch(List::isEmpty) && player.containerMenu instanceof SettlerMenu menu && menu.containerId == containerId
                 && menu.fillCraftingGrid(player, gridSlots(player.level()), max);
     }
 

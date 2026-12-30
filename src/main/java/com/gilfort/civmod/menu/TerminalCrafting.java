@@ -159,26 +159,37 @@ final class TerminalCrafting {
      * @param player  the player
      * @param choices per grid slot the items it takes, empty for a free slot
      * @param max     whether to fill the stacks as far as the items reach
-     * @return whether the grid was filled; false where a click on the grid is refused
+     * @return whether the grid was filled; false where a click on the grid is refused, also before the storage is open
      */
     boolean fill(Player player, List<List<ItemStack>> choices, boolean max) {
-        if (!usable(player) || choices.size() > CraftingGrid.SIZE) {
+        Optional<Stock> found = usable(player) && choices.size() <= CraftingGrid.SIZE ? serverLevel().flatMap(this::storage)
+                : Optional.empty();
+        if (found.isEmpty()) {
             return false;
         }
-        ServerLevel level = serverLevel().orElseThrow();
-        Stock stock = storage(level).orElseThrow();
+        Stock stock = found.get();
         clear(player, stock);
         int rounds = max ? Integer.MAX_VALUE : 1;
-        boolean complete = true;
-        for (int round = 0; complete && round < rounds; round++) {
-            for (int slot = 0; slot < choices.size(); slot++) {
-                if (!choices.get(slot).isEmpty()) {
-                    complete &= addOne(player, stock, slot, choices.get(slot));
-                }
-            }
+        boolean another = true;
+        for (int round = 0; another && round < rounds; round++) {
+            another = addRound(player, stock, choices);
         }
         menu.terminal().syncSoon();
         return true;
+    }
+
+    /** One more item in every slot that takes one; false once a slot got none, or no slot takes anything. */
+    private boolean addRound(Player player, Stock stock, List<List<ItemStack>> choices) {
+        boolean added = false;
+        boolean complete = true;
+        for (int slot = 0; slot < choices.size(); slot++) {
+            if (!choices.get(slot).isEmpty()) {
+                boolean one = addOne(player, stock, slot, choices.get(slot));
+                added |= one;
+                complete &= one;
+            }
+        }
+        return added && complete;
     }
 
     /** Returns the grid to the storage, then to the inventory; what fits in neither stays. */

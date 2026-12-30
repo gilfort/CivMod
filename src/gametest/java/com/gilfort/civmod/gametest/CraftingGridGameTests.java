@@ -1,6 +1,7 @@
 package com.gilfort.civmod.gametest;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -76,6 +77,8 @@ public final class CraftingGridGameTests {
             register(helper, "crafting_grid_fill", CraftingGridGameTests::fill);
             register(helper, "crafting_grid_fill_max", CraftingGridGameTests::fillMax);
             register(helper, "crafting_grid_fill_shaped", CraftingGridGameTests::fillShaped);
+            register(helper, "crafting_grid_fill_nothing", CraftingGridGameTests::fillNothing);
+            register(helper, "crafting_grid_fill_early", CraftingGridGameTests::fillEarly);
         });
     }
 
@@ -354,6 +357,32 @@ public final class CraftingGridGameTests {
         helper.assertTrue(at(counter, GRID).getCount() == 5 && at(counter, GRID + 3).getCount() == 5,
                 "Ten planks, five each: " + at(counter, GRID) + " " + at(counter, GRID + 3));
         helper.assertTrue(stored(helper, Items.OAK_PLANKS) == 0 && player.getInventory().countItem(Items.OAK_PLANKS) == 0, "All used");
+        close(helper, counter, player);
+        helper.succeed();
+    }
+
+    /** A "+" that asks for nothing, as far as it reaches, ends: the server thread must not spin. */
+    private static void fillNothing(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+
+        counter.menu().fillCraftingGrid(player, List.of(), true);
+        counter.menu().fillCraftingGrid(player, Collections.nCopies(9, List.of()), true);
+
+        helper.assertTrue(at(counter, GRID).isEmpty(), "Nothing filled");
+        close(helper, counter, player);
+        helper.succeed();
+    }
+
+    /** A "+" that arrives before the window's first tick is refused: the storage is not open yet. */
+    private static void fillEarly(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+        SettlerMenu early = new SettlerMenu(2, player.getInventory(), counter.clara(), SettlerInfo.of(counter.clara()));
+
+        helper.assertFalse(early.fillCraftingGrid(player, sticks(), false), "Refused before the storage is open");
+
+        early.removed(player);
         close(helper, counter, player);
         helper.succeed();
     }
