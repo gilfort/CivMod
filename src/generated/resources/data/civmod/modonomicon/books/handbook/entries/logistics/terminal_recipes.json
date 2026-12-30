@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:logistics",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/logistics_clerk",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.logistics.clerk.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "civmod:recipe_upgrade"
+  },
+  "id": "civmod:logistics/terminal_recipes",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.logistics.terminal_recipes.name",
+  "parents": [
+    {
+      "entry": "civmod:logistics/clerk"
+    }
+  ],
+  "sort_number": 3,
+  "x": 2,
+  "y": 2
+}

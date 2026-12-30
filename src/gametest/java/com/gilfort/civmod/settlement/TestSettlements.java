@@ -223,6 +223,27 @@ public final class TestSettlements {
         return settlement;
     }
 
+    /**
+     * Records a JobBlock in a settlement, in the data only and wherever it is: the position may be far off in an unloaded
+     * chunk. Take it away with {@link SettlementManager#remove}.
+     *
+     * @param data       the settlement data
+     * @param settlement the settlement
+     * @param pos        the JobBlock position
+     * @param job        the offered job
+     */
+    public static void record(SettlementData data, Settlement settlement, BlockPos pos, Job job) {
+        data.addBlock(settlement, new SettlementBlock(pos, job, SettlementRules.MIN_LEVEL, true));
+    }
+
+    /**
+     * @param data the settlement data
+     * @return a second settlement without any block, for what belongs to somebody else
+     */
+    public static Settlement another(SettlementData data) {
+        return data.create(0L, SettlementColors.DEFAULT, Settlement.SETTLERS_ARRIVED);
+    }
+
     private static boolean reached(SettlementData data, BlockPos pos) {
         return data.settlementContaining(pos).isPresent();
     }

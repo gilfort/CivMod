@@ -186,6 +186,12 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
 
     /** The tooltip lines of the header. */
     private static List<Component> headerLines(JobBlockInfo info, WorkersTabData workers) {
+        List<Component> levels = List.of(Component.translatable("civmod.tooltip.job_level", info.level(), SettlementRules.MAX_LEVEL),
+                Component.translatable("civmod.gui.job_block.skill_cap", SettlementRules.skillCap(info.level())));
+        if (info.patternsOnly()) {
+            // Opened from a Clerk's recipe tab: the window knows no workers, so it says nothing about the settlement.
+            return levels;
+        }
         Component settlement;
         if (!workers.inSettlement()) {
             settlement = Component.translatable("civmod.gui.job_block.not_registered").withStyle(ChatFormatting.RED);
@@ -195,8 +201,8 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
         } else {
             settlement = workers.settlementName();
         }
-        List<Component> lines = new ArrayList<>(List.of(settlement, Component.translatable("civmod.tooltip.job_level", info.level(), SettlementRules.MAX_LEVEL),
-                Component.translatable("civmod.gui.job_block.skill_cap", SettlementRules.skillCap(info.level()))));
+        List<Component> lines = new ArrayList<>(List.of(settlement));
+        lines.addAll(levels);
         if (workers.storageUnlinked()) {
             lines.add(Component.translatable("civmod.gui.job_block.link_storage").withStyle(ChatFormatting.RED));
         }

@@ -99,8 +99,12 @@ final class SettlerBookStudy {
                 && (current == null || !current.book().equals(stack.get(ModDataComponents.BOOK_TASK.get()))));
     }
 
-    /** @return the Job at whose JobBlock the settler writes or reads now, empty if it has nothing to do with a book */
-    Optional<SettlerJob> desk() {
+    /**
+     * @param dayTime the day time
+     * @return the Job at whose JobBlock the settler writes or reads then (the first one inside its hours), empty if it has
+     *         nothing to do with a book
+     */
+    Optional<SettlerJob> desk(long dayTime) {
         if (book().isEmpty()) {
             return Optional.empty();
         }
@@ -108,7 +112,7 @@ final class SettlerBookStudy {
             task = null;
             return Optional.empty();
         }
-        return Optional.of(settler.getJobs().getFirst());
+        return settler.getJobs().stream().filter(job -> job.openAt(dayTime)).findFirst();
     }
 
     /** The way to the desk; once there the settler stays. */
@@ -133,10 +137,11 @@ final class SettlerBookStudy {
      * Simulates an hour of missed work.
      *
      * @param workTicks the work time of the hour
+     * @param dayTime   the simulated day time
      * @return the part of it the book took
      */
-    long catchUp(long workTicks) {
-        return desk().isPresent() ? spend(workTicks) : 0;
+    long catchUp(long workTicks, long dayTime) {
+        return desk(dayTime).isPresent() ? spend(workTicks) : 0;
     }
 
     /** Works on the book for some time and finishes it when it is enough. */

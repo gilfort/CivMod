@@ -12,7 +12,8 @@
             "type": "minecraft:copy_components",
             "include": [
               "civmod:job_level",
-              "civmod:ledgers"
+              "civmod:ledgers",
+              "civmod:clerk_upgrades"
             ],
             "source": "block_entity"
           },

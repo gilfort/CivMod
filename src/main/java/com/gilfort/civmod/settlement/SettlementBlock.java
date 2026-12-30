@@ -55,14 +55,31 @@ public final class SettlementBlock implements BorderBlock {
      * @param id   the settler UUID
      * @param name the settler name (for display while it is unloaded)
      * @param job  the Job it holds at this block ({@link JobPlaces})
+     * @param window the hours it works that Job in ({@link com.gilfort.civmod.npc.SettlerJob#window}), kept here as well
+     *               so that a counter knows them while the settler is unloaded
      */
-    public record Assignee(UUID id, String name, Job job) {
+    public record Assignee(UUID id, String name, Job job, Optional<TimeWindow> window) {
+
+        /**
+         * @param first the first day time of a span
+         * @param last  the day time the span ends
+         * @return whether it works the Job at some time in the span
+         */
+        public boolean worksWithin(long first, long last) {
+            return window.map(hours -> hours.overlaps(first, last)).orElse(true);
+        }
+
+        /** An assignee without a window. */
+        public Assignee(UUID id, String name, Job job) {
+            this(id, name, job, Optional.empty());
+        }
 
         /** Network codec. */
         public static final StreamCodec<ByteBuf, Assignee> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, Assignee::id,
                 net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, Assignee::name,
                 Job.STREAM_CODEC, Assignee::job,
+                net.minecraft.network.codec.ByteBufCodecs.optional(TimeWindow.STREAM_CODEC), Assignee::window,
                 Assignee::new);
     }
 
@@ -73,16 +90,17 @@ public final class SettlementBlock implements BorderBlock {
      * @param name the settler name
      * @param job  the Job it holds at this block
      */
-    private record SavedAssignee(UUID id, String name, Optional<Job> job) {
+    private record SavedAssignee(UUID id, String name, Optional<Job> job, Optional<TimeWindow> window) {
 
         static final Codec<SavedAssignee> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(SavedAssignee::id),
                 Codec.STRING.fieldOf("name").forGetter(SavedAssignee::name),
-                Job.CODEC.optionalFieldOf("job").forGetter(SavedAssignee::job)
+                Job.CODEC.optionalFieldOf("job").forGetter(SavedAssignee::job),
+                TimeWindow.CODEC.optionalFieldOf("window").forGetter(SavedAssignee::window)
         ).apply(instance, SavedAssignee::new));
 
         static SavedAssignee of(Assignee assignee) {
-            return new SavedAssignee(assignee.id(), assignee.name(), Optional.of(assignee.job()));
+            return new SavedAssignee(assignee.id(), assignee.name(), Optional.of(assignee.job()), assignee.window());
         }
     }
 
@@ -468,7 +486,7 @@ public final class SettlementBlock implements BorderBlock {
         this.workPoints.addAll(workPoints);
         this.collect = collect;
         this.dropOff = dropOff;
-        assignees.forEach(saved -> this.assignees.add(new Assignee(saved.id(), saved.name(), saved.job().orElse(jobType))));
+        assignees.forEach(saved -> this.assignees.add(new Assignee(saved.id(), saved.name(), saved.job().orElse(jobType), saved.window())));
         legacyAssignee.filter(id -> assignees.isEmpty())
                 .ifPresent(id -> this.assignees.add(new Assignee(id, legacyAssigneeName.orElse("?"), jobType)));
         this.collectLeaves = collectLeaves;
@@ -1098,6 +1116,15 @@ public final class SettlementBlock implements BorderBlock {
                 assignees.set(i, new Assignee(settler, assignee.name(), job));
             }
         }
+    }
+
+    /**
+     * @param settler a settler that works here
+     * @param window  the hours it works its Job in, empty for none
+     */
+    void setAssigneeWindow(UUID settler, Optional<TimeWindow> window) {
+        assignees.replaceAll(assignee -> assignee.id().equals(settler)
+                ? new Assignee(settler, assignee.name(), assignee.job(), window) : assignee);
     }
 
     /**

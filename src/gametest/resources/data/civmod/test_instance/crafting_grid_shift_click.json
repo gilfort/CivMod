@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:crafting_grid_shift_click",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

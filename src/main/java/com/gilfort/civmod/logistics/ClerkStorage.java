@@ -19,14 +19,15 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.JobBlockSite;
-import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.Reservations;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.settlement.WorkPoint;
 
 import net.minecraft.core.BlockPos;
@@ -128,6 +129,24 @@ public final class ClerkStorage {
                 .orElseGet(() -> Component.translatable("civmod.scroll.point.clerk_at", clerk.pos().toShortString()));
     }
 
+    /** A Pantry whose Tavern Host has a time window hands out no food outside it (its Host eats there all the same). */
+    private static boolean outsideHostHours(SettlementBlock pantry, long dayTime) {
+        return pantry.assignee(pantry.jobType()).filter(host -> !TimeWindow.allows(host.window(), dayTime)).isPresent();
+    }
+
+    /**
+     * Whether a settler that stands at a Pantry gets food there now; {@link #nearestFood} asks the same before the walk.
+     *
+     * @param level   the level
+     * @param pantry  the Pantry
+     * @param own     whether the settler is its Tavern Host, who always eats from it
+     * @param dayTime the day time
+     * @return false outside the hours of the Pantry's Tavern Host
+     */
+    public static boolean servesFood(ServerLevel level, BlockPos pantry, boolean own, long dayTime) {
+        return own || JobBlockSite.blockAt(level, pantry).filter(block -> outsideHostHours(block, dayTime)).isEmpty();
+    }
+
     /**
      * The one place that says which jobs serve a counter and when their shift ends.
      *
@@ -183,10 +202,13 @@ public final class ClerkStorage {
      * @param clerk   a Clerk JobBlock
      * @param day     the day
      * @param dayTime the day time
-     * @return whether its settler works it now (assigned and on shift); only then is the linked storage reachable
+     * @return whether its settler works it now (assigned, on shift and inside its time window); only then is the linked
+     *         storage reachable
      */
     public static boolean working(SettlementBlock clerk, long day, long dayTime) {
-        return hasCounter(clerk) && clerk.assignee(clerk.jobType()).filter(assignee -> inShift(assignee.id(), day, dayTime, clerk.jobType())).isPresent();
+        return hasCounter(clerk) && clerk.assignee(clerk.jobType())
+                .filter(assignee -> TimeWindow.allows(assignee.window(), dayTime) && inShift(assignee.id(), day, dayTime, clerk.jobType()))
+                .isPresent();
     }
 
     /**
@@ -369,6 +391,9 @@ public final class ClerkStorage {
                 .thenComparingDouble(block -> block.pos().distSqr(from)));
         for (SettlementBlock pantry : pantries) {
             boolean own = ownPantry.filter(pantry.pos()::equals).isPresent();
+            if (!own && outsideHostHours(pantry, dayTime)) {
+                continue;
+            }
             Visit visit = visit(level, pantry.pos(), dayTime);
             if (!own && visit.counter() && !counterReachable.test(pantry.pos())) {
                 visit = new Visit(pantry.pos(), BLOCK_REACH, false);

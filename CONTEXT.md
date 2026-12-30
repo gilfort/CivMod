@@ -129,6 +129,18 @@ _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
+**Clerk upgrade**:
+An item used on a Clerk JobBlock that unlocks part of its storage terminal: once per block, used up, kept by the block item. The Crafting Upgrade and the Recipe Upgrade. Code: `ClerkUpgrade`, `ClerkUpgrades`, component `civmod:clerk_upgrades`.
+_Avoid_: Ledger (it adds stock rules and is counted up to 3); JobBlock Upgrade (raises the level)
+
+**Recipe tab**:
+The "Recipes" tab of a Clerk's settler window, with the Recipe Upgrade: every producing JobBlock of the settlement. Choosing one opens its Patterns tabs only, which stay open while the player is at the Clerk and the Clerk is on shift. Code: `RecipeTerminal`, `RemotePatterns`, `RecipeTabView`.
+_Avoid_: terminal (that is the Storage tab).
+
+**Crafting grid**:
+The 3 x 3 grid of a Clerk JobBlock with the Crafting Upgrade, shown in the Storage tab. Its items stay in the block, drop when it breaks and are not stock. After a craft the Clerk's storage refills the used slots. Code: `CraftingGrid`, `TerminalCrafting`, `CraftingFill`.
+_Avoid_: Counting the grid as storage
+
 **Till**:
 The one slot behind a Pantry's storage that holds the emeralds visitors pay, one payment per evening on which they ate or drank (`InnRules.eveningPrice`, saved as `Visit.paidDay`). Players and hoppers take from it, nothing is put in, and it is no stock: `JobBlockEntity.itemHandler(null)` shows the storage only. Code: `JobBlockEntity` (`tillSlot`, `payIntoTill`), `TillSlot`, `VisitorDay`.
 _Avoid_: Counting the till as storage or Clerk stock
@@ -168,14 +180,18 @@ What came to a settler while it was not loaded, saved with the dimension by its 
 _Avoid_: Writing to an unloaded settler's save; a per-tick look for dues
 
 **School**:
-What a **Child** does in its work hours when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until its work day ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
+What a **Child** does in the **School hours** when its settlement has a **Teacher**: it books a seat within 8 blocks of the Teacher's Desk (booked until school ends; the Tavern and visitors skip it), sits there and counts the time in which the Teacher is at the desk. Code: `SettlerSchool` (booking, counting, judging), `SchoolRecord` (saved), `SettlerWork.endSchoolDay`.
 _Avoid_: Saving the seat; counting per tick; school in catch-up
 
+**School hours**:
+When **School** is held, in whole hours: 08:00 to 15:00, from `school_start` and `school_end` of `civmod_children/rules.json`. Outside them a child has no seat and the **Teacher** works its next Job. Code: `ChildRules.SchoolHours` (`includes`, `ticks`).
+_Avoid_: Work day, time window (that is a Job's)
+
 **School day**:
-One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the Teacher's work day and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
+One day of **School**, judged once at the end of the child's work day. It counts when the child sat in class with the Teacher for at least half of the **School hours** and misses nothing (food, hearth). What a counted day gives happens in `SettlerSchool.counted`; the lesson (`SchoolRecord.Lesson`) names the Teacher, its level and the desk.
 
 **Teacher**:
-A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the work day. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
+A Service Base Job without parent (`civmod:teacher`) on the **Teacher's Desk** (`ModBlocks.TEACHERS_DESK`, one Teacher per desk at every level), with its own loop (`TeacherLoop`): it stands at the desk for the **School hours**. It teaches at most `seats_per_teacher` children (8), the oldest (fewest mornings left) first, and earns `teacher_exp` (40) times the desk level once per day with at least one counted **School day** (`civmod_children/rules.json`).
 _Avoid_: Teacher as a Producing or per-act Job; a profile or `civmod_jobs` base EXP for it
 
 **Blackboard**:
@@ -216,6 +232,10 @@ _Avoid_: Seat entity, riding; a timer or cancel list of its own for the sitting
 **Schedule (intent)**:
 The settler's daily rules (sleep and wake, skipped night, morning plan, hunger, evening delivery and meal, rest, bed in the going-to-bed window 20:00–20:30, homeless, foraging) as one pure decision: a snapshot of plain values (time, day, food level, provisions, food point food, a Pantry to wait at, homeless, sleeping, foraging day, night skipped, current activity, per-day marks, the settler's day times) goes in, an intent comes out (sleep, wake, eat from pockets, fetch food with a purpose, wait for food, forage, end foraging, deliver, go to bed, rest, work a job, idle; complaining is a flag). The day times are the settler's Daily offsets inside the Schedule windows (`Schedule.dayTimes`, `Schedule.DayTimes`, `SettlerWork.dayTimes`): it wakes 06:00–06:30 (awake earlier, it idles until then; a Clerk or Tavern Host wakes early, 05:30–06:00), work ends 17:30–18:00 (the Settler Shell replaces it: a Clerk's or Tavern Host's at 18:30, the end of its shift; a settler back from a Mission ends its work day on its return), it goes to bed 20:00–20:30. An early riser's day begins at its waking time before 06:00: from then on the clock counts as its next day with a negative day time (`Schedule.moment`). Hungry with nothing to eat in the morning, a settler waits at the nearest Pantry's queue for 2 hours (`Schedule.FOOD_WAIT_TICKS`; the morning stays open, so food that arrives is fetched as usual; a Tavern Host waits at its own counter, at work) and only then forages; without a Pantry it forages right away. Foraging ends at its end of work or on a later day, with the day's food; whether a food point visit is a meal (not the morning provisions trip unless hungry) is a Schedule rule too (`Schedule.eatsAtFoodPoint`). It never touches the world; the Settler Shell builds the snapshot every decision and acts on the intent. Code: `Schedule` (`wakeUp`, `next`, `Schedule.Snapshot`, `Schedule.Intent`, `Schedule.Decision`, `Schedule.morningPlan`), acted on in `SettlerWork.decide`. Catch-up asks the same Schedule per simulated hour and simulates the intent on the spot (`SettlerWork.decideCatchUp`; every day starts at 06:00 at the earliest, so a Clerk's early start is not simulated and every Clerk is on shift from hour 0; waiting for food idles the hour). The per-day marks (morning handled, evening meal eaten, foraging day, start of waiting for food) are one set for live play and catch-up, saved with the settler in `SettlerFood`.
 _Avoid_: Daily routine, AI tree; putting schedule rules into movement code; separate per-day marks for catch-up
+
+**Time window**:
+The hours a player gives one job of a settler (06:00 to 20:00, whole hours): outside them the job is skipped, and a counter job's counter is closed. It limits the work day and never extends it. Code: `TimeWindow`, on `SettlerJob` and on the JobBlock's `Assignee`; the work decision asks `SettlerJob.openAt`, `JobHours` ends the work of a job whose window closed.
+_Avoid_: Shift (the fixed working time of a counter job), Schedule window
 
 **Schedule window**:
 The span a point of the daily schedule falls into for every settler: waking 06:00–06:30 (the early waking window 05:30–06:00 for a Clerk: it has a stall to take care of), end of work 17:30–18:00, going to bed 20:00–20:30.

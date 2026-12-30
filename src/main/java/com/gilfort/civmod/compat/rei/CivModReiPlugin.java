@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.client.ClientInnateRecipes;
 import com.gilfort.civmod.client.ClientJobDrops;
 import com.gilfort.civmod.client.gui.GhostSlotScreen;
@@ -14,8 +15,10 @@ import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Pattern;
+import com.gilfort.civmod.menu.CraftingFill;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.PatternsTab;
+import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.settlement.Patterns;
 
 import me.shedaniel.rei.api.client.gui.drag.DraggableStack;
@@ -43,6 +46,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * REI soft compat: items dragged from REI onto the Clerk's rule slots become the rule's item, onto the Producing
@@ -102,6 +106,7 @@ public final class CivModReiPlugin implements REIClientPlugin {
             Optional.ofNullable(VANILLA_PATHS.get(type)).ifPresent(path -> categories.putIfAbsent(CategoryIdentifier.of(id.getNamespace(), path), type));
         }
         registry.register(new PatternTransfer(Map.copyOf(categories)));
+        registry.register(new CraftingGridTransfer());
     }
 
     /** The ghost slots of every {@link GhostSlotScreen} as drop targets. */
@@ -131,6 +136,36 @@ public final class CivModReiPlugin implements REIClientPlugin {
             }
             return screen.ghostTargets().values().stream().map(area -> BoundsProvider.ofShape(
                     Shapes.box(area.getX(), area.getY(), 0, area.getX() + area.getWidth(), area.getY() + area.getHeight(), 1)));
+        }
+    }
+
+    /**
+     * The transfer button of a crafting recipe fills the crafting grid of the Storage tab from the storage and the inventory;
+     * failed outside the Clerk's shift.
+     */
+    private static final class CraftingGridTransfer implements TransferHandler {
+
+        /** REI's category of crafting recipes. */
+        private static final CategoryIdentifier<?> CRAFTING = CategoryIdentifier.of("minecraft", "plugins/crafting");
+
+        @Override
+        public Result handle(Context context) {
+            if (!CRAFTING.equals(context.getDisplay().getCategoryIdentifier()) || !(context.getMenu() instanceof SettlerMenu menu)
+                    || !menu.offersCraftingFill()) {
+                return Result.createNotApplicable();
+            }
+            if (!menu.terminal().onShift()) {
+                return Result.createFailed(Component.translatable("civmod.gui.storage.closed"));
+            }
+            if (context.isActuallyCrafting()) {
+                List<List<ItemStack>> choices = context.getDisplay().getInputEntries().stream().limit(CraftingGrid.SIZE)
+                        .map(input -> input.stream().map(entry -> entry.getValue()).filter(ItemStack.class::isInstance).map(ItemStack.class::cast)
+                                .limit(CraftingFill.MAX_CHOICES).toList())
+                        .toList();
+                ClientPacketDistributor.sendToServer(new CraftingFill(menu.containerId, choices, context.isStackedCrafting(),
+                        context.getDisplay().getDisplayLocation().map(id -> ResourceKey.create(Registries.RECIPE, id))));
+            }
+            return Result.createSuccessful();
         }
     }
 

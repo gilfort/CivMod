@@ -1,8 +1,10 @@
 package com.gilfort.civmod.client;
 
+import java.util.Set;
 import java.util.List;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.ClerkUpgrade;
 import com.gilfort.civmod.client.gui.AdministratorScreen;
 import com.gilfort.civmod.client.gui.DebugScreen;
 import com.gilfort.civmod.client.gui.DeliverySlipScreen;
@@ -10,13 +12,13 @@ import com.gilfort.civmod.client.gui.GraveScreen;
 import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.JobPickerScreen;
 import com.gilfort.civmod.client.gui.JobReplaceScreen;
-import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.item.JobBlockUpgradeItem;
 import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
 import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.luxury.LuxuryTooltip;
+import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.StationTypesTabData;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
@@ -147,6 +149,7 @@ public final class CivModClient {
         event.register(ClerkTabData.Sync.TYPE, JobBlockScreen::handleClerkTab);
         event.register(com.gilfort.civmod.menu.StorageTerminal.Sync.TYPE, SettlerScreen::handleTerminal);
         event.register(com.gilfort.civmod.menu.StorageTerminal.Ordered.TYPE, SettlerScreen::handleOrdered);
+        event.register(com.gilfort.civmod.menu.RecipeTerminal.Sync.TYPE, com.gilfort.civmod.client.gui.RecipeTabView::handle);
         event.register(com.gilfort.civmod.menu.SettlerMenu.Refresh.TYPE, SettlerScreen::handleRefresh);
         event.register(com.gilfort.civmod.menu.ChronicleTabData.Page.TYPE, AdministratorScreen::handleChronicle);
         event.register(com.gilfort.civmod.menu.RosterTabData.Report.TYPE, AdministratorScreen::handleRoster);
@@ -197,7 +200,12 @@ public final class CivModClient {
                 event.getToolTip().add(2, Component.translatable("civmod.tooltip.ledgers", ledgers, SettlementRules.MAX_LEDGERS)
                         .withStyle(ChatFormatting.GRAY));
             }
+            for (ClerkUpgrade upgrade : event.getItemStack().getOrDefault(ModDataComponents.CLERK_UPGRADES.get(), Set.<ClerkUpgrade>of())) {
+                event.getToolTip().add(2, new ItemStack(upgrade.item()).getHoverName().copy().withStyle(ChatFormatting.GRAY));
+            }
         }
+        ClerkUpgrade.of(event.getItemStack()).ifPresent(upgrade -> event.getToolTip().add(1,
+                Component.translatable("civmod.tooltip.clerk_upgrade." + upgrade.getSerializedName()).withStyle(ChatFormatting.GRAY)));
         if (event.getItemStack().is(ModItems.DELIVERY_SLIP.get())) {
             slipTooltip(event.getItemStack(), event.getToolTip());
         }

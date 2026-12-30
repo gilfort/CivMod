@@ -1,5 +1,7 @@
 package com.gilfort.civmod.block;
 
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
@@ -38,6 +40,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -55,8 +58,8 @@ import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 
 /**
- * Block entity of a {@link JobBlock}: 27-slot storage (default drop-off), JobBlock level, a Clerk's Ledgers and a client-visible copy
- * of the settlement connection state. The settlement data itself is authoritative.
+ * Block entity of a {@link JobBlock}: 27-slot storage (default drop-off), JobBlock level, a Clerk's Ledgers, upgrades and crafting
+ * grid, and a client-visible copy of the settlement connection state. The settlement data itself is authoritative.
  * <p>
  * A Pantry has one slot more than its storage, the last one: the till with the emeralds of its visitors (vault
  * {@code Systems/NPC Population.md}). Nothing can be put into it. Players and hoppers take from it, and it drops with the block;
@@ -83,6 +86,8 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     private int jobLevel = SettlementRules.MIN_LEVEL;
     /** Ledgers used on a Clerk JobBlock (vault {@code Jobs/Clerk.md}); the settlement entry keeps a copy. */
     private int ledgers;
+    private final EnumSet<ClerkUpgrade> upgrades = EnumSet.noneOf(ClerkUpgrade.class);
+    private final CraftingGrid craftingGrid = new CraftingGrid(this::setChanged);
     private int settlementId = Settlement.NO_SETTLEMENT;
     private boolean connected = true;
     /** The shrine glow of a Center Block; client-visible, not saved. */
@@ -239,6 +244,37 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     }
 
     /**
+     * @param upgrade an upgrade
+     * @return whether it was used on this Clerk JobBlock
+     */
+    public boolean hasUpgrade(ClerkUpgrade upgrade) {
+        return upgrades.contains(upgrade);
+    }
+
+    /**
+     * @return the upgrades used on this Clerk JobBlock (empty for any other JobBlock)
+     */
+    public Set<ClerkUpgrade> getUpgrades() {
+        return Set.copyOf(upgrades);
+    }
+
+    /** Adds an upgrade; false if the block has it already. */
+    boolean addUpgrade(ClerkUpgrade upgrade) {
+        boolean added = upgrades.add(upgrade);
+        if (added) {
+            setChanged();
+        }
+        return added;
+    }
+
+    /**
+     * @return the crafting grid of this Clerk JobBlock; used only with the Crafting Upgrade
+     */
+    public CraftingGrid craftingGrid() {
+        return craftingGrid;
+    }
+
+    /**
      * @return the settlement id, {@link Settlement#NO_SETTLEMENT} if not registered yet
      */
     public int getSettlementId() {
@@ -324,6 +360,8 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         ContainerHelper.saveAllItems(output, items);
         output.putInt("job_level", jobLevel);
         output.putInt("ledgers", ledgers);
+        output.store("clerk_upgrades", ClerkUpgrade.SET_CODEC, getUpgrades());
+        ContainerHelper.saveAllItems(output.child("crafting_grid"), craftingGrid.getItems());
         output.putInt("settlement", settlementId);
         output.putBoolean("connected", connected);
         output.storeNullable("prop", Identifier.CODEC, prop);
@@ -336,10 +374,18 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         items = NonNullList.withSize(containerSlots(jobLevel), ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, items);
         ledgers = Math.clamp(input.getIntOr("ledgers", 0), 0, SettlementRules.MAX_LEDGERS);
+        loadUpgrades(input.read("clerk_upgrades", ClerkUpgrade.SET_CODEC).orElse(Set.of()));
+        craftingGrid.getItems().clear();
+        input.child("crafting_grid").ifPresent(grid -> ContainerHelper.loadAllItems(grid, craftingGrid.getItems()));
         settlementId = input.getIntOr("settlement", Settlement.NO_SETTLEMENT);
         connected = input.getBooleanOr("connected", true);
         glow = input.getIntOr("glow", GLOW_NONE);
         prop = input.read("prop", Identifier.CODEC).orElse(null);
+    }
+
+    private void loadUpgrades(Set<ClerkUpgrade> loaded) {
+        upgrades.clear();
+        upgrades.addAll(loaded);
     }
 
     @Override
@@ -366,6 +412,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         jobLevel = SettlementRules.clampLevel(components.getOrDefault(ModDataComponents.JOB_LEVEL.get(), SettlementRules.MIN_LEVEL));
         growSlots();
         ledgers = Math.clamp(components.getOrDefault(ModDataComponents.LEDGERS.get(), 0), 0, SettlementRules.MAX_LEDGERS);
+        loadUpgrades(components.getOrDefault(ModDataComponents.CLERK_UPGRADES.get(), Set.of()));
         // A new JobBlock item puts its starter tool into the inventory; it is never collected back, so it is used up.
         Holder<Item> starterTool = components.get(ModDataComponents.STARTER_TOOL.get());
         if (starterTool != null) {
@@ -390,6 +437,9 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         // Without Ledgers the item stays plain, so it stacks with new Clerk JobBlocks.
         if (ledgers > 0) {
             components.set(ModDataComponents.LEDGERS.get(), ledgers);
+        }
+        if (!upgrades.isEmpty()) {
+            components.set(ModDataComponents.CLERK_UPGRADES.get(), getUpgrades());
         }
     }
 
@@ -434,6 +484,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
             // A Clerk's Delivery Slips drop before the block leaves the settlement.
             JobBlockSite.at(serverLevel, pos).ifPresent(site -> SlipOrders.dropOrders(serverLevel, site.settlement(), site.block()));
             SettlementWorld.remove(serverLevel, pos);
+            Containers.dropContents(serverLevel, pos, craftingGrid);
         }
     }
 

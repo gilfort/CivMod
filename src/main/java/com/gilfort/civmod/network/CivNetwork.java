@@ -6,6 +6,7 @@ import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.CraftingFill;
 import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
@@ -17,6 +18,8 @@ import com.gilfort.civmod.menu.JobBlockPayloads;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.SettlementTabData;
+import com.gilfort.civmod.menu.RecipeTerminal;
+import com.gilfort.civmod.menu.SetJobWindow;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
@@ -45,7 +48,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class CivNetwork {
 
     /** Network protocol version; client and server must match. */
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "11";
 
     private CivNetwork() {
     }
@@ -97,6 +100,12 @@ public final class CivNetwork {
             }
         });
         registrar.playToServer(SettlerMenu.SwitchJob.TYPE, SettlerMenu.SwitchJob.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SetJobWindow.TYPE, SetJobWindow.STREAM_CODEC,
                 (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         payload.handle(player);
@@ -154,6 +163,12 @@ public final class CivNetwork {
                     }
                 });
         registrar.playToClient(SettlementTabData.Report.TYPE, SettlementTabData.Report.STREAM_CODEC);
+        registrar.playToClient(RecipeTerminal.Sync.TYPE, RecipeTerminal.Sync.STREAM_CODEC);
+        registrar.playToServer(RecipeTerminal.Open.TYPE, RecipeTerminal.Open.STREAM_CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.handle(player);
+            }
+        });
         registrar.playToServer(StorageTerminal.Click.TYPE, StorageTerminal.Click.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.handle(player);
@@ -166,6 +181,11 @@ public final class CivNetwork {
             }
         });
         registrar.playToClient(StorageTerminal.Ordered.TYPE, StorageTerminal.Ordered.STREAM_CODEC);
+        registrar.playToServer(CraftingFill.TYPE, CraftingFill.STREAM_CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.handle(player);
+            }
+        });
         registrar.playToServer(DeliverySlipMenu.SetFilter.TYPE, DeliverySlipMenu.SetFilter.STREAM_CODEC,
                 (payload, context) -> payload.handle(context.player()));
         // Client handler is registered in CivModClient (RegisterClientPayloadHandlersEvent).

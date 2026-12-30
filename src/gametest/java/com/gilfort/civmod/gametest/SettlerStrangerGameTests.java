@@ -16,6 +16,7 @@ import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.menu.CivMenu;
+import com.gilfort.civmod.menu.CraftingFill;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
@@ -243,6 +244,7 @@ public final class SettlerStrangerGameTests {
                 player -> new SettlerMenu.TryAgain(id, 0).handle(player),
                 player -> new StorageTerminal.Click(id, new ItemStack(Items.COBBLESTONE), StorageTerminal.Action.TAKE_STACK).handle(player),
                 player -> new StorageTerminal.Order(id, ItemKey.of(Items.TORCH), 4, false).handle(player),
+                player -> new CraftingFill(id, List.of(List.of(new ItemStack(Items.STICK))), false, Optional.empty()).handle(player),
                 player -> {
                     player.setItemInHand(InteractionHand.MAIN_HAND, scroll.copy());
                     JobPicker.choose(player, new JobPicker.Choose(clerk, clara.getId(), ModJobs.DELIVERYMAN.get()));

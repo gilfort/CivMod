@@ -260,6 +260,8 @@ final class SettlerCatchUp {
         }
         long dayTime = from - day * DayClock.DAY_TICKS;
         long hourDayTime = dayTime;
+        // A window over by this hour ends its job's work, as it does live.
+        shell.hours().passed(level, settler.getWorkingJobs(), hourDayTime);
         // A patient does no work and goes nowhere in the evening.
         InfirmaryBedRest bedRest = shell.bedRest();
         bedRest.releaseIfFull(level);
@@ -288,7 +290,7 @@ final class SettlerCatchUp {
         long work = Math.max(0, Math.min(to, workEndTick) - from);
 
         double share = Fatigue.expectedWorkShare();
-        double factor = settler.getWorkingJobs().stream().filter(job -> !ended(job) && SettlerWork.connected(level, job)).findFirst()
+        double factor = settler.getWorkingJobs().stream().filter(job -> job.openAt(hourDayTime) && !ended(job) && SettlerWork.connected(level, job)).findFirst()
                 .map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
         meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
@@ -298,7 +300,7 @@ final class SettlerCatchUp {
             // The blessing counts where it falls into the simulated work time.
             SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
             // Writing and reading a book take their time off the job work.
-            long jobWork = work - shell.books().catchUp(work);
+            long jobWork = work - shell.books().catchUp(work, hourDayTime);
             rolls = simulateWork(level, day, jobWork * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
         }
         shell.healing().catchUpHour(level, dayTime);
@@ -395,7 +397,7 @@ final class SettlerCatchUp {
         int rolls = 0;
         double remaining = workTicks;
         for (SettlerJob job : settler.getWorkingJobs()) {
-            if (ended(job) || remaining <= 0.0 || !SettlerWork.connected(level, job)) {
+            if (!job.openAt(span.dayTime()) || ended(job) || remaining <= 0.0 || !SettlerWork.connected(level, job)) {
                 continue;
             }
             CategoryLoop loop = shell.loop(job);

@@ -114,6 +114,10 @@ public final class ModItems {
     public static final DeferredItem<JobBlockUpgradeItem> JOB_BLOCK_UPGRADE_5 = jobBlockUpgrade(5);
     /** The Ledger: 9 more stock rule slots on a Clerk JobBlock, at most 3 per block (vault {@code Jobs/Clerk.md}). */
     public static final DeferredItem<Item> LEDGER = ITEMS.registerSimpleItem("ledger");
+    /** Unlocks the crafting grid of a Clerk's storage terminal ({@link com.gilfort.civmod.block.ClerkUpgrade}). */
+    public static final DeferredItem<Item> CRAFTING_UPGRADE = ITEMS.registerSimpleItem("crafting_upgrade");
+    /** Unlocks the recipe tab of a Clerk's window ({@link com.gilfort.civmod.block.ClerkUpgrade}). */
+    public static final DeferredItem<Item> RECIPE_UPGRADE = ITEMS.registerSimpleItem("recipe_upgrade");
 
     /**
      * The Experience Nugget (vault {@code Systems/Settler XP.md}): carries settler XP, in the tag {@code civmod:xp_items}. A right

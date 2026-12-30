@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.ClerkUpgrade;
+import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ClerkTerminal;
 import com.gilfort.civmod.logistics.EnchantMark;
@@ -81,6 +84,7 @@ public final class StorageTerminal {
     private final Map<ItemResource, Long> entries = new HashMap<>();
     private boolean available;
     private boolean onShift;
+    private Set<ClerkUpgrade> upgrades = Set.of();
     private int revision;
     /** Server: the Clerk JobBlock whose storage this viewer has open, null while the tab is not open. */
     private @Nullable BlockPos viewing;
@@ -117,6 +121,14 @@ public final class StorageTerminal {
      */
     public boolean onShift() {
         return onShift;
+    }
+
+    /**
+     * @param upgrade an upgrade
+     * @return whether the viewed Clerk JobBlock has it
+     */
+    public boolean has(ClerkUpgrade upgrade) {
+        return upgrades.contains(upgrade);
     }
 
     /**
@@ -196,13 +208,14 @@ public final class StorageTerminal {
         }
         if (clerk.isPresent() != available) {
             available = clerk.isPresent();
-            return Optional.of(new Sync(containerId, true, available, false, List.of()));
+            return Optional.of(new Sync(containerId, true, available, false, Set.of(), List.of()));
         }
         if (viewing == null || --syncIn > 0) {
             return Optional.empty();
         }
         syncIn = SYNC_INTERVAL;
         boolean nowOnShift = ClerkStorage.working(level, viewing, dayTime);
+        Set<ClerkUpgrade> nowUpgrades = ClerkUpgrades.at(level, viewing);
         Map<ItemResource, Long> now = ClerkStorage.stock(level, viewing, true).entries();
         List<Entry> changed = new ArrayList<>();
         now.forEach((resource, amount) -> {
@@ -211,15 +224,16 @@ public final class StorageTerminal {
             }
         });
         entries.keySet().stream().filter(resource -> !now.containsKey(resource)).forEach(resource -> changed.add(new Entry(resource.toStack(1), 0L)));
-        if (sentFull && changed.isEmpty() && nowOnShift == onShift) {
+        if (sentFull && changed.isEmpty() && nowOnShift == onShift && nowUpgrades.equals(upgrades)) {
             return Optional.empty();
         }
         boolean full = !sentFull;
         sentFull = true;
         onShift = nowOnShift;
+        upgrades = nowUpgrades;
         entries.clear();
         entries.putAll(now);
-        return Optional.of(new Sync(containerId, full, available, onShift, full ? all() : changed));
+        return Optional.of(new Sync(containerId, full, available, onShift, upgrades, full ? all() : changed));
     }
 
     private List<Entry> all() {
@@ -357,6 +371,7 @@ public final class StorageTerminal {
     private void apply(Sync sync) {
         available = sync.available();
         onShift = sync.open();
+        upgrades = sync.upgrades();
         if (sync.full()) {
             entries.clear();
         }
@@ -378,9 +393,11 @@ public final class StorageTerminal {
      * @param full        whether this is the whole list (the client drops what it had)
      * @param available   whether the settler still holds the Clerk job
      * @param open        whether the Clerk is on shift
+     * @param upgrades    the upgrades of the Clerk JobBlock
      * @param entries     the entries (in a delta, amount 0: gone)
      */
-    public record Sync(int containerId, boolean full, boolean available, boolean open, List<Entry> entries) implements CustomPacketPayload {
+    public record Sync(int containerId, boolean full, boolean available, boolean open, Set<ClerkUpgrade> upgrades, List<Entry> entries)
+            implements CustomPacketPayload {
 
         /** Payload type. */
         public static final Type<Sync> TYPE = new Type<>(CivMod.id("storage_terminal_sync"));
@@ -391,6 +408,7 @@ public final class StorageTerminal {
                 ByteBufCodecs.BOOL, Sync::full,
                 ByteBufCodecs.BOOL, Sync::available,
                 ByteBufCodecs.BOOL, Sync::open,
+                ClerkUpgrade.SET_STREAM_CODEC, Sync::upgrades,
                 Entry.STREAM_CODEC.apply(ByteBufCodecs.list()), Sync::entries,
                 Sync::new);
 

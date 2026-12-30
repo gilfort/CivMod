@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.client.ClientInnateRecipes;
 import com.gilfort.civmod.client.ClientJobDrops;
 import com.gilfort.civmod.client.gui.DeliverySlipScreen;
@@ -16,13 +17,16 @@ import com.gilfort.civmod.client.gui.JobBlockScreen;
 import com.gilfort.civmod.client.gui.SettlerScreen;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Pattern;
+import com.gilfort.civmod.menu.CraftingFill;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.menu.PatternsTab;
+import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.registry.ModMenuTypes;
 import com.gilfort.civmod.settlement.Patterns;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -47,9 +51,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * JEI soft compat: items dragged from JEI onto the Clerk's rule slots become the rule's item, onto the Producing
@@ -112,11 +118,57 @@ public final class CivModJeiPlugin implements IModPlugin {
         for (RecipeType<?> type : Patterns.allRecipeTypes()) {
             register(registration, type);
         }
+        registration.addRecipeTransferHandler(new CraftingGridTransfer(registration.getTransferHelper()), RecipeTypes.CRAFTING);
     }
 
     private static <R extends Recipe<?>> void register(IRecipeTransferRegistration registration, RecipeType<R> type) {
         IRecipeHolderType<R> jeiType = IRecipeType.create(type);
         registration.addRecipeTransferHandler(new PatternTransfer<>(registration.getTransferHelper(), jeiType), jeiType);
+    }
+
+    /**
+     * The transfer button of a crafting recipe fills the crafting grid of the Storage tab from the storage and the inventory;
+     * only while that grid is there, and disabled outside the Clerk's shift.
+     */
+    private static final class CraftingGridTransfer implements IRecipeTransferHandler<SettlerMenu, RecipeHolder<CraftingRecipe>> {
+
+        private final IRecipeTransferHandlerHelper helper;
+
+        CraftingGridTransfer(IRecipeTransferHandlerHelper helper) {
+            this.helper = helper;
+        }
+
+        @Override
+        public Class<? extends SettlerMenu> getContainerClass() {
+            return SettlerMenu.class;
+        }
+
+        @Override
+        public Optional<MenuType<SettlerMenu>> getMenuType() {
+            return Optional.of(ModMenuTypes.SETTLER.get());
+        }
+
+        @Override
+        public IRecipeType<RecipeHolder<CraftingRecipe>> getRecipeType() {
+            return RecipeTypes.CRAFTING;
+        }
+
+        @Override
+        public @Nullable IRecipeTransferError transferRecipe(SettlerMenu container, RecipeHolder<CraftingRecipe> recipe, IRecipeSlotsView slots,
+                Player player, boolean maxTransfer, boolean doTransfer) {
+            if (!container.offersCraftingFill()) {
+                return helper.createInternalError();
+            }
+            if (!container.terminal().onShift()) {
+                return helper.createUserErrorWithTooltip(Component.translatable("civmod.gui.storage.closed"));
+            }
+            if (doTransfer) {
+                List<List<ItemStack>> choices = slots.getSlotViews(RecipeIngredientRole.INPUT).stream().limit(CraftingGrid.SIZE)
+                        .map(slot -> slot.getItemStacks().limit(CraftingFill.MAX_CHOICES).toList()).toList();
+                ClientPacketDistributor.sendToServer(new CraftingFill(container.containerId, choices, maxTransfer, Optional.empty()));
+            }
+            return null;
+        }
     }
 
     /** The ghost slots of a screen as ghost targets. */

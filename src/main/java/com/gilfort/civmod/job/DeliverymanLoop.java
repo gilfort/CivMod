@@ -223,6 +223,32 @@ public final class DeliverymanLoop implements CategoryLoop {
         return JobStep.skip();
     }
 
+    /**
+     * After the job's hours the walk to the source on the way ends with its stop there; the tasks at other sources are
+     * free at once.
+     */
+    @Override
+    public Optional<JobStep> finishStep(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
+        ClerkStorage.Visit next = visit;
+        BlockPos source = visiting;
+        if (next == null || source == null) {
+            return Optional.empty();
+        }
+        Settlement settlement = site.settlement();
+        SettlementData data = SettlementData.get(level);
+        Optional<DeliveryTask> here = Optional.empty();
+        for (UUID id : List.copyOf(route)) {
+            Optional<DeliveryTask> task = Deliveries.get(settlement, id).filter(found -> found.source().equals(source));
+            if (task.isPresent()) {
+                here = task;
+            } else {
+                route.remove(id);
+                Deliveries.release(data, settlement, id);
+            }
+        }
+        return here.map(task -> JobStep.walk(next.target(), next.reach(), JobStatus.COLLECTING, sourceName(settlement, task)));
+    }
+
     // ---------------------------------------------------------------- per-tick work
 
     /** At a source: takes what fits of every task there; at a foreign Clerk's counter it waits for its turn first. */

@@ -64,6 +64,21 @@ public final class JobBlockTabs {
         return tabs;
     }
 
+    /**
+     * @param jobType a Producing Job
+     * @return the tabs of a window opened from a Clerk's recipe tab: the Patterns tabs, and behind them the Station Types as
+     *         hidden data only, which decides which Specializations' tabs show
+     */
+    static List<JobBlockTab> patternsOnly(Job jobType) {
+        List<JobBlockTab> all = producing(jobType);
+        List<JobBlockTab> tabs = new ArrayList<>(all.stream().filter(PatternsTab.class::isInstance).toList());
+        all.stream().filter(StationTypesTab.class::isInstance).map(StationTypesTab.class::cast).forEach(stations -> {
+            stations.asHiddenData();
+            tabs.add(stations);
+        });
+        return tabs;
+    }
+
     /** The Station Types tab of a Base Job with Specializations, none for a Job without. */
     private static List<JobBlockTab> stationTypes(Job jobType) {
         return StationTypes.hasStationTypes(jobType) ? List.of(new StationTypesTab(true)) : List.of();

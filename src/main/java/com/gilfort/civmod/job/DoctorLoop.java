@@ -77,7 +77,7 @@ final class DoctorLoop implements CategoryLoop {
      * @return whether it does
      */
     boolean treatsItself(ServerLevel level, long day, long dayTime) {
-        Optional<SettlerJob> job = shell.firstOpenJob(level).filter(open -> open.jobType() == ModJobs.DOCTOR.get());
+        Optional<SettlerJob> job = shell.firstOpenJob(level, dayTime).filter(open -> open.jobType() == ModJobs.DOCTOR.get());
         Optional<JobBlockSite> site = job.flatMap(open -> JobBlockSite.at(level, open.jobBlock()));
         if (site.isEmpty()) {
             return false;

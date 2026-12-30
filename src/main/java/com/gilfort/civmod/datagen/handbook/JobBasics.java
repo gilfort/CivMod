@@ -19,6 +19,7 @@ import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.mojang.serialization.JsonOps;
 
 /** The pages of the core node of the Jobs map: what holds for every Job. */
@@ -49,6 +50,20 @@ final class JobBasics {
 
                         It works the first Job on its list that has something to do. Open the Jobs tab of its window to
                         reorder or remove them.
+                        """),
+                new HandbookPage.Text("job_hours", "Hours of a Job", HandbookChapter.text("""
+                        The clock button on a Job in the Jobs tab sets its hours, in whole hours from %s to %s.
+
+                        Outside them the settler takes the next Job on its list, or helps as a Laborer. It finishes the
+                        craft or pickup it is on first. Guard and mission Jobs have no hours, and hours never make a day
+                        longer.
+                        """,
+                        HandbookChapter.clock(TimeWindow.ALL_DAY.start()), HandbookChapter.clock(TimeWindow.ALL_DAY.end()))),
+                new HandbookPage.Text("job_hours_counter", "Counters with hours", """
+                        A Clerk or Tavern Host with hours opens its counter only inside them.
+
+                        Such a Pantry gives no food outside them, so a Tavern Host from 15:00 means no provisions there
+                        in the morning. The Host still eats there, and other Pantries serve as usual.
                         """),
                 new HandbookPage.Text("auto", "Automatic assignment", """
                         Each Job in the Workers tab of a JobBlock has a button for automatic assignment, off at first.

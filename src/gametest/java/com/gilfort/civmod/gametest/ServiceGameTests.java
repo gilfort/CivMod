@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Entertain;
@@ -496,7 +497,7 @@ public final class ServiceGameTests {
             }
             // A stationary window that opens before the end of work keeps the settler at work until it closes, as before.
             install(before, bard, "{\"service_acts\": {\"stage\": {\"start\": 11000}}}");
-            Schedule.DayTimes early = ServiceActs.dayTimes(List.of(bard), USUAL_TIMES);
+            Schedule.DayTimes early = ServiceActs.dayTimes(List.of(new SettlerJob(bard, BlockPos.ZERO)), USUAL_TIMES);
             helper.assertTrue(early.workEnd() == 14000 && early.appointment().equals(Schedule.Appointment.NONE),
                     "A stage act from 17:00 moves the end of work: " + early);
             JobBalancing.install(before);
@@ -508,7 +509,7 @@ public final class ServiceGameTests {
     }
 
     private static long appointmentEnd(Job job) {
-        return ServiceActs.dayTimes(List.of(job), USUAL_TIMES).appointment().end();
+        return ServiceActs.dayTimes(List.of(new SettlerJob(job, BlockPos.ZERO)), USUAL_TIMES).appointment().end();
     }
 
     private static void install(Map<Job, JobBalancing> before, Job job, String file) {
