@@ -852,7 +852,7 @@ public final class ConversationGameTests {
         guard.setNoAi(false);
         helper.succeedWhen(() -> {
             helper.assertTrue(free(guard, friend), "The conversation runs its course");
-            helper.assertTrue(value(guard) == 0.5 && value(friend) == 0.5, "A monster in sight ends nothing: " + value(guard));
+            helper.assertTrue(value(guard) == 0.5 && value(friend) == 0.5, "A monster in sight ends nothing: guard " + value(guard) + ", friend " + value(friend));
             JobStatus status = guard.getWork().status(helper.absolutePos(GUARD_POST));
             helper.assertTrue(status == JobStatus.FIGHTING, "Afterwards the Guard fights the monster: " + status);
             zombie.discard();
