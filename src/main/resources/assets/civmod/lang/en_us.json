@@ -1160,6 +1160,7 @@
   "civmod.need.favourite_meal.none": "No favourite meal",
   "civmod.need.favourite_meal.met": "%1$s, eaten in the last %2$s days",
   "civmod.need.favourite_meal.missing": "%1$s, not eaten in the last %2$s days",
+  "diary.civmod.research_surprise": "My studies turned up something about %s for my work as %s.",
   "diary.civmod.favourite_meal.told": "My favourite meal is %s.",
   "diary.civmod.favourite_meal.eaten": "I finally got to eat %s, my favourite meal.",
   "civmod.gui.settler.tab.chronicle": "Chronicle",

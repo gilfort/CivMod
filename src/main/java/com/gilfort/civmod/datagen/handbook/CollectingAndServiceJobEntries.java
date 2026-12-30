@@ -491,7 +491,13 @@ final class CollectingAndServiceJobEntries {
                         """,
                         deepStudy.percentPerTier(),
                         deepTiers.stream().map(tier -> String.valueOf(tier.cost())).collect(Collectors.joining(", ")),
-                        deepTiers.stream().map(tier -> String.valueOf(tier.minSkill())).collect(Collectors.joining(", "))))
+                        deepTiers.stream().map(tier -> String.valueOf(tier.minSkill())).collect(Collectors.joining(", ")))),
+                new HandbookPage.Text("surprise", "Surprise", HandbookChapter.text("""
+                        Rarely (%d %% per item) studying brings a surprise: %d EXP into an improvement of one of its jobs that you did not choose.
+
+                        It fills tiers while the job skill allows; the rest is lost. A speech bubble and a diary line tell you.
+                        """,
+                        HandbookChapter.percent(StudyMaterial.SURPRISE_CHANCE), StudyShare.SURPRISE_EXP))
         };
     }
 

@@ -6,5 +6,6 @@
     "at_skill_100": 0.0
   },
   "order": 100,
+  "surprise_chance": 0.0,
   "stock": 4
 }

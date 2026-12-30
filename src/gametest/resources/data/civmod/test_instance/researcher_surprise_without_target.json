@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:researcher_surprise_without_target",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

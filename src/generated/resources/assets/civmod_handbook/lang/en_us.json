@@ -424,6 +424,8 @@
   "book.civmod.handbook.jobs.researcher.share_rules.title": "What counts",
   "book.civmod.handbook.jobs.researcher.supply.text": "The desk is kept stocked from the Home Clerk: 8 books and quill, 16 books and 32 paper (default). A kind is fetched once less than half is left.\n\nA Deliveryman brings it; without one the settler carries it.\n\nOn the Materials tab of the desk, a click switches a kind off: it is neither studied nor ordered.\n",
   "book.civmod.handbook.jobs.researcher.supply.title": "Supply",
+  "book.civmod.handbook.jobs.researcher.surprise.text": "Rarely (1 %% per item) studying brings a surprise: 500 EXP into an improvement of one of its jobs that you did not choose.\n\nIt fills tiers while the job skill allows; the rest is lost. A speech bubble and a diary line tell you.\n",
+  "book.civmod.handbook.jobs.researcher.surprise.title": "Surprise",
   "book.civmod.handbook.jobs.sifter.about.text": "Sifts gravel, sand and red sand. Each block gives one random find.\n\n- unlock: hopper\n- station: hopper\n- tool: shovel\n",
   "book.civmod.handbook.jobs.sifter.about.title": "Sifter",
   "book.civmod.handbook.jobs.sifter.description": "",

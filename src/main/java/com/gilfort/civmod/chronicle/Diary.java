@@ -5,11 +5,14 @@ import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.api.DiaryEntryType;
+import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.food.FavouriteMeal;
+import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.origin.OriginText;
 import com.gilfort.civmod.origin.SettlerOrigin;
 import com.gilfort.civmod.registry.ModDiaryEntryTypes;
+import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -228,6 +231,23 @@ public final class Diary {
         Component item = FavouriteMeal.name(id);
         return Arrays.stream(Reveal.values()).filter(reveal -> reveal.getSerializedName().equals(params.get(1))).findFirst()
                 .<Component>map(reveal -> Component.translatable("diary.civmod.favourite_meal." + reveal.getSerializedName(), item))
+                .orElse(Component.empty());
+    }
+
+    /**
+     * Builds the text of the entry of a Researcher's surprise.
+     *
+     * @param params the improvement id and the job id
+     * @return the text; empty for parameters that no version of the entry wrote
+     */
+    public static Component researchSurpriseText(List<String> params) {
+        Identifier improvement = params.size() == 2 ? Identifier.tryParse(params.get(0)) : null;
+        Identifier jobId = params.size() == 2 ? Identifier.tryParse(params.get(1)) : null;
+        if (improvement == null || jobId == null) {
+            return Component.empty();
+        }
+        return ModJobs.REGISTRY.getOptional(jobId)
+                .<Component>map(job -> Component.translatable("diary.civmod.research_surprise", Improvement.name(improvement), job.indefiniteName()))
                 .orElse(Component.empty());
     }
 
