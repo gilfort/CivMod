@@ -19,8 +19,10 @@ import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.SettlerJobs;
+import com.gilfort.civmod.settlement.TimeWindow;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -33,6 +35,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -85,6 +88,8 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
 
     /** The job whose switcher the Jobs tab shows, -1 for the priority list. */
     private int switching = -1;
+    /** The hours of a job, in place of the job list while open. */
+    private final JobHoursView hours;
     /** The job whose tab shows the research list in place of the buffer, -1 for none. */
     private int researching = -1;
     private final StorageTabView storage;
@@ -113,6 +118,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                 new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.chronicle"), new ItemStack(Items.WRITABLE_BOOK)),
                 new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.recipes"), new ItemStack(Items.CRAFTING_TABLE))));
         this.storage = new StorageTabView(this, menu);
+        this.hours = new JobHoursView(this, menu);
         this.chronicle = new ChronicleTabView(this, menu);
         this.needs = new NeedsTabView(this, menu);
         this.recipes = new RecipeTabView(this, menu);
@@ -185,6 +191,11 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             return;
         }
         switching = -1;
+        if (hours.shown()) {
+            hours.init(leftPos, topPos, imageWidth);
+            return;
+        }
+        hours.close();
         for (int i = 0; i < jobs.size(); i++) {
             int y = topPos + 22 + rowOffset(info, i);
             int index = i;
@@ -192,8 +203,11 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                 Button change = addTabWidget(SettlerMenu.TAB_JOBS, Button.builder(Component.literal("⇄"), b -> {
                     switching = index;
                     rebuildWidgets();
-                }).bounds(right - 4 * SMALL_BUTTON - 6, y, SMALL_BUTTON, SMALL_BUTTON).build());
+                }).bounds(right - rowButtons(info, i) * (SMALL_BUTTON + 2) + 2, y, SMALL_BUTTON, SMALL_BUTTON).build());
                 change.setTooltip(Tooltip.create(Component.translatable("civmod.gui.settler.job.switch")));
+            }
+            if (TimeWindow.allowedFor(jobs.get(i).jobType())) {
+                hoursButton(jobs.get(i), index, right - 4 * SMALL_BUTTON - 6, y);
             }
             Button up = jobButton("▲", "civmod.gui.settler.job.up", SettlerJobs.MOVE_UP + i, right - 3 * SMALL_BUTTON - 4, y);
             up.active = i > 0;
@@ -201,6 +215,43 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             down.active = i < jobs.size() - 1;
             jobButton("✕", "civmod.gui.settler.job.remove", SettlerJobs.REMOVE + i, right - SMALL_BUTTON, y);
         }
+    }
+
+    /** The number of buttons of a Jobs tab row: up, down, remove, and the hours and the switcher where the job has them. */
+    private static int rowButtons(SettlerInfo info, int index) {
+        int buttons = 3;
+        if (TimeWindow.allowedFor(info.jobs().get(index).jobType())) {
+            buttons++;
+        }
+        if (state(info, index).filter(state -> !state.switchTo().isEmpty()).isPresent()) {
+            buttons++;
+        }
+        return buttons;
+    }
+
+    private void hoursButton(SettlerJob job, int index, int x, int y) {
+        Button button = addTabWidget(SettlerMenu.TAB_JOBS, Button.builder(Component.literal("⌚"), pressed -> hours.open(index))
+                .bounds(x, y, SMALL_BUTTON, SMALL_BUTTON).build());
+        Component name = Component.translatable("civmod.gui.settler.job.hours");
+        button.setTooltip(Tooltip.create(job.window().<Component>map(window -> CommonComponents.optionNameValue(name, window.text()))
+                .orElse(name)));
+    }
+
+    /** Adds a widget to the Jobs tab (for {@link JobHoursView}). */
+    <T extends AbstractWidget> T addJobsWidget(T widget) {
+        return addTabWidget(SettlerMenu.TAB_JOBS, widget);
+    }
+
+    void rebuild() {
+        rebuildWidgets();
+    }
+
+    Player player() {
+        return minecraft.player;
+    }
+
+    Font font() {
+        return font;
     }
 
     /** The "Try again" button on the tab of every job that waits on something. */
@@ -370,16 +421,20 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                     }
                     return;
                 }
+                if (hours.shown()) {
+                    hours.extractLabels(graphics, imageWidth);
+                    return;
+                }
                 int y = 24;
                 for (int i = 0; i < info.jobs().size(); i++) {
                     SettlerJob job = info.jobs().get(i);
                     int rowY = y - 2;
                     graphics.text(font, job.jobType().displayName(), CivGui.PADDING, rowY, CivGui.LABEL_COLOR, false);
                     int levelX = CivGui.PADDING + font.width(job.jobType().displayName()) + 4;
+                    int buttons = rowButtons(info, i) * (SMALL_BUTTON + 2);
                     state(info, i).ifPresent(state -> {
                         graphics.text(font, Component.translatable("civmod.gui.settler.level_short", state.skill().level()), levelX, rowY,
                                 state.skill().limited() ? LIMITED_COLOR : CivGui.HINT_COLOR, false);
-                        int buttons = state.switchTo().isEmpty() ? 3 * SMALL_BUTTON + 6 : 4 * SMALL_BUTTON + 8;
                         graphics.text(font, CivGui.fit(font, state.text(), imageWidth - 2 * CivGui.PADDING - buttons), CivGui.PADDING,
                                 rowY + 10, CivGui.HINT_COLOR, false);
                         if (state.toolBand() > 0) {
@@ -565,7 +620,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             return List.of(Component.translatable("civmod.gui.settler.help.luxury"));
         }
         if (tab == SettlerMenu.TAB_JOBS) {
-            return List.of(Component.translatable("civmod.gui.settler.help.switch"));
+            return List.of(Component.translatable("civmod.gui.settler.help.switch"), Component.translatable("civmod.gui.settler.help.hours"));
         }
         if (tab == SettlerMenu.TAB_NEEDS) {
             return List.of(Component.translatable("civmod.gui.settler.help.needs"), Component.translatable("civmod.gui.settler.help.clothing"));

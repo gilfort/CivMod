@@ -39,6 +39,7 @@ import com.gilfort.civmod.settlement.SettlementChronicle;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementRoster;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
@@ -620,6 +621,17 @@ public class Settler extends PathfinderMob {
         }
         jobs = jobs.stream().map(job -> job.jobBlock().equals(jobBlock) ? job.withAuto(on) : job).toList();
         return true;
+    }
+
+    /**
+     * Sets the time window of the job at a JobBlock (vault {@code Systems/Jobs.md}). Game code goes through
+     * {@link com.gilfort.civmod.settlement.SettlementWorld#setJobWindow}, which tells the JobBlock as well.
+     *
+     * @param jobBlock the JobBlock position
+     * @param window   the hours, empty for none
+     */
+    public void setJobWindow(BlockPos jobBlock, Optional<TimeWindow> window) {
+        jobs = jobs.stream().map(job -> job.jobBlock().equals(jobBlock) ? job.withWindow(window) : job).toList();
     }
 
     /**

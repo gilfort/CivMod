@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.api.ServiceAct;
 import com.gilfort.civmod.api.ServiceEffect;
@@ -109,15 +111,35 @@ public final class ServiceActs {
     public static Schedule.DayTimes dayTimes(List<Job> jobs, Schedule.DayTimes usual) {
         Schedule.DayTimes times = usual;
         for (Job job : jobs) {
-            if (job.category() != JobCategory.SERVICE) {
+            times = fit(job, Optional.empty(), usual, times);
+        }
+        return times;
+    }
+
+    /** {@link #dayTimes} for the jobs a settler holds: a time window cuts the acts of its job down to the hours inside it. */
+    static Schedule.DayTimes dayTimesWithin(List<SettlerJob> jobs, Schedule.DayTimes usual) {
+        Schedule.DayTimes times = usual;
+        for (SettlerJob held : jobs) {
+            times = fit(held.jobType(), held.window(), usual, times);
+        }
+        return times;
+    }
+
+    private static Schedule.DayTimes fit(Job job, Optional<TimeWindow> window, Schedule.DayTimes usual, Schedule.DayTimes fitted) {
+        Schedule.DayTimes times = fitted;
+        if (job.category() != JobCategory.SERVICE) {
+            return times;
+        }
+        for (ServiceAct act : job.profile(ServiceProfile.class).map(profile -> of(job, profile)).orElse(List.of())) {
+            long start = window.map(hours -> Math.max(hours.start(), act.start())).orElse((long) act.start());
+            long end = window.map(hours -> Math.min(hours.end(), act.end())).orElse((long) act.end());
+            if (start >= end) {
                 continue;
             }
-            for (ServiceAct act : job.profile(ServiceProfile.class).map(profile -> of(job, profile)).orElse(List.of())) {
-                if (act.kind() == ServiceAct.Kind.STATIONARY && act.start() >= usual.workEnd()) {
-                    times = times.withAppointment(new Schedule.Appointment(act.start(), act.end()));
-                } else if (act.end() > times.workEnd()) {
-                    times = times.withWorkEnd(act.end());
-                }
+            if (act.kind() == ServiceAct.Kind.STATIONARY && act.start() >= usual.workEnd()) {
+                times = times.withAppointment(new Schedule.Appointment(start, end));
+            } else if (end > times.workEnd()) {
+                times = times.withWorkEnd(end);
             }
         }
         return times;

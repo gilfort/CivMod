@@ -24,6 +24,7 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.TimeWindow;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -431,6 +432,18 @@ public record SettlerInfo(Person person, Component status, Belonging belonging, 
                 settler.getWork().missionStatus().orElse(Component.empty()),
                 settler.level() instanceof ServerLevel level ? settler.getWork().needsReport(level) : NeedsReport.NONE, settler.getXp().points(),
                 settler.getWork().helping().map(SettlerJob::jobType), visiting(settler));
+    }
+
+    /**
+     * @param index  the index of a job
+     * @param window the new window, empty for none
+     * @return a copy with that window (the client shows it before the server confirms)
+     */
+    public SettlerInfo withWindow(int index, Optional<TimeWindow> window) {
+        List<SettlerJob> changed = new ArrayList<>(jobs);
+        changed.set(index, changed.get(index).withWindow(window));
+        return new SettlerInfo(person, status, belonging, settlementName, List.copyOf(changed), jobStates, bed, food, health, mission, needs, xp,
+                helping, visiting);
     }
 
     /**
