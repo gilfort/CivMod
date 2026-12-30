@@ -80,9 +80,9 @@ final class SettlerLoops {
             return deliverymen;
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
-            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk, the Researcher too; the Doctor stays at its
-            // Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the acts of its profile; the
-            // Administrator has none and no work.
+            // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk, the Researcher
+            // too; the Doctor stays at its Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the
+            // acts of its profile; the Administrator has none and no work.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
