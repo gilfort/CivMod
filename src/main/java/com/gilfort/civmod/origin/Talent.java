@@ -113,10 +113,22 @@ public final class Talent {
         return talent + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
     }
 
+    /**
+     * What every step of one gain shares.
+     *
+     * @param settler      the settler
+     * @param job          the Job the EXP is for
+     * @param cap          the skill cap of the Job's JobBlock
+     * @param rules        the skill rules
+     * @param bonusPercent the talent and education bonus
+     */
+    private record Earning(Settler settler, Job job, int cap, SkillRules rules, int bonusPercent) {
+    }
+
     /** Where a step of EXP goes. */
     private interface Payment {
 
-        Gain pay(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent);
+        Gain pay(Earning earning, int amount);
     }
 
     private static Gain grant(Settler settler, Job job, int amount, int cap, Payment payment) {
@@ -128,10 +140,11 @@ public final class Talent {
         // While anything is researched or learned, a lump (an apprentice's owed EXP, missed guard duty) is paid point by
         // point, so it changes over at the same tier and skill boundaries as live work.
         int step = settler.getImprovements().studies(job) ? 1 : Math.max(amount, 1);
+        Earning earning = new Earning(settler, job, cap, rules, bonusPercent);
         int levels = 0;
         int exp = 0;
         for (int left = amount; left > 0; left -= step) {
-            Gain gain = payment.pay(settler, job, step, cap, rules, bonusPercent);
+            Gain gain = payment.pay(earning, step);
             levels += gain.levels();
             exp += gain.exp();
         }
@@ -145,21 +158,23 @@ public final class Talent {
     }
 
     /** EXP of work: research takes it before the skill does, learning gets it either way. */
-    private static Gain pay(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent) {
-        Optional<Identifier> choice = settler.getImprovements().research(job);
-        OptionalInt researched = Research.absorb(settler, job, amount, bonusPercent);
+    private static Gain pay(Earning earning, int amount) {
+        Settler settler = earning.settler();
+        Optional<Identifier> choice = settler.getImprovements().research(earning.job());
+        OptionalInt researched = Research.absorb(settler, earning.job(), amount, earning.bonusPercent());
         if (researched.isPresent()) {
-            Learning.learn(settler, job, amount, bonusPercent, choice);
+            Learning.learn(settler, earning.job(), amount, earning.bonusPercent(), choice);
             return new Gain(0, researched.getAsInt(), false);
         }
-        return paySkill(settler, job, amount, cap, rules, bonusPercent);
+        return paySkill(earning, amount);
     }
 
     /** EXP for the skill, past any research; learning gets it too. */
-    private static Gain paySkill(Settler settler, Job job, int amount, int cap, SkillRules rules, int bonusPercent) {
-        SettlerSkills.Added added = settler.getSkills().addExp(job, amount, cap, rules, bonusPercent);
+    private static Gain paySkill(Earning earning, int amount) {
+        SettlerSkills.Added added = earning.settler().getSkills().addExp(earning.job(), amount, earning.cap(), earning.rules(),
+                earning.bonusPercent());
         // After the skill: a level reached now lets waiting knowledge in.
-        Learning.learn(settler, job, amount, bonusPercent, Optional.empty());
+        Learning.learn(earning.settler(), earning.job(), amount, earning.bonusPercent(), Optional.empty());
         return new Gain(added.levels(), added.exp(), false);
     }
 
