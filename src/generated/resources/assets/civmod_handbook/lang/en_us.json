@@ -236,7 +236,7 @@
   "book.civmod.handbook.jobs.basics.description": "",
   "book.civmod.handbook.jobs.basics.fisherman_biomes.text": "For a Fisherman (default):\n\n- rivers: 10 %% faster\n- oceans: treasure 10 %% more likely\n- cold biomes: 50 %% chance of double salmon\n",
   "book.civmod.handbook.jobs.basics.fisherman_biomes.title": "Fisherman bonuses",
-  "book.civmod.handbook.jobs.basics.job_hours.text": "The clock button on a Job in the Jobs tab sets its hours, in whole hours from 06:00 to 20:00.\n\nOutside them the settler takes the next Job on its list, or helps as a Laborer. Guard and\nmission Jobs have no hours, and hours never make a day longer.\n",
+  "book.civmod.handbook.jobs.basics.job_hours.text": "The clock button on a Job in the Jobs tab sets its hours, in whole hours from 06:00 to 20:00.\n\nOutside them the settler takes the next Job on its list, or helps as a Laborer. It finishes the\ncraft or pickup it is on first. Guard and mission Jobs have no hours, and hours never make a day\nlonger.\n",
   "book.civmod.handbook.jobs.basics.job_hours.title": "Hours of a Job",
   "book.civmod.handbook.jobs.basics.job_hours_counter.text": "A Clerk or Tavern Host with hours opens its counter only inside them.\n\nSuch a Pantry gives no food outside them, so a Tavern Host from 15:00 means no provisions there\nin the morning. The Host still eats there, and other Pantries serve as usual.\n",
   "book.civmod.handbook.jobs.basics.job_hours_counter.title": "Counters with hours",

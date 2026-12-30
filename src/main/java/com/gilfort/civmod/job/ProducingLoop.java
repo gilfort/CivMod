@@ -1006,6 +1006,40 @@ public final class ProducingLoop implements CategoryLoop {
         return round != null && round.phase == Round.Phase.CRAFT && round.charges.containsKey(pos);
     }
 
+    /** The charges running and the delivery of what a round made are finished after the job's hours; no new charge starts. */
+    @Override
+    public Optional<JobStep> finishStep(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
+        Round round = shell.workplace(job.jobBlock()).round();
+        if (round == null) {
+            return Optional.empty();
+        }
+        if (round.phase == Round.Phase.CRAFT && round.charges.isEmpty() && round.madeSome()) {
+            round.phase = Round.Phase.DELIVER;
+        }
+        boolean inHand = round.phase == Round.Phase.DELIVER || round.phase == Round.Phase.CRAFT && !round.charges.isEmpty();
+        return inHand ? Optional.of(plan(level, job, site, day, dayTime)) : Optional.empty();
+    }
+
+    /** Catch-up: what the round made goes to its request like live, then the claim is released and the buffer emptied. */
+    @Override
+    public void windowPassed(ServerLevel level, SettlerJob job, long dayTime) {
+        Workplace workplace = shell.workplace(job.jobBlock());
+        Round round = workplace.round();
+        if (round != null && (round.phase == Round.Phase.DELIVER || round.madeSome())) {
+            deliver(level, job, round, dayTime);
+        } else {
+            dayEnded(level, job);
+        }
+        JobBlockSite.at(level, job.jobBlock()).filter(site -> shell.delivery().deliverable(job))
+                .ifPresent(site -> workplace.setDropOffPending(!deliverToDropOff(level, site, dayTime)));
+    }
+
+    /** Live: whether the job is still inside its hours; the settler's list has the window as it is now. */
+    private boolean inHours(ServerLevel level, SettlerJob job) {
+        long dayTime = DayClock.dayTime(level);
+        return shell.jobs().stream().noneMatch(found -> found.jobBlock().equals(job.jobBlock()) && !found.openAt(dayTime));
+    }
+
     @Override
     public JobStep holdsDecision(ServerLevel level, SettlerJob job) {
         Round round = shell.workplace(job.jobBlock()).round();
@@ -1278,7 +1312,7 @@ public final class ProducingLoop implements CategoryLoop {
      * @return whether a station lacked fuel
      */
     private boolean startCharges(ServerLevel level, SettlerJob job, JobBlockSite site, Round round, List<BlockPos> stations, boolean live) {
-        if (round.crafted()) {
+        if (round.crafted() || live && !inHours(level, job)) {
             return false;
         }
         // The own step burns no fuel.

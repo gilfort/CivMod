@@ -174,6 +174,13 @@ final class Round {
     }
 
     /**
+     * @return whether the last step made something already
+     */
+    boolean madeSome() {
+        return crafted > 0 && (own != null || step == steps.size() - 1);
+    }
+
+    /**
      * @return whether every step is crafted
      */
     boolean crafted() {

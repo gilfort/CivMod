@@ -3,6 +3,8 @@ package com.gilfort.civmod.job;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.JobBlockSite;
 
+import java.util.Optional;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -55,6 +57,32 @@ interface CategoryLoop {
      * @param job   the job
      */
     default void dayEnded(ServerLevel level, SettlerJob job) {
+    }
+
+    /**
+     * The job's window is over while its work may still be running: the current step is finished first. Called at every
+     * decision until it answers empty; {@link #dayEnded} then ends the job's work.
+     *
+     * @param level   the level
+     * @param job     the job
+     * @param site    the job's JobBlock site
+     * @param day     the day
+     * @param dayTime the time of day
+     * @return the step that finishes what is in hand, empty if nothing is (the default)
+     */
+    default Optional<JobStep> finishStep(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
+        return Optional.empty();
+    }
+
+    /**
+     * Catch-up: the job's window is over. By default the job's work ends as at the end of the work day.
+     *
+     * @param level   the level
+     * @param job     the job
+     * @param dayTime the simulated day time
+     */
+    default void windowPassed(ServerLevel level, SettlerJob job, long dayTime) {
+        dayEnded(level, job);
     }
 
     /**

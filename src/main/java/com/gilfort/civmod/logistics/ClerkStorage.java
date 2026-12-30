@@ -135,6 +135,19 @@ public final class ClerkStorage {
     }
 
     /**
+     * Whether a settler that stands at a Pantry gets food there now; {@link #nearestFood} asks the same before the walk.
+     *
+     * @param level   the level
+     * @param pantry  the Pantry
+     * @param own     whether the settler is its Tavern Host, who always eats from it
+     * @param dayTime the day time
+     * @return false outside the hours of the Pantry's Tavern Host
+     */
+    public static boolean servesFood(ServerLevel level, BlockPos pantry, boolean own, long dayTime) {
+        return own || JobBlockSite.blockAt(level, pantry).filter(block -> outsideHostHours(block, dayTime)).isEmpty();
+    }
+
+    /**
      * The one place that says which jobs serve a counter and when their shift ends.
      *
      * @param job a job

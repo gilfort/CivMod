@@ -54,8 +54,9 @@ final class JobBasics {
                 new HandbookPage.Text("job_hours", "Hours of a Job", HandbookChapter.text("""
                         The clock button on a Job in the Jobs tab sets its hours, in whole hours from %s to %s.
 
-                        Outside them the settler takes the next Job on its list, or helps as a Laborer. Guard and
-                        mission Jobs have no hours, and hours never make a day longer.
+                        Outside them the settler takes the next Job on its list, or helps as a Laborer. It finishes the
+                        craft or pickup it is on first. Guard and mission Jobs have no hours, and hours never make a day
+                        longer.
                         """,
                         HandbookChapter.clock(TimeWindow.ALL_DAY.start()), HandbookChapter.clock(TimeWindow.ALL_DAY.end()))),
                 new HandbookPage.Text("job_hours_counter", "Counters with hours", """

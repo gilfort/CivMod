@@ -260,6 +260,8 @@ final class SettlerCatchUp {
         }
         long dayTime = from - day * DayClock.DAY_TICKS;
         long hourDayTime = dayTime;
+        // A window over by this hour ends its job's work, as it does live.
+        shell.hours().passed(level, settler.getWorkingJobs(), hourDayTime);
         // A patient does no work and goes nowhere in the evening.
         InfirmaryBedRest bedRest = shell.bedRest();
         bedRest.releaseIfFull(level);

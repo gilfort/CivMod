@@ -984,6 +984,8 @@ public final class SettlerWork {
                     setStatus(job.jobBlock(), JobStatus.IDLE);
                 }
             }
+            // A job outside its window stays marked (vault Systems/Jobs.md).
+            hours.mark(settler.getJobs(), dayTime);
         } else {
             resting.clear();
         }
@@ -1105,6 +1107,10 @@ public final class SettlerWork {
         settler.getJobs().stream().filter(SettlerJob::apprentice)
                 .forEach(job -> setStatus(job.jobBlock(), JobStatus.APPRENTICE));
         List<SettlerJob> jobs = settler.getWorkingJobs();
+        if (hours.finishStep(level, jobs, day, dayTime)) {
+            laborer.interrupt(level);
+            return;
+        }
         Optional<SettlerJob> leftover = hours.close(level, jobs, day, dayTime);
         if (leftover.isPresent()) {
             // A job whose window closed delivers what is left before the next one works.
@@ -1312,6 +1318,11 @@ public final class SettlerWork {
     /** @return the natural healing of the settler */
     SettlerHealing healing() {
         return healing;
+    }
+
+    /** @return the time windows of the settler's jobs */
+    JobHours hours() {
+        return hours;
     }
 
     /** Marks the jobs outside their hours at once (a changed window). */

@@ -565,7 +565,9 @@ final class SettlerMeals {
      */
     private BodyStep takeFood(ServerLevel level, ClerkStorage.FoodPoint point, long day, long dayTime) {
         Stock stock = ClerkStorage.stock(level, point.clerk(), false);
-        if (stock.isEmpty()) {
+        // The Host's window may have closed on the walk or in the queue.
+        boolean own = shell.counters().ownPantry().filter(point.clerk()::equals).isPresent();
+        if (stock.isEmpty() || !ClerkStorage.servesFood(level, point.clerk(), own, dayTime)) {
             return BodyStep.DONE;
         }
         boolean served = servedAtCounter(level, point, dayTime, point.visit().counter());

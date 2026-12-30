@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:after_work",
+  "function": "civmod:time_window_after_work",
+  "max_ticks": 400,
+  "structure": "minecraft:empty",
+  "padding": 24
+}
