@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.DeliverymanLoop;
 import com.gilfort.civmod.job.Schedule;
@@ -55,6 +56,8 @@ final class LogisticsChapter extends HandbookChapter {
     protected void generateEntries() {
         BookEntryModel overview = overview().withLocation(0, 0);
         BookEntryModel clerk = clerk().withLocation(2, 0).withParent(overview);
+
+        terminalCrafting().withLocation(2, -2).withParent(clerk);
 
         BookEntryModel stockRules = stockRules().withLocation(4, -1).withParent(clerk);
         BookEntryModel requests = requests().withLocation(6, -1).withParent(stockRules);
@@ -128,6 +131,24 @@ final class LogisticsChapter extends HandbookChapter {
                         Settlers with this Home Clerk then get missing tools, clothing, luxury items and Job supplies from the
                         store.
                         Missing things are ordered and end up in their collect inventory.
+                        """));
+    }
+
+    private BookEntryModel terminalCrafting() {
+        return node("terminal_crafting", "Crafting at the Clerk", ModItems.CRAFTING_UPGRADE.get(),
+                new HandbookPage.Text("grid", "Crafting grid", text("""
+                        Use a Crafting Upgrade on a Clerk Block to add a %d x %d grid to your Clerk's Storage tab. The block
+                        takes one and keeps it when moved.
+
+                        After each craft the store fills the grid up again. Shift-click the result for one stack.
+                        """,
+                        CraftingGrid.SIDE, CraftingGrid.SIDE)),
+                new HandbookPage.Recipes("recipe", CivMod.id("crafting_upgrade")),
+                new HandbookPage.Text("leftovers", "What stays", """
+                        Items left in the grid stay in the Clerk Block for everyone who may use it. They drop when it breaks
+                        and are not part of the store.
+
+                        The + of JEI or REI fills the grid, from the store first. The grid works while the Clerk is on shift.
                         """));
     }
 

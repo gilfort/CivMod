@@ -1,5 +1,6 @@
 package com.gilfort.civmod.menu;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -7,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.inn.Visitors;
 import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.logistics.EnchantMark;
@@ -39,6 +41,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -102,6 +105,13 @@ public class SettlerMenu extends CivMenu {
     /** Menu index of the first luxury slot: they are the last settler slots. */
     private static final int FIRST_LUXURY_SLOT = SETTLER_SLOTS - Settler.LUXURY_SIZE;
 
+    /** Menu index after the player inventory, which follows the settler slots. */
+    private static final int INVENTORY_END = SETTLER_SLOTS + 36;
+    /** Menu index of the first slot of the crafting grid (Storage tab, Crafting Upgrade). */
+    public static final int CRAFT_GRID_START = INVENTORY_END;
+    /** Menu index of the result slot of the crafting grid. */
+    public static final int CRAFT_RESULT_SLOT = CRAFT_GRID_START + CraftingGrid.SIZE;
+
     /** Distance (squared) within which the window stays open: 8 blocks, like a container. */
     private static final double REACH_SQUARED = 64.0;
 
@@ -115,6 +125,7 @@ public class SettlerMenu extends CivMenu {
     private final Optional<BlockPos> anchor;
     private final Player player;
     private final StorageTerminal terminal;
+    private final TerminalCrafting crafting;
     private SettlerInfo info;
     /** The game time the window gets the job state again after a "Try again" click, {@link #NO_REFRESH} if none is due. */
     private long refreshAt = NO_REFRESH;
@@ -180,6 +191,7 @@ public class SettlerMenu extends CivMenu {
         this.anchor = anchor;
         this.player = inventory.player;
         this.terminal = new StorageTerminal(StorageTerminal.clerkOf(info.jobs()).isPresent());
+        this.crafting = new TerminalCrafting(this, settler);
         if (settler != null && settler.level() instanceof ServerLevel level) {
             setAccess(SettlerAccess.of(level, settler, player));
             shownPossessions = settler.getWork().luxury().possessions();
@@ -207,6 +219,12 @@ public class SettlerMenu extends CivMenu {
             addLuxurySlot(container, Settler.LUXURY_START + i, 8 + i * 18);
         }
         addPlayerInventory(inventory, 8, IMAGE_HEIGHT - 82, TAB_INVENTORY, TAB_STORAGE);
+        crafting.addSlots(player, this::addSlot);
+    }
+
+    /** The player of this window. */
+    Player player() {
+        return player;
     }
 
     /** One luxury item per slot; a child and a visitor own none. */
@@ -237,6 +255,56 @@ public class SettlerMenu extends CivMenu {
      */
     public StorageTerminal terminal() {
         return terminal;
+    }
+
+    /**
+     * @return whether the Storage tab shows the crafting grid: the Clerk JobBlock has the Crafting Upgrade
+     */
+    public boolean showsCraftingGrid() {
+        return crafting.shown();
+    }
+
+    /**
+     * Client: whether a recipe viewer's "+" may fill the grid now or after the shift: the Storage tab with the grid, in a window
+     * the player may change.
+     *
+     * @return whether to offer the button
+     */
+    public boolean offersCraftingFill() {
+        return getActiveTab() == TAB_STORAGE && crafting.shown() && !isReadOnly();
+    }
+
+    /**
+     * Client: the order panel covers the crafting grid or leaves it.
+     *
+     * @param covered whether the panel is open
+     */
+    public void coverCraftingGrid(boolean covered) {
+        crafting.cover(covered);
+    }
+
+    /**
+     * Server: the "+" button of a recipe viewer ({@link CraftingFill}), refused where a click on the grid is refused.
+     *
+     * @param player  the player using the window
+     * @param choices per grid slot the items it takes
+     * @param max     whether to fill the stacks
+     * @return whether the grid was filled
+     */
+    public boolean fillCraftingGrid(Player player, List<List<ItemStack>> choices, boolean max) {
+        return mayChange(player) && crafting.fill(player, choices, max);
+    }
+
+    @Override
+    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+        // Ctrl + Q on the result would craft and drop until the storage is empty: one craft only.
+        boolean dropAll = containerInput == ContainerInput.THROW && slotIndex == CRAFT_RESULT_SLOT;
+        super.clicked(slotIndex, dropAll ? 0 : buttonNum, containerInput, player);
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack carried, Slot target) {
+        return target.index != CRAFT_RESULT_SLOT && super.canTakeItemForPickAll(carried, target);
     }
 
     @Override
@@ -592,10 +660,10 @@ public class SettlerMenu extends CivMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (getActiveTab() == TAB_STORAGE) {
-            return storeFromInventory(slot, stack);
+            return shiftClickOnStorage(player, slot, stack);
         }
         boolean moved = slotIndex < SETTLER_SLOTS
-                ? moveItemStackTo(stack, SETTLER_SLOTS, slots.size(), true)
+                ? moveItemStackTo(stack, SETTLER_SLOTS, INVENTORY_END, true)
                 // A luxury item goes to a luxury slot first, not into the pockets.
                 : moveToLuxury(stack) || moveItemStackTo(stack, 0, FIRST_LUXURY_SLOT, false);
         if (!moved) {
@@ -607,6 +675,24 @@ public class SettlerMenu extends CivMenu {
             slot.setChanged();
         }
         return original;
+    }
+
+    /**
+     * Shift-click on the Storage tab: the result crafts a stack, a grid slot empties into the inventory, a player inventory stack
+     * goes into the storage. Never loops: vanilla repeats a shift-click while the slot keeps the same item.
+     */
+    private ItemStack shiftClickOnStorage(Player player, Slot slot, ItemStack stack) {
+        if (slot.index == CRAFT_RESULT_SLOT) {
+            crafting.craftStack(player, result -> moveItemStackTo(result, SETTLER_SLOTS, INVENTORY_END, true));
+            return ItemStack.EMPTY;
+        }
+        if (slot.index >= CRAFT_GRID_START) {
+            if (slot.mayPickup(player) && moveItemStackTo(stack, SETTLER_SLOTS, INVENTORY_END, true)) {
+                slot.setChanged();
+            }
+            return ItemStack.EMPTY;
+        }
+        return storeFromInventory(slot, stack);
     }
 
     /**

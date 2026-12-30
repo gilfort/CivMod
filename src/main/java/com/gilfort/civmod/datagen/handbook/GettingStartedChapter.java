@@ -141,7 +141,7 @@ final class GettingStartedChapter extends HandbookChapter {
                         - take items out of stores or put items in
                         - give out Jobs, move or dismiss settlers
                         - change patterns, fuel, stock rules and orders
-                        - upgrade a block, use a Ledger or a Scroll of Assignment
+                        - upgrade a block, use a Ledger, a Crafting Upgrade or a Scroll of Assignment
                         - dress a settler, hand a Delivery Slip to a Clerk or hire a visitor
                         - rename or recolour the settlement
 

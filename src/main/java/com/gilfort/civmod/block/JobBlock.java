@@ -123,7 +123,8 @@ public class JobBlock extends BaseEntityBlock {
      * not open and nothing is placed ({@link JobBlockUpgrade}). Only the server knows whether it upgrades: the arm swings
      * from there on an upgrade ({@link InteractionResult#SUCCESS_SERVER}, the client does not predict a swing) and not on
      * a refusal ({@link InteractionResult#CONSUME}). Sneaking skips this (vanilla), so the item does nothing then. A
-     * Ledger on a Clerk JobBlock works the same way ({@link Ledgers}); other JobBlocks do not take it.
+     * Ledger on a Clerk JobBlock works the same way ({@link Ledgers}), and so does a
+     * {@link ClerkUpgrade}; other JobBlocks take neither.
      * A stranger of the settlement gets the refusal message of {@link JobBlockAccess} first, and the item is kept.
      */
     @Override
@@ -139,6 +140,10 @@ public class JobBlock extends BaseEntityBlock {
             boolean added = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock && Ledgers.use(serverLevel, pos, jobBlock, player, stack);
             return added ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
         }
+        Optional<ClerkUpgrade> clerkUpgrade = ClerkUpgrade.of(stack);
+        if (clerkUpgrade.isPresent() && getJobType() == ModJobs.CLERK.get()) {
+            return useClerkUpgrade(stack, level, pos, player, clerkUpgrade.get());
+        }
         if (!(stack.getItem() instanceof JobBlockUpgradeItem upgrade)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
         }
@@ -151,6 +156,16 @@ public class JobBlock extends BaseEntityBlock {
         boolean upgraded = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
                 && JobBlockUpgrade.use(serverLevel, pos, jobBlock, player, stack, upgrade.targetLevel());
         return upgraded ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
+    }
+
+    /** A {@link ClerkUpgrade} item on a Clerk JobBlock, refused for a stranger as a Ledger is. */
+    private static InteractionResult useClerkUpgrade(ItemStack stack, Level level, BlockPos pos, Player player, ClerkUpgrade upgrade) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return InteractionResult.SUCCESS_SERVER;
+        }
+        boolean added = JobBlockAccess.mayChangeOrTell(serverLevel, pos, player) && level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock
+                && ClerkUpgrades.use(serverLevel, jobBlock, player, stack, upgrade);
+        return added ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
     }
 
     @Override

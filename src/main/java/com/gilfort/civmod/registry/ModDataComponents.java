@@ -1,9 +1,11 @@
 package com.gilfort.civmod.registry;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.ClerkUpgrade;
 import com.gilfort.civmod.item.ScrollBinding;
 import com.gilfort.civmod.improvement.Knowledge;
 import com.gilfort.civmod.logistics.DeliverySlip;
@@ -36,6 +38,10 @@ public final class ModDataComponents {
     /** Ledgers used on a Clerk JobBlock item (vault {@code Jobs/Clerk.md}); kept when the block is broken and re-placed. */
     public static final Supplier<DataComponentType<Integer>> LEDGERS = DATA_COMPONENTS.registerComponentType("ledgers",
             builder -> builder.persistent(Codec.intRange(0, SettlementRules.MAX_LEDGERS)).networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** The upgrades of a Clerk JobBlock item (vault {@code Jobs/Clerk.md}); kept when the block is broken and re-placed. */
+    public static final Supplier<DataComponentType<Set<ClerkUpgrade>>> CLERK_UPGRADES = DATA_COMPONENTS.registerComponentType("clerk_upgrades",
+            builder -> builder.persistent(ClerkUpgrade.SET_CODEC).networkSynchronized(ClerkUpgrade.SET_STREAM_CODEC));
 
     /**
      * Starter tool of a new JobBlock item: put into the block's inventory on its first placement. A broken JobBlock

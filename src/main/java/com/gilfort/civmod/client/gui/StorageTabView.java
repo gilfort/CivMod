@@ -1,5 +1,6 @@
 package com.gilfort.civmod.client.gui;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -36,9 +38,13 @@ final class StorageTabView {
 
     private static final int COLUMNS = 9;
     private static final int ROWS = 6;
+    /** List rows left with the Crafting Upgrade: the grid takes the lower three. */
+    private static final int ROWS_ABOVE_GRID = 3;
     private static final int SLOT = 18;
     private static final int GRID_X = CivGui.PADDING;
     private static final int GRID_Y = 18;
+    /** Item position of the arrow between the crafting grid and its result. */
+    private static final int ARROW_X = GRID_X + 4 * SLOT + 8;
     private static final int SCROLLBAR_X = GRID_X + COLUMNS * SLOT + 2;
     private static final int TOP_ROW_Y = 4;
     private static final int TOP_ROW_HEIGHT = 12;
@@ -107,6 +113,8 @@ final class StorageTabView {
                 .bounds(buttonX, screen.top() + ORDER_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE).build());
         order.setTooltip(Tooltip.create(Component.translatable("civmod.gui.storage.order")));
         orders.init();
+        // An open order panel lies over the crafting grid.
+        menu.coverCraftingGrid(orders.isOpen());
         updateOrderButton();
     }
 
@@ -127,7 +135,7 @@ final class StorageTabView {
      * @return the grid of the entries (absolute), which a read-only window greys out
      */
     Rect2i grid() {
-        return new Rect2i(screen.left() + GRID_X, screen.top() + GRID_Y, COLUMNS * SLOT, ROWS * SLOT);
+        return new Rect2i(screen.left() + GRID_X, screen.top() + GRID_Y, COLUMNS * SLOT, listRows() * SLOT);
     }
 
     /**
@@ -198,9 +206,14 @@ final class StorageTabView {
         return shown;
     }
 
-    /** The grid rows the open order panel leaves free; scrolling reaches the entries below them. */
+    /** The rows of the list: fewer with the crafting grid below it. */
+    private int listRows() {
+        return menu.showsCraftingGrid() ? ROWS_ABOVE_GRID : ROWS;
+    }
+
+    /** The list rows the open order panel leaves free; scrolling reaches the entries below them. */
     private int visibleRows() {
-        return orders.isOpen() ? ROWS - TerminalOrderPanel.HEIGHT / SLOT : ROWS;
+        return orders.isOpen() && !menu.showsCraftingGrid() ? ROWS - TerminalOrderPanel.HEIGHT / SLOT : listRows();
     }
 
     private int maxOffset() {
@@ -247,7 +260,10 @@ final class StorageTabView {
                 CivGui.slotHover(graphics, x, y);
             }
         }
-        scroller.extract(graphics, SCROLLBAR_X, GRID_Y, ROWS * SLOT, maxOffset());
+        scroller.extract(graphics, SCROLLBAR_X, GRID_Y, listRows() * SLOT, maxOffset());
+        if (menu.showsCraftingGrid() && !orders.isOpen()) {
+            extractCraftingGrid(graphics);
+        }
         orders.extractLabels(graphics, mouseX, mouseY);
         if (!terminal.onShift()) {
             status(graphics, Component.translatable("civmod.gui.storage.closed"));
@@ -256,6 +272,17 @@ final class StorageTabView {
         }
         if (hovered >= 0 && hovered < entries.size() && menu.getCarried().isEmpty()) {
             graphics.setTooltipForNextFrame(font(), entries.get(hovered).resource().toStack(1), mouseX, mouseY);
+        }
+    }
+
+    /** The arrow to the result, and the grid greyed outside the Clerk's shift (panel coordinates; the slots are the menu's). */
+    private void extractCraftingGrid(GuiGraphicsExtractor graphics) {
+        Slot result = menu.getSlot(SettlerMenu.CRAFT_RESULT_SLOT);
+        graphics.text(font(), Component.literal("→"), ARROW_X, result.y + 4, CivGui.LABEL_COLOR, false);
+        if (!menu.terminal().onShift()) {
+            for (int i = SettlerMenu.CRAFT_GRID_START; i <= SettlerMenu.CRAFT_RESULT_SLOT; i++) {
+                CivGui.slotInactive(graphics, menu.getSlot(i).x, menu.getSlot(i).y);
+            }
         }
     }
 
@@ -280,7 +307,7 @@ final class StorageTabView {
      */
     boolean mouseClicked(MouseButtonEvent event) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && scroller.press(event.x(), event.y(), SCROLLBAR_X, GRID_Y, ROWS * SLOT, maxOffset())) {
+                && scroller.press(event.x(), event.y(), SCROLLBAR_X, GRID_Y, listRows() * SLOT, maxOffset())) {
             return true;
         }
         if (menu.isReadOnly()) {
@@ -331,7 +358,7 @@ final class StorageTabView {
      * @return whether the scrollbar is being dragged
      */
     boolean mouseDragged(MouseButtonEvent event) {
-        return scroller.drag(event.y(), GRID_Y, ROWS * SLOT, maxOffset());
+        return scroller.drag(event.y(), GRID_Y, listRows() * SLOT, maxOffset());
     }
 
     /**
@@ -368,12 +395,17 @@ final class StorageTabView {
 
     /** @return the tips of the Storage tab for the help icon */
     List<Component> helpLines() {
-        return List.of(Component.translatable("civmod.gui.storage.help.take"), Component.translatable("civmod.gui.storage.help.take_half"),
+        List<Component> lines = new ArrayList<>(List.of(Component.translatable("civmod.gui.storage.help.take"), Component.translatable("civmod.gui.storage.help.take_half"),
                 Component.translatable("civmod.gui.storage.help.take_one"), Component.translatable("civmod.gui.storage.help.store"),
                 Component.translatable("civmod.gui.storage.help.store_one"), Component.translatable("civmod.gui.storage.help.shift"),
                 Component.translatable("civmod.gui.storage.help.order"), Component.translatable("civmod.gui.storage.help.order_slot"),
                 Component.translatable("civmod.gui.storage.help.order_slot_clear"),
-                Component.translatable("civmod.gui.storage.help.order_enchanted"));
+                Component.translatable("civmod.gui.storage.help.order_enchanted")));
+        if (menu.showsCraftingGrid()) {
+            lines.add(Component.translatable("civmod.gui.storage.help.craft_stack"));
+            lines.add(Component.translatable("civmod.gui.storage.help.craft_fill"));
+        }
+        return lines;
     }
 
     /**

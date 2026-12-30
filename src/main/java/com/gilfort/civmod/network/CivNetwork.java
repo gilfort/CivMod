@@ -6,6 +6,7 @@ import com.gilfort.civmod.item.JobPicker;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.menu.ClerkTabData;
+import com.gilfort.civmod.menu.CraftingFill;
 import com.gilfort.civmod.menu.RosterTabData;
 import com.gilfort.civmod.menu.DeliverySlipMenu;
 import com.gilfort.civmod.menu.DeadTabData;
@@ -45,7 +46,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class CivNetwork {
 
     /** Network protocol version; client and server must match. */
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
 
     private CivNetwork() {
     }
@@ -166,6 +167,11 @@ public final class CivNetwork {
             }
         });
         registrar.playToClient(StorageTerminal.Ordered.TYPE, StorageTerminal.Ordered.STREAM_CODEC);
+        registrar.playToServer(CraftingFill.TYPE, CraftingFill.STREAM_CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.handle(player);
+            }
+        });
         registrar.playToServer(DeliverySlipMenu.SetFilter.TYPE, DeliverySlipMenu.SetFilter.STREAM_CODEC,
                 (payload, context) -> payload.handle(context.player()));
         // Client handler is registered in CivModClient (RegisterClientPayloadHandlersEvent).

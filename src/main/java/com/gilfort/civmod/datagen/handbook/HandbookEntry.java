@@ -44,9 +44,10 @@ final class HandbookEntry extends EntryProvider {
         for (HandbookPage page : pages) {
             switch (page) {
                 case HandbookPage.Text text -> textPage(text);
-                case HandbookPage.Recipes recipes -> page(recipes.id(), () -> BookCraftingRecipePageModel.create()
-                        .withRecipeId1(recipes.first())
-                        .withRecipeId2(recipes.second()));
+                case HandbookPage.Recipes recipes -> page(recipes.id(), () -> {
+                    BookCraftingRecipePageModel model = BookCraftingRecipePageModel.create().withRecipeId1(recipes.first());
+                    return recipes.second() == null ? model : model.withRecipeId2(recipes.second());
+                });
             }
         }
     }

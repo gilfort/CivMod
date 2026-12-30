@@ -129,6 +129,14 @@ _Avoid_: Paying outside `Tavern`; a second place that decides who sits where
 A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `civmod:seat_blocks`, within 12 blocks of a Pantry (Tavern evening, visitors) or 8 of a Teacher's Desk (**School**). A settler books one seat for an evening in its `SettlerTavern`, a child one for the school day in its `SettlerSchool` (nothing saved), sits on it in the sitting pose and never rides it; a seat is taken while another settler has booked it or an entity rides it.
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
+**Clerk upgrade**:
+An item used on a Clerk JobBlock that unlocks part of its storage terminal: once per block, used up, kept by the block item. The first is the Crafting Upgrade. Code: `ClerkUpgrade`, `ClerkUpgrades`, component `civmod:clerk_upgrades`.
+_Avoid_: Ledger (it adds stock rules and is counted up to 3); JobBlock Upgrade (raises the level)
+
+**Crafting grid**:
+The 3 x 3 grid of a Clerk JobBlock with the Crafting Upgrade, shown in the Storage tab. Its items stay in the block, drop when it breaks and are not stock. After a craft the Clerk's storage refills the used slots. Code: `CraftingGrid`, `TerminalCrafting`, `CraftingFill`.
+_Avoid_: Counting the grid as storage
+
 **Till**:
 The one slot behind a Pantry's storage that holds the emeralds visitors pay, one payment per evening on which they ate or drank (`InnRules.eveningPrice`, saved as `Visit.paidDay`). Players and hoppers take from it, nothing is put in, and it is no stock: `JobBlockEntity.itemHandler(null)` shows the storage only. Code: `JobBlockEntity` (`tillSlot`, `payIntoTill`), `TillSlot`, `VisitorDay`.
 _Avoid_: Counting the till as storage or Clerk stock

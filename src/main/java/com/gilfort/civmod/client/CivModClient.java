@@ -1,8 +1,10 @@
 package com.gilfort.civmod.client;
 
+import java.util.Set;
 import java.util.List;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.block.ClerkUpgrade;
 import com.gilfort.civmod.client.gui.AdministratorScreen;
 import com.gilfort.civmod.client.gui.DebugScreen;
 import com.gilfort.civmod.client.gui.DeliverySlipScreen;
@@ -197,7 +199,12 @@ public final class CivModClient {
                 event.getToolTip().add(2, Component.translatable("civmod.tooltip.ledgers", ledgers, SettlementRules.MAX_LEDGERS)
                         .withStyle(ChatFormatting.GRAY));
             }
+            for (ClerkUpgrade upgrade : event.getItemStack().getOrDefault(ModDataComponents.CLERK_UPGRADES.get(), Set.<ClerkUpgrade>of())) {
+                event.getToolTip().add(2, new ItemStack(upgrade.item()).getHoverName().copy().withStyle(ChatFormatting.GRAY));
+            }
         }
+        ClerkUpgrade.of(event.getItemStack()).ifPresent(upgrade -> event.getToolTip().add(1,
+                Component.translatable("civmod.tooltip.clerk_upgrade." + upgrade.getSerializedName()).withStyle(ChatFormatting.GRAY)));
         if (event.getItemStack().is(ModItems.DELIVERY_SLIP.get())) {
             slipTooltip(event.getItemStack(), event.getToolTip());
         }
