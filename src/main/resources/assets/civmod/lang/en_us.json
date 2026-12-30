@@ -153,7 +153,7 @@
   "civmod.gui.storage.search": "Search",
   "civmod.gui.storage.sort.amount": "Sorted by amount",
   "civmod.gui.storage.sort.name": "Sorted A–Z",
-  "civmod.gui.storage.closed": "Closed until morning",
+  "civmod.gui.storage.closed": "Closed: Clerk off shift",
   "civmod.gui.storage.empty": "The storage is empty.",
   "civmod.gui.storage.help.take": "Left-click: take a stack",
   "civmod.gui.storage.help.take_half": "Right-click: take half a stack",
