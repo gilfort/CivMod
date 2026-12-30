@@ -48,9 +48,12 @@ public final class JobBlockTabs {
                     // Workers and Storage only.
                 }
                 case SERVICE -> {
-                    // The Mortuary lists the dead; every other Service JobBlock has Workers and Storage only.
+                    // The Mortuary lists the dead, the Researcher's Desk switches its materials; every other Service JobBlock
+                    // has Workers and Storage only.
                     if (jobType == ModJobs.UNDERTAKER.get()) {
                         tabs.add(new DeadTab());
+                    } else if (jobType == ModJobs.RESEARCHER.get()) {
+                        tabs.add(new StudyMaterialsTab());
                     }
                 }
             }

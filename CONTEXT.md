@@ -47,7 +47,7 @@ _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 The EXP of a Job going into the chosen Improvement instead of the skill. The EXP of work passes `Talent.gainExp`, which offers it to `Research.absorb` first; the EXP of a studied item passes `Talent.gainStudyExp`, which does not. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
 
 **Study material**:
-What a Researcher studies, one item every 20 s: an item with its Researcher EXP, the chance to keep it at skill 1 and 100, and its place in the order. One file each in `data/<namespace>/civmod_study_materials/` (`StudyMaterial`, loaded by `StudyMaterials`). Only an item without changed components counts. Code: `ResearcherLoop`, `ResearcherStudy`.
+What a Researcher studies, one item every 20 s: an item with its Researcher EXP, the chance to keep it at skill 1 and 100, and its place in the order. One file each in `data/<namespace>/civmod_study_materials/` (`StudyMaterial`, loaded by `StudyMaterials`). Only an item without changed components counts. A desk keeps `stock` of each, and each can be switched off there. Code: `ResearcherLoop`, `ResearcherStudy`, `ResearcherSupply`, `StudyMaterialSwitch`.
 _Avoid_: Research item, fuel
 
 **Book of Knowledge**:

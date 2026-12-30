@@ -25,7 +25,7 @@ import net.minecraft.world.item.Item;
 
 /**
  * What a Job's work uses up, fetched like a tool ({@link ToolOrders}): the Animal Farmer's food and shears (vault
- * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the Doctor's stock ({@link DoctorSupply}). A thing that lies
+ * {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15) and the stocks of the Doctor ({@link DoctorSupply}) and the Researcher ({@link ResearcherSupply}). A thing that lies
  * in the Home Clerk's store is held for the settler first; otherwise a request goes to the Home Clerk, reserved for the
  * settler, for the first item of the kind a producer of the settlement can make (or the first one when none can). The
  * result waits in the Clerk and {@link HeldSupply} carries it into the collect inventory. {@link Rest} says what becomes of
