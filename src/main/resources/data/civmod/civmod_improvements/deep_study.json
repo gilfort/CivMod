@@ -1,0 +1,10 @@
+{
+  "percent_per_tier": 5,
+  "tiers": [
+    { "cost": 200, "min_skill": 0 },
+    { "cost": 500, "min_skill": 20 },
+    { "cost": 1000, "min_skill": 40 }
+  ],
+  "categories": [],
+  "jobs": ["civmod:researcher"]
+}

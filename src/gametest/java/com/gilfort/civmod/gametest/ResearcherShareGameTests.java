@@ -217,7 +217,7 @@ public final class ResearcherShareGameTests {
     }
 
     /** A Researcher that also teaches, set up, catches up a day with that many bricks in its desk. */
-    private static void study(GameTestHelper helper, int bricks, Consumer<Settler> setUp, Consumer<Settler> check) {
+    static void study(GameTestHelper helper, int bricks, Consumer<Settler> setUp, Consumer<Settler> check) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = researcher(helper, new ItemStack(Items.NETHER_BRICK, bricks));
@@ -237,15 +237,15 @@ public final class ResearcherShareGameTests {
                 == JobAssignments.AssignResult.OK, "Teacher assigned");
     }
 
-    private static void choose(GameTestHelper helper, Settler settler, Job job, Identifier improvement) {
+    static void choose(GameTestHelper helper, Settler settler, Job job, Identifier improvement) {
         helper.assertTrue(settler.getImprovements().choose(job, Optional.of(improvement)), "Chosen: " + improvement);
     }
 
-    private static Progress own(Settler settler, Identifier improvement) {
+    static Progress own(Settler settler, Identifier improvement) {
         return settler.getImprovements().progress(ModJobs.RESEARCHER.get(), improvement);
     }
 
-    private static Progress teacher(Settler settler, Identifier improvement) {
+    static Progress teacher(Settler settler, Identifier improvement) {
         return settler.getImprovements().progress(ModJobs.TEACHER.get(), improvement);
     }
 

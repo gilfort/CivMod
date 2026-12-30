@@ -408,6 +408,8 @@
   "book.civmod.handbook.jobs.printer.about.title": "Printer",
   "book.civmod.handbook.jobs.printer.description": "",
   "book.civmod.handbook.jobs.printer.name": "Printer",
+  "book.civmod.handbook.jobs.researcher.deep_study.text": "The Researcher's own improvement. Each tier adds 5 points to the share, also while Deep Study itself is studied.\n\nTiers cost 200, 500, 1000 EXP and need Researcher skill 0, 20, 40 (default).\n",
+  "book.civmod.handbook.jobs.researcher.deep_study.title": "Deep Study",
   "book.civmod.handbook.jobs.researcher.description": "",
   "book.civmod.handbook.jobs.researcher.job.text": "Studies at its desk during the work day. One Researcher per desk.\n\nCraft the Researcher's Desk from 2 planks, a book, 2 bookshelves and a barrel.\n",
   "book.civmod.handbook.jobs.researcher.job.title": "Researcher",

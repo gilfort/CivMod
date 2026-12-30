@@ -448,6 +448,8 @@
   "civmod_improvement.civmod.brisk_step.description": "+%s%% walking speed per tier while this is the active job",
   "civmod_improvement.civmod.careful_hands": "Careful Hands",
   "civmod_improvement.civmod.careful_hands.description": "-%s%% tool and weapon wear per tier",
+  "civmod_improvement.civmod.deep_study": "Deep Study",
+  "civmod_improvement.civmod.deep_study.description": "+%s points per tier on the share the Researcher puts into improvements",
   "civmod_improvement.civmod.hearty_worker": "Hearty Worker",
   "civmod_improvement.civmod.hearty_worker.description": "-%s%% hunger from work per tier",
   "civmod_improvement.civmod.quick_work": "Quick Work",

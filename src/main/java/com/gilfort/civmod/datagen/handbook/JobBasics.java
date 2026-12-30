@@ -97,7 +97,7 @@ final class JobBasics {
                         SettlementRules.skillCap(SettlementRules.MAX_LEVEL), SettlementRules.MAX_LEVEL)));
     }
 
-    private static Improvement shippedImprovement(String name) {
+    static Improvement shippedImprovement(String name) {
         return Improvement.CODEC.parse(JsonOps.INSTANCE, HandbookChapter.shippedData("civmod_improvements/" + name + ".json"))
                 .getOrThrow();
     }

@@ -2,7 +2,9 @@ package com.gilfort.civmod.datagen.handbook;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import com.gilfort.civmod.improvement.Improvement;
 import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.FarmCurve;
@@ -435,6 +437,8 @@ final class CollectingAndServiceJobEntries {
         StudyMaterial writableBook = studyMaterial("writable_book");
         StudyMaterial book = studyMaterial("book");
         StudyMaterial paper = studyMaterial("paper");
+        Improvement deepStudy = JobBasics.shippedImprovement("deep_study");
+        List<Improvement.Tier> deepTiers = deepStudy.tiers();
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Researcher", """
                         Studies at its desk during the work day. One Researcher per desk.
@@ -471,7 +475,15 @@ final class CollectingAndServiceJobEntries {
                         Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.
 
                         With nothing left to research, the settler goes to its next job and keeps its material.
-                        """)
+                        """),
+                new HandbookPage.Text("deep_study", "Deep Study", HandbookChapter.text("""
+                        The Researcher's own improvement. Each tier adds %d points to the share, also while Deep Study itself is studied.
+
+                        Tiers cost %s EXP and need Researcher skill %s (default).
+                        """,
+                        deepStudy.percentPerTier(),
+                        deepTiers.stream().map(tier -> String.valueOf(tier.cost())).collect(Collectors.joining(", ")),
+                        deepTiers.stream().map(tier -> String.valueOf(tier.minSkill())).collect(Collectors.joining(", "))))
         };
     }
 

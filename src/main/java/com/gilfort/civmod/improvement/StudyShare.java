@@ -8,6 +8,7 @@ import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
+import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -31,11 +32,14 @@ public final class StudyShare {
     }
 
     /**
-     * @param researcherLevel the level the Researcher works at
-     * @return the share in percent
+     * @param settler         the Researcher
+     * @param researcherLevel the level it works at
+     * @return the share in percent, with the points of its Deep Study tiers
      */
-    public static int percent(int researcherLevel) {
-        return researcherLevel >= SkillRules.MAX_LEVEL ? MASTER_PERCENT : PERCENT;
+    public static int percent(Settler settler, int researcherLevel) {
+        int tier = settler.getImprovements().tier(ModJobs.RESEARCHER.get(), Improvements.DEEP_STUDY);
+        int deepStudy = tier * Improvements.get(Improvements.DEEP_STUDY).map(Improvement::percentPerTier).orElse(0);
+        return (researcherLevel >= SkillRules.MAX_LEVEL ? MASTER_PERCENT : PERCENT) + deepStudy;
     }
 
     /**

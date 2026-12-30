@@ -60,7 +60,7 @@ final class ResearcherStudy {
                 atHand.take(material.resource(), 1);
             }
             shell.exp().gainByStudy(level, job, material.exp(), SettlementRules.skillCap(site.level()));
-            StudyShare.pay(shell.settler(), material.exp() * StudyShare.percent(workingLevel));
+            StudyShare.pay(shell.settler(), material.exp() * StudyShare.percent(shell.settler(), workingLevel));
         });
     }
 
