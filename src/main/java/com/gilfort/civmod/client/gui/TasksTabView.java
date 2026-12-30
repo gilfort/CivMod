@@ -2,6 +2,7 @@ package com.gilfort.civmod.client.gui;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 import com.gilfort.civmod.menu.ClerkTabData;
@@ -35,7 +36,7 @@ final class TasksTabView implements JobBlockTabView {
 
     private final JobBlockScreen screen;
     private final TasksTab tasks;
-    private final ListScroller scroller;
+    private final InsetList list;
 
     /**
      * @param screen the screen showing the tab
@@ -44,41 +45,21 @@ final class TasksTabView implements JobBlockTabView {
     TasksTabView(JobBlockScreen screen, TasksTab tab) {
         this.screen = screen;
         this.tasks = tab;
-        this.scroller = new ListScroller(screen);
+        this.list = new InsetList(screen, LIST_Y, ROW_HEIGHT, () -> rows().size());
     }
 
     private List<ClerkTabData.TaskRow> rows() {
         return tasks.data().get().tasks();
     }
 
-    /** Top of the first row (panel coordinates). */
-    private static int rowsY() {
-        return LIST_Y + CivGui.INSET_PADDING;
-    }
-
-    /** How many rows fit the inset. */
-    private int visible() {
-        return Math.max(1, (screen.panelHeight() - CivGui.PADDING - rowsY() - CivGui.INSET_PADDING) / ROW_HEIGHT);
-    }
-
-    private int maxOffset() {
-        return Math.max(0, rows().size() - visible());
-    }
-
-    /** Left edge of the scrollbar (panel coordinates): inside the inset's right edge. */
-    private int scrollbarX() {
-        return screen.panelWidth() - CivGui.PADDING - CivGui.INSET_PADDING - CivGui.SCROLLBAR_WIDTH;
-    }
-
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, JobBlockTab shown) {
-        CivGui.inset(graphics, screen.left() + CivGui.PADDING, screen.top() + LIST_Y, screen.panelWidth() - 2 * CivGui.PADDING,
-                screen.panelHeight() - LIST_Y - CivGui.PADDING);
+        list.extractBackground(graphics);
     }
 
     @Override
     public void onTabChanged() {
-        scroller.release();
+        list.release();
     }
 
     /** Left click: drags the scrollbar. Right click on a one-time order: withdraws it. */
@@ -93,19 +74,16 @@ final class TasksTabView implements JobBlockTabView {
     /** The scrollbar; withdrawing an order is a change. */
     @Override
     public boolean mouseClickedReadOnly(MouseButtonEvent event) {
-        return event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && scroller.press(event.x(), event.y(), scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.press(event);
     }
 
     private boolean withdrawAt(double mouseX, double mouseY) {
-        double rowY = mouseY - screen.top() - rowsY();
         double rowX = mouseX - screen.left();
-        int row = (int) Math.floor(rowY / ROW_HEIGHT);
-        int index = scroller.offset(maxOffset()) + row;
-        if (rowY < 0 || row >= visible() || index >= rows().size() || rowX < CivGui.PADDING || rowX >= screen.panelWidth() - CivGui.PADDING) {
+        OptionalInt index = list.rowAt(mouseY);
+        if (index.isEmpty() || rowX < CivGui.PADDING || rowX >= screen.panelWidth() - CivGui.PADDING) {
             return false;
         }
-        Optional<UUID> order = rows().get(index).order();
+        Optional<UUID> order = rows().get(index.getAsInt()).order();
         order.ifPresent(request -> {
             ClientPacketDistributor.sendToServer(new ClerkTabData.Withdraw(screen.getMenu().containerId, request));
             screen.clickSound();
@@ -115,17 +93,17 @@ final class TasksTabView implements JobBlockTabView {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        return scroller.wheel(scrollY, maxOffset());
+        return list.wheel(scrollY);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event) {
-        return scroller.drag(event.y(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.drag(event);
     }
 
     @Override
     public boolean mouseReleased() {
-        return scroller.release();
+        return list.release();
     }
 
     @Override
@@ -145,19 +123,18 @@ final class TasksTabView implements JobBlockTabView {
         int left = CivGui.PADDING + CivGui.INSET_PADDING;
         int right = screen.panelWidth() - left;
         if (rows.isEmpty()) {
-            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.clerk.tasks.none"), right - left), left, rowsY() + 1,
+            graphics.text(font, CivGui.fit(font, Component.translatable("civmod.gui.clerk.tasks.none"), right - left), left, list.rowsY() + 1,
                     CivGui.HINT_COLOR, false);
             return;
         }
-        int max = maxOffset();
-        int offset = scroller.offset(max);
-        if (max > 0) {
-            scroller.extract(graphics, scrollbarX(), rowsY(), visible() * ROW_HEIGHT, max);
-            right = scrollbarX() - SCROLLBAR_GAP;
+        int offset = list.offset();
+        if (list.maxOffset() > 0) {
+            list.extractScrollbar(graphics);
+            right = list.scrollbarX() - SCROLLBAR_GAP;
         }
-        for (int row = 0; row < Math.min(visible(), rows.size() - offset); row++) {
+        for (int row = 0; row < list.shown(); row++) {
             ClerkTabData.TaskRow task = rows.get(offset + row);
-            int y = rowsY() + row * ROW_HEIGHT;
+            int y = list.rowsY() + row * ROW_HEIGHT;
             Component status = task.status().icon();
             int statusWidth = font.width(status);
             int textY = y + (ROW_HEIGHT - font.lineHeight) / 2 + 1;

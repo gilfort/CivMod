@@ -1,6 +1,7 @@
 package com.gilfort.civmod.client.gui;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 import com.gilfort.civmod.menu.JobBlockTab;
 import com.gilfort.civmod.menu.StudyMaterialsTab;
@@ -30,7 +31,7 @@ final class StudyMaterialsTabView implements JobBlockTabView {
 
     private final JobBlockScreen screen;
     private final StudyMaterialsTab materials;
-    private final ListScroller scroller;
+    private final InsetList list;
 
     /**
      * @param screen the screen showing the tab
@@ -39,54 +40,37 @@ final class StudyMaterialsTabView implements JobBlockTabView {
     StudyMaterialsTabView(JobBlockScreen screen, StudyMaterialsTab tab) {
         this.screen = screen;
         this.materials = tab;
-        this.scroller = new ListScroller(screen);
+        this.list = new InsetList(screen, LIST_Y, ROW_HEIGHT, () -> rows().size());
     }
 
     private List<StudyMaterialsTabData.Row> rows() {
         return materials.data().get().rows();
     }
 
-    private static int rowsY() {
-        return LIST_Y + CivGui.INSET_PADDING;
-    }
-
     private static int rowsX() {
         return CivGui.PADDING + CivGui.INSET_PADDING;
     }
 
-    private int visible() {
-        return Math.max(1, (screen.panelHeight() - CivGui.PADDING - rowsY() - CivGui.INSET_PADDING) / ROW_HEIGHT);
-    }
-
-    private int maxOffset() {
-        return Math.max(0, rows().size() - visible());
-    }
-
-    private int scrollbarX() {
-        return screen.panelWidth() - rowsX() - CivGui.SCROLLBAR_WIDTH;
-    }
-
     /** Right edge of the rows: left of the scrollbar while the list scrolls. */
     private int rowsRight() {
-        return maxOffset() > 0 ? scrollbarX() - GAP : screen.panelWidth() - rowsX();
+        return list.maxOffset() > 0 ? list.scrollbarX() - GAP : screen.panelWidth() - rowsX();
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, JobBlockTab shown) {
-        CivGui.inset(graphics, screen.left() + CivGui.PADDING, screen.top() + LIST_Y, screen.panelWidth() - 2 * CivGui.PADDING,
-                screen.panelHeight() - LIST_Y - CivGui.PADDING);
+        list.extractBackground(graphics);
     }
 
     @Override
     public void extractLabels(GuiGraphicsExtractor graphics, JobBlockTab shown, int mouseX, int mouseY) {
         Font font = screen.getFont();
         List<StudyMaterialsTabData.Row> rows = rows();
-        int offset = scroller.offset(maxOffset());
-        scroller.extract(graphics, scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
-        for (int row = 0; row < Math.min(visible(), rows.size() - offset); row++) {
+        int offset = list.offset();
+        list.extractScrollbar(graphics);
+        for (int row = 0; row < list.shown(); row++) {
             StudyMaterialsTabData.Row entry = rows.get(offset + row);
             ItemStack stack = new ItemStack(entry.item());
-            int y = rowsY() + row * ROW_HEIGHT;
+            int y = list.rowsY() + row * ROW_HEIGHT;
             int textY = y + (ICON_SIZE - font.lineHeight) / 2 + 1;
             graphics.item(stack, rowsX(), y);
             Component state = Component.translatable(entry.on() ? "civmod.gui.materials.on" : "civmod.gui.materials.off");
@@ -100,7 +84,7 @@ final class StudyMaterialsTabView implements JobBlockTabView {
 
     @Override
     public void onTabChanged() {
-        scroller.release();
+        list.release();
     }
 
     @Override
@@ -112,15 +96,11 @@ final class StudyMaterialsTabView implements JobBlockTabView {
             return true;
         }
         double x = event.x() - screen.left();
-        double y = event.y() - screen.top() - rowsY();
-        if (x < rowsX() || x >= rowsRight() || y < 0 || y >= visible() * ROW_HEIGHT) {
+        OptionalInt row = list.rowAt(event.y());
+        if (x < rowsX() || x >= rowsRight() || row.isEmpty()) {
             return false;
         }
-        int row = scroller.offset(maxOffset()) + (int) y / ROW_HEIGHT;
-        if (row >= rows().size()) {
-            return false;
-        }
-        screen.clickMenuButton(materials.switchButtonId(row, !rows().get(row).on()));
+        screen.clickMenuButton(materials.switchButtonId(row.getAsInt(), !rows().get(row.getAsInt()).on()));
         screen.clickSound();
         return true;
     }
@@ -128,23 +108,22 @@ final class StudyMaterialsTabView implements JobBlockTabView {
     /** The scrollbar; switching a material is a change. */
     @Override
     public boolean mouseClickedReadOnly(MouseButtonEvent event) {
-        return event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && scroller.press(event.x(), event.y(), scrollbarX(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.press(event);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        return scroller.wheel(scrollY, maxOffset());
+        return list.wheel(scrollY);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event) {
-        return scroller.drag(event.y(), rowsY(), visible() * ROW_HEIGHT, maxOffset());
+        return list.drag(event);
     }
 
     @Override
     public boolean mouseReleased() {
-        return scroller.release();
+        return list.release();
     }
 
     @Override
