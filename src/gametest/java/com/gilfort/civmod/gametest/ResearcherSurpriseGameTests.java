@@ -82,7 +82,7 @@ public final class ResearcherSurpriseGameTests {
             finishAllButBriskTeaching(settler);
         }, settler -> {
             Progress gifted = settler.getImprovements().progress(ModJobs.TEACHER.get(), Improvements.BRISK_STEP);
-            helper.assertTrue(gifted.equals(new Progress(1, 300, 50)), "Share and surprise: " + gifted);
+            helper.assertTrue(gifted.equals(new Progress(1, 300, 65)), "Share and surprise: " + gifted);
         });
     }
 
@@ -93,7 +93,7 @@ public final class ResearcherSurpriseGameTests {
             choose(helper, settler, ModJobs.TEACHER.get(), Improvements.BRISK_STEP);
         }, settler -> {
             Progress chosen = settler.getImprovements().progress(ModJobs.TEACHER.get(), Improvements.BRISK_STEP);
-            helper.assertTrue(chosen.equals(new Progress(0, 0, 50)), "The share only: " + chosen);
+            helper.assertTrue(chosen.equals(new Progress(0, 0, 65)), "The share only: " + chosen);
             helper.assertTrue(diary(settler).isEmpty(), "Nothing written: " + diary(settler));
         });
     }
@@ -114,11 +114,13 @@ public final class ResearcherSurpriseGameTests {
         return settler.getWork().recentThoughts().stream().anyMatch(show -> show.bubble() == ThoughtBubble.RESEARCH_SURPRISE);
     }
 
+    /** Deep Study is finished with the others, so the share is 65 %: 0.65 of the 1 EXP. */
     private static void finishAllButBriskTeaching(Settler settler) {
         for (Job job : List.of(ModJobs.RESEARCHER.get(), ModJobs.TEACHER.get())) {
-            Improvements.forJob(job).keySet().stream()
-                    .filter(id -> job != ModJobs.TEACHER.get() || !id.equals(Improvements.BRISK_STEP))
-                    .forEach(id -> settler.getImprovements().set(job, id, new Progress(5, 0, 0)));
+            Improvements.forJob(job).entrySet().stream()
+                    .filter(entry -> job != ModJobs.TEACHER.get() || !entry.getKey().equals(Improvements.BRISK_STEP))
+                    .forEach(entry -> settler.getImprovements().set(job, entry.getKey(),
+                            new Progress(entry.getValue().tiers().size(), 0, 0)));
         }
     }
 
