@@ -1093,7 +1093,7 @@ public final class SettlerWork {
 
     /** Works the first job of the priority list that can work; lower jobs are told they were outranked. */
     private void work(ServerLevel level, long day, long dayTime) {
-        if (school.attends(level, day)) {
+        if (school.attends(level, day, dayTime)) {
             // A child holds no Job: school is its work.
             go(level, school.lesson(level));
             return;

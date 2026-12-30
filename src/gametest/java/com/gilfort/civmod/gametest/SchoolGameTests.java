@@ -11,6 +11,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.job.JobStatus;
+import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.SettlerWork;
@@ -27,6 +28,7 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.TestAssignments;
 import com.gilfort.civmod.settlement.TestSettlements;
 import com.google.gson.JsonParser;
 
@@ -37,6 +39,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -61,10 +64,14 @@ public final class SchoolGameTests {
     private static final BlockPos PUPIL = new BlockPos(6, 1, 5);
     private static final BlockPos CAMPFIRE = new BlockPos(4, 1, 7);
     private static final BlockPos PANTRY = new BlockPos(1, 1, 8);
-    /** Decisions in class, 100 ticks each: more than half of the longest work day (12000 ticks). */
-    static final int LONG_ENOUGH = 60;
-    /** Less than half of the shortest work day (11000 ticks). */
-    static final int TOO_SHORT = 54;
+    /** Decisions in class, 100 ticks each: exactly half of the school time (7000 ticks, 08:00 to 15:00). */
+    static final int LONG_ENOUGH = 35;
+    /** One decision less than half of the school time. */
+    static final int TOO_SHORT = 34;
+    /** The day times of 07:00, 08:00 and 15:00. */
+    private static final long BEFORE_SCHOOL = 1000L;
+    private static final long SCHOOL_START = 2000L;
+    private static final long SCHOOL_END = 9000L;
 
     private SchoolGameTests() {
     }
@@ -84,6 +91,9 @@ public final class SchoolGameTests {
             register(helper, "school_tavern_seat", SchoolGameTests::tavernSeat);
             register(helper, "school_visitor_seat", SchoolGameTests::visitorSeat);
             register(helper, "school_teacher_unloaded", SchoolGameTests::teacherUnloaded);
+            register(helper, "school_hours", SchoolGameTests::schoolHours);
+            register(helper, "school_teacher_other_job", SchoolGameTests::teacherOtherJob);
+            register(helper, "school_teacher_catch_up", SchoolGameTests::teacherCatchUp);
         });
     }
 
@@ -172,6 +182,106 @@ public final class SchoolGameTests {
 
     // ---------------------------------------------------------------- class
 
+    /** School runs from 08:00 to 15:00: no class before, and at the end the child stands up and gives its seat up. */
+    private static void schoolHours(GameTestHelper helper) {
+        quietly(helper, () -> {
+            Settlement settlement = classroom(helper);
+            Settler teacher = teacher(helper, settlement);
+            ServerLevel level = helper.getLevel();
+            long day = DayClock.day(level);
+            TavernGameTests.cushion(helper, CUSHION, 0.0F);
+            Settler kim = pupil(helper, settlement, "Kim", PUPIL);
+
+            InnGameTests.setClock(level, day, BEFORE_SCHOOL);
+            goToClass(helper, kim);
+            helper.assertTrue(kim.getWork().schoolSeat(day).isEmpty() && !kim.isSitting(), "No class at 07:00");
+
+            InnGameTests.setClock(level, day, SCHOOL_START);
+            teacher.getWork().decideNow(level);
+            goToClass(helper, kim);
+            helper.assertTrue(kim.isSitting(), "Class at 08:00");
+            inClass(helper, kim, LONG_ENOUGH);
+
+            InnGameTests.setClock(level, day, SCHOOL_END);
+            kim.getWork().decideNow(level);
+            helper.assertTrue(kim.getWork().schoolSeat(day).isEmpty() && !kim.isSitting(), "Class is over at 15:00");
+            goToClass(helper, kim);
+            helper.assertFalse(kim.isSitting(), "And does not start again");
+            helper.assertTrue(skill(teacher).equals(SettlerSkills.Skill.START), "The day is judged in the evening: " + skill(teacher));
+
+            InnGameTests.setClock(level, day, SettlerWork.WORK_END + Schedule.WINDOW_TICKS);
+            kim.getWork().decideNow(level);
+            helper.assertTrue(skill(teacher).equals(taught(40)), "Judged and paid: " + skill(teacher));
+        });
+    }
+
+    /** Outside school hours the Teacher's desk is skipped and its next Job works. */
+    private static void teacherOtherJob(GameTestHelper helper) {
+        quietly(helper, () -> {
+            Settlement settlement = classroom(helper);
+            ServerLevel level = helper.getLevel();
+            long day = DayClock.day(level);
+            Settler teacher = teacher(helper, settlement);
+            TestSettlements.setBlock(helper, PANTRY, ModBlocks.PANTRY_BLOCK.get());
+            TavernGameTests.host(helper, helper.absolutePos(PANTRY), teacher);
+            BlockPos desk = helper.absolutePos(DESK);
+            BlockPos counter = helper.absolutePos(PANTRY);
+
+            InnGameTests.setClock(level, day, BEFORE_SCHOOL);
+            teacher.getWork().decideNow(level);
+            helper.assertTrue(teacher.getWork().status(desk) == JobStatus.IDLE, "No class at 07:00: " + teacher.getWork().status(desk));
+            helper.assertTrue(teacher.getWork().status(counter) != JobStatus.IDLE, "The next Job works before school");
+
+            InnGameTests.setClock(level, day, SCHOOL_START);
+            teacher.getWork().decideNow(level);
+            helper.assertTrue(teacher.getWork().status(desk) == JobStatus.TEACHING, "At 08:00 it teaches: " + teacher.getWork().status(desk));
+
+            InnGameTests.setClock(level, day, SCHOOL_END);
+            teacher.getWork().decideNow(level);
+            helper.assertTrue(teacher.getWork().status(desk) == JobStatus.IDLE, "At 15:00 it stops: " + teacher.getWork().status(desk));
+            TestAssignments.unassign(SettlementData.get(level), helper.absolutePos(PANTRY));
+        });
+    }
+
+    /** Catch-up follows the school hours: a Teacher that is also a Lumberjack cuts wood in the hours outside school. */
+    private static void teacherCatchUp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Settler teacher = CatchUpGameTests.lumberjack(helper, forced);
+        SettlerJob wood = teacher.getJobs().get(0);
+        TestSettlements.setBlock(helper, new BlockPos(1, 1, 6), ModBlocks.TEACHERS_DESK.get());
+        SettlementWorld.assign(level, helper.absolutePos(new BlockPos(1, 1, 6)), teacher, ModJobs.TEACHER.get());
+        teacher.setJobs(List.of(wood, teacher.getJobs().get(1)));
+        SettlerJob desk = teacher.getJobs().get(1);
+        boolean[] done = new boolean[1];
+        helper.onEachTick(() -> {
+            if (done[0] || LumberjackGameTests.foundNothing(teacher, wood)) {
+                return;
+            }
+            done[0] = true;
+            // The desk goes first only now: a Teacher at work at 08:00 would never scan for wood.
+            teacher.setJobs(List.of(desk, wood));
+            Container container = (Container) level.getBlockEntity(wood.jobBlock());
+            int before = items(container) + teacher.getWork().buffer(wood.jobBlock()).count();
+            long clock = level.getOverworldClockTime();
+            teacher.getWork().setCatchUp(clock - DayClock.DAY_TICKS, clock);
+            CatchUp.runNow(level, List.of(teacher));
+            int produced = items(container) + teacher.getWork().buffer(wood.jobBlock()).count() - before;
+            teacher.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+            helper.assertTrue(produced > 0, "Wood from the hours outside school: " + produced);
+            helper.succeed();
+        });
+    }
+
+    private static int items(Container container) {
+        int total = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            total += container.getItem(i).getCount();
+        }
+        return total;
+    }
+
     /** In the work hours a child sits down on a Cushion near the Teacher's Desk. */
     private static void sitsInClass(GameTestHelper helper) {
         quietly(helper, () -> {
@@ -197,7 +307,7 @@ public final class SchoolGameTests {
     // ---------------------------------------------------------------- the school day
 
     /**
-     * Half of the Teacher's work day in class counts the day, once; the Teacher earns 40 EXP at a level 1 desk for the day,
+     * Half of the school time in class counts the day, once; the Teacher earns 40 EXP at a level 1 desk for the day,
      * however many children it counts for.
      */
     private static void dayCounts(GameTestHelper helper) {
@@ -213,7 +323,7 @@ public final class SchoolGameTests {
             helper.assertTrue(kim.getWork().endSchoolDay(level, level.getRandom()), "A long enough day counts");
             helper.assertTrue(skill(teacher).equals(taught(40)), "40 EXP for the day: " + skill(teacher));
             helper.assertFalse(kim.getWork().endSchoolDay(level, level.getRandom()), "A day is judged once");
-            helper.assertFalse(mia.getWork().endSchoolDay(level, level.getRandom()), "Less than half of the work day does not count");
+            helper.assertFalse(mia.getWork().endSchoolDay(level, level.getRandom()), "Less than half of the school time does not count");
             helper.assertTrue(ben.getWork().endSchoolDay(level, level.getRandom()), "The day of a second child counts too");
             helper.assertTrue(skill(teacher).equals(taught(40)), "The Teacher is paid once a day: " + skill(teacher));
         });
@@ -292,15 +402,26 @@ public final class SchoolGameTests {
         });
     }
 
-    /** The seats of a Teacher and its EXP come from the data pack. */
+    /** The school hours come from the data pack, and so do the seats of a Teacher and its EXP. */
     private static void dataPack(GameTestHelper helper) {
+        ChildRules.SchoolHours late = ChildRules.merge(List.of(JsonParser.parseString("{\"school_start\": 10, \"school_end\": 12}")))
+                .schoolHours();
+        helper.assertTrue(late.startTime() == 4000L && late.endTime() == 6000L && late.ticks() == 2000L, "Read from the file: " + late);
+        helper.assertTrue(ChildRules.FALLBACK.schoolHours().equals(new ChildRules.SchoolHours(8, 15)), "08:00 to 15:00 without a file");
+        try {
+            ChildRules.merge(List.of(JsonParser.parseString("{\"school_start\": 15}")));
+            helper.fail("A school day that ends before it starts is refused");
+        } catch (IllegalArgumentException expected) {
+            // Start 15, end 15.
+        }
+
         ChildRules read = ChildRules.merge(List.of(JsonParser.parseString("{\"seats_per_teacher\": 3, \"teacher_exp\": 25}")));
         helper.assertTrue(read.seatsPerTeacher() == 3 && read.teacherExp() == 25, "Read from the file: " + read);
 
         quietly(helper, () -> {
             ChildRules was = ChildRules.get();
             try {
-                ChildRules.use(new ChildRules(was.birthChance(), was.childhoodDays(), 1, 7, was.schoolRoll()));
+                ChildRules.use(new ChildRules(was.birthChance(), was.childhoodDays(), 1, 7, was.schoolRoll(), was.schoolHours()));
                 Settlement settlement = classroom(helper);
                 Settler teacher = teacher(helper, settlement);
                 ServerLevel level = helper.getLevel();

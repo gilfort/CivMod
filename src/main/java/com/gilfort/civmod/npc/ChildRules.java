@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.settlement.DayClock;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
@@ -32,9 +33,61 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * @param seatsPerTeacher the children one Teacher teaches at most (8)
  * @param teacherExp      the EXP a Teacher earns per school day with a counted child, times the desk level (40)
  * @param schoolRoll      the roll of a child for a higher education level after a counted school day
+ * @param schoolHours     when school is held (08:00 to 15:00)
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
-public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeacher, int teacherExp, SchoolRoll schoolRoll) {
+public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeacher, int teacherExp, SchoolRoll schoolRoll,
+        SchoolHours schoolHours) {
+
+    /**
+     * The school time of a day, in whole hours of the clock. The work day still limits it.
+     *
+     * @param start the hour class begins (8)
+     * @param end   the hour class is over (15)
+     */
+    public record SchoolHours(int start, int end) {
+
+        /** The work day begins at this hour, which is day time 0. */
+        private static final int FIRST_HOUR = 6;
+        private static final int LAST_HOUR = 20;
+
+        /**
+         * @throws IllegalArgumentException unless 6 &lt;= start &lt; end &lt;= 20
+         */
+        public SchoolHours {
+            if (start < FIRST_HOUR || end > LAST_HOUR || end <= start) {
+                throw new IllegalArgumentException("School hours must run forwards within " + FIRST_HOUR + " to " + LAST_HOUR
+                        + ": " + start + " to " + end);
+            }
+        }
+
+        /** @return the day time class begins */
+        public long startTime() {
+            return dayTime(start);
+        }
+
+        /** @return the day time class is over */
+        public long endTime() {
+            return dayTime(end);
+        }
+
+        /**
+         * @param dayTime a day time
+         * @return whether school is held then; at the end hour it is over
+         */
+        public boolean includes(long dayTime) {
+            return dayTime >= startTime() && dayTime < endTime();
+        }
+
+        /** @return the school time of one day */
+        public long ticks() {
+            return endTime() - startTime();
+        }
+
+        private static long dayTime(int hour) {
+            return (hour - FIRST_HOUR) * DayClock.HOUR_TICKS;
+        }
+    }
 
     /**
      * The chance of a higher education level.
@@ -57,13 +110,14 @@ public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeac
     /** Reload listener id. */
     private static final Identifier ID = CivMod.id("children_rules");
     /** Values used when no file is loaded. */
-    public static final ChildRules FALLBACK = new ChildRules(0.15, 7, 8, 40, new SchoolRoll(0.2, 5.0));
+    public static final ChildRules FALLBACK = new ChildRules(0.15, 7, 8, 40, new SchoolRoll(0.2, 5.0), new SchoolHours(8, 15));
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_children");
     private static ChildRules current = FALLBACK;
 
     private record Part(Optional<Double> birthChance, Optional<Integer> childhoodDays, Optional<Integer> seatsPerTeacher,
-            Optional<Integer> teacherExp, Optional<Double> educationPercentPerPoint, Optional<Double> educationMinPercent) {
+            Optional<Integer> teacherExp, Optional<Double> educationPercentPerPoint, Optional<Double> educationMinPercent,
+            Optional<Integer> schoolStart, Optional<Integer> schoolEnd) {
 
         static final Codec<Part> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.doubleRange(0.0, 1.0).optionalFieldOf("birth_chance").forGetter(Part::birthChance),
@@ -71,7 +125,9 @@ public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeac
                 Codec.intRange(0, 64).optionalFieldOf("seats_per_teacher").forGetter(Part::seatsPerTeacher),
                 Codec.intRange(0, 100_000).optionalFieldOf("teacher_exp").forGetter(Part::teacherExp),
                 Codec.doubleRange(0.0, 100.0).optionalFieldOf("education_percent_per_point").forGetter(Part::educationPercentPerPoint),
-                Codec.doubleRange(0.0, 100.0).optionalFieldOf("education_min_percent").forGetter(Part::educationMinPercent)
+                Codec.doubleRange(0.0, 100.0).optionalFieldOf("education_min_percent").forGetter(Part::educationMinPercent),
+                Codec.intRange(SchoolHours.FIRST_HOUR, SchoolHours.LAST_HOUR).optionalFieldOf("school_start").forGetter(Part::schoolStart),
+                Codec.intRange(SchoolHours.FIRST_HOUR, SchoolHours.LAST_HOUR).optionalFieldOf("school_end").forGetter(Part::schoolEnd)
         ).apply(instance, Part::new));
     }
 
@@ -104,7 +160,9 @@ public record ChildRules(double birthChance, int childhoodDays, int seatsPerTeac
             merged = new ChildRules(part.birthChance().orElse(merged.birthChance()), part.childhoodDays().orElse(merged.childhoodDays()),
                     part.seatsPerTeacher().orElse(merged.seatsPerTeacher()), part.teacherExp().orElse(merged.teacherExp()),
                     new SchoolRoll(part.educationPercentPerPoint().orElse(merged.schoolRoll().percentPerPoint()),
-                            part.educationMinPercent().orElse(merged.schoolRoll().minPercent())));
+                            part.educationMinPercent().orElse(merged.schoolRoll().minPercent())),
+                    new SchoolHours(part.schoolStart().orElse(merged.schoolHours().start()),
+                            part.schoolEnd().orElse(merged.schoolHours().end())));
         }
         return merged;
     }
