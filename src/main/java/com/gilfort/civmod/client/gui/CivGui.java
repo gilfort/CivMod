@@ -86,7 +86,7 @@ public final class CivGui {
     /** Translucent slot fill over a slot that cannot be used. */
     private static final int INACTIVE_TINT = 0xA0000000 | (INSET_FILL & 0xFFFFFF);
     /** Vanilla slot highlight under the mouse. */
-    private static final int HOVER_TINT = 0x80FFFFFF;
+    static final int HOVER_TINT = 0x80FFFFFF;
     /** Tint of an inventory slot whose item the open tab takes. */
     private static final int FITS_TINT = 0x8055FF55;
     /** Tint over a slot whose slip cannot be worked (a container is gone). */

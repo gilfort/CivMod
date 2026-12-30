@@ -28,7 +28,6 @@ public final class RecipeTabView {
     private static final int ROW_HEIGHT = 22;
     private static final int ICON = 16;
     private static final int TEXT_X = CivGui.PADDING + ICON + 4;
-    private static final int HOVER_TINT = 0x40FFFFFF;
 
     private final SettlerScreen screen;
     private final SettlerMenu menu;
@@ -130,7 +129,7 @@ public final class RecipeTabView {
     private void extractRow(GuiGraphicsExtractor graphics, RecipeTerminal.Row row, int y, boolean hovered) {
         Font font = font();
         if (hovered && opens(row)) {
-            graphics.fill(CivGui.PADDING, y, CivGui.PADDING + rowWidth(), y + ROW_HEIGHT - 1, HOVER_TINT);
+            graphics.fill(CivGui.PADDING, y, CivGui.PADDING + rowWidth(), y + ROW_HEIGHT - 1, CivGui.HOVER_TINT);
             graphics.requestCursor(CursorTypes.POINTING_HAND);
         }
         graphics.item(row.job().icon(), CivGui.PADDING, y + 2);
