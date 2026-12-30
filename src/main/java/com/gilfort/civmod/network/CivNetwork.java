@@ -18,6 +18,7 @@ import com.gilfort.civmod.menu.JobBlockPayloads;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.SettlementTabData;
+import com.gilfort.civmod.menu.SetJobWindow;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
@@ -98,6 +99,12 @@ public final class CivNetwork {
             }
         });
         registrar.playToServer(SettlerMenu.SwitchJob.TYPE, SettlerMenu.SwitchJob.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        payload.handle(player);
+                    }
+                });
+        registrar.playToServer(SetJobWindow.TYPE, SetJobWindow.STREAM_CODEC,
                 (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         payload.handle(player);

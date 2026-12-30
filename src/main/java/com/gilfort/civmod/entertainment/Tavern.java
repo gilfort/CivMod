@@ -189,7 +189,8 @@ public final class Tavern {
             return;
         }
         SettlementData.get(level).settlement(settler.getSettlementId()).flatMap(settlement -> settlement.blocks().stream()
-                .filter(block -> ClerkStorage.isPantry(block) && block.assignee(block.jobType()).isPresent())
+                .filter(block -> ClerkStorage.isPantry(block) && block.assignee(block.jobType())
+                        .filter(host -> host.worksWithin(SettlerWork.WORK_END, ClerkStorage.TAVERN_SHIFT_END)).isPresent())
                 .min(Comparator.comparingDouble((SettlementBlock block) -> block.pos().distSqr(settler.blockPosition())))
                 .map(pantry -> new Hosted(settlement, pantry.pos()))).ifPresent(missed -> {
                     EntertainmentRules rules = EntertainmentRules.get();

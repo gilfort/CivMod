@@ -18,6 +18,7 @@ import com.gilfort.civmod.luxury.LuxuryRules;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 
 import com.gilfort.civmod.npc.SettlerJobs;
 import com.gilfort.civmod.ownership.SettlerAccess;
@@ -25,6 +26,7 @@ import com.gilfort.civmod.ownership.WindowAccess;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.TimeWindow;
 import com.gilfort.civmod.registry.ModMenuTypes;
 
 import net.minecraft.core.BlockPos;
@@ -472,6 +474,35 @@ public class SettlerMenu extends CivMenu {
                 menu.switchJob(player, index, job);
             }
         }
+    }
+
+    /**
+     * Sets the time window of the job at an index (vault {@code Systems/Jobs.md}). The client applies it to its snapshot
+     * and sends {@link SetJobWindow}; the server sets it ({@link SettlementWorld#setJobWindow}) and sends the job state
+     * back.
+     *
+     * @param player the player using the window
+     * @param index  the index of the job in the priority list
+     * @param window the hours, empty for none
+     * @return whether it was set; false for a player who may not change the settler or is out of reach, for a Guard or
+     *         Mission job and for hours out of range
+     */
+    public boolean setJobWindow(Player player, int index, Optional<TimeWindow> window) {
+        if (!mayChange(player) || index < 0 || index >= info.jobs().size()) {
+            return false;
+        }
+        SettlerJob job = info.jobs().get(index);
+        if (settler == null) {
+            info = info.withWindow(index, window);
+            return true;
+        }
+        if (!(settler.level() instanceof ServerLevel level) || !stillValid(player)
+                || !SettlementWorld.setJobWindow(level, settler, job.jobBlock(), window)) {
+            return false;
+        }
+        info = SettlerInfo.of(settler);
+        refreshAt = level.getGameTime();
+        return true;
     }
 
     /**

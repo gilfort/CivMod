@@ -140,6 +140,8 @@ public final class SettlerWork {
     private final CounterAccess counters;
     /** Delivering a job's buffer to its drop-off. */
     private final SettlerDelivery delivery;
+    /** The time windows of the jobs. */
+    private final JobHours hours;
     /** Thought bubbles: sent when what the settler does changes. */
     private final SettlerThoughts thoughts;
     /** What the settler shows: thought bubbles and the held item. */
@@ -158,6 +160,7 @@ public final class SettlerWork {
         counters = new CounterAccess(settler);
         loops = new SettlerLoops(this);
         delivery = new SettlerDelivery(this, loops, counters);
+        hours = new JobHours(this, delivery);
         patient = new SettlerPatient(this, loops.guards());
         laborer = new Laborer(this);
         thoughts = new SettlerThoughts(settler);
@@ -255,7 +258,7 @@ public final class SettlerWork {
         }
         // A Service Job's windows: one that ends after the end of work keeps the settler at work, a stationary act that
         // opens after it is the evening appointment (the Bard's stage act).
-        times = ServiceActs.dayTimes(settler.getWorkingJobs().stream().map(SettlerJob::jobType).toList(), times);
+        times = ServiceActs.dayTimesWithin(settler.getWorkingJobs(), times);
         OptionalLong returned = loops.missions().returnedOn(day);
         if (returned.isPresent() && returned.getAsLong() < times.workEnd()) {
             times = times.withWorkEnd(returned.getAsLong());
@@ -365,7 +368,7 @@ public final class SettlerWork {
 
     /** @return whether the settler is on a job step of that job, walking to its work or working */
     boolean isWorking(SettlerJob job) {
-        return activity == Activity.JOB && job.equals(activeJob);
+        return activity == Activity.JOB && activeJob != null && job.jobBlock().equals(activeJob.jobBlock());
     }
 
     // ---------------------------------------------------------------- persistence
@@ -1071,7 +1074,8 @@ public final class SettlerWork {
     private void keepAppointment(ServerLevel level, long day, long dayTime) {
         tavern.leave();
         for (SettlerJob job : settler.getWorkingJobs()) {
-            if (loop(job) == loops.services() && !workplace(job.jobBlock()).isBlocked(level.getGameTime()) && plan(level, job, day, dayTime)) {
+            if (loop(job) == loops.services() && job.openAt(dayTime) && !workplace(job.jobBlock()).isBlocked(level.getGameTime())
+                    && plan(level, job, day, dayTime)) {
                 return;
             }
         }
@@ -1101,7 +1105,14 @@ public final class SettlerWork {
         settler.getJobs().stream().filter(SettlerJob::apprentice)
                 .forEach(job -> setStatus(job.jobBlock(), JobStatus.APPRENTICE));
         List<SettlerJob> jobs = settler.getWorkingJobs();
-        Optional<SettlerJob> desk = books.desk();
+        Optional<SettlerJob> leftover = hours.close(level, jobs, day, dayTime);
+        if (leftover.isPresent()) {
+            // A job whose window closed delivers what is left before the next one works.
+            laborer.interrupt(level);
+            startDelivery(level, leftover.get());
+            return;
+        }
+        Optional<SettlerJob> desk = books.desk(dayTime);
         if (desk.isPresent()) {
             // A Book of Knowledge is written or read instead of the job work, at the JobBlock of the first Job.
             study(level, desk.get(), day, dayTime);
@@ -1109,7 +1120,7 @@ public final class SettlerWork {
         }
         for (int i = 0; i < jobs.size(); i++) {
             SettlerJob job = jobs.get(i);
-            if (workplace(job.jobBlock()).isBlocked(level.getGameTime())) {
+            if (!job.openAt(dayTime) || workplace(job.jobBlock()).isBlocked(level.getGameTime())) {
                 continue;
             }
             if (plan(level, job, day, dayTime)) {
@@ -1303,9 +1314,20 @@ public final class SettlerWork {
         return healing;
     }
 
-    /** @return the job of the highest priority that is not blocked now */
+    /** Marks the jobs outside their hours at once (a changed window). */
+    public void markHours(ServerLevel level) {
+        hours.mark(jobs(), moment(level.getOverworldClockTime()).dayTime());
+    }
+
+    /** @return the job of the highest priority that is inside its hours and not blocked now */
     Optional<SettlerJob> firstOpenJob(ServerLevel level) {
+        return firstOpenJob(level, moment(level.getOverworldClockTime()).dayTime());
+    }
+
+    /** {@link #firstOpenJob(ServerLevel)} at a day time (catch-up simulates one). */
+    Optional<SettlerJob> firstOpenJob(ServerLevel level, long dayTime) {
         return jobs().stream()
+                .filter(job -> job.openAt(dayTime))
                 .filter(job -> workplaces.existing(job.jobBlock()).filter(workplace -> workplace.isBlocked(level.getGameTime())).isEmpty())
                 .findFirst();
     }

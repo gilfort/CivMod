@@ -228,14 +228,43 @@ public final class SettlementWorld {
      *
      * @param level   the dimension
      * @param settler the settler
-     * @param jobs    the new job list in priority order, a reordered subset of the current one
+     * @param jobs    the new job list in priority order, a reordered subset of the current one; only the JobBlocks count,
+     *                the settler's own entries are kept (a window or switch changed meanwhile survives)
      */
     public static void setJobs(ServerLevel level, Settler settler, List<SettlerJob> jobs) {
         List<SettlerJob> before = settler.getJobs();
-        settler.setJobs(jobs);
+        List<SettlerJob> kept = jobs.stream().flatMap(job -> before.stream().filter(held -> held.jobBlock().equals(job.jobBlock())))
+                .toList();
+        settler.setJobs(kept);
         SettlementData data = SettlementData.get(level);
-        before.stream().filter(job -> !jobs.contains(job))
+        before.stream().filter(job -> !kept.contains(job))
                 .forEach(job -> JobAssignments.unassign(data, job.jobBlock(), settler.getUUID()));
+    }
+
+    /**
+     * Sets or clears the time window of one of a settler's jobs (vault {@code Systems/Jobs.md}). The JobBlock notes it
+     * too: a counter is open only inside it, also while its settler is unloaded.
+     *
+     * @param level    the dimension
+     * @param settler  the settler
+     * @param jobBlock the JobBlock of the job
+     * @param window   the hours, empty for none
+     * @return whether it was set: not for a job the settler does not hold, a Guard or Mission job, or hours out of range
+     */
+    public static boolean setJobWindow(ServerLevel level, Settler settler, BlockPos jobBlock, Optional<TimeWindow> window) {
+        boolean allowed = settler.jobAt(jobBlock).filter(job -> TimeWindow.allowedFor(job.jobType())).isPresent()
+                && window.map(TimeWindow::isValid).orElse(true);
+        if (!allowed) {
+            return false;
+        }
+        settler.setJobWindow(jobBlock, window);
+        SettlementData data = SettlementData.get(level);
+        JobBlockSite.blockAt(data, jobBlock).ifPresent(block -> {
+            block.setAssigneeWindow(settler.getUUID(), window);
+            data.changed();
+        });
+        settler.getWork().markHours(level);
+        return true;
     }
 
     /**
