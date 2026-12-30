@@ -149,7 +149,7 @@ final class LogisticsChapter extends HandbookChapter {
                         Items left in the grid stay in the Clerk Block for everyone who may use it. They drop when it breaks
                         and are not part of the store.
 
-                        The + of JEI or REI fills the grid, from the store first. The grid works while the Clerk is on shift.
+                        The + of JEI or REI fills the grid, from the store first. The grid works while the Clerk is on shift and inside its hours.
                         """));
     }
 
@@ -163,8 +163,8 @@ final class LogisticsChapter extends HandbookChapter {
                         """),
                 new HandbookPage.Recipes("recipe", CivMod.id("recipe_upgrade")),
                 new HandbookPage.Text("rules", "What it needs", """
-                        Blocks that are not loaded are grey. The list works while the Clerk is on shift, and the window closes
-                        when the shift ends or you leave the Clerk.
+                        Blocks that are not loaded are grey. The list works while the Clerk is on shift and inside its hours.
+                        The window closes when either ends or you leave the Clerk.
 
                         Patterns follow the same rules as at the block. A stranger can only look.
                         """));
@@ -187,8 +187,8 @@ final class LogisticsChapter extends HandbookChapter {
                         """,
                         StockRule.MAX_AMOUNT)),
                 new HandbookPage.Text("check", "When rules act", text("""
-                        Rules are checked every %d seconds while the Clerk is on shift. At %s their open requests are
-                        withdrawn. Work already started is finished.
+                        Rules are checked every %d seconds while the Clerk is on shift. At %s, or when the Clerk's hours end,
+                        their open requests are withdrawn. Work already started is finished.
 
                         Priority goes from %d to %d. Higher numbers are made first.
                         """,
