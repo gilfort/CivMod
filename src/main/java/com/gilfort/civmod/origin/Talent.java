@@ -103,6 +103,16 @@ public final class Talent {
         return grant(settler, job, amount, cap, Talent::paySkill);
     }
 
+    /**
+     * @param settler a settler
+     * @param job     the Job the EXP is for
+     * @return the bonus of a favoured Job and the one of the settler's education level, added up, in percent
+     */
+    public static int bonusPercent(Settler settler, Job job) {
+        int talent = favours(settler, job) ? SkillRules.get().talentBonusPercent() : 0;
+        return talent + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+    }
+
     /** Where a step of EXP goes. */
     private interface Payment {
 
@@ -112,7 +122,7 @@ public final class Talent {
     private static Gain grant(Settler settler, Job job, int amount, int cap, Payment payment) {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
-        int bonusPercent = (favoured ? rules.talentBonusPercent() : 0) + settler.getPast().education() * Education.EXP_PERCENT_PER_LEVEL;
+        int bonusPercent = bonusPercent(settler, job);
         // An apprentice gets its share of what its master earns, judged by the skill the master has now.
         Apprenticeship.share(settler, job, amount);
         // While anything is researched or learned, a lump (an apprentice's owed EXP, missed guard duty) is paid point by

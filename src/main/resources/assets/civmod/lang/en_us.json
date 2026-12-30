@@ -680,6 +680,7 @@
   "civmod.job.status.serving": "Serving",
   "civmod.job.status.teaching": "Teaching",
   "civmod.job.status.studying": "Studying",
+  "civmod.job.status.nothing_to_research": "Nothing to research",
   "civmod.job.status.treating": "Treating",
   "civmod.job.status.treating.of": "Treating %s",
   "block.civmod.craftsperson_block": "Craftsperson Block",

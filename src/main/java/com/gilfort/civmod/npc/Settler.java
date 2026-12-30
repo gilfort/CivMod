@@ -1215,6 +1215,7 @@ public class Settler extends PathfinderMob {
         clothing.save(output);
         output.store("skills", com.gilfort.civmod.job.SettlerSkills.CODEC, skills.snapshot());
         output.store("improvements", SettlerImprovements.CODEC, improvements.snapshot());
+        output.storeNullable("study_target", SettlerImprovements.Drawn.CODEC, improvements.drawn().orElse(null));
         output.putInt("xp", xp.points());
         output.store("needs", com.gilfort.civmod.job.NeedState.CODEC, work.needState());
         output.store("tool_needs", com.gilfort.civmod.job.ToolNeeds.Saved.LIST, work.toolNeedStates());
@@ -1245,6 +1246,7 @@ public class Settler extends PathfinderMob {
         clothing.load(input);
         input.read("skills", com.gilfort.civmod.job.SettlerSkills.CODEC).ifPresent(skills::restore);
         input.read("improvements", SettlerImprovements.CODEC).ifPresent(improvements::restore);
+        improvements.setDrawn(input.read("study_target", SettlerImprovements.Drawn.CODEC));
         xp.restore(input.getIntOr("xp", 0));
         input.read("needs", com.gilfort.civmod.job.NeedState.CODEC).ifPresent(work::restoreNeeds);
         input.read("school", com.gilfort.civmod.job.SchoolRecord.CODEC).ifPresent(work::setSchoolRecord);
