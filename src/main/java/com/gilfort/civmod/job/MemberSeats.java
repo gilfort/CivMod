@@ -14,8 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /**
  * The seats the loaded members of a settlement have booked for a day (vault {@code Systems/Sitting.md}), as keys of
- * {@link com.gilfort.civmod.entertainment.TavernSeats}. Class and Tavern evening overlap: a school seat is booked until the
- * child's work day is over.
+ * {@link com.gilfort.civmod.entertainment.TavernSeats}. A school seat is booked until school is over.
  */
 public final class MemberSeats {
 
