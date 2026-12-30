@@ -20,8 +20,9 @@ import net.minecraft.network.codec.StreamCodec;
  * @param level    the JobBlock level
  * @param overview the "?" overview of the Job's biome bonuses ({@link BiomeBonusText#overview}), static for the Job
  * @param access   what the viewer may do in the window (a stranger gets a read-only window)
+ * @param patternsOnly whether the window holds the Patterns tabs only, opened from a Clerk's recipe tab
  */
-public record JobBlockInfo(Job jobType, int level, List<Component> overview, WindowAccess access) {
+public record JobBlockInfo(Job jobType, int level, List<Component> overview, WindowAccess access, boolean patternsOnly) {
 
     /** Network codec. */
     public static final StreamCodec<RegistryFriendlyByteBuf, JobBlockInfo> STREAM_CODEC = StreamCodec.composite(
@@ -29,6 +30,7 @@ public record JobBlockInfo(Job jobType, int level, List<Component> overview, Win
             ByteBufCodecs.VAR_INT, JobBlockInfo::level,
             ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list()), JobBlockInfo::overview,
             WindowAccess.STREAM_CODEC, JobBlockInfo::access,
+            ByteBufCodecs.BOOL, JobBlockInfo::patternsOnly,
             JobBlockInfo::new);
 
     /**
@@ -57,6 +59,13 @@ public record JobBlockInfo(Job jobType, int level, List<Component> overview, Win
      * @return the info of a JobBlock of that Job and level
      */
     public static JobBlockInfo of(Job jobType, int jobLevel, WindowAccess access) {
-        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(jobType), access);
+        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(jobType), access, false);
+    }
+
+    /**
+     * @return this info for a window that holds the Patterns tabs only ({@link RemotePatterns})
+     */
+    JobBlockInfo asPatternsOnly() {
+        return new JobBlockInfo(jobType, level, overview, access, true);
     }
 }

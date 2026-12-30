@@ -149,6 +149,7 @@ public final class CivModClient {
         event.register(ClerkTabData.Sync.TYPE, JobBlockScreen::handleClerkTab);
         event.register(com.gilfort.civmod.menu.StorageTerminal.Sync.TYPE, SettlerScreen::handleTerminal);
         event.register(com.gilfort.civmod.menu.StorageTerminal.Ordered.TYPE, SettlerScreen::handleOrdered);
+        event.register(com.gilfort.civmod.menu.RecipeTerminal.Sync.TYPE, com.gilfort.civmod.client.gui.RecipeTabView::handle);
         event.register(com.gilfort.civmod.menu.SettlerMenu.Refresh.TYPE, SettlerScreen::handleRefresh);
         event.register(com.gilfort.civmod.menu.ChronicleTabData.Page.TYPE, AdministratorScreen::handleChronicle);
         event.register(com.gilfort.civmod.menu.RosterTabData.Report.TYPE, AdministratorScreen::handleRoster);

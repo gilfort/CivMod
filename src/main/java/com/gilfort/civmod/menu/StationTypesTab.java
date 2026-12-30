@@ -29,12 +29,22 @@ public final class StationTypesTab extends JobBlockTab {
     /** Whether the needs went to the client already: the first sync carries them, the later ones do not. */
     private boolean needsSent;
     private final boolean specializations;
+    /** Whether the tab is only there for its data: never shown, takes nothing and changes nothing. */
+    private boolean hiddenData;
 
     /**
      * @param specializations whether the Base Job has Specializations the tab unlocks (else the tab is hidden)
      */
     StationTypesTab(boolean specializations) {
         this.specializations = specializations;
+    }
+
+    /**
+     * Keeps the tab for its synced data only, in a window that must not reach the JobBlock's unlock slots: it is hidden, has
+     * no buttons and takes no item.
+     */
+    void asHiddenData() {
+        hiddenData = true;
     }
 
     private StationTypesTabData read(ServerLevel level, BlockPos pos) {
@@ -63,12 +73,13 @@ public final class StationTypesTab extends JobBlockTab {
 
     @Override
     public Group group() {
-        return Group.STATION_TYPES;
+        // Hidden data sits behind the Patterns tabs, so the window's first tab is the Base Job's.
+        return hiddenData ? Group.PATTERNS : Group.STATION_TYPES;
     }
 
     @Override
     public boolean shown() {
-        return specializations;
+        return specializations && !hiddenData;
     }
 
     @Override
@@ -101,7 +112,7 @@ public final class StationTypesTab extends JobBlockTab {
 
     @Override
     int buttons() {
-        return StationTypes.SLOTS;
+        return hiddenData ? 0 : StationTypes.SLOTS;
     }
 
     /**
@@ -131,7 +142,7 @@ public final class StationTypesTab extends JobBlockTab {
     void quickMove(ItemStack stack) {
         JobBlockMenu menu = menu();
         Optional<JobBlockMenu.Site> site = menu.validSite();
-        if (site.isEmpty()) {
+        if (hiddenData || site.isEmpty()) {
             return;
         }
         StationTypesTabData tab = StationTypesTabData.of(site.get().level(), site.get().pos(), List.of());

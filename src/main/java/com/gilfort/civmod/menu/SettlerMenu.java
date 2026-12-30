@@ -73,8 +73,10 @@ public class SettlerMenu extends CivMenu {
     public static final int TAB_MISSION = 5;
     /** Chronicle tab: the settler's diary (last of the top tabs, always shown). */
     public static final int TAB_CHRONICLE = 6;
+    /** Recipe tab (the Clerk's {@link RecipeTerminal}; hidden without the Recipe Upgrade). */
+    public static final int TAB_RECIPES = 7;
     /** First of the job tabs (one per job, shown below the panel). */
-    public static final int FIRST_JOB_TAB = 7;
+    public static final int FIRST_JOB_TAB = 8;
     /** Maximum number of job tabs. */
     public static final int MAX_JOB_TABS = 6;
 
@@ -126,6 +128,7 @@ public class SettlerMenu extends CivMenu {
     private final Player player;
     private final StorageTerminal terminal;
     private final TerminalCrafting crafting;
+    private final RecipeTerminal recipes = new RecipeTerminal();
     private SettlerInfo info;
     /** The game time the window gets the job state again after a "Try again" click, {@link #NO_REFRESH} if none is due. */
     private long refreshAt = NO_REFRESH;
@@ -258,6 +261,20 @@ public class SettlerMenu extends CivMenu {
     }
 
     /**
+     * @return the recipe tab's state
+     */
+    public RecipeTerminal recipes() {
+        return recipes;
+    }
+
+    /** Server: a block of the recipe tab was chosen; its Patterns window replaces this one, if the tab is open and usable. */
+    void openPatterns(ServerPlayer player, BlockPos pos) {
+        if (settler != null && getActiveTab() == TAB_RECIPES && stillValid(player)) {
+            RemotePatterns.open(player, settler, pos);
+        }
+    }
+
+    /**
      * @return whether the Storage tab shows the crafting grid: the Clerk JobBlock has the Crafting Upgrade
      */
     public boolean showsCraftingGrid() {
@@ -310,6 +327,10 @@ public class SettlerMenu extends CivMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        if (settler != null && settler.level() instanceof ServerLevel level && player instanceof ServerPlayer serverPlayer) {
+            recipes.tick(serverPlayer, level, StorageTerminal.clerkOf(settler.getJobs()), getActiveTab() == TAB_RECIPES && stillValid(player),
+                    containerId, DayClock.dayTime(level));
+        }
         if (settler != null && player instanceof ServerPlayer serverPlayer) {
             terminal.tick(serverPlayer, settler, getActiveTab() == TAB_STORAGE && stillValid(player), containerId,
                     DayClock.dayTime(serverPlayer.level()));

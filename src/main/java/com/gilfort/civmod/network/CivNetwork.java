@@ -18,6 +18,7 @@ import com.gilfort.civmod.menu.JobBlockPayloads;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.SettlementTabData;
+import com.gilfort.civmod.menu.RecipeTerminal;
 import com.gilfort.civmod.menu.SettlerMenu;
 import com.gilfort.civmod.menu.StorageTerminal;
 import com.gilfort.civmod.menu.StationTypesTabData;
@@ -46,7 +47,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class CivNetwork {
 
     /** Network protocol version; client and server must match. */
-    public static final String PROTOCOL_VERSION = "10";
+    public static final String PROTOCOL_VERSION = "11";
 
     private CivNetwork() {
     }
@@ -155,6 +156,12 @@ public final class CivNetwork {
                     }
                 });
         registrar.playToClient(SettlementTabData.Report.TYPE, SettlementTabData.Report.STREAM_CODEC);
+        registrar.playToClient(RecipeTerminal.Sync.TYPE, RecipeTerminal.Sync.STREAM_CODEC);
+        registrar.playToServer(RecipeTerminal.Open.TYPE, RecipeTerminal.Open.STREAM_CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.handle(player);
+            }
+        });
         registrar.playToServer(StorageTerminal.Click.TYPE, StorageTerminal.Click.STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.handle(player);

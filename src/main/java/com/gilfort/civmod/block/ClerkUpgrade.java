@@ -22,7 +22,9 @@ import net.minecraft.world.item.ItemStack;
  */
 public enum ClerkUpgrade implements StringRepresentable {
     /** The 3 x 3 crafting grid of the Storage tab. */
-    CRAFTING(() -> ModItems.CRAFTING_UPGRADE.get());
+    CRAFTING(() -> ModItems.CRAFTING_UPGRADE.get()),
+    /** The recipe tab of the Clerk's window: the patterns of the settlement's producing JobBlocks. */
+    RECIPE(() -> ModItems.RECIPE_UPGRADE.get());
 
     private static final Codec<ClerkUpgrade> CODEC = StringRepresentable.fromEnum(ClerkUpgrade::values);
     private static final StreamCodec<ByteBuf, ClerkUpgrade> STREAM_CODEC = ByteBufCodecs.idMapper(index -> values()[index], ClerkUpgrade::ordinal);

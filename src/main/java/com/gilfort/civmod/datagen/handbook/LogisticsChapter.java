@@ -58,6 +58,7 @@ final class LogisticsChapter extends HandbookChapter {
         BookEntryModel clerk = clerk().withLocation(2, 0).withParent(overview);
 
         terminalCrafting().withLocation(2, -2).withParent(clerk);
+        terminalRecipes().withLocation(2, 2).withParent(clerk);
 
         BookEntryModel stockRules = stockRules().withLocation(4, -1).withParent(clerk);
         BookEntryModel requests = requests().withLocation(6, -1).withParent(stockRules);
@@ -149,6 +150,23 @@ final class LogisticsChapter extends HandbookChapter {
                         and are not part of the store.
 
                         The + of JEI or REI fills the grid, from the store first. The grid works while the Clerk is on shift.
+                        """));
+    }
+
+    private BookEntryModel terminalRecipes() {
+        return node("terminal_recipes", "Recipes at the Clerk", ModItems.RECIPE_UPGRADE.get(),
+                new HandbookPage.Text("tab", "Recipe tab", """
+                        Use a Recipe Upgrade on a Clerk Block to add a Recipes tab to your Clerk's window. The block takes one
+                        and keeps it when moved.
+
+                        The tab lists every producing block of the settlement. Click one to open its Patterns window.
+                        """),
+                new HandbookPage.Recipes("recipe", CivMod.id("recipe_upgrade")),
+                new HandbookPage.Text("rules", "What it needs", """
+                        Blocks that are not loaded are grey. The list works while the Clerk is on shift, and the window closes
+                        when the shift ends or you leave the Clerk.
+
+                        Patterns follow the same rules as at the block. A stranger can only look.
                         """));
     }
 

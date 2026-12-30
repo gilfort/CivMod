@@ -43,7 +43,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * job switcher listing the other Jobs unlocked at that job's JobBlock), Inventory (tool belt, offhand, pockets, luxury), Needs
  * (per need tier, the tier the settler works in highlighted; scrolls when the list is longer than the window), Mission
  * (the one Mission Job, chosen from those the Mission Board offers; only for settlers with a Mission Job), Chronicle (the
- * settler's diary, {@link ChronicleTabView}) and one tab per job below the panel (status and buffer).
+ * settler's diary, {@link ChronicleTabView}), Recipes (a Clerk's list of producing JobBlocks, {@link RecipeTabView}) and one tab per job below the panel (status and buffer).
  */
 public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements GhostSlotScreen {
 
@@ -90,6 +90,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     private final StorageTabView storage;
     private final ChronicleTabView chronicle;
     private final NeedsTabView needs;
+    private final RecipeTabView recipes;
     /** The "Manage settlement" button of the Overview tab, null without one: it only opens a window, so a stranger may press it. */
     @Nullable
     private Button administratorButton;
@@ -109,10 +110,12 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
                 new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.inventory"), new ItemStack(Items.CHEST)),
                 new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.needs"), new ItemStack(Items.BREAD)),
                 new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.mission"), new ItemStack(Items.MAP)),
-                new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.chronicle"), new ItemStack(Items.WRITABLE_BOOK))));
+                new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.chronicle"), new ItemStack(Items.WRITABLE_BOOK)),
+                new TabBar.Tab(Component.translatable("civmod.gui.settler.tab.recipes"), new ItemStack(Items.CRAFTING_TABLE))));
         this.storage = new StorageTabView(this, menu);
         this.chronicle = new ChronicleTabView(this, menu);
         this.needs = new NeedsTabView(this, menu);
+        this.recipes = new RecipeTabView(this, menu);
     }
 
     /**
@@ -406,6 +409,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
             case SettlerMenu.TAB_NEEDS -> needs.extractLabels(graphics, font, leftPos, topPos, mouseX, mouseY);
             case SettlerMenu.TAB_MISSION -> extractMissionTab(graphics, info);
             case SettlerMenu.TAB_CHRONICLE -> chronicle.extractLabels(graphics);
+            case SettlerMenu.TAB_RECIPES -> recipes.extractLabels(graphics, mouseX, mouseY);
             default -> extractJobTab(graphics, info, tab - SettlerMenu.FIRST_JOB_TAB, mouseX, mouseY);
         }
     }
@@ -442,6 +446,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
     protected void onTabChanged(int tab) {
         needs.reset();
         chronicle.reset();
+        recipes.reset();
         storage.closeOrders();
     }
 
@@ -489,6 +494,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         return onStorageTab() && storage.mouseClicked(event)
                 || chronicle.mouseClicked(event)
                 || needs.mouseClicked(event)
+                || recipes.mouseClicked(event)
                 || super.mouseClicked(event, doubleClick);
     }
 
@@ -497,6 +503,7 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         return onStorageTab() && storage.mouseScrolled(scrollY)
                 || chronicle.mouseScrolled(scrollY)
                 || needs.mouseScrolled(scrollY)
+                || recipes.mouseScrolled(scrollY)
                 || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -505,12 +512,14 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         return onStorageTab() && storage.mouseDragged(event)
                 || chronicle.mouseDragged(event)
                 || needs.mouseDragged(event)
+                || recipes.mouseDragged(event)
                 || super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        return storage.mouseReleased() || chronicle.mouseReleased() || needs.mouseReleased() || super.mouseReleased(event);
+        return storage.mouseReleased() || chronicle.mouseReleased() || needs.mouseReleased() || recipes.mouseReleased()
+                || super.mouseReleased(event);
     }
 
     @Override
@@ -561,17 +570,23 @@ public class SettlerScreen extends CivContainerScreen<SettlerMenu> implements Gh
         if (tab == SettlerMenu.TAB_NEEDS) {
             return List.of(Component.translatable("civmod.gui.settler.help.needs"), Component.translatable("civmod.gui.settler.help.clothing"));
         }
+        if (tab == SettlerMenu.TAB_RECIPES) {
+            return List.of(Component.translatable("civmod.gui.recipes.help.open"));
+        }
         if (tab == SettlerMenu.TAB_CHRONICLE) {
             return List.of(Component.translatable("civmod.gui.settler.help.chronicle"));
         }
         return List.of();
     }
 
-    /** The Storage tab only for Clerks, the Mission tab only for settlers with a Mission Job (linked to a Mission Board). */
+    /** The Storage tab only for Clerks, the Recipes tab only with the Recipe Upgrade, the Mission tab only for settlers with a Mission Job (linked to a Mission Board). */
     @Override
     protected boolean isTabShown(int tab) {
         if (tab == SettlerMenu.TAB_STORAGE) {
             return menu.terminal().available();
+        }
+        if (tab == SettlerMenu.TAB_RECIPES) {
+            return menu.recipes().available();
         }
         return tab != SettlerMenu.TAB_MISSION || menu.getInfo().missionJob().isPresent();
     }

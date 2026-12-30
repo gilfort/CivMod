@@ -3,6 +3,7 @@ package com.gilfort.civmod.menu;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
@@ -64,6 +65,8 @@ public class JobBlockMenu extends CivMenu {
     /** The tabs' synced data, each once, in tab order. */
     private final List<TabData<?>> synced;
     private final JobBlockInfo info;
+    /** Whether the window stays open for its player: the distance to the JobBlock, or the Clerk's rule ({@link RemotePatterns}). */
+    private final Predicate<Player> reach;
     /** Ticks until the next poll, or {@link #READ_ALL}. */
     private int tabSyncIn = READ_ALL;
 
@@ -91,12 +94,29 @@ public class JobBlockMenu extends CivMenu {
      * @param info        the info snapshot
      */
     public JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info) {
-        this(containerId, inventory, container, info, JobBlockTabs.of(info.jobType()));
+        this(containerId, inventory, container, info, container::stillValid);
     }
 
-    private JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info, List<JobBlockTab> tabs) {
+    /**
+     * Server and client: a window that stays open while {@code reach} holds for the player.
+     *
+     * @param containerId the container id
+     * @param inventory   the player inventory
+     * @param container   the JobBlock storage
+     * @param info        the info snapshot
+     * @param reach       whether the player may still have the window open
+     */
+    JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info, Predicate<Player> reach) {
+        this(containerId, inventory, container, info, reach,
+                info.patternsOnly() ? JobBlockTabs.patternsOnly(info.jobType()) : JobBlockTabs.of(info.jobType()));
+    }
+
+    private JobBlockMenu(int containerId, Inventory inventory, Container container, JobBlockInfo info, Predicate<Player> reach,
+            List<JobBlockTab> tabs) {
         super(ModMenuTypes.JOB_BLOCK.get(), containerId, tabs.size());
-        this.storageSlots = SettlementRules.storageSlots(info.jobType(), info.level());
+        // A window without a Storage tab has no storage slots; the player inventory starts at slot 0 then.
+        this.storageSlots = tabs.stream().anyMatch(StorageTab.class::isInstance) ? SettlementRules.storageSlots(info.jobType(), info.level()) : 0;
+        this.reach = reach;
         checkContainerSize(container, storageSlots);
         this.container = container;
         this.player = inventory.player;
@@ -323,7 +343,8 @@ public class JobBlockMenu extends CivMenu {
         for (JobBlockTab tab : tabs) {
             if (tab.ownsButton(buttonId)) {
                 // Selecting a tab (below) stays free: a stranger may look at every tab. The tab's own buttons change the block.
-                return mayChange(player) && tab.clickButton(player, buttonId - tab.buttonId(0));
+                // A Patterns-only window has none of the block's settings (the Base Job tab's delivery toggle belongs to Workers).
+                return !info.patternsOnly() && mayChange(player) && tab.clickButton(player, buttonId - tab.buttonId(0));
             }
         }
         if (buttonId >= tabButtonId(0) && buttonId < tabButtonId(getTabCount())) {
@@ -389,6 +410,6 @@ public class JobBlockMenu extends CivMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return container.stillValid(player);
+        return reach.test(player);
     }
 }

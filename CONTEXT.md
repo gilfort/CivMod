@@ -130,8 +130,12 @@ A vanilla Cushion or another entity of `civmod:seat_entities`, or a block of `ci
 _Avoid_: Saving seat reservations; letting settlers ride the seat entity
 
 **Clerk upgrade**:
-An item used on a Clerk JobBlock that unlocks part of its storage terminal: once per block, used up, kept by the block item. The first is the Crafting Upgrade. Code: `ClerkUpgrade`, `ClerkUpgrades`, component `civmod:clerk_upgrades`.
+An item used on a Clerk JobBlock that unlocks part of its storage terminal: once per block, used up, kept by the block item. The Crafting Upgrade and the Recipe Upgrade. Code: `ClerkUpgrade`, `ClerkUpgrades`, component `civmod:clerk_upgrades`.
 _Avoid_: Ledger (it adds stock rules and is counted up to 3); JobBlock Upgrade (raises the level)
+
+**Recipe tab**:
+The "Recipes" tab of a Clerk's settler window, with the Recipe Upgrade: every producing JobBlock of the settlement. Choosing one opens its Patterns tabs only, which stay open while the player is at the Clerk and the Clerk is on shift. Code: `RecipeTerminal`, `RemotePatterns`, `RecipeTabView`.
+_Avoid_: terminal (that is the Storage tab).
 
 **Crafting grid**:
 The 3 x 3 grid of a Clerk JobBlock with the Crafting Upgrade, shown in the Storage tab. Its items stay in the block, drop when it breaks and are not stock. After a craft the Clerk's storage refills the used slots. Code: `CraftingGrid`, `TerminalCrafting`, `CraftingFill`.
