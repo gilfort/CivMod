@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.improvement.Improvements;
+import com.gilfort.civmod.improvement.SettlerImprovements.Progress;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.StudyMaterialSwitch;
@@ -21,6 +23,7 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
@@ -56,6 +59,7 @@ public final class ResearcherSupplyGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "researcher_supply_from_store", ResearcherSupplyGameTests::fromStore);
             register(helper, "researcher_supply_catch_up", ResearcherSupplyGameTests::catchUp);
+            register(helper, "researcher_supply_nothing_left", ResearcherSupplyGameTests::nothingLeft);
             register(helper, "researcher_supply_switched_off", ResearcherSupplyGameTests::switchedOff);
             register(helper, "researcher_supply_switch_ends_order", ResearcherSupplyGameTests::switchEndsOrder);
         });
@@ -131,6 +135,20 @@ public final class ResearcherSupplyGameTests {
         helper.assertTrue(library.asked(Items.BOOK) == 16, "The other orders stay: " + library.requests());
         library.decide();
         helper.assertTrue(library.asked(Items.PAPER) == 0, "Not asked again: " + library.requests());
+        library.close();
+        helper.succeed();
+    }
+
+    /** With nothing left to research, nothing is ordered and what was asked for is given up. */
+    private static void nothingLeft(GameTestHelper helper) {
+        Library library = library(helper);
+        library.decide();
+        helper.assertTrue(library.asked(Items.PAPER) == 32, "Paper asked for: " + library.requests());
+        for (Identifier id : Improvements.forJob(ModJobs.RESEARCHER.get()).keySet()) {
+            library.researcher.getImprovements().set(ModJobs.RESEARCHER.get(), id, new Progress(3, 0, 0));
+        }
+        library.decide();
+        helper.assertTrue(library.requests().isEmpty(), "Nothing on order: " + library.requests());
         library.close();
         helper.succeed();
     }

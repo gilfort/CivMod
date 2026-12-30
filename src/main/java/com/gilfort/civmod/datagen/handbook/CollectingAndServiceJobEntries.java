@@ -3,6 +3,7 @@ package com.gilfort.civmod.datagen.handbook;
 import java.util.List;
 import java.util.Map;
 
+import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.FarmCurve;
 import com.gilfort.civmod.api.Job;
@@ -467,7 +468,18 @@ final class CollectingAndServiceJobEntries {
                         HandbookChapter.percent(paper.keepChance(1)), HandbookChapter.percent(paper.keepChance(SkillRules.MAX_LEVEL)),
                         HandbookChapter.percent(book.keepChance(1)), HandbookChapter.percent(book.keepChance(SkillRules.MAX_LEVEL)),
                         HandbookChapter.percent(writableBook.keepChance(1)),
-                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL))))
+                        HandbookChapter.percent(writableBook.keepChance(SkillRules.MAX_LEVEL)))),
+                new HandbookPage.Text("share", "Improvements", HandbookChapter.text("""
+                        On top, each item puts %d %% of its EXP (%d %% at level %d) into one improvement of one of its jobs, the Researcher included. No other job gains skill EXP.
+
+                        It draws among the ones you chose. Without an open choice it draws one and keeps it for one tier.
+                        """,
+                        StudyShare.PERCENT, StudyShare.MASTER_PERCENT, SkillRules.MAX_LEVEL)),
+                new HandbookPage.Text("share_rules", "What counts", """
+                        Talent and education of the improved job and joint research add to it. Book knowledge does not fill from it, and no master earns from it.
+
+                        With nothing left to research, the settler orders nothing, keeps its material and goes to its next job.
+                        """)
         };
     }
 

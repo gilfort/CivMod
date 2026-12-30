@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.gilfort.civmod.improvement.StudyShare;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.ReservedFor;
@@ -24,9 +25,15 @@ final class ResearcherSupply {
     }
 
     /**
+     * Keeps the desk stocked while something is left to research; with nothing left, what is on order is given up.
+     *
      * @param who the Researcher and its Job
      */
     static void fill(ConsumableOrders.Worker who) {
+        if (!StudyShare.hasTarget(who.settler())) {
+            ToolOrders.cancel(who.level(), who.settler().getUUID(), ResearcherSupply::isSupply);
+            return;
+        }
         Optional<BlockPos> home = ToolOrders.supplyClerk(who.site());
         BlockPos collect = who.site().collect();
         // An unloaded inventory reads as empty: nothing may be ordered for that.

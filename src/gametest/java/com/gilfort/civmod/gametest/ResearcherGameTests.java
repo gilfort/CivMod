@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.improvement.Improvements;
+import com.gilfort.civmod.improvement.SettlerImprovements;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SettlerSkills;
@@ -117,7 +118,7 @@ public final class ResearcherGameTests {
         });
     }
 
-    /** A chosen improvement of the Researcher job takes none of the study EXP. */
+    /** A chosen improvement of the Researcher job takes none of the study EXP, only the share on top (ticket #542). */
     private static void flatExpBesideResearch(GameTestHelper helper) {
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = researcher(helper, new ItemStack(Items.NETHER_BRICK));
@@ -125,8 +126,9 @@ public final class ResearcherGameTests {
         settler.getWork().decideNow(helper.getLevel());
         helper.succeedWhen(() -> {
             helper.assertTrue(skill(settler).exp() == 3, "Researcher EXP: " + skill(settler));
-            helper.assertTrue(settler.getImprovements().progress(ModJobs.RESEARCHER.get(), Improvements.HEARTY_WORKER).exp() == 0,
-                    "No research progress");
+            SettlerImprovements.Progress progress = settler.getImprovements()
+                    .progress(ModJobs.RESEARCHER.get(), Improvements.HEARTY_WORKER);
+            helper.assertTrue(progress.exp() == 1 && progress.carry() == 50, "The share of 1.5: " + progress);
             done(helper, settler, forced);
         });
     }
@@ -166,7 +168,7 @@ public final class ResearcherGameTests {
     }
 
     /** A fed Researcher next to its desk on a stone floor, the desk holding these stacks. */
-    private static Settler researcher(GameTestHelper helper, ItemStack... material) {
+    static Settler researcher(GameTestHelper helper, ItemStack... material) {
         ServerLevel level = helper.getLevel();
         for (int x = 0; x <= 8; x++) {
             for (int z = 0; z <= 8; z++) {
@@ -188,21 +190,21 @@ public final class ResearcherGameTests {
     }
 
     /** Sets the desk level on the block as well, which otherwise puts its own level back into the settlement. */
-    private static void setDeskLevel(GameTestHelper helper, int level) {
+    static void setDeskLevel(GameTestHelper helper, int level) {
         helper.getBlockEntity(DESK, JobBlockEntity.class).setJobLevel(level);
         SettlementManager.setLevel(SettlementData.get(helper.getLevel()), helper.absolutePos(DESK), level, SettlementManager.Listener.NONE);
     }
 
-    private static SettlerSkills.Skill skill(Settler settler) {
+    static SettlerSkills.Skill skill(Settler settler) {
         return settler.getSkills().get(ModJobs.RESEARCHER.get());
     }
 
-    private static int held(GameTestHelper helper, Item item) {
+    static int held(GameTestHelper helper, Item item) {
         Container container = (Container) helper.getLevel().getBlockEntity(helper.absolutePos(DESK));
         return container.countItem(item);
     }
 
-    private static void done(GameTestHelper helper, Settler settler, List<long[]> forced) {
+    static void done(GameTestHelper helper, Settler settler, List<long[]> forced) {
         settler.discard();
         forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
     }

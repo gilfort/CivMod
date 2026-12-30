@@ -53,7 +53,7 @@ public final class Research {
     }
 
     /** Whether another loaded settler of the settlement holds the Job and researches the same tier of the improvement. */
-    private static boolean researchedByOthers(Settler settler, Job job, Identifier id, int tier, int minSkill) {
+    static boolean researchedByOthers(Settler settler, Job job, Identifier id, int tier, int minSkill) {
         if (!(settler.level() instanceof ServerLevel level)) {
             return false;
         }

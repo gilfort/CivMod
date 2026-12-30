@@ -13,8 +13,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Researcher's work loop (vault {@code Jobs/Researcher.md}): the Researcher stands at its desk and studies one item
- * every {@link StudyMaterials#STUDY_TICKS} ticks ({@link ResearcherStudy}), at every skill and without speed bonuses. It keeps the desk
- * stocked ({@link ResearcherSupply}); without material the settler goes to its next job. Catch-up works the same way.
+ * every {@link StudyMaterials#STUDY_TICKS} ticks ({@link ResearcherStudy}), at every skill and without speed bonuses. It keeps the
+ * desk stocked ({@link ResearcherSupply}); without material, or with nothing left to research, the settler goes to its next job.
+ * Catch-up works the same way.
  */
 final class ResearcherLoop implements CategoryLoop {
 
@@ -29,8 +30,9 @@ final class ResearcherLoop implements CategoryLoop {
     @Override
     public JobStep plan(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime) {
         supply(level, job, site);
-        if (ResearcherStudy.next(level, site).isEmpty()) {
-            return JobStep.skip(JobStatus.MISSING_INPUTS);
+        Optional<JobStatus> idle = ResearcherStudy.idle(level, shell.settler(), site);
+        if (idle.isPresent()) {
+            return JobStep.skip(idle.get());
         }
         return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.STUDYING);
     }
@@ -50,7 +52,7 @@ final class ResearcherLoop implements CategoryLoop {
         if (spent.merge(job.jobBlock(), 1.0, Double::sum) >= StudyMaterials.STUDY_TICKS) {
             spent.remove(job.jobBlock());
             ResearcherStudy.study(level, shell, job, site.get());
-            if (ResearcherStudy.next(level, site.get()).isEmpty()) {
+            if (ResearcherStudy.idle(level, shell.settler(), site.get()).isPresent()) {
                 return JobStep.WORKED_AND_DONE;
             }
         }
@@ -73,8 +75,9 @@ final class ResearcherLoop implements CategoryLoop {
         int studied = 0;
         while (left > 0.0) {
             supply(level, job, site.get());
-            if (ResearcherStudy.next(level, site.get()).isEmpty()) {
-                shell.setStatus(job.jobBlock(), JobStatus.MISSING_INPUTS);
+            Optional<JobStatus> idle = ResearcherStudy.idle(level, shell.settler(), site.get());
+            if (idle.isPresent()) {
+                shell.setStatus(job.jobBlock(), idle.get());
                 return new SimulatedWork(studied, left);
             }
             double needed = StudyMaterials.STUDY_TICKS - spent.getOrDefault(job.jobBlock(), 0.0);

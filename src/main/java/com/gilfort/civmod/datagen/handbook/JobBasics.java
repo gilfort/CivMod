@@ -111,7 +111,7 @@ final class JobBasics {
         return List.of(
                 new HandbookPage.Text("research", "Research", HandbookChapter.text("""
                         In a job tab of a settler, click Research, then an improvement. Its EXP now goes into that
-                        research instead of its skill. Click again to stop.
+                        research instead of its skill. Click again to stop. A Researcher also advances it by studying.
 
                         Tiers cost %s EXP and need job skill %s (default). Until it has the skill, its EXP raises the skill.
                         """,

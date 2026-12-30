@@ -106,7 +106,9 @@ public enum JobStatus {
     /** Holding an apprentice place: no work of its own. */
     APPRENTICE("apprentice"),
     /** A Researcher studying at its desk. */
-    STUDYING("studying");
+    STUDYING("studying"),
+    /** A Researcher whose jobs have no improvement it can research further. */
+    NOTHING_TO_RESEARCH("nothing_to_research");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);
