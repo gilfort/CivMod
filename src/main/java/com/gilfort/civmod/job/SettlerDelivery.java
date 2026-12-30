@@ -79,10 +79,10 @@ final class SettlerDelivery {
         }
     }
 
-    /** A delivery after work that found the drop-off full is not tried again that evening. */
+    /** A delivery after work or after the job's hours that found the drop-off full is not tried again that day. */
     private void markFullAfterWork(ServerLevel level, SettlerJob job) {
         Schedule.Moment now = shell.moment(level.getOverworldClockTime());
-        if (now.dayTime() >= shell.dayTimes(now.day()).workEnd()) {
+        if (now.dayTime() >= shell.dayTimes(now.day()).workEnd() || !job.openAt(now.dayTime())) {
             shell.workplace(job.jobBlock()).setFullAfterWork(now.day());
         }
     }

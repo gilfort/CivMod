@@ -1,5 +1,7 @@
 package com.gilfort.civmod.entertainment;
 
+import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.job.SettlerWork;
 import com.gilfort.civmod.api.Entertain;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
@@ -89,7 +91,8 @@ public final class Stage {
             return;
         }
         boolean played = SettlementData.get(level).settlement(settler.getSettlementId()).filter(settlement -> settlement.blocks().stream()
-                .anyMatch(block -> isStage(block) && block.connected() && block.assignee(block.jobType()).isPresent())).isPresent();
+                .anyMatch(block -> isStage(block) && block.connected() && block.assignee(block.jobType())
+                        .filter(bard -> bard.worksWithin(SettlerWork.WORK_END, ClerkStorage.TAVERN_SHIFT_END)).isPresent())).isPresent();
         if (played) {
             settler.getWork().setEntertainment(entertainment.addCapped(CATCH_UP_POINTS, Entertain.Cap.STAGE_ACT, day));
         }

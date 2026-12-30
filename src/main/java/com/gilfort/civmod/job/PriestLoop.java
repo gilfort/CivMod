@@ -147,8 +147,10 @@ public final class PriestLoop implements CategoryLoop {
             return;
         }
         int settlement = site.get().settlement().id();
-        long clock = day * DayClock.DAY_TICKS + Shrine.glowStart(settlement, day);
-        if (clock + Shrine.GLOW_TICKS > until) {
+        long glow = Shrine.glowStart(settlement, day);
+        long clock = day * DayClock.DAY_TICKS + glow;
+        // A prayer outside the Priest's hours is not made up.
+        if (clock + Shrine.GLOW_TICKS > until || !priest.get().openAt(glow)) {
             return;
         }
         PriestLoop loop = settler.getWork().priests();
