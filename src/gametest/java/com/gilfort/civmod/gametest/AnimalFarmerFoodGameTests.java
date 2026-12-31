@@ -94,7 +94,7 @@ public final class AnimalFarmerFoodGameTests {
 
     /** Whether the farmer would ask for shears. */
     static boolean asksShears(ResourceCollectionProfile.Context context, JobDrops.Tools tools) {
-        return farmer().needs(context, tools).missing().stream().anyMatch(need -> need.items().contains(Items.SHEARS));
+        return farmer().needs(context, tools).missing().stream().anyMatch(need -> Items.SHEARS.equals(need.item()));
     }
 
     /** So many Animal Feed. */

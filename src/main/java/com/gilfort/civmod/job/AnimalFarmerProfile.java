@@ -276,10 +276,10 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
         List<Need> missing = new ArrayList<>();
         boolean lacksFeed = !group.isEmpty() && !hasFeed(tools);
         if (lacksFeed) {
-            missing.add(new Need(List.of(ModItems.ANIMAL_FEED.get()), FEED_PER_REQUEST));
+            missing.add(new Need(ModItems.ANIMAL_FEED.get(), FEED_PER_REQUEST));
         }
         if (wantsShears && !hasShears) {
-            missing.add(new Need(List.of(Items.SHEARS), 1));
+            missing.add(new Need(Items.SHEARS, 1));
         }
         return new Needs(missing, lacksFeed && !hasShears);
     }
