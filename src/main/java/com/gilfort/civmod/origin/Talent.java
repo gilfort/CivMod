@@ -87,7 +87,7 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainExp(Settler settler, Job job, int amount, int cap) {
-        return grant(settler, job, amount, cap, bonusPercent(settler, job) + AdministratorBonus.percent(settler, job), Talent::pay);
+        return grant(Earning.of(settler, job, cap, bonusPercent(settler, job) + AdministratorBonus.percent(settler, job)), amount, Talent::pay);
     }
 
     /**
@@ -100,7 +100,7 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainApprenticeExp(Settler settler, Job job, int amount, int cap) {
-        return grant(settler, job, amount, cap, bonusPercent(settler, job), Talent::pay);
+        return grant(Earning.of(settler, job, cap, bonusPercent(settler, job)), amount, Talent::pay);
     }
 
     /**
@@ -114,7 +114,7 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainStudyExp(Settler settler, Job job, int amount, int cap) {
-        return grant(settler, job, amount, cap, bonusPercent(settler, job), Talent::paySkill);
+        return grant(Earning.of(settler, job, cap, bonusPercent(settler, job)), amount, Talent::paySkill);
     }
 
     /**
@@ -137,6 +137,10 @@ public final class Talent {
      * @param bonusPercent the talent and education bonus, for work also the Administrator's
      */
     private record Earning(Settler settler, Job job, int cap, SkillRules rules, int bonusPercent) {
+
+        static Earning of(Settler settler, Job job, int cap, int bonusPercent) {
+            return new Earning(settler, job, cap, SkillRules.get(), bonusPercent);
+        }
     }
 
     /** Where a step of EXP goes. */
@@ -145,15 +149,15 @@ public final class Talent {
         Gain pay(Earning earning, int amount);
     }
 
-    private static Gain grant(Settler settler, Job job, int amount, int cap, int bonusPercent, Payment payment) {
-        SkillRules rules = SkillRules.get();
+    private static Gain grant(Earning earning, int amount, Payment payment) {
+        Settler settler = earning.settler();
+        Job job = earning.job();
         boolean favoured = favours(settler, job);
         // An apprentice gets its share of what its master earns, judged by the skill the master has now.
         Apprenticeship.share(settler, job, amount);
         // While anything is researched or learned, a lump (an apprentice's owed EXP, missed guard duty) is paid point by
         // point, so it changes over at the same tier and skill boundaries as live work.
         int step = settler.getImprovements().studies(job) ? 1 : Math.max(amount, 1);
-        Earning earning = new Earning(settler, job, cap, rules, bonusPercent);
         int levels = 0;
         int exp = 0;
         for (int left = amount; left > 0; left -= step) {

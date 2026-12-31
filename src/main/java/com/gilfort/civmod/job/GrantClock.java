@@ -25,6 +25,19 @@ final class GrantClock {
     }
 
     /**
+     * {@link #at(long, Supplier)} for something that returns nothing.
+     *
+     * @param clock  the clock value
+     * @param action what to run
+     */
+    static void at(long clock, Runnable action) {
+        at(clock, () -> {
+            action.run();
+            return null;
+        });
+    }
+
+    /**
      * Runs something that grants EXP as if it were another time.
      *
      * @param clock  the clock value

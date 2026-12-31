@@ -55,11 +55,6 @@ public final class WeekAnnouncements {
 
     /** The level as the settlement last saw it, which also covers a settler that is not loaded. */
     private static int skillLevel(Settlement settlement, SettlementBlock.Assignee assignee, Identifier job) {
-        return settlement.rosterEntry(assignee.id()).stream()
-                .flatMap(entry -> entry.jobs().stream())
-                .filter(held -> held.job().equals(job))
-                .mapToInt(RosterEntry.JobLevel::level)
-                .findFirst()
-                .orElse(0);
+        return settlement.rosterEntry(assignee.id()).map(entry -> entry.level(job)).orElse(0);
     }
 }

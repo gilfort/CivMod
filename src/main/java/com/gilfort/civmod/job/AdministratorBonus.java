@@ -39,17 +39,18 @@ public final class AdministratorBonus {
      *
      * @param settler the settler
      * @param job     the Job the EXP is for
-     * @param from    the clock value at which the EXP began to be earned
-     * @param to      the clock value up to which
+     * @param earned  the time in which the EXP was earned
      * @param amount  the EXP of the whole span
      * @param grant   grants a part of it
      */
-    static void splitByPercent(Settler settler, Job job, long from, long to, int amount, IntConsumer grant) {
+    static void splitByPercent(Settler settler, Job job, ClockSpan earned, int amount, IntConsumer grant) {
         if (!(settler.level() instanceof ServerLevel level)) {
             return;
         }
         Map<Integer, Part> parts = new LinkedHashMap<>();
         int shared = 0;
+        long from = earned.from();
+        long to = earned.to();
         // Shifts and time windows change on whole hours.
         for (long start = from, end; start < to; start = end) {
             end = Math.min(to, (Math.floorDiv(start, DayClock.HOUR_TICKS) + 1) * DayClock.HOUR_TICKS);
@@ -58,10 +59,17 @@ public final class AdministratorBonus {
                     (part, more) -> new Part(part.clock(), part.amount() + more.amount()));
             shared = upToEnd;
         }
-        parts.values().stream().filter(part -> part.amount() > 0).forEach(part -> GrantClock.at(part.clock(), () -> {
-            grant.accept(part.amount());
-            return null;
-        }));
+        parts.values().stream().filter(part -> part.amount() > 0)
+                .forEach(part -> GrantClock.at(part.clock(), () -> grant.accept(part.amount())));
+    }
+
+    /**
+     * A stretch of the clock.
+     *
+     * @param from the clock value at which it begins
+     * @param to   the clock value at which it ends
+     */
+    record ClockSpan(long from, long to) {
     }
 
     /** EXP with one bonus: a time at which it applies and how much. */
@@ -97,7 +105,6 @@ public final class AdministratorBonus {
     }
 
     private static int level(RosterEntry entry) {
-        return entry.jobs().stream().filter(job -> job.job().equals(ModJobs.ADMINISTRATOR.get().id()))
-                .mapToInt(RosterEntry.JobLevel::level).max().orElse(0);
+        return entry.level(ModJobs.ADMINISTRATOR.get().id());
     }
 }

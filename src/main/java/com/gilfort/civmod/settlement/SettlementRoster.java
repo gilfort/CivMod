@@ -75,8 +75,8 @@ public final class SettlementRoster {
         SettlementData data = SettlementData.get(level);
         data.settlement(settler.getSettlementId()).ifPresent(settlement -> settlement.rosterEntry(settler.getUUID())
                 .ifPresent(entry -> entry.administration().filter(post -> post.away() != away).ifPresent(post -> {
-                    settlement.putRosterEntry(settler.getUUID(), new RosterEntry(entry.name(), entry.jobs(), entry.missing(),
-                            Optional.of(new RosterEntry.Administration(post.window(), away))));
+                    settlement.putRosterEntry(settler.getUUID(),
+                            entry.withAdministration(Optional.of(new RosterEntry.Administration(post.window(), away))));
                     data.setDirty();
                 })));
     }

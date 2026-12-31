@@ -594,7 +594,7 @@ final class GuardLoop implements CategoryLoop {
         int jobBlockLevel = shell.jobBlockLevel(job);
         int exp = GuardDuty.dutyExp(to - from, job.jobType().baseExp(), jobBlockLevel);
         if (exp > 0) {
-            AdministratorBonus.splitByPercent(settler, job.jobType(), from, to, exp,
+            AdministratorBonus.splitByPercent(settler, job.jobType(), new AdministratorBonus.ClockSpan(from, to), exp,
                     part -> shell.gainExp(level, job, part, SettlementRules.skillCap(jobBlockLevel)));
         }
     }

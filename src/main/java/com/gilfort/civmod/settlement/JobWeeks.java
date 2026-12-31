@@ -37,14 +37,18 @@ public final class JobWeeks {
      * @param random     the random source of the draws
      */
     public static void advance(SettlementData data, Settlement settlement, long day, RandomSource random) {
-        WeekRules rules = WeekRules.current();
-        rules.weekJobs().forEach(job -> advance(data, settlement, job, day, rules, random));
+        Rolling rolling = new Rolling(data, settlement, day, WeekRules.current(), random);
+        rolling.rules().weekJobs().forEach(job -> advance(rolling, job));
     }
 
-    private static void advance(SettlementData data, Settlement settlement, Identifier job, long day, WeekRules rules, RandomSource random) {
-        List<JobWeek> own = settlement.weeks().getOrDefault(job, List.of());
-        if (own.isEmpty() || own.getLast().startDay() <= day) {
-            roll(data, settlement, job, day, rules, random);
+    /** One roll forward of a settlement's schedules up to a day, the same for every Job. */
+    private record Rolling(SettlementData data, Settlement settlement, long day, WeekRules rules, RandomSource random) {
+    }
+
+    private static void advance(Rolling rolling, Identifier job) {
+        List<JobWeek> own = rolling.settlement().weeks().getOrDefault(job, List.of());
+        if (own.isEmpty() || own.getLast().startDay() <= rolling.day()) {
+            roll(rolling, job);
         }
     }
 
@@ -62,7 +66,7 @@ public final class JobWeeks {
         if (!rules.hasWeeks(job.id())) {
             return Optional.empty();
         }
-        advance(data, settlement, job.id(), day, rules, random);
+        advance(new Rolling(data, settlement, day, rules, random), job.id());
         return runningOn(settlement, job.id(), day);
     }
 
@@ -97,7 +101,12 @@ public final class JobWeeks {
     }
 
     /** Draws the weeks of one Job until the last one starts after {@code day}. */
-    private static void roll(SettlementData data, Settlement settlement, Identifier job, long day, WeekRules rules, RandomSource random) {
+    private static void roll(Rolling rolling, Identifier job) {
+        SettlementData data = rolling.data();
+        Settlement settlement = rolling.settlement();
+        long day = rolling.day();
+        WeekRules rules = rolling.rules();
+        RandomSource random = rolling.random();
         List<JobWeek> own = new ArrayList<>(settlement.weeks().getOrDefault(job, List.of()));
         if (own.isEmpty()) {
             long interval = interval(rules, random);

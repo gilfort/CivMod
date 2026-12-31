@@ -102,6 +102,19 @@ public record RosterEntry(Component name, List<JobLevel> jobs, List<Component> m
             RosterEntry::new);
 
     /**
+     * @param job the id of a Job
+     * @return the settler's skill level in it, 0 if it does not hold the Job
+     */
+    public int level(Identifier job) {
+        return jobs.stream().filter(held -> held.job().equals(job)).mapToInt(JobLevel::level).findFirst().orElse(0);
+    }
+
+    /** This entry with another post as Administrator. */
+    RosterEntry withAdministration(Optional<Administration> post) {
+        return new RosterEntry(name, jobs, missing, post);
+    }
+
+    /**
      * A settler that is no Administrator.
      *
      * @param name    the settler's name
