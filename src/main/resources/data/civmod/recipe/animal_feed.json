@@ -1,0 +1,13 @@
+{
+  "type": "civmod:distinct_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#civmod:animal_feed_ingredients",
+    "#civmod:animal_feed_ingredients",
+    "#civmod:animal_feed_ingredients"
+  ],
+  "result": {
+    "id": "civmod:animal_feed",
+    "count": 3
+  }
+}

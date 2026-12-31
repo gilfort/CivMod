@@ -300,6 +300,8 @@
   "book.civmod.handbook.jobs.composter.about.text": "Turns anything compostable into bone meal. Items give points as in a composter, and 7 points make one bone meal.\n\n- unlock: composter\n- station: composter\n- tool: hoe\n",
   "book.civmod.handbook.jobs.composter.about.title": "Composter",
   "book.civmod.handbook.jobs.composter.description": "",
+  "book.civmod.handbook.jobs.composter.feed.text": "Give it a pattern for Animal Feed and it mixes that too, without using the hoe. It takes three different of wheat, carrot, potato, beetroot and wheat seeds. A pattern made from the output takes wheat, carrot and potato.\n\nA Craftsperson makes it more slowly, and you can craft it yourself.\n",
+  "book.civmod.handbook.jobs.composter.feed.title": "Animal Feed",
   "book.civmod.handbook.jobs.composter.name": "Composter",
   "book.civmod.handbook.jobs.concrete_mixer.about.text": "Turns concrete powder into concrete. The cauldron keeps its water. It knows only its own recipes.\n\n- unlock: water bucket\n- station: water cauldron\n",
   "book.civmod.handbook.jobs.concrete_mixer.about.title": "Concrete Mixer",
