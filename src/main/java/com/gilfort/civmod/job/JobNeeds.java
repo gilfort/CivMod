@@ -162,7 +162,8 @@ public record JobNeeds(Job job, Line station, Line tool, Line extra) {
         }
         Worker worker = strongestWorker(level, site, job, profile.get())
                 .orElseGet(() -> new Worker(ToolStaircase.rule(profile.get(), NEW_SETTLER_SKILL), false));
-        int tier = ToolStaircase.askedTier(ToolOrders.kindOf(ToolKind.of(profile.get())), worker.rule());
+        int tier = ToolStaircase.askedTier(ToolOrders.kindOf(ToolKind.of(profile.get())), worker.rule(),
+                ToolOrders.preference(site));
         String tierKey = tier == ToolStaircase.NO_TIER ? "civmod.gui.station_types.tier.none" : "civmod.gui.station_types.tier." + tier;
         return new Line(Component.translatable("civmod.gui.station_types.need.tool", Component.translatable(tierKey)),
                 new ItemStack(profile.get().toolIcon()), worker.carries() ? State.PRESENT : State.MISSING);

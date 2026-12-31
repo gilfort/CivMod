@@ -16,6 +16,7 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.ToolPreference;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -263,7 +264,8 @@ public final class SettlerClothing {
 
     /**
      * Puts on the best fitting piece of the stock for every slot where one may replace the worn piece
-     * ({@link Outfit#replaces}). A replaced piece goes into the stock; when it does not fit there, nothing changes for that slot.
+     * ({@link Outfit#replaces}). A Guard whose Home Clerk is set to "smallest" ({@link ToolPreference}) puts on the lowest rank
+     * that fits, and only where the worn piece does not fit or is worn out. A replaced piece goes into the stock; when it does not fit there, nothing changes for that slot.
      *
      * @param stock what the settler reaches at its collect inventory
      * @param tier  the settler's tier
@@ -271,21 +273,26 @@ public final class SettlerClothing {
      */
     public boolean dress(Stock stock, int tier) {
         Outfit outfit = outfit();
+        ToolPreference preference = outfit == GuardArmor.OUTFIT && settler.level() instanceof ServerLevel level
+                ? ClothingOrders.preference(level, settler) : ToolPreference.BEST;
         boolean dressed = false;
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
-            dressed |= dress(stock, slot, tier, outfit);
+            dressed |= dress(stock, slot, tier, outfit, preference);
         }
         return dressed;
     }
 
-    private boolean dress(Stock stock, EquipmentSlot slot, int tier, Outfit outfit) {
+    private boolean dress(Stock stock, EquipmentSlot slot, int tier, Outfit outfit, ToolPreference preference) {
         ItemStack old = worn(slot);
+        if (preference == ToolPreference.SMALLEST && outfit.meets(old, tier) && !ClothingRules.isWornOut(old)) {
+            return false;
+        }
         List<ItemStack> contents = stock.contents();
         int best = -1;
         for (int i = 0; i < contents.size(); i++) {
             ItemStack candidate = contents.get(i);
             if (!candidate.isEmpty() && ClothingRules.slotOf(candidate).filter(slot::equals).isPresent() && outfit.replaces(candidate, old, tier)
-                    && (best < 0 || better(outfit, candidate, contents.get(best)))) {
+                    && (best < 0 || better(outfit, preference, candidate, contents.get(best)))) {
                 best = i;
             }
         }
@@ -305,9 +312,9 @@ public final class SettlerClothing {
         return true;
     }
 
-    /** The higher rank first, then the one with more durability left. */
-    private static boolean better(Outfit outfit, ItemStack candidate, ItemStack other) {
-        int byRank = Integer.compare(outfit.rank(candidate), outfit.rank(other));
+    /** The higher rank first (the lower one with "smallest"), then the one with more durability left. */
+    private static boolean better(Outfit outfit, ToolPreference preference, ItemStack candidate, ItemStack other) {
+        int byRank = Integer.compare(outfit.rank(candidate), outfit.rank(other)) * (preference == ToolPreference.SMALLEST ? -1 : 1);
         return byRank != 0 ? byRank > 0 : ClothingRules.durability(candidate) > ClothingRules.durability(other);
     }
 

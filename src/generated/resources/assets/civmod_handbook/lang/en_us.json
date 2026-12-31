@@ -514,6 +514,8 @@
   "book.civmod.handbook.logistics.clerk.storage.title": "Storage",
   "book.civmod.handbook.logistics.clerk.supply.text": "The Workers tab of the Clerk Block has an Auto supply switch, on at first.\n\nSettlers with this Home Clerk then get missing tools, clothing, luxury items and Job supplies from the\nstore.\nMissing things are ordered and end up in their collect inventory.\n",
   "book.civmod.handbook.logistics.clerk.supply.title": "Auto supply",
+  "book.civmod.handbook.logistics.clerk.tools.text": "Below it, Tools switches between best and smallest. Best takes and orders the highest tier the skill allows.\n\nSmallest takes the lowest tier that is enough, to save rare materials, also for a Guard's weapons and armor.\n\nA better tool already held stays until it breaks. It is greyed while Auto supply is off.\n",
+  "book.civmod.handbook.logistics.clerk.tools.title": "Best or smallest",
   "book.civmod.handbook.logistics.clerk.window.text": "Right-click your Clerk and open the Storage tab to take and store items from one list, while the\nClerk is on shift. Its + button orders an item once, like the Stock tab's Once area.\n\nA stranger can look at the list and search and sort it, but cannot take, store or order.\n\nStock rules pause while the tab is open, so a wrong click cannot start a big order.\n",
   "book.civmod.handbook.logistics.clerk.window.title": "Your own access",
   "book.civmod.handbook.logistics.delivery_slips.cooldown.text": "After a visit a slip rests for 30 seconds (default). After 3 empty visits in a row it rests 60\nseconds, after 3 more 120 seconds.\n\nA visit that moves something starts over.\n",

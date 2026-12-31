@@ -1138,7 +1138,7 @@ public final class ProducingLoop implements CategoryLoop {
         if (source.equals(site.collect())) {
             for (Ingredient tool : round.tools) {
                 if (SettlerTools.best(settler, tool).isEmpty()) {
-                    SettlerTools.take(settler, stock, tool);
+                    SettlerTools.take(settler, stock, tool, ToolOrders.preference(site));
                 }
             }
         }

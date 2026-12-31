@@ -5,6 +5,7 @@ import java.util.Optional;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -39,11 +40,12 @@ final class GuardSidearm {
      * @param settler the Guard
      * @param job     its Guard Job
      * @param stock   what it reaches at its collect inventory
+     * @param preference whether the best or the smallest one is taken
      * @return whether it took a sidearm onto its belt
      */
-    static boolean take(Settler settler, SettlerJob job, Stock stock) {
+    static boolean take(Settler settler, SettlerJob job, Stock stock, ToolPreference preference) {
         return due(settler, job)
-                .filter(kind -> SettlerTools.take(settler, stock, kind.isTool(), settler.getWork().toolRule(job, kind)))
+                .filter(kind -> SettlerTools.take(settler, stock, kind.isTool(), settler.getWork().toolRule(job, kind), preference))
                 .isPresent();
     }
 

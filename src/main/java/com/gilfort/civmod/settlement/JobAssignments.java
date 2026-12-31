@@ -704,6 +704,20 @@ public final class JobAssignments {
     }
 
     /**
+     * Sets which tool the automatic supply of a Clerk JobBlock takes and orders.
+     *
+     * @param data       the dimension's settlement data
+     * @param jobBlock   the Clerk JobBlock position
+     * @param preference the best or the smallest tool
+     */
+    public static void setToolPreference(SettlementData data, BlockPos jobBlock, ToolPreference preference) {
+        JobBlockSite.blockAt(data, jobBlock).filter(found -> found.toolPreference() != preference).ifPresent(found -> {
+            found.setToolPreference(preference);
+            data.changed();
+        });
+    }
+
+    /**
      * Sets the treasure option of a Fisherman Block.
      *
      * @param data     the dimension's settlement data

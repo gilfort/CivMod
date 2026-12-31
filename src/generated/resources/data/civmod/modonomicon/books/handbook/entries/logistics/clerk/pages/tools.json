@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "tools",
+  "show_title_separator": true,
+  "sort_number": 6,
+  "text": "book.civmod.handbook.logistics.clerk.tools.text",
+  "title": "book.civmod.handbook.logistics.clerk.tools.title"
+}
