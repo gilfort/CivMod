@@ -20,7 +20,10 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.origin.Talent;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.JobWeek;
+import com.gilfort.civmod.settlement.JobWeeks;
 import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.StockRules;
 
 import net.minecraft.core.BlockPos;
@@ -33,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
  * The production rules of a Resource Collection Job (vault {@code Systems/Resource Collection Jobs.md},
  * {@code Systems/JobSkill Level.md}, catch-up "same rules as live play" in {@code Systems/Settlement.md}): advances a
  * job by a number of work ticks and reports what came out. Live play calls it per {@link WorkBatch}, catch-up per simulated
- * hour; this is the only copy of speed × productivity × biome bonus, tool choice, tool wear, double drops, EXP and XP.
+ * hour; this is the only copy of speed × productivity × biome bonus, tool choice, tool wear, double drops (biome and good or bad week), EXP and XP.
  * <p>
  * Production runs one unit at a time: the job's fractional accumulator (kept in its {@link Workplace} between calls)
  * fills at speed × productivity per second; each full unit is one {@link ResourceCollectionProfile#produce} roll with the best tool
@@ -195,6 +198,8 @@ final class WorkRules {
         int cap = site.skillCap();
         int skillLevel = settler.getWork().effectiveLevel(job);
         BiomeBonus bonus = workplace.biomeBonus(level, job.jobType());
+        double weekChance = JobWeeks.running(SettlementData.get(level), site.settlement(), job.jobType(), span.day(level), level.getRandom())
+                .map(JobWeek::chance).orElse(0.0);
         double speedFactor = SettlerSpeed.speedFactor(settler.getWork(), level, span, job);
         double accumulated = workplace.production();
         double ticks = workTicks;
@@ -264,7 +269,7 @@ final class WorkRules {
                     wear++;
                 }
                 // A lost double drop (negative chance) yields nothing, but counts as work like an empty roll.
-                List<ItemStack> stacks = crafted.isPresent() ? produced.get().stacks() : bonus.applyDoubleDrop(produced.get().stacks(), level.getRandom());
+                List<ItemStack> stacks = crafted.isPresent() ? produced.get().stacks() : bonus.applyDoubleDrop(produced.get().stacks(), level.getRandom(), weekChance);
                 // A roll that yields nothing earns no profile XP. Read before the output takes the stacks; after the wear, so the tool
                 // can repair what this roll cost it.
                 settler.getWork().collectXp(level, job, SettlerXp.gains(JobBalancing.of(job.jobType()).xp(), stacks.isEmpty() ? XpGain.NONE : produced.get().xp(), stacks),

@@ -660,8 +660,8 @@ final class CollectingAndServiceJobEntries {
                         """),
                 new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
                         The record of the settlement, newest line first, each with its day: the founding, every settler
-                        who joins, is born, grows up, dies or is brought back, and the first masterwork, the first
-                        level %d and the first successful mission of a settler in a Job.
+                        who joins, is born, grows up, dies or is brought back, every good or bad week that starts,
+                        and a settler's first masterwork, level %d and first successful mission in a Job.
 
                         It shows %d lines. "Load more" adds %d older ones.
 

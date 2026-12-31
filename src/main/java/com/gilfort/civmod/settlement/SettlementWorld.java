@@ -498,7 +498,9 @@ public final class SettlementWorld {
     public static void morning(ServerLevel level, long day) {
         // Before the dissolving: the dead of a settlement that goes today are read out as well.
         Graves.endMemorials(level);
-        SettlementManager.morning(SettlementData.get(level), day, listener(level));
+        SettlementData data = SettlementData.get(level);
+        SettlementManager.morning(data, day, listener(level));
+        data.settlements().forEach(settlement -> JobWeeks.advance(data, settlement, day, level.getRandom()));
     }
 
     /**

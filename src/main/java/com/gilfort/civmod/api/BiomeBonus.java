@@ -97,7 +97,11 @@ public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Facto
      * @return the number of copies (0 = lost, 1 = the stack as it is)
      */
     public int copies(ItemStack stack, RandomSource random) {
-        double sum = doubleDropChance(stack);
+        return copies(stack, random, 0.0);
+    }
+
+    private int copies(ItemStack stack, RandomSource random, double extraChance) {
+        double sum = doubleDropChance(stack) + extraChance;
         if (sum == 0.0) {
             return 1;
         }
@@ -117,12 +121,25 @@ public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Facto
      * @return the stacks the settler gets (the same list without a double drop entry)
      */
     public List<ItemStack> applyDoubleDrop(List<ItemStack> stacks, RandomSource random) {
-        if (doubleDrops.isEmpty()) {
+        return applyDoubleDrop(stacks, random, 0.0);
+    }
+
+    /**
+     * {@link #applyDoubleDrop(List, RandomSource)} with a further chance that adds to S of every stack, as a good or bad week
+     * of the Job does.
+     *
+     * @param stacks      the produced stacks
+     * @param random      the random source
+     * @param extraChance the chance on top of the biome's, negative to lose drops
+     * @return the stacks the settler gets
+     */
+    public List<ItemStack> applyDoubleDrop(List<ItemStack> stacks, RandomSource random, double extraChance) {
+        if (doubleDrops.isEmpty() && extraChance == 0.0) {
             return stacks;
         }
         List<ItemStack> result = new ArrayList<>(stacks.size());
         for (ItemStack stack : stacks) {
-            int copies = stack.isEmpty() ? 1 : copies(stack, random);
+            int copies = stack.isEmpty() ? 1 : copies(stack, random, extraChance);
             for (int i = 0; i < copies; i++) {
                 result.add(i == 0 ? stack : stack.copy());
             }

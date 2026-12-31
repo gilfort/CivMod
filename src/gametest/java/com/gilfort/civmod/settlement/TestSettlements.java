@@ -1,6 +1,7 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -42,6 +43,16 @@ public final class TestSettlements {
      */
     public static void foundedOn(Settlement settlement, long day) {
         settlement.setHistory(settlement.history().withFoundingDay(day));
+    }
+
+    /**
+     * Sets the weeks of one Job, so a test chooses the days and the chance instead of drawing them.
+     *
+     * @param settlement the settlement
+     * @param weeks      the weeks of one Job, oldest first
+     */
+    public static void weeks(Settlement settlement, JobWeek... weeks) {
+        settlement.setWeeks(Map.of(weeks[0].job(), List.of(weeks)));
     }
 
     /**
