@@ -264,7 +264,9 @@ public final class SpecialistGameTests {
 
     private static void catchUp(ServerLevel level, Settler settler) {
         long dayStart = Math.floorDiv(level.getOverworldClockTime(), 24000L) * 24000L;
-        settler.getWork().setCatchUp(dayStart - 24000L, dayStart - 24000L + WORK_TICKS);
+        // From 07:00: a settler wakes up to 499 ticks after 06:00, and off shift it is no free specialist.
+        long from = dayStart - 24000L + 1000L;
+        settler.getWork().setCatchUp(from, from + WORK_TICKS);
         CatchUp.runNow(level, List.of(settler));
     }
 }
