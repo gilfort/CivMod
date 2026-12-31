@@ -69,6 +69,16 @@ final class SlipTrips {
     }
 
     /**
+     * What a visit of a slip works out at its source, before anything is taken.
+     *
+     * @param order the slip
+     * @param stock what the source holds
+     * @param plan  what goes where
+     */
+    record Planned(SlipOrders.Order order, Stock stock, SlipPlan plan) {
+    }
+
+    /**
      * The visit of a Delivery Slip: scans the source, works out what goes where and takes it; the stops follow as
      * {@link #legs}. Nothing to move: the Deliveryman is done here and takes the next task. Either way the slip rests for
      * its cooldown and its task is gone until then.
@@ -77,32 +87,58 @@ final class SlipTrips {
      * @param task  the slip task
      */
     void collect(DeliverymanLoop.Collection visit, DeliveryTask task) {
+        plan(visit, task).ifPresent(planned -> carryOut(visit, task, planned));
+    }
+
+    /**
+     * Scans the source of a slip and works out what goes where. A slip that was taken out, or a source that cannot be
+     * read now, ends the task without a visit.
+     *
+     * @param visit the visit
+     * @param task  the slip task
+     * @return the plan, empty without a visit
+     */
+    Optional<Planned> plan(DeliverymanLoop.Collection visit, DeliveryTask task) {
         ServerLevel level = visit.level();
         Settlement settlement = visit.settlement();
-        SettlementData data = SettlementData.get(level);
         Optional<SlipOrders.Order> found = SlipOrders.order(settlement, task);
         if (found.isEmpty() || !level.isLoaded(task.source())) {
             // The slip was taken out, or the source cannot be read now: no visit happened.
-            Deliveries.done(data, settlement, task.id());
-            return;
+            Deliveries.done(SettlementData.get(level), settlement, task.id());
+            return Optional.empty();
         }
         SlipOrders.Order order = found.get();
         Stock stock = visit.stockAt(task.source());
         SlipPlan plan = SlipPlan.of(order.slip(), order.clerk().orders().clock(order.slip().id()), stock,
                 target -> unreachable.contains(target) ? Stock.EMPTY : ClerkStorage.stock(level, target, true), visit.capacity(), level.getRandom());
+        return Optional.of(new Planned(order, stock, plan));
+    }
+
+    /**
+     * Takes what the plan says, sets up the {@link #legs} and lets the slip rest.
+     *
+     * @param visit   the visit
+     * @param task    the slip task
+     * @param planned what {@link #plan} worked out
+     */
+    void carryOut(DeliverymanLoop.Collection visit, DeliveryTask task, Planned planned) {
+        ServerLevel level = visit.level();
+        SettlementData data = SettlementData.get(level);
+        SlipOrders.Order order = planned.order();
+        Stock stock = planned.stock();
         int before = visit.load().count();
-        plan.take().forEach((item, count) -> stock.take(item, count).forEach(visit.load()::add));
+        planned.plan().take().forEach((item, count) -> stock.take(item, count).forEach(visit.load()::add));
         boolean moved = visit.load().count() > before;
         if (moved) {
             visit.handedOut(stock, task.source());
         }
         legs.clear();
         if (moved) {
-            legs.addAll(plan.legs());
+            legs.addAll(planned.plan().legs());
         }
         SlipOrders.visited(data, order.clerk(), order.slip().id(),
-                new SlipOrders.Visit(level.getGameTime(), moved, SlipOrders.World.of(level).baseSeconds(), plan.next()));
-        Deliveries.done(data, settlement, task.id());
+                new SlipOrders.Visit(level.getGameTime(), moved, SlipOrders.World.of(level).baseSeconds(), planned.plan().next()));
+        Deliveries.done(data, visit.settlement(), task.id());
     }
 
     /**
