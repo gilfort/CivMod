@@ -31,6 +31,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.advancements.predicates.StatePropertiesPredicate;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -58,6 +59,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -520,12 +522,12 @@ public final class JobDrops {
             if (entry.tool().isPresent()) {
                 tools.wear(entry::isTool);
             }
-            if (!block.isEmpty() && EnchantmentLevels.of(tool, Enchantments.SILK_TOUCH) > 0) {
+            if (!block.isEmpty() && enchantmentLevel(level, tool, Enchantments.SILK_TOUCH) > 0) {
                 silk = true;
                 continue;
             }
             int count = entry.result().count().roll(random);
-            for (int i = EnchantmentLevels.of(tool, bonus); i > 0; i--) {
+            for (int i = enchantmentLevel(level, tool, bonus); i > 0; i--) {
                 count += random.nextInt(2);
             }
             Item item = entry.result().item();
@@ -538,6 +540,14 @@ public final class JobDrops {
             stacks.add(block.copyWithCount(1));
         }
         return stacks;
+    }
+
+    private static int enchantmentLevel(ServerLevel level, ItemStack stack, ResourceKey<Enchantment> key) {
+        if (stack.isEmpty()) {
+            return 0;
+        }
+        Holder<Enchantment> enchantment = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        return EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack);
     }
 
     /**
