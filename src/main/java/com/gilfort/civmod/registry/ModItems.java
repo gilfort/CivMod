@@ -118,6 +118,8 @@ public final class ModItems {
     public static final DeferredItem<Item> CRAFTING_UPGRADE = ITEMS.registerSimpleItem("crafting_upgrade");
     /** Unlocks the recipe tab of a Clerk's window ({@link com.gilfort.civmod.block.ClerkUpgrade}). */
     public static final DeferredItem<Item> RECIPE_UPGRADE = ITEMS.registerSimpleItem("recipe_upgrade");
+    /** Mixed from vegetables, for the Animal Farmer's animals (vault {@code Jobs/Animal Farmer.md}); no settler eats it. */
+    public static final DeferredItem<Item> ANIMAL_FEED = ITEMS.registerSimpleItem("animal_feed");
 
     /**
      * The Experience Nugget (vault {@code Systems/Settler XP.md}): carries settler XP, in the tag {@code civmod:xp_items}. A right

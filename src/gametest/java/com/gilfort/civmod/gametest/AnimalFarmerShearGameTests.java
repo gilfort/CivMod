@@ -13,6 +13,7 @@ import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.Holds;
 
 import net.minecraft.core.BlockPos;
@@ -103,7 +104,7 @@ public final class AnimalFarmerShearGameTests {
     private static void withoutShears(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         AnimalFarmerGameTests.animal(helper, EntityTypes.SHEEP, SHEEP, false);
-        BlockPos chest = AnimalFarmerFoodGameTests.chest(helper, new ItemStack(Items.WHEAT, 20));
+        BlockPos chest = AnimalFarmerFoodGameTests.chest(helper, AnimalFarmerFoodGameTests.feed(20));
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, AnimalFarmerFoodGameTests.scan(helper), Set.of());
         JobDrops.Tools tools = AnimalFarmerFoodGameTests.collect(helper, chest);
@@ -111,7 +112,7 @@ public final class AnimalFarmerShearGameTests {
             ResourceCollectionProfile.Produced produced = farmer().produce(context, tools).orElseThrow();
             helper.assertTrue(produced.stacks().stream().anyMatch(stack -> stack.is(Items.MUTTON)), "Every roll slaughters: " + produced.stacks());
         }
-        helper.assertValueEqual(AnimalFarmerFoodGameTests.inChest(helper, Items.WHEAT), 0, "Every roll cost its food");
+        helper.assertValueEqual(AnimalFarmerFoodGameTests.inChest(helper, ModItems.ANIMAL_FEED.get()), 0, "Every roll cost its food");
         helper.assertTrue(AnimalFarmerFoodGameTests.noFood(context, tools), "Without shears and food the farmer is out of food");
         helper.assertTrue(farmer().produce(context, tools).isEmpty(), "and rolls nothing");
         settler.discard();
@@ -122,7 +123,7 @@ public final class AnimalFarmerShearGameTests {
     private static void switchedOff(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         AnimalFarmerGameTests.animal(helper, EntityTypes.SHEEP, SHEEP, false);
-        BlockPos chest = AnimalFarmerFoodGameTests.chest(helper, new ItemStack(Items.SHEARS), new ItemStack(Items.WHEAT, 20));
+        BlockPos chest = AnimalFarmerFoodGameTests.chest(helper, new ItemStack(Items.SHEARS), AnimalFarmerFoodGameTests.feed(20));
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, AnimalFarmerFoodGameTests.scan(helper),
                 Set.of(AnimalFarmerProfile.SHEAR_SHEEP));
@@ -131,7 +132,7 @@ public final class AnimalFarmerShearGameTests {
             ResourceCollectionProfile.Produced produced = farmer().produce(context, tools).orElseThrow();
             helper.assertTrue(produced.stacks().stream().anyMatch(stack -> stack.is(Items.MUTTON)), "Every roll slaughters: " + produced.stacks());
         }
-        helper.assertValueEqual(AnimalFarmerFoodGameTests.inChest(helper, Items.WHEAT), 0, "Every roll cost its food");
+        helper.assertValueEqual(AnimalFarmerFoodGameTests.inChest(helper, ModItems.ANIMAL_FEED.get()), 0, "Every roll cost its food");
         helper.assertTrue(AnimalFarmerFoodGameTests.noFood(context, tools), "Shears do not keep the farmer working while the entry is off");
         helper.assertTrue(farmer().produce(context, tools).isEmpty(), "and nothing is rolled");
         // Excluding the sheep instead leaves the shear entry alone.
@@ -169,8 +170,8 @@ public final class AnimalFarmerShearGameTests {
      */
     private static void ordersShears(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        AnimalFarmerFoodGameTests.Farm farm = AnimalFarmerFoodGameTests.farm(helper, EntityTypes.SHEEP, AnimalFarmerFoodGameTests.Collect.CLERK, new ItemStack(Items.WHEAT, 8));
-        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(Items.WHEAT), 8);
+        AnimalFarmerFoodGameTests.Farm farm = AnimalFarmerFoodGameTests.farm(helper, EntityTypes.SHEEP, AnimalFarmerFoodGameTests.Collect.CLERK, AnimalFarmerFoodGameTests.feed(8));
+        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(ModItems.ANIMAL_FEED.get()), 8);
         helper.succeedWhen(() -> {
             helper.assertTrue(farm.requests().stream().anyMatch(request -> request.item().is(Items.SHEARS) && request.amount() == 1
                     && request.target().equals(Optional.of(farm.clerk()))), "The farmer asks for shears: " + farm.settlement().requests());

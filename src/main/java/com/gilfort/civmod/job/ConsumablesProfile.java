@@ -12,18 +12,18 @@ import net.minecraft.world.item.Item;
 public interface ConsumablesProfile extends DropPoolProfile {
 
     /**
-     * One kind of thing the collect inventory lacks.
+     * One thing the collect inventory lacks.
      *
-     * @param items  the items that serve, in registry order (one of them is enough)
+     * @param item   the item
      * @param amount how many of them one request asks for
      */
-    record Need(List<Item> items, int amount) {
+    record Need(Item item, int amount) {
     }
 
     /**
      * What the collect inventory lacks.
      *
-     * @param missing what is to be fetched, for every kind once
+     * @param missing what is to be fetched, every item once
      * @param stuck   whether the Job could roll something but nothing can be rolled for lack of it: it shows "No food"
      */
     record Needs(List<Need> missing, boolean stuck) {

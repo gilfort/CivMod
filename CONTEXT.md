@@ -94,6 +94,9 @@ _Avoid_: Reading the armour slots of the inventory without `SettlerClothing`; ch
 The tier 0 to 4 of a tool, a weapon or a piece of armor, one rule in `ToolTiers.tier`: (1) the item tag `civmod:gear_tier/0` to `/4`, (2) for a tool the `#incorrect_for_*_tool` tag of its tool component, (3) the repair material of its `repairable` component in the **Material tier** tags, (4) otherwise tier 1. Ships tagged: vanilla swords, axes, spears and armor (wood / gold / leather 0, stone / copper / chain 1, iron 2, diamond 3, netherite 4). The tool staircase (`ToolStaircase`) judges tools, a Guard's weapon (`GuardWeapons`) and a Guard's armor (`GuardArmor`) with it.
 _Avoid_: Reading the mining level of a tool component for a tier (`ToolTiers.tier` knows all steps)
 
+**Efficiency**:
+The vanilla enchantment on the tool of a Resource Collection Job: +20 % work speed per level on top of the tool's gear tier, and the higher level goes first among tools of one tier when one is fetched. Guard weapons ignore it. Code: `ToolEfficiency`, `ToolStaircase.Rule.Efficiency`.
+
 **Material tier**:
 The item tags `civmod:material_tier/0` to `/4` that sort repair materials (a pack puts `#c:ingots/steel` into `/3`): an item whose `repairable` component lists a material of a tier, and no item tag or mining level that says otherwise, has that tier. The highest tier wins when an item lists materials of several.
 
@@ -304,8 +307,12 @@ A Specialization of the Gatherer (unlocked by bamboo) that collects with an axe 
 A Specialization of the Gatherer (unlocked by a composter) that works the crop field around a **Scarecrow**: with a hoe it collects the loot of the mature crops of `#minecraft:crops` and mature nether wart within 5 × JobBlock level of the scarecrow of the day; without a scarecrow "Blocked", "No scarecrow". Code: `VeggyFarmerProfile`, `ModJobs.VEGGY_FARMER`.
 
 **Animal Farmer**:
-A Specialization of the Gatherer (unlocked by a hay bale) that collects the loot of the adult animals of `#civmod:farm_animals` around an exposed hay bale (5 × JobBlock level) without killing them, and eggs from chickens; with an axe, whose Looting counts. An animal type is at its Max only when every item its loot can give is. Innate recipes: milk, mushroom stew. Code: `AnimalFarmerProfile`, `AnimalScan`, `LootItems`, `ModJobs.ANIMAL_FARMER`.
+A Specialization of the Gatherer (unlocked by a hay bale) that collects the loot of the adult animals of `#civmod:farm_animals` around an exposed hay bale (5 × JobBlock level) without killing them, and eggs from chickens; with an axe, whose Looting counts. Every roll on an animal costs Animal Feed. An animal type is at its Max only when every item its loot can give is. Innate recipes: milk, mushroom stew. Code: `AnimalFarmerProfile`, `AnimalScan`, `LootItems`, `ModJobs.ANIMAL_FARMER`.
 _Avoid_: Rancher, butcher (no animal is killed)
+
+**Animal Feed**:
+The item `civmod:animal_feed` the Animal Farmer pays each roll with: 3 different items of the tag `civmod:animal_feed_ingredients` make 3, by a recipe of type `civmod:distinct_shapeless` (shapeless, every item different). The Baker is its specialist (`recipe_allow`), the Craftsperson the slower fallback; no settler eats it. Code: `ModItems.ANIMAL_FEED`, `DistinctShapelessRecipe`.
+_Avoid_: Fodder, animal food (that is what breeds an animal and pays no roll)
 
 **Beekeeper**:
 A Specialization of the Gatherer (unlocked by a beehive) that collects honeycomb with shears from the beehives and bee nests holding honey around its work place (5 × JobBlock level), never changing their honey level; a full hive (honey level 5) offers honey bottles. Code: `BeekeeperProfile` (a `BlockCountScan` per block and honey level), `ModJobs.BEEKEEPER`.
@@ -715,7 +722,7 @@ The item tag a crafting Specialization is limited to (`ProducingProfile.domain`)
 _Avoid_: Material set, category
 
 **Pattern**:
-One of the 54 slots of a pattern library: a 3×3 grid and an output. Made from the output alone it follows a recipe of the profile's recipe types (tag ingredients flexible, arrows cycle the recipes making the item; crafting recipes keep their shape, others fill the cells in order); made from inputs it uses exactly those items. Every Producing Job unlocked at a JobBlock has its own library and Patterns tab (`SettlementBlock.Library`, `SettlementBlock.patterns(job)`); a settler works only its Job's library. A library whose Job is no longer unlocked is "locked" (`Patterns.locked`): kept, unusable, not editable. A pattern of a recipe type its Job no longer follows stays ("foreign") with its checkmark. A pattern the Job cannot use (locked, foreign or filtered) is "unusable", greyed out in the tab (`Patterns.unusable`, `PatternsTabData.unusable`); not to be confused with the job status Blocked. Code: `Pattern` (data), `Patterns` (edit, `inputs`, `usable`, all per Job), `PatternRecipes` (recipe lookup); GUI via `PatternsTab` (one per Job, `JobBlockMenu.patternJobs`), data `PatternsTabData`.
+One of the 54 slots of a pattern library: a 3×3 grid and an output. Made from the output alone it follows a recipe of the profile's recipe types (tag ingredients flexible, arrows cycle the recipes making the item; crafting recipes keep their shape, others fill the cells in order; a `civmod:distinct_shapeless` recipe names concrete, different items instead of its tags); made from inputs it uses exactly those items. Every Producing Job unlocked at a JobBlock has its own library and Patterns tab (`SettlementBlock.Library`, `SettlementBlock.patterns(job)`); a settler works only its Job's library. A library whose Job is no longer unlocked is "locked" (`Patterns.locked`): kept, unusable, not editable. A pattern of a recipe type its Job no longer follows stays ("foreign") with its checkmark. A pattern the Job cannot use (locked, foreign or filtered) is "unusable", greyed out in the tab (`Patterns.unusable`, `PatternsTabData.unusable`); not to be confused with the job status Blocked. Code: `Pattern` (data), `Patterns` (edit, `inputs`, `usable`, all per Job), `PatternRecipes` (recipe lookup); GUI via `PatternsTab` (one per Job, `JobBlockMenu.patternJobs`), data `PatternsTabData`.
 _Avoid_: Recipe (a pattern follows one), blueprint
 
 **Always produce**:

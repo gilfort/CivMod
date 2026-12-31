@@ -11,10 +11,13 @@ import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.logistics.EnchantMark;
 import com.gilfort.civmod.settlement.ToolPreference;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
  * The tool staircase (vault {@code Systems/Needs.md}, decisions of 2026-11-04): the skill a settler has in a Job sets which
@@ -31,7 +34,8 @@ import net.minecraft.world.item.ItemStack;
  * The table is fixed in code. In the enchanted bands the supply orders an enchanted tool of the required tier ({@link ToolOrders}). A tool above the allowed tier is ignored completely. The staircase applies to every
  * Resource Collection profile whose tool is an axe, hoe, shovel or pickaxe ({@link #appliesTo}), to the weapons of a Guard
  * ({@link GuardWeapons}) and to its armor ({@link GuardArmor}); the answers to "which tool may it use, which does it need"
- * for a skill are a {@link Rule}. Tiers come from {@link ToolTiers}.
+ * for a skill are a {@link Rule}. Tiers come from {@link ToolTiers}. Among collecting tools of one tier the higher
+ * Efficiency goes first ({@link ToolEfficiency}); it means nothing for weapons.
  */
 public final class ToolStaircase {
 
@@ -54,11 +58,30 @@ public final class ToolStaircase {
      * @param allowed  the highest tool tier it may use
      * @param required the tier it needs, {@link #NO_TIER} if none
      * @param enchanted whether the required tool must be enchanted
+     * @param efficiency what Efficiency means for the order of the tools
      */
-    public record Rule(int allowed, int required, boolean enchanted) {
+    public record Rule(int allowed, int required, boolean enchanted, Efficiency efficiency) {
 
         /** No restriction: every tier is allowed and nothing is required (Jobs outside the staircase). */
         public static final Rule NONE = new Rule(ToolTiers.MAX_TIER, NO_TIER, false);
+
+        /** What Efficiency means for the order of tools of one tier. */
+        public enum Efficiency {
+            /** The tool of a Resource Collection Job: the higher level goes first. */
+            ORDERS_TOOLS,
+            /** Weapons and everything else that is no collecting tool. */
+            IGNORED
+        }
+
+        /** A rule that pays no attention to Efficiency: weapons and everything that is no collecting tool. */
+        public Rule(int allowed, int required, boolean enchanted) {
+            this(allowed, required, enchanted, Efficiency.IGNORED);
+        }
+
+        /** @return this rule for the tool of a Resource Collection Job */
+        private Rule collecting() {
+            return new Rule(allowed, required, enchanted, Efficiency.ORDERS_TOOLS);
+        }
 
         /**
          * @param stack a tool
@@ -77,10 +100,13 @@ public final class ToolStaircase {
         }
 
         /** The rank of a tool that meets the requirement, above the strength of any tool. */
-        private static final int MEETS_RANK = 1000;
+        private static final int MEETS_RANK = 100_000;
+        /** The strength of one tier, above that of any Efficiency. */
+        private static final int TIER_STRENGTH = 1000;
 
         /**
-         * Orders tools: one that meets the requirement beats one that does not, then the higher tier, then an enchanted tool.
+         * Orders tools: one that meets the requirement beats one that does not, then the higher tier, then (for a collecting
+         * tool) the higher Efficiency, then an enchanted tool.
          *
          * @param stack a tool
          * @return its rank, higher is better
@@ -92,18 +118,36 @@ public final class ToolStaircase {
         /**
          * Orders tools for taking one into use. With {@link ToolPreference#BEST} this is {@link #rank}. With
          * {@link ToolPreference#SMALLEST} a tool that meets the requirement still beats one that does not, but among those
-         * that meet it the lower tier and the plain tool win; among those that do not, the higher tier still does.
+         * that meet it the lower tier wins, then the higher Efficiency, then the plain tool; among those that do not, the
+         * higher tier still does.
          *
          * @param stack      a tool
          * @param preference which tool to take
          * @return its value, higher is taken first
          */
         int fetchRank(ItemStack stack, ToolPreference preference) {
-            return preference == ToolPreference.SMALLEST && meets(stack) ? MEETS_RANK - strength(stack) : rank(stack);
+            if (preference != ToolPreference.SMALLEST || !meets(stack)) {
+                return rank(stack);
+            }
+            // The lower tier first, then the higher Efficiency, then the plain tool.
+            return MEETS_RANK - tierStrength(stack) + efficiencyStrength(stack) - enchantedStrength(stack);
         }
 
-        private static int strength(ItemStack stack) {
-            return ToolTiers.tier(stack) * 10 + (isEnchanted(stack) ? 1 : 0);
+        private int strength(ItemStack stack) {
+            return tierStrength(stack) + efficiencyStrength(stack) + enchantedStrength(stack);
+        }
+
+        private int tierStrength(ItemStack stack) {
+            return ToolTiers.tier(stack) * TIER_STRENGTH;
+        }
+
+        /** Two per level, so one level outweighs the enchanted mark. */
+        private int efficiencyStrength(ItemStack stack) {
+            return efficiency == Efficiency.ORDERS_TOOLS ? 2 * EnchantmentLevels.of(stack, Enchantments.EFFICIENCY) : 0;
+        }
+
+        private int enchantedStrength(ItemStack stack) {
+            return isEnchanted(stack) ? 1 : 0;
         }
     }
 
@@ -127,10 +171,11 @@ public final class ToolStaircase {
     /**
      * @param profile a Job's profile
      * @param skill   the Job skill level
-     * @return the rule of the skill if the staircase applies to the Job, else {@link Rule#NONE}
+     * @return the rule of the skill if the staircase applies to the Job, else {@link Rule#NONE}; in both cases with
+     *         Efficiency ordering the tools
      */
     public static Rule rule(ResourceCollectionProfile profile, int skill) {
-        return appliesTo(profile) ? forSkill(skill) : Rule.NONE;
+        return (appliesTo(profile) ? forSkill(skill) : Rule.NONE).collecting();
     }
 
     /**
@@ -186,7 +231,7 @@ public final class ToolStaircase {
      * @return whether it has at least one enchantment that is not a curse
      */
     public static boolean isEnchanted(ItemStack stack) {
-        return EnchantMark.hasBlessing(stack.getEnchantments());
+        return EnchantMark.hasBlessing(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
     }
 
     /**

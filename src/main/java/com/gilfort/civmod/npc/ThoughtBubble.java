@@ -53,7 +53,7 @@ public enum ThoughtBubble {
     STORY(Kind.SPEECH_REPEATING),
     /** Problem: no usable tool (the needed tool). */
     NO_TOOL(Kind.PROBLEM),
-    /** Problem: the Animal Farmer has no food for its animals (wheat). */
+    /** Problem: the Animal Farmer has no food for its animals (Animal Feed). */
     NO_FOOD(Kind.PROBLEM),
     /** Problem: the drop-off or the Deliveryman's store is full (the drop-off marker). */
     DROP_OFF_FULL(Kind.PROBLEM),

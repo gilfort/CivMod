@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.FarmCurve;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.api.ScanResult;
+import com.gilfort.civmod.job.LumberjackOutput;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SavedScan;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -55,6 +56,7 @@ public final class BeekeeperGameTests {
             register(helper, "beekeeper_delivers_honeycomb", BeekeeperGameTests::deliversHoneycomb);
             register(helper, "beekeeper_needs_honey", BeekeeperGameTests::needsHoney);
             register(helper, "beekeeper_no_tool", BeekeeperGameTests::noTool);
+            register(helper, "beekeeper_shears_tier", BeekeeperGameTests::shearsTier);
         });
     }
 
@@ -148,6 +150,15 @@ public final class BeekeeperGameTests {
             settler.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
+    }
+
+    /** Better shears are faster by their tool tier; vanilla shears stay at ×1.0. */
+    private static void shearsTier(GameTestHelper helper) {
+        ResourceCollectionProfile profile = ModJobs.BEEKEEPER.get().profile(ResourceCollectionProfile.class).orElseThrow();
+        double vanilla = profile.speed(1, new ItemStack(Items.SHEARS));
+        assertNear(helper, vanilla, LumberjackOutput.speed(1), "Vanilla shears, the common base speed");
+        assertNear(helper, profile.speed(1, GearTierGameTests.repairedWith(Items.SHEARS, Items.DIAMOND)), vanilla * 1.5, "Diamond-repaired shears, T3");
+        helper.succeed();
     }
 
     private static void assertNear(GameTestHelper helper, double actual, double expected, String what) {

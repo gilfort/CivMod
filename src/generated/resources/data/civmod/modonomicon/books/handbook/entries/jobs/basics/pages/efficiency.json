@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "efficiency",
+  "show_title_separator": true,
+  "sort_number": 30,
+  "text": "book.civmod.handbook.jobs.basics.efficiency.text",
+  "title": "book.civmod.handbook.jobs.basics.efficiency.title"
+}

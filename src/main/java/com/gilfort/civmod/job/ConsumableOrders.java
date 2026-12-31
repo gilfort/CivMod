@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
@@ -23,7 +22,6 @@ import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
@@ -118,9 +116,7 @@ final class ConsumableOrders {
 
     /** @return whether the need reached the collect inventory */
     private static boolean supply(Worker who, BlockPos home, ConsumablesProfile.Need need) {
-        Set<Item> kind = Set.copyOf(need.items());
-        Wanted wanted = new Wanted(key -> kind.contains(key.item()), need.items().stream().map(ItemKey::of).toList(), need.amount(),
-                Rest.LATER, Stacks.ANY);
+        Wanted wanted = new Wanted(key -> key.item() == need.item(), List.of(ItemKey.of(need.item())), need.amount(), Rest.LATER, Stacks.ANY);
         return fetch(who, ReservedFor.settler(who.settler().getUUID()), home, wanted);
     }
 

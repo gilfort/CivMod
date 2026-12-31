@@ -21,7 +21,6 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.InnRules;
 import com.gilfort.civmod.job.AdministratorDuty;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
-import com.gilfort.civmod.job.AnimalFood;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.BeekeeperProfile;
 import com.gilfort.civmod.job.DoctorNumbers;
@@ -37,6 +36,7 @@ import com.gilfort.civmod.job.UndertakerRules;
 import com.gilfort.civmod.job.SettlerSchool;
 import com.gilfort.civmod.job.StudyMaterial;
 import com.gilfort.civmod.job.StudyMaterials;
+import com.gilfort.civmod.job.ToolTiers;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
@@ -183,11 +183,13 @@ final class CollectingAndServiceJobEntries {
 
     private static HandbookPage[] fisherman() {
         return new HandbookPage[] {
-                new HandbookPage.Text("job", "Fisherman", """
+                new HandbookPage.Text("job", "Fisherman", HandbookChapter.text("""
                         Casts a line from the shore and brings in fish.
 
                         Craft the Fisherman Block from 4 planks, a barrel and a raw fish. The settler needs a fishing rod.
-                        """),
+                        A modded rod of a higher tool tier is faster, up to %d %% speed.
+                        """,
+                        HandbookChapter.percent(ToolTiers.multiplier(ToolTiers.MAX_TIER)))),
                 new HandbookPage.Text("water", "The water", HandbookChapter.text("""
                         It needs 5 by 5 open water, 2 deep in the middle, and a place to stand within %d blocks. Without a
                         marked spot it looks within %d blocks.
@@ -285,12 +287,12 @@ final class CollectingAndServiceJobEntries {
                         The settler needs an axe, and the pasture a hay bale.
                         """),
                 new HandbookPage.Text("food", "Feed", HandbookChapter.text("""
-                        Taking an animal's drops costs %d of its breeding food from the collect inventory.
+                        Taking an animal's drops costs %d Animal Feed from the collect inventory, for every kind of animal. Without it the farmer waits with "No food".
 
                         With shears there it shears sheep, with buckets it milks cows, with bowls it gets mooshroom stew.
                         These cost no food.
                         """,
-                        AnimalFood.PER_ROLL)),
+                        AnimalFarmerProfile.FEED_PER_ROLL)),
                 new HandbookPage.Text("herd", "The herd", HandbookChapter.text("""
                         It takes a hay bale within %d blocks and counts adults within %d blocks of it per block level.
 
@@ -306,13 +308,15 @@ final class CollectingAndServiceJobEntries {
     private static HandbookPage[] beekeeper() {
         FarmCurve curve = farmCurve("beekeeper");
         return new HandbookPage[] {
-                new HandbookPage.Text("job", "Beekeeper", """
+                new HandbookPage.Text("job", "Beekeeper", HandbookChapter.text("""
                         Unlocked with a beehive. It takes honeycomb from hives and nests that hold honey, and the honey
                         stays in them.
 
-                        The settler needs shears. Glass bottles in the collect inventory bring honey bottles from full
-                        hives.
-                        """),
+                        The settler needs shears; modded ones of a higher tool tier are faster, up to %d %% speed.
+
+                        Glass bottles in the collect inventory bring honey bottles from full hives.
+                        """,
+                        HandbookChapter.percent(ToolTiers.multiplier(ToolTiers.MAX_TIER)))),
                 new HandbookPage.Text("hives", "The hives", HandbookChapter.text("""
                         It takes a hive within %d blocks and counts those with honey within %d blocks of it per block
                         level.

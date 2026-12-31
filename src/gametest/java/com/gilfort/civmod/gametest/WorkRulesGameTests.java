@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -61,7 +62,7 @@ public final class WorkRulesGameTests {
     }
 
     /**
-     * A Lumberjack at its skill cap (no level-ups) with a netherite axe works {@value #WINDOW} ticks live, then the same
+     * A Lumberjack at its skill cap (no level-ups) with an Efficiency V stone axe works {@value #WINDOW} ticks live, then the same
      * time is caught up (multiplier 1.0). Output per working tick agrees within 25 %: live counts only the ticks shown
      * as working (breaks excluded), catch-up uses the expected work share.
      */
@@ -70,7 +71,9 @@ public final class WorkRulesGameTests {
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = CatchUpGameTests.lumberjack(helper, forced);
         BlockPos jobBlock = settler.getJobs().get(0).jobBlock();
-        settler.getInventory().setItem(Settler.BELT_START, new ItemStack(Items.STONE_AXE));
+        ItemStack axe = new ItemStack(Items.STONE_AXE);
+        axe.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), 5);
+        settler.getInventory().setItem(Settler.BELT_START, axe);
         int cap = SettlementRules.skillCap(SettlementRules.MIN_LEVEL);
         settler.getSkills().set(ModJobs.LUMBERJACK.get(), new SettlerSkills.Skill(cap, 0));
         // Live window starts with the first produced item (the settler stands at its work place).

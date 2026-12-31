@@ -1,6 +1,7 @@
 {
   "job_factor": 0.3,
   "base_exp": 2,
+  "recipe_allow": ["civmod:animal_feed"],
   "station_extras": [
     {
       "blocks": "minecraft:furnace",

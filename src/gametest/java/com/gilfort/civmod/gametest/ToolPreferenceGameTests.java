@@ -1,5 +1,6 @@
 package com.gilfort.civmod.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -23,9 +24,11 @@ import com.gilfort.civmod.settlement.ToolPreference;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.Container;
@@ -33,6 +36,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -71,6 +76,9 @@ public final class ToolPreferenceGameTests {
             register(helper, "tool_preference_armor", ToolPreferenceGameTests::armor);
             register(helper, "tool_preference_armor_order", ToolPreferenceGameTests::armorOrder);
             register(helper, "tool_preference_recipe_tool", ToolPreferenceGameTests::recipeTool);
+            register(helper, "tool_preference_efficiency_belt", ToolPreferenceGameTests::efficiencyBelt);
+            register(helper, "tool_preference_efficiency_store", ToolPreferenceGameTests::efficiencyStore);
+            register(helper, "tool_preference_efficiency_guard", ToolPreferenceGameTests::efficiencyGuard);
         });
     }
 
@@ -269,9 +277,84 @@ public final class ToolPreferenceGameTests {
     }
 
     private static ItemStack enchantedTool(ServerLevel level, Item item) {
+        return enchantedTool(level, item, Enchantments.EFFICIENCY, 1);
+    }
+
+    private static ItemStack enchantedTool(ServerLevel level, Item item, ResourceKey<Enchantment> enchantment, int rank) {
         ItemStack stack = new ItemStack(item);
-        stack.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), 1);
+        stack.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), rank);
         return stack;
+    }
+
+    private static int efficiency(ServerLevel level, ItemStack stack) {
+        return stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)
+                .getLevel(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY));
+    }
+
+    // ---------------------------------------------------------------- Efficiency
+
+    /** Of two iron pickaxes on the belt the settler works with the higher Efficiency, with the Efficiency one before other enchantments. */
+    private static void efficiencyBelt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ToolSupplyGameTests.clerkWith(helper, List.of());
+        Settler miner = miner(helper, MINER, IRON_SKILL, enchantedTool(level, Items.IRON_PICKAXE));
+        miner.getInventory().setItem(Settler.BELT_START + 1, enchantedTool(level, Items.IRON_PICKAXE, Enchantments.EFFICIENCY, 3));
+        miner.getInventory().setItem(Settler.BELT_START + 2, enchantedTool(level, Items.IRON_PICKAXE, Enchantments.UNBREAKING, 3));
+        ItemStack used = miner.getWork().tool(miner.getJobs().getFirst()).orElseThrow();
+        helper.assertTrue(efficiency(level, used) == 3, "Efficiency III is used: " + used);
+        ToolSupplyGameTests.finish(helper, miner);
+    }
+
+    /**
+     * From the store and with either toggle the higher Efficiency of one tier goes first; with "smallest" a lower tier still
+     * beats a better Efficiency, and a plain tool still beats one with another enchantment.
+     */
+    private static void efficiencyStore(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = ToolSupplyGameTests.clerkWith(helper, List.of(new ItemStack(Items.IRON_PICKAXE),
+                enchantedTool(level, Items.IRON_PICKAXE, Enchantments.EFFICIENCY, 1),
+                enchantedTool(level, Items.IRON_PICKAXE, Enchantments.EFFICIENCY, 3),
+                enchantedTool(level, Items.IRON_PICKAXE, Enchantments.UNBREAKING, 1),
+                enchantedTool(level, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 5)));
+        smallest(helper, clerk);
+        List<Settler> miners = new ArrayList<>();
+        List<String> taken = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Settler miner = miner(helper, new BlockPos(1, 1, 9 + 4 * i), IRON_SKILL, ItemStack.EMPTY);
+            Container chest = chest(helper, miner, new BlockPos(3, 1, 9 + 4 * i));
+            ToolSupplyGameTests.ask(helper, miner);
+            ItemStack stack = ItemStack.EMPTY;
+            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                if (!chest.getItem(slot).isEmpty()) {
+                    stack = chest.getItem(slot);
+                }
+            }
+            taken.add((stack.is(Items.IRON_PICKAXE) ? "iron" : stack.getItem().toString()) + " " + efficiency(level, stack)
+                    + (stack.isEnchanted() ? " enchanted" : ""));
+            miners.add(miner);
+        }
+        List<String> expected = List.of("iron 3 enchanted", "iron 1 enchanted", "iron 0", "iron 0 enchanted");
+        helper.assertTrue(taken.equals(expected), "Taken in order " + expected + ", got " + taken);
+        ToolSupplyGameTests.finish(helper, miners.toArray(Settler[]::new));
+    }
+
+    /** Efficiency means nothing on a weapon: a Guard with "smallest" still takes the plain axe over the Efficiency one. */
+    private static void efficiencyGuard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = ToolSupplyGameTests.clerkWith(helper, List.of(enchantedTool(level, Items.IRON_AXE, Enchantments.EFFICIENCY, 5),
+                new ItemStack(Items.IRON_AXE)));
+        smallest(helper, clerk);
+        Settler guard = ToolSupplyGameTests.toolWorker(helper, MINER, ModJobs.GUARD.get(), IRON_SKILL, ItemStack.EMPTY);
+        Container chest = chest(helper, guard, new BlockPos(3, 1, 13));
+        ToolSupplyGameTests.ask(helper, guard);
+        ItemStack taken = ItemStack.EMPTY;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            if (!chest.getItem(slot).isEmpty()) {
+                taken = chest.getItem(slot);
+            }
+        }
+        helper.assertTrue(taken.is(Items.IRON_AXE) && efficiency(level, taken) == 0, "The plain axe: " + taken);
+        ToolSupplyGameTests.finish(helper, guard);
     }
 
     // ---------------------------------------------------------------- dead ends

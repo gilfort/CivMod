@@ -44,7 +44,8 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 /**
  * The recipes a Producing Job's pattern can follow (vault {@code Systems/Producing Jobs.md}): every recipe of the
  * profile's recipe types, vanilla or modded, except special recipes and armor trims ({@code smithing_trim}, which keep
- * their base item). A brewing recipe is special for the recipe book but a pattern like any other: its cells are the
+ * their base item). A recipe whose items must differ ({@link DistinctShapelessRecipe}) names concrete items instead of
+ * its tags. A brewing recipe is special for the recipe book but a pattern like any other: its cells are the
  * ingredient and the potion, its output keeps the potion. Crafting recipes keep their shape in the 3×3 grid; recipes of
  * other types fill the cells in order with their ingredients ({@link Recipe#placementInfo()}) and name their result through their
  * recipe book display. Recipes live on the server only; patterns are resolved here and the client sees the result in the
@@ -258,6 +259,9 @@ public final class PatternRecipes {
                     cells.set(y * 3 + x, ingredients.get(y * shaped.getWidth() + x));
                 }
             }
+        } else if (recipe instanceof DistinctShapelessRecipe distinct) {
+            // Its items must differ, so the first item of each ingredient would not match: the pattern names them.
+            fillNamed(cells, distinct.namedItems());
         } else if (!fillInOrder(cells, recipe.placementInfo())) {
             return Optional.empty();
         }
@@ -330,6 +334,12 @@ public final class PatternRecipes {
         }
         ItemStack result = displays.getFirst().result().resolveForFirstStack(SlotDisplayContext.fromLevel(level));
         return result.isEmpty() ? Optional.empty() : Optional.of(new Shape(id, recipe.getType(), cells, ItemKey.of(result), result.getCount()));
+    }
+
+    private static void fillNamed(List<Optional<Ingredient>> cells, List<Item> items) {
+        for (int i = 0; i < items.size(); i++) {
+            cells.set(i, Optional.of(ItemKeyIngredient.of(ItemKey.of(items.get(i)))));
+        }
     }
 
     private static boolean fillInOrder(List<Optional<Ingredient>> cells, PlacementInfo placement) {

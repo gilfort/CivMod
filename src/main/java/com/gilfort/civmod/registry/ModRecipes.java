@@ -3,11 +3,13 @@ package com.gilfort.civmod.registry;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.CompostableIngredient;
 import com.gilfort.civmod.api.JobCraftingRecipe;
+import com.gilfort.civmod.logistics.DistinctShapelessRecipe;
 import com.gilfort.civmod.logistics.ItemKeyIngredient;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -16,7 +18,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /**
  * CivMod's recipe type and serializer: {@code civmod:job_crafting}, the innate recipes of Producing Jobs
- * ({@link JobCraftingRecipe}).
+ * ({@link JobCraftingRecipe}). Also the serializer of {@code civmod:distinct_shapeless}
+ * ({@link DistinctShapelessRecipe}), an ordinary crafting recipe.
  */
 public final class ModRecipes {
 
@@ -29,6 +32,10 @@ public final class ModRecipes {
     /** The serializer of {@code civmod:job_crafting}. */
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<JobCraftingRecipe>> JOB_CRAFTING_SERIALIZER = SERIALIZERS.register(
             "job_crafting", () -> JobCraftingRecipe.SERIALIZER);
+
+    /** The serializer of {@code civmod:distinct_shapeless}. */
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ShapelessRecipe>> DISTINCT_SHAPELESS_SERIALIZER = SERIALIZERS.register(
+            "distinct_shapeless", () -> DistinctShapelessRecipe.DISTINCT_SERIALIZER);
 
     private static final DeferredRegister<IngredientType<?>> INGREDIENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.INGREDIENT_TYPES, CivMod.MOD_ID);
 
