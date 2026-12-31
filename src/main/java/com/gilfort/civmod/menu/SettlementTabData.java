@@ -1,5 +1,6 @@
 package com.gilfort.civmod.menu;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -7,6 +8,8 @@ import org.jspecify.annotations.Nullable;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.AdministratorBonus;
 import com.gilfort.civmod.registry.ModSettlementEntryTypes;
+import com.gilfort.civmod.settlement.DayClock;
+import com.gilfort.civmod.settlement.JobWeeks;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementNaming;
@@ -16,11 +19,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The Settlement tab of the Administrator window: the numbers of the settlement, its name and colour, and "Try again" for every
- * waiting settler. The client asks for the numbers when the tab is shown; each action of the tab is answered with the numbers and
+ * The Settlement tab of the Administrator window: the numbers of the settlement, its name and colour, the good and bad weeks that
+ * run, and "Try again" for every waiting settler. The client asks for the numbers when the tab is shown; each action of the tab is answered with the numbers and
  * the name and colour as the server holds them, so the window shows what was kept, also when the server refused a value.
  */
 public final class SettlementTabData {
@@ -42,15 +46,24 @@ public final class SettlementTabData {
      * Server: the numbers and the identity of a settlement.
      *
      * @param containerId the window's container id
-     * @param data        the settlement data
+     * @param level       the settlement's dimension
      * @param settlement  the settlement
      * @param retried     {@link #NOT_ASKED}, or how many settlers a click on "Try again" reached
      * @return the report
      */
-    static Report report(int containerId, SettlementData data, Settlement settlement, int retried) {
+    static Report report(int containerId, ServerLevel level, Settlement settlement, int retried) {
+        SettlementData data = SettlementData.get(level);
         return new Report(containerId, settlement.name().orElse(""), settlement.color(), settlement.members().size(),
                 children(data, settlement), entries(settlement, ModSettlementEntryTypes.BIRTH.getId()),
-                entries(settlement, ModSettlementEntryTypes.DEATH.getId()), retried, AdministratorBonus.percentOf(settlement));
+                entries(settlement, ModSettlementEntryTypes.DEATH.getId()), weeks(level, data, settlement), retried,
+                AdministratorBonus.percentOf(settlement));
+    }
+
+    private static List<Week> weeks(ServerLevel level, SettlementData data, Settlement settlement) {
+        long today = DayClock.day(level);
+        return JobWeeks.running(data, settlement, today, level.getRandom()).stream()
+                .map(week -> new Week(week.job(), week.good(), (int) week.daysLeft(today)))
+                .toList();
     }
 
     private static int children(SettlementData data, Settlement settlement) {
@@ -188,6 +201,22 @@ public final class SettlementTabData {
     }
 
     /**
+     * A week that runs today.
+     *
+     * @param job      the id of the Job
+     * @param good     whether it is a good week
+     * @param daysLeft the days it still runs, today included
+     */
+    public record Week(Identifier job, boolean good, int daysLeft) {
+
+        private static final StreamCodec<RegistryFriendlyByteBuf, Week> STREAM_CODEC = StreamCodec.composite(
+                Identifier.STREAM_CODEC, Week::job,
+                ByteBufCodecs.BOOL, Week::good,
+                ByteBufCodecs.VAR_INT, Week::daysLeft,
+                Week::new);
+    }
+
+    /**
      * Server → client: the Settlement tab.
      *
      * @param containerId the window's container id
@@ -197,11 +226,12 @@ public final class SettlementTabData {
      * @param children    how many of them are children
      * @param births      the births in the chronicle
      * @param deaths      the deaths in the chronicle
+     * @param weeks       the weeks that run today, in the order of their Job ids
      * @param retried     {@link #NOT_ASKED}, or how many settlers a click on "Try again" reached
      * @param bonus       the work EXP the Administrator adds during its shift, in percent
      */
-    public record Report(int containerId, String name, int color, int settlers, int children, int births, int deaths, int retried,
-            int bonus)
+    public record Report(int containerId, String name, int color, int settlers, int children, int births, int deaths, List<Week> weeks,
+            int retried, int bonus)
             implements CustomPacketPayload {
 
         /** Payload type. */
@@ -216,6 +246,7 @@ public final class SettlementTabData {
                 ByteBufCodecs.VAR_INT, Report::children,
                 ByteBufCodecs.VAR_INT, Report::births,
                 ByteBufCodecs.VAR_INT, Report::deaths,
+                Week.STREAM_CODEC.apply(ByteBufCodecs.list()), Report::weeks,
                 ByteBufCodecs.VAR_INT, Report::retried,
                 ByteBufCodecs.VAR_INT, Report::bonus,
                 Report::new);

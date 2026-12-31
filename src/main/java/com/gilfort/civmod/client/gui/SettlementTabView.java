@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.menu.AdministratorMenu;
 import com.gilfort.civmod.menu.SettlementTabData;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.SettlementColors;
 import com.gilfort.civmod.settlement.SettlementNaming;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -25,7 +26,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The Settlement tab of the Administrator window (vault {@code Jobs/Administrator.md}): the numbers of the settlement, a field to
- * rename it, the colours to choose from and a button that makes every waiting settler check again. It asks the server for the
+ * rename it, the colours to choose from, the good and bad weeks that run and a button that makes every waiting settler check again. It asks the server for the
  * numbers each time the tab is selected; the name and the colour shown are the ones the server answered with.
  */
 final class SettlementTabView {
@@ -43,11 +44,14 @@ final class SettlementTabView {
     private static final int SWATCH_GAP = 2;
     private static final int SWATCHES_PER_ROW = 10;
     private static final int BUTTON_HEIGHT = 20;
+    /** Y of the list of running weeks, under the colours. */
+    private static final int WEEKS_TOP = 144;
     /** {@link SettlementTabData.Report#color()} while no answer has arrived: matches no swatch. */
     private static final int NO_COLOUR = -1;
 
     private final AdministratorScreen screen;
     private final AdministratorMenu menu;
+    private final ScrollText weeks;
     private @Nullable EditBox nameBox;
     private @Nullable Button renameButton;
     private @Nullable Button tryAgainButton;
@@ -64,10 +68,12 @@ final class SettlementTabView {
     SettlementTabView(AdministratorScreen screen, AdministratorMenu menu) {
         this.screen = screen;
         this.menu = menu;
+        this.weeks = new ScrollText(new ListScroller(screen));
     }
 
     /** The tab was selected: ask for the numbers as they are now. */
     void open() {
+        weeks.reset();
         ClientPacketDistributor.sendToServer(new SettlementTabData.Request(menu.containerId));
     }
 
@@ -101,6 +107,15 @@ final class SettlementTabView {
                         width - 2 * CivGui.PADDING, BUTTON_HEIGHT).build();
         screen.addTabWidget(AdministratorMenu.TAB_SETTLEMENT, tryAgain);
         tryAgainButton = tryAgain;
+        // Above the line that answers "Try again".
+        weeks.layout(width, WEEKS_TOP, height - CivGui.PADDING - BUTTON_HEIGHT - LINE_HEIGHT - 2);
+        report.ifPresent(shown -> shown.weeks().forEach(this::addWeek));
+    }
+
+    private void addWeek(SettlementTabData.Week week) {
+        String key = "civmod.gui.administrator.settlement.week." + (week.good() ? "good" : "bad") + (week.daysLeft() == 1 ? ".last" : "");
+        ModJobs.REGISTRY.getOptional(week.job()).ifPresent(job ->
+                weeks.add(Component.translatable(key, job.displayName(), week.daysLeft()), CivGui.LABEL_COLOR));
     }
 
     /**
@@ -155,6 +170,7 @@ final class SettlementTabView {
                 CivGui.LABEL_COLOR, false);
         graphics.text(font, Component.translatable("civmod.gui.administrator.settlement.colour"), CivGui.PADDING, COLOUR_LABEL_Y,
                 CivGui.LABEL_COLOR, false);
+        weeks.extract(graphics, 0, 0);
         extractSwatches(graphics);
         swatchAt(mouseX - screen.left(), mouseY - screen.top()).ifPresent(index -> CivGui.tooltip(graphics, font,
                 SettlementColors.nameOf(SettlementColors.selectable().get(index)), mouseX, mouseY));
@@ -187,6 +203,10 @@ final class SettlementTabView {
     }
 
     boolean mouseClicked(MouseButtonEvent event) {
+        // The list scrolls for a stranger too.
+        if (isActive() && weeks.mouseClicked(event)) {
+            return true;
+        }
         if (!isActive() || menu.isReadOnly() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
@@ -199,6 +219,18 @@ final class SettlementTabView {
         screen.clickSound();
         ClientPacketDistributor.sendToServer(new SettlementTabData.Recolor(menu.containerId, SettlementColors.selectable().get(swatch.getAsInt())));
         return true;
+    }
+
+    boolean mouseScrolled(double scrollY) {
+        return isActive() && weeks.mouseScrolled(scrollY);
+    }
+
+    boolean mouseDragged(MouseButtonEvent event) {
+        return isActive() && weeks.mouseDragged(event);
+    }
+
+    boolean mouseReleased() {
+        return weeks.mouseReleased();
     }
 
     /** The swatch under a point of the panel, empty if there is none or the tab is not shown. */

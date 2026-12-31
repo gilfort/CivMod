@@ -677,8 +677,8 @@ final class CollectingAndServiceJobEntries {
                         SkillRules.MAX_LEVEL / AdministratorDuty.SKILL_LEVELS_PER_PERCENT)),
                 new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
                         The record of the settlement, newest line first, each with its day: the founding, every settler
-                        who joins, is born, grows up, dies or is brought back, and the first masterwork, the first
-                        level %d and the first successful mission of a settler in a Job.
+                        who joins, is born, grows up, dies or is brought back, every good or bad week that starts,
+                        and a settler's first masterwork, level %d and first successful mission in a Job.
 
                         It shows %d lines. "Load more" adds %d older ones.
 
@@ -688,7 +688,8 @@ final class CollectingAndServiceJobEntries {
                         SkillRules.MAX_LEVEL, ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
                 new HandbookPage.Text("settlement", "Settlement tab", HandbookChapter.text("""
                         The numbers: the Administrator's EXP bonus, settlers, children, and the births and deaths since the
-                        founding.
+                        founding. Under the colours it lists the good and bad weeks that run, with the days left, today
+                        included.
 
                         Name the settlement with 1 to %d characters, and pick its colour from %d swatches: red and black
                         are not offered. The outline and the names change at once. Old lines keep the old name. Only

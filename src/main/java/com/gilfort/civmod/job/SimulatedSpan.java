@@ -2,6 +2,10 @@ package com.gilfort.civmod.job;
 
 import java.util.OptionalLong;
 
+import com.gilfort.civmod.settlement.DayClock;
+
+import net.minecraft.server.level.ServerLevel;
+
 /**
  * The time a catch-up hour simulates, handed down to the loops and the work rules: the day time of the hour (at which Clerk
  * access is checked) and the clock span of its work, over which the speed bonuses are averaged. Live play passes
@@ -25,6 +29,14 @@ record SimulatedSpan(long dayTime, long workFrom, long workTo, double fullWorkTi
      */
     boolean simulated() {
         return workFrom != NOT_SIMULATING;
+    }
+
+    /**
+     * @param level the level
+     * @return the settler day of the work: today live, the simulated day in catch-up
+     */
+    long day(ServerLevel level) {
+        return simulated() ? DayClock.day(workFrom) : DayClock.day(level);
     }
 
     /**

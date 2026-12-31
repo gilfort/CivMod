@@ -115,6 +115,19 @@ public final class SettlementChronicle {
                 : Component.translatable("settlement_chronicle.civmod.founding_by", params.getFirst());
     }
 
+    /**
+     * Builds the line of a week: "A good week began for the Lumberjack: 7 days.".
+     *
+     * @param path   the path of the line type
+     * @param params the Job id and the days the week lasts
+     * @return the text
+     */
+    public static Component weekText(String path, List<String> params) {
+        Identifier job = Identifier.parse(params.getFirst());
+        return Component.translatable("settlement_chronicle.civmod." + path,
+                Component.translatable("job." + job.getNamespace() + "." + job.getPath()), params.get(1));
+    }
+
     /** Only the save is marked: no client keeps the lines, it asks for them. */
     private static void replace(SettlementData data, Settlement settlement, List<SettlementEntry> lines) {
         settlement.setHistory(settlement.history().withChronicle(lines));

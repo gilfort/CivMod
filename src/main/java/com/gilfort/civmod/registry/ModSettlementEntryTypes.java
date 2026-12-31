@@ -52,6 +52,12 @@ public final class ModSettlementEntryTypes {
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> REVIVAL = TYPES.register("revival",
             () -> SettlementEntryType.of("settlement_chronicle.civmod.revival"));
 
+    /** A good week of a Job began; the parameters are the Job id and the days it lasts. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> GOOD_WEEK = week("good_week");
+
+    /** A bad week of a Job began, with the parameters of {@link #GOOD_WEEK}. */
+    public static final DeferredHolder<SettlementEntryType, SettlementEntryType> BAD_WEEK = week("bad_week");
+
     /** A settler's first masterwork in a Job. */
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_MASTERWORK = achievement("first_masterwork");
 
@@ -62,6 +68,10 @@ public final class ModSettlementEntryTypes {
     public static final DeferredHolder<SettlementEntryType, SettlementEntryType> FIRST_MISSION = achievement("first_mission");
 
     private ModSettlementEntryTypes() {
+    }
+
+    private static DeferredHolder<SettlementEntryType, SettlementEntryType> week(String path) {
+        return TYPES.register(path, () -> new SettlementEntryType(params -> SettlementChronicle.weekText(path, params)));
     }
 
     private static DeferredHolder<SettlementEntryType, SettlementEntryType> achievement(String path) {
