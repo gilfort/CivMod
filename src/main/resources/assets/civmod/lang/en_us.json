@@ -706,6 +706,7 @@
   "civmod.scroll.point.clerk_invalid": "Needs a container (storage) or a block with two blocks of air above (stand spot)",
   "civmod.job.status.serving": "Serving",
   "civmod.job.status.teaching": "Teaching",
+  "civmod.job.status.administering": "Administering",
   "civmod.job.status.studying": "Studying",
   "civmod.job.status.nothing_to_research": "Nothing to research",
   "civmod.job.status.treating": "Treating",

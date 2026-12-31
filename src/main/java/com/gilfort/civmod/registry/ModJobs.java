@@ -8,6 +8,7 @@ import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.job.AdministratorDuty;
 import com.gilfort.civmod.job.AlchemistProfile;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
 import com.gilfort.civmod.job.ArcherProfile;
@@ -104,9 +105,9 @@ public final class ModJobs {
     public static final DeferredHolder<Job, Job> RESEARCHER = JOBS.register("researcher", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.RESEARCHER_BLOCK).bubbleIcon(() -> Items.WRITABLE_BOOK).displayItem(() -> Items.WRITABLE_BOOK).hungerFactor(0.5)
             .build());
-    /** See vault {@code Jobs/Administrator.md}; works at the Center Block, has no work yet: a settler moves on to its next job. */
+    /** See vault {@code Jobs/Administrator.md}; stays at the Center Block during its shift (loop {@code AdministratorLoop}). */
     public static final DeferredHolder<Job, Job> ADMINISTRATOR = JOBS.register("administrator", () -> Job.builder(JobCategory.SERVICE)
-            .icon(ModItems.HUMAN_CENTER_BLOCK).bubbleIcon(() -> Items.WRITABLE_BOOK).build());
+            .icon(ModItems.HUMAN_CENTER_BLOCK).bubbleIcon(() -> Items.WRITABLE_BOOK).baseExp(AdministratorDuty.EXP_PER_HOUR_AND_LEVEL).build());
     /** See vault {@code Jobs/Priest.md}; prays at the glowing Center Block (loop {@code PriestLoop}), otherwise it moves on to its next job. */
     public static final DeferredHolder<Job, Job> PRIEST = JOBS.register("priest", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.HUMAN_CENTER_BLOCK).bubbleIcon(() -> Items.BELL).hungerFactor(0.5).baseExp(Shrine.EXP_PER_LEVEL).build());

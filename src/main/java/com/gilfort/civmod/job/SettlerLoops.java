@@ -16,7 +16,7 @@ import com.gilfort.civmod.registry.ModJobs;
 /**
  * The work loops of one settler and which job each one runs (vault {@code Systems/Job Categories.md}): one loop per
  * implemented Job Category, a second Logistics loop for the Deliveryman, and the Service loops of the Tavern Host,
- * Priest, Teacher, Researcher, Doctor and Undertaker beside the one that plays the acts of a Service profile.
+ * Priest, Teacher, Researcher, Doctor, Undertaker and Administrator beside the one that plays the acts of a Service profile.
  */
 final class SettlerLoops {
 
@@ -34,6 +34,7 @@ final class SettlerLoops {
     private final UndertakerLoop undertakers;
     private final ServiceLoop services;
     private final GuardLoop guards;
+    private final AdministratorLoop administrators;
 
     /**
      * @param shell the Settler Shell the loops work for
@@ -57,6 +58,7 @@ final class SettlerLoops {
         byCategory.put(JobCategory.SERVICE, services);
         guards = new GuardLoop(shell);
         byCategory.put(JobCategory.GUARD, guards);
+        administrators = new AdministratorLoop(shell);
     }
 
     /** @return every work loop of this settler (the category loops and the Deliveryman's) */
@@ -68,6 +70,7 @@ final class SettlerLoops {
         all.add(researchers);
         all.add(doctors);
         all.add(undertakers);
+        all.add(administrators);
         return all;
     }
 
@@ -81,8 +84,8 @@ final class SettlerLoops {
         }
         if (job.jobType().category() == JobCategory.SERVICE) {
             // The Tavern Host holds its counter like a Clerk; the Priest prays; the Teacher stays at its desk, the Researcher
-            // too; the Doctor stays at its Infirmary; the Undertaker fetches and buries the dead; any other Service Job plays the
-            // acts of its profile; the Administrator has none and no work.
+            // too; the Doctor stays at its Infirmary; the Undertaker fetches and buries the dead; the Administrator stays at the
+            // Center Block; any other Service Job plays the acts of its profile.
             if (ClerkStorage.shiftEnd(job.jobType()).isPresent()) {
                 return clerks;
             }
@@ -100,6 +103,9 @@ final class SettlerLoops {
             }
             if (job.jobType() == ModJobs.UNDERTAKER.get()) {
                 return undertakers;
+            }
+            if (job.jobType() == ModJobs.ADMINISTRATOR.get()) {
+                return administrators;
             }
             return job.jobType().profile(ServiceProfile.class).isPresent() ? services : null;
         }
@@ -146,6 +152,11 @@ final class SettlerLoops {
     /** @return the loop that plays the acts of a Service profile */
     ServiceLoop services() {
         return services;
+    }
+
+    /** @return the Administrator loop (the duty of an Administrator) */
+    AdministratorLoop administrators() {
+        return administrators;
     }
 
     /** @return the Guard loop */

@@ -464,6 +464,19 @@ public final class SettlerWork {
         return activity == Activity.JOB || activity == Activity.DELIVER ? activeJob() : Optional.empty();
     }
 
+    /**
+     * @return whether the settler is on duty as Administrator: its Job got its turn and it works it, or takes a break, a meal
+     *         or a conversation from it. Not saved: false after loading until the next decision.
+     */
+    public boolean administratorOnDuty() {
+        return loops.administrators().onDuty();
+    }
+
+    /** @return whether the settler has reached the target of its current step */
+    boolean atStepTarget() {
+        return movement.isAtTarget();
+    }
+
     /** @return the job the settler currently works on */
     public Optional<SettlerJob> activeJob() {
         return Optional.ofNullable(activeJob);
@@ -554,6 +567,7 @@ public final class SettlerWork {
         Apprenticeship.review(level, settler);
         startDecision();
         decideStep(level);
+        loops.administrators().observe(level, activity, activeJob());
         endDecision();
     }
 

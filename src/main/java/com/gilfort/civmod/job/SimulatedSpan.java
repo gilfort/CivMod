@@ -15,13 +15,14 @@ import net.minecraft.server.level.ServerLevel;
  *                 Clerk (up 05:30–06:00) is already on shift
  * @param workFrom the clock value at which the simulated work begins, {@link #NOT_SIMULATING} live
  * @param workTo   the clock value at which it ends
+ * @param fullWorkTicks the work ticks of the whole span, before a Book of Knowledge or a Job took any of them
  */
-record SimulatedSpan(long dayTime, long workFrom, long workTo) {
+record SimulatedSpan(long dayTime, long workFrom, long workTo, double fullWorkTicks) {
 
     private static final long NOT_SIMULATING = Long.MIN_VALUE;
 
     /** Live play: no simulated time, the speed bonuses are those of now. */
-    static final SimulatedSpan LIVE = new SimulatedSpan(0L, NOT_SIMULATING, NOT_SIMULATING);
+    static final SimulatedSpan LIVE = new SimulatedSpan(0L, NOT_SIMULATING, NOT_SIMULATING, 0.0);
 
     /**
      * @return whether this is catch-up time

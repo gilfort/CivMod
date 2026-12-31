@@ -65,7 +65,6 @@ public final class CenterBlockGameTests {
             register(helper, "center_block_one_per_race", CenterBlockGameTests::onePerRace);
             register(helper, "center_block_second_removed_in_world", CenterBlockGameTests::secondRemovedInWorld);
             register(helper, "center_block_offers_administrator", CenterBlockGameTests::offersAdministrator);
-            register(helper, "administrator_moves_on_to_next_job", CenterBlockGameTests::administratorMovesOn);
             register(helper, "job_block_never_founds", CenterBlockGameTests::jobBlockNeverFounds);
             register(helper, "job_block_unsettled_in_world", CenterBlockGameTests::unsettledInWorld);
             register(helper, "unsettled_block_joins_on_place_and_upgrade", CenterBlockGameTests::unsettledJoins);
@@ -195,25 +194,6 @@ public final class CenterBlockGameTests {
         helper.assertTrue(ModJobs.ADMINISTRATOR.get().category() == JobCategory.SERVICE, "Service job");
         helper.assertTrue(JobPlaces.offered(ModJobs.ADMINISTRATOR.get()).equals(List.of(ModJobs.ADMINISTRATOR.get(), ModJobs.PRIEST.get())), "Offered Jobs");
         helper.succeed();
-    }
-
-    /** With the Administrator on top of its list a settler goes on to work its next job right away. */
-    private static void administratorMovesOn(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
-        Settler settler = CatchUpGameTests.lumberjack(helper, forced);
-        SettlementData data = SettlementData.get(level);
-        Settlement settlement = data.settlement(settler.getSettlementId()).orElseThrow();
-        BlockPos center = settlement.blocks().stream().filter(SettlementBlock::isCenter).map(SettlementBlock::pos).findFirst().orElseThrow();
-        helper.assertTrue(SettlementWorld.assign(level, center, settler, ModJobs.ADMINISTRATOR.get()) == AssignResult.OK, "Assigned at the Center Block");
-        SettlerJob lumberjack = settler.getJobs().stream().filter(job -> job.jobType() == ModJobs.LUMBERJACK.get()).findFirst().orElseThrow();
-        SettlementWorld.setJobs(level, settler, List.of(new SettlerJob(ModJobs.ADMINISTRATOR.get(), center), lumberjack));
-        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
-                settler.getWork().activeJob().filter(job -> job.jobType() == ModJobs.LUMBERJACK.get()).isPresent(),
-                "The settler works its next job: " + settler.getWork().activeJob())).thenExecute(() -> {
-                    settler.discard();
-                    forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
-                }).thenSucceed();
     }
 
     /** A normal JobBlock founds nothing: it stays placed, without a settlement, inside no index but its own. */

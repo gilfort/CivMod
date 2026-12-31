@@ -650,14 +650,21 @@ final class CollectingAndServiceJobEntries {
     private static HandbookPage[] administrator() {
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Administrator", """
-                        A Job of the Center Block. It has no work to do: a settler who holds it moves on to the next Job
-                        on its list.
+                        A Job of the Center Block. The settler stays at the block during the workday.
 
-                        Holding it is what counts. In that settler's window, the Overview tab offers "Manage settlement".
-                        It opens the window of the whole settlement, with the tabs Chronicle, Settlement and Roster.
+                        In that settler's window, the Overview tab offers "Manage settlement". It opens the window of the
+                        whole settlement, with the tabs Chronicle, Settlement and Roster.
 
                         The window closes if the settler loses the Job or dies, or if you walk away.
                         """),
+                new HandbookPage.Text("work", "Work", HandbookChapter.text("""
+                        The workday runs from 06:00 to about 18:00. A time window narrows it.
+
+                        The settler earns %d EXP per block level for every full hour on duty, also while you are away.
+                        Breaks, meals and conversations count. Another Job, an Infirmary bed, foraging and a Book of
+                        Knowledge do not.
+                        """,
+                        ModJobs.ADMINISTRATOR.get().baseExp())),
                 new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
                         The record of the settlement, newest line first, each with its day: the founding, every settler
                         who joins, is born, grows up, dies or is brought back, every good or bad week that starts,
