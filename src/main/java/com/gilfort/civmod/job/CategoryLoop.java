@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -175,6 +176,16 @@ interface CategoryLoop {
      */
     default boolean usesPlace(SettlerJob job, BlockPos pos) {
         return false;
+    }
+
+    /**
+     * The item the "Missing materials" bubble of a job shows.
+     *
+     * @param job the job, whose status is "Missing materials"
+     * @return the item, empty for the general icon; by default empty
+     */
+    default Optional<Item> missingItem(SettlerJob job) {
+        return Optional.empty();
     }
 
     /**

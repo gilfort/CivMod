@@ -161,6 +161,9 @@ public final class DoctorDisplayGameTests {
                     // Bubbles follow at the settler's decisions.
                     DoctorTreatmentGameTests.decide(helper, doctor);
                     helper.assertTrue(shows(doctor, ThoughtBubble.MISSING_INPUTS), "The bubble shows");
+                    helper.assertTrue(doctor.getWork().recentThoughts()
+                            .contains(new ThoughtBubble.Show(doctor.getId(), ThoughtBubble.MISSING_INPUTS, Items.POTION, true)),
+                            "With a potion: " + doctor.getWork().recentThoughts());
                     helper.assertValueEqual(jobStatus(helper, doctor), jobStatus("missing_inputs"), "Still after a decision");
                     stock(helper, water(), new ItemStack(Items.KELP));
                     DoctorTreatmentGameTests.decide(helper, doctor);

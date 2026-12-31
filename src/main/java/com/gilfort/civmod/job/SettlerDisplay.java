@@ -115,7 +115,8 @@ final class SettlerDisplay {
                 case DROP_OFF_FULL, STORAGE_FULL -> on.putIfAbsent(ThoughtBubble.DROP_OFF_FULL,
                         SettlerThoughts.problemIcon(ThoughtBubble.DROP_OFF_FULL));
                 case NO_WORK_PLACE, NO_FREE_WORK_PLACE -> on.putIfAbsent(ThoughtBubble.NO_WORK_PLACE, type.icon().getItem());
-                case MISSING_INPUTS, MISSING_FUEL -> on.putIfAbsent(ThoughtBubble.MISSING_INPUTS,
+                case MISSING_INPUTS -> on.putIfAbsent(ThoughtBubble.MISSING_INPUTS, missingItem(job));
+                case MISSING_FUEL -> on.putIfAbsent(ThoughtBubble.MISSING_INPUTS,
                         SettlerThoughts.problemIcon(ThoughtBubble.MISSING_INPUTS));
                 case BLOCKED -> on.putIfAbsent(ThoughtBubble.BLOCKED,
                         shell.workplaces().existing(job.jobBlock()).flatMap(Workplace::statusIcon).orElse(Items.BARRIER));
@@ -144,6 +145,12 @@ final class SettlerDisplay {
             ToolKind.of(activeJob).ifPresent(kind -> on.put(ThoughtBubble.NEED_UNMET, kind.icon().get()));
         }
         return on;
+    }
+
+    /** The item the job waits for, else the general icon of "Missing materials". */
+    private Item missingItem(SettlerJob job) {
+        return Optional.ofNullable(shell.loop(job)).flatMap(loop -> loop.missingItem(job))
+                .orElseGet(() -> SettlerThoughts.problemIcon(ThoughtBubble.MISSING_INPUTS));
     }
 
     /**
