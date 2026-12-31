@@ -338,20 +338,15 @@ public final class Deliveries {
     }
 
     /** Which free tasks a Deliveryman takes. */
-    public enum Scope {
+    public enum Scope implements Predicate<DeliveryTask> {
         /** Every task. */
         ALL,
         /** Delivery Slips only (the "Auto" switch of the Deliveryman is off). */
-        SLIPS_ONLY,
-        /** The automatic tasks only (catch-up: a slip needs a visit, so it is not caught up). */
-        AUTOMATIC_ONLY;
+        SLIPS_ONLY;
 
-        boolean takes(DeliveryTask task) {
-            return switch (this) {
-                case ALL -> true;
-                case SLIPS_ONLY -> task.slip().isPresent();
-                case AUTOMATIC_ONLY -> task.slip().isEmpty();
-            };
+        @Override
+        public boolean test(DeliveryTask task) {
+            return this == ALL || task.slip().isPresent();
         }
     }
 
@@ -366,12 +361,12 @@ public final class Deliveries {
      * @param gameTime   the game time now
      * @param day        the day now (locks of earlier days are over)
      * @param skipped    sources the Deliveryman leaves out (unreachable today)
-     * @param scope      which tasks he takes
+     * @param takes      which tasks he takes (a {@link Scope}, narrowed further by catch-up)
      * @return the task, empty if there is none ("No pickups")
      */
     public static Optional<DeliveryTask> pick(Settlement settlement, SettlementBlock warehouse, BlockPos from, long gameTime, long day,
-            Set<BlockPos> skipped, Scope scope) {
-        List<DeliveryTask> free = free(settlement, warehouse, day, skipped).stream().filter(scope::takes).toList();
+            Set<BlockPos> skipped, Predicate<DeliveryTask> takes) {
+        List<DeliveryTask> free = free(settlement, warehouse, day, skipped).stream().filter(takes).toList();
         List<DeliveryTask> automatic = free.stream().filter(task -> task.slip().isEmpty()).toList();
         Optional<DeliveryTask> best = automatic.stream().max(Comparator.comparingDouble(task -> score(task, gameTime, from)));
         if (automatic.stream().anyMatch(DeliveryTask::urgent)) {

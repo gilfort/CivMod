@@ -14,6 +14,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -84,6 +85,16 @@ final class SettlerTools {
         return find(stock, kind, rule, byRank(rule));
     }
 
+    /**
+     * @param stock      what the settler reaches at its collect inventory
+     * @param kind       the kind of tool
+     * @param preference which tool to take ({@link ToolStaircase.Rule#fetchRank})
+     * @return the index (in {@link Stock#contents()}) of the tool of that kind the settler takes
+     */
+    static Optional<Integer> find(Stock stock, Predicate<ItemStack> kind, ToolPreference preference) {
+        return find(stock, kind, ToolStaircase.Rule.NONE, byRank(ToolStaircase.Rule.NONE, preference));
+    }
+
     /** The index of the first of the best allowed tools of the kind, by the order given. */
     private static Optional<Integer> find(Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule, Comparator<ItemStack> better) {
         List<ItemStack> contents = stock.contents();
@@ -95,30 +106,36 @@ final class SettlerTools {
         return Comparator.comparingInt(rule::rank);
     }
 
-    /**
-     * Takes the best tool of a kind (any tier) from the collect inventory onto a free belt slot.
-     *
-     * @param settler the settler
-     * @param stock   what the settler reaches at its collect inventory
-     * @param kind    the kind of tool
-     * @return whether a tool was taken
-     */
-    static boolean take(Settler settler, Stock stock, Predicate<ItemStack> kind) {
-        return take(settler, stock, kind, ToolStaircase.Rule.NONE);
+    private static Comparator<ItemStack> byRank(ToolStaircase.Rule rule, ToolPreference preference) {
+        return Comparator.comparingInt(stack -> rule.fetchRank(stack, preference));
     }
 
     /**
-     * Takes the best tool of a kind from the collect inventory onto a free belt slot.
+     * Takes a tool of a kind (any tier) from the collect inventory onto a free belt slot.
      *
-     * @param settler the settler
-     * @param stock   what the settler reaches at its collect inventory
-     * @param kind    the kind of tool
-     * @param rule   what the Job skill allows
+     * @param settler    the settler
+     * @param stock      what the settler reaches at its collect inventory
+     * @param kind       the kind of tool
+     * @param preference whether the best or the smallest one is taken
      * @return whether a tool was taken
      */
-    static boolean take(Settler settler, Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule) {
+    static boolean take(Settler settler, Stock stock, Predicate<ItemStack> kind, ToolPreference preference) {
+        return take(settler, stock, kind, ToolStaircase.Rule.NONE, preference);
+    }
+
+    /**
+     * Takes a tool of a kind from the collect inventory onto a free belt slot.
+     *
+     * @param settler    the settler
+     * @param stock      what the settler reaches at its collect inventory
+     * @param kind       the kind of tool
+     * @param rule       what the Job skill allows
+     * @param preference whether the best or the smallest one is taken
+     * @return whether a tool was taken
+     */
+    static boolean take(Settler settler, Stock stock, Predicate<ItemStack> kind, ToolStaircase.Rule rule, ToolPreference preference) {
         int freeSlot = freeBeltSlot(settler);
-        Optional<Integer> index = find(stock, kind, rule);
+        Optional<Integer> index = find(stock, kind, rule, byRank(rule, preference));
         if (freeSlot < 0 || index.isEmpty()) {
             return false;
         }
@@ -132,17 +149,19 @@ final class SettlerTools {
 
     /**
      * Tool swap (vault {@code Systems/Needs.md}): when no tool of the kind on the belt meets the requirement, takes the
-     * best allowed one from the collect inventory if it is better than the belt's best. With a full belt it first puts
+     * best allowed one (with "smallest" the lowest one that meets the requirement) from the collect inventory if it is better
+     * than the belt's best. With a full belt it first puts
      * the weakest tool of that kind back. Never swaps when the requirement is met. Between tools of one rank in the collect
      * inventory it takes the one the kind prefers ({@link ToolKind#preferred}).
      *
      * @param settler  the settler
      * @param stock    what the settler reaches at its collect inventory
      * @param toolKind the kind of tool
-     * @param rule     what the Job skill allows and requires
+     * @param rule       what the Job skill allows and requires
+     * @param preference whether the best or the smallest tool is taken
      * @return whether a tool was taken
      */
-    static boolean swap(Settler settler, Stock stock, ToolKind toolKind, ToolStaircase.Rule rule) {
+    static boolean swap(Settler settler, Stock stock, ToolKind toolKind, ToolStaircase.Rule rule, ToolPreference preference) {
         Predicate<ItemStack> kind = toolKind.isTool();
         Optional<ItemStack> belt = best(settler, kind, rule);
         if (belt.isPresent() && rule.meets(belt.get())) {
@@ -159,7 +178,7 @@ final class SettlerTools {
                 return false;
             }
         }
-        Comparator<ItemStack> preferred = byRank(rule).thenComparing(toolKind.preferred().reversed());
+        Comparator<ItemStack> preferred = byRank(rule, preference).thenComparing(toolKind.preferred().reversed());
         ItemStack tool = stock.takeOne(find(stock, kind, rule, preferred).orElseThrow());
         if (tool.isEmpty()) {
             return false;

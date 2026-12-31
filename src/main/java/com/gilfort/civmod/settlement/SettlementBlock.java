@@ -133,9 +133,10 @@ public final class SettlementBlock implements BorderBlock {
      * @param ledgers    the Ledgers used on the block (9 more rule slots each)
      * @param orders     the Delivery Orders
      * @param autoSupply whether the settlers of the JobBlocks this Clerk belongs to get tools, food and clothing from the settlement
+     * @param toolPreference whether that supply takes and orders the best or the smallest tool
      */
     private record ClerkFields(List<BlockPos> storage, List<WorkPoint> standSpots, SpotOfDay spotOfDay, List<StockRule> stockRules,
-            List<BlockPos> served, int ledgers, DeliveryOrders.Saved orders, boolean autoSupply) {
+            List<BlockPos> served, int ledgers, DeliveryOrders.Saved orders, boolean autoSupply, ToolPreference toolPreference) {
 
         static final MapCodec<ClerkFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 BlockPos.CODEC.listOf().optionalFieldOf("storage", List.of()).forGetter(ClerkFields::storage),
@@ -146,10 +147,12 @@ public final class SettlementBlock implements BorderBlock {
                 Codec.INT.optionalFieldOf("ledgers", 0).forGetter(ClerkFields::ledgers),
                 DeliveryOrders.Saved.CODEC.optionalFieldOf("delivery_orders", DeliveryOrders.Saved.NONE).forGetter(ClerkFields::orders),
                 // The key keeps its old name from when the switch covered tools only, so existing worlds keep their value.
-                Codec.BOOL.optionalFieldOf("auto_tool_supply", true).forGetter(ClerkFields::autoSupply)
+                Codec.BOOL.optionalFieldOf("auto_tool_supply", true).forGetter(ClerkFields::autoSupply),
+                ToolPreference.CODEC.optionalFieldOf("tool_preference", ToolPreference.BEST).forGetter(ClerkFields::toolPreference)
         ).apply(instance, ClerkFields::new));
 
-        static final ClerkFields NONE = new ClerkFields(List.of(), List.of(), SpotOfDay.NONE, List.of(), List.of(), 0, DeliveryOrders.Saved.NONE, true);
+        static final ClerkFields NONE = new ClerkFields(List.of(), List.of(), SpotOfDay.NONE, List.of(), List.of(), 0, DeliveryOrders.Saved.NONE, true,
+                ToolPreference.BEST);
     }
 
     /**
@@ -441,6 +444,7 @@ public final class SettlementBlock implements BorderBlock {
     private final List<StockRule> stockRules = new ArrayList<>();
     private int ledgers;
     private boolean autoSupply = true;
+    private ToolPreference toolPreference = ToolPreference.BEST;
     private final DeliveryOrders orders;
     private final List<BlockPos> served = new ArrayList<>();
     private Optional<BlockPos> homeClerk;
@@ -500,6 +504,7 @@ public final class SettlementBlock implements BorderBlock {
         this.served.addAll(clerk.served());
         this.ledgers = Math.clamp(clerk.ledgers(), 0, SettlementRules.MAX_LEDGERS);
         this.autoSupply = clerk.autoSupply();
+        this.toolPreference = clerk.toolPreference();
         this.orders = new DeliveryOrders(clerk.orders());
         this.homeClerk = homeClerk;
         producing.libraries().forEach(saved -> {
@@ -649,7 +654,7 @@ public final class SettlementBlock implements BorderBlock {
 
     private ClerkFields clerkFields() {
         return new ClerkFields(List.copyOf(storage), List.copyOf(standSpots), spotOfDay, List.copyOf(stockRules), List.copyOf(served), ledgers, orders.saved(),
-                autoSupply);
+                autoSupply, toolPreference);
     }
 
     private ProducingFields producingFields() {
@@ -801,6 +806,17 @@ public final class SettlementBlock implements BorderBlock {
 
     void setAutoSupply(boolean autoSupply) {
         this.autoSupply = autoSupply;
+    }
+
+    /**
+     * @return whether the supply takes and orders the best or the smallest tool
+     */
+    public ToolPreference toolPreference() {
+        return toolPreference;
+    }
+
+    void setToolPreference(ToolPreference toolPreference) {
+        this.toolPreference = toolPreference;
     }
 
     void setLedgers(int ledgers) {

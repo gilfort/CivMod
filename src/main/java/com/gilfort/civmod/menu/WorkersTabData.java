@@ -1,12 +1,14 @@
 package com.gilfort.civmod.menu;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.BiomeBonus;
+import com.gilfort.civmod.api.BiomePosition;
 import com.gilfort.civmod.api.CivModApi;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.job.BiomeBonuses;
@@ -23,6 +25,7 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -106,17 +109,19 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      * @param treasure   whether a Fisherman may catch treasure (the "Treasure" toggle of its JobBlock)
      * @param autoSupply whether a Clerk gets missing tools, food and clothing made and delivered for its settlers (the "Auto supply" toggle)
      * @param guardMode  the mode of a Guard Post (the mode button of its window)
+     * @param toolPreference whether a Clerk's supply takes and orders the best or the smallest tool (the tool toggle)
      */
-    public record Options(boolean treasure, boolean autoSupply, GuardMode guardMode) {
+    public record Options(boolean treasure, boolean autoSupply, GuardMode guardMode, ToolPreference toolPreference) {
 
         /** The options of a block that has none set. */
-        public static final Options DEFAULT = new Options(true, true, GuardMode.GUARD);
+        public static final Options DEFAULT = new Options(true, true, GuardMode.GUARD, ToolPreference.BEST);
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Options::treasure,
                 ByteBufCodecs.BOOL, Options::autoSupply,
                 GuardMode.STREAM_CODEC, Options::guardMode,
+                ToolPreference.STREAM_CODEC, Options::toolPreference,
                 Options::new);
     }
 
@@ -132,6 +137,13 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      */
     public boolean autoSupply() {
         return options.autoSupply();
+    }
+
+    /**
+     * @return the tool preference of a Clerk's supply
+     */
+    public ToolPreference toolPreference() {
+        return options.toolPreference();
     }
 
     /**
@@ -194,26 +206,50 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
         }
 
         /**
-         * Today's biome of the first loaded settler working the JobBlock that has one; without such a settler the
-         * biome the Job reads without a work place (a Logistics Job's JobBlock).
+         * Today's biome of a JobBlock. Jobs that read the JobBlock's biome (Logistics, Guard, Service) share it, so their
+         * effects are listed together: a Clerk block shows the Clerk's and the Deliveryman's. A Job with work places
+         * shows its own.
          */
-        private static Biome of(ServerLevel level, BlockPos pos, Job job, List<SettlementBlock.Assignee> assignees) {
-            Job read = job;
-            BiomeBonus today = BiomeBonus.NONE;
-            for (SettlementBlock.Assignee assignee : assignees) {
+        private static Biome of(ServerLevel level, BlockPos pos, Job blockJob, List<Job> offered,
+                List<SettlementBlock.Assignee> assignees) {
+            List<Job> jobs = BiomeBonuses.position(blockJob) != BiomePosition.JOB_BLOCK ? List.of(blockJob)
+                    : offered.stream().filter(job -> BiomeBonuses.position(job) == BiomePosition.JOB_BLOCK).toList();
+            Optional<Component> name = Optional.empty();
+            Set<Component> effects = new LinkedHashSet<>();
+            for (Job job : jobs) {
+                // The block's own Job also stands for settlers holding another one (a Specialization at its own work place).
+                List<SettlementBlock.Assignee> holders = jobs.size() == 1 ? assignees
+                        : assignees.stream().filter(assignee -> assignee.job() == job).toList();
+                Resolved today = resolve(level, pos, job, holders);
+                name = name.or(() -> BiomeBonusText.biome(today.bonus()));
+                effects.addAll(BiomeBonusText.effects(today.job(), today.bonus()));
+            }
+            return new Biome(name, List.copyOf(effects));
+        }
+
+        /**
+         * A bonus and the Job it was resolved for.
+         *
+         * @param job   the Job
+         * @param bonus its bonus
+         */
+        private record Resolved(Job job, BiomeBonus bonus) {
+        }
+
+        /**
+         * Today's bonus of the first loaded holder that has a biome; without such a settler the one the Job reads without
+         * a work place (a Logistics Job's JobBlock).
+         */
+        private static Resolved resolve(ServerLevel level, BlockPos pos, Job job, List<SettlementBlock.Assignee> holders) {
+            for (SettlementBlock.Assignee assignee : holders) {
                 if (level.getEntity(assignee.id()) instanceof Settler settler) {
-                    today = CivModApi.biomeBonus(settler, pos);
-                    read = assignee.job();
+                    BiomeBonus today = CivModApi.biomeBonus(settler, pos);
                     if (today.biome().isPresent()) {
-                        break;
+                        return new Resolved(assignee.job(), today);
                     }
                 }
             }
-            if (today.biome().isEmpty()) {
-                read = job;
-                today = BiomeBonuses.today(level, job, pos, null);
-            }
-            return new Biome(BiomeBonusText.biome(today), BiomeBonusText.effects(read, today));
+            return new Resolved(job, BiomeBonuses.today(level, job, pos, null));
         }
     }
 
@@ -307,11 +343,12 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
                 JobPlaces.lines(jobType, jobLevel, block.map(JobPlaces::offered).orElseGet(() -> JobPlaces.offered(jobType)),
                         assignees, block.map(SettlementBlock::autoAssign).orElse(Set.of())),
                 block.map(SettlementBlock::collectLeaves).orElse(false), block.map(SettlementBlock::byDeliveryman).orElse(false),
-                Biome.of(level, pos, jobType, assignees),
+                Biome.of(level, pos, jobType, block.map(JobPlaces::offered).orElseGet(() -> JobPlaces.offered(jobType)), assignees),
                 blessingEnd(settlement, block, level.getOverworldClockTime()),
                 jobType == ModJobs.CLERK.get() && block.map(found -> found.storage().isEmpty()).orElse(false),
                 new Options(block.map(SettlementBlock::treasure).orElse(true), block.map(SettlementBlock::autoSupply).orElse(true),
-                        block.map(found -> found.guard().mode()).orElse(GuardMode.GUARD)));
+                        block.map(found -> found.guard().mode()).orElse(GuardMode.GUARD),
+                        block.map(SettlementBlock::toolPreference).orElse(ToolPreference.BEST)));
     }
 
     private static long blessingEnd(Optional<Settlement> settlement, Optional<SettlementBlock> block, long now) {

@@ -245,8 +245,9 @@ public final class OwnStepGameTests {
         helper.assertTrue(request.missing().equals(List.of(new Request.Missing(ItemKey.of(Items.OAK_PLANKS), 1))),
                 "Missing: 1× planks: " + request.missing());
         helper.assertTrue(settler.getWork().status(craft) == JobStatus.MISSING_INPUTS, "Status: " + settler.getWork().status(craft));
-        helper.assertTrue(settler.getWork().recentThoughts().stream().anyMatch(show -> show.bubble() == ThoughtBubble.MISSING_INPUTS && show.on()),
-                "The missing inputs bubble shows: " + settler.getWork().recentThoughts());
+        helper.assertTrue(settler.getWork().recentThoughts()
+                            .contains(new ThoughtBubble.Show(settler.getId(), ThoughtBubble.MISSING_INPUTS, Items.OAK_PLANKS, true)),
+                "The missing inputs bubble shows the planks: " + settler.getWork().recentThoughts());
         helper.assertTrue(count(level, setup.clerk(), Items.BOWL) == 0, "No bowl");
         cleanUp(setup, settler);
         helper.succeed();

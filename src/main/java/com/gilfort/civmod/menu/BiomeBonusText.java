@@ -31,7 +31,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The texts that show biome bonuses (vault {@code Systems/JobBlock.md}, decisions on biome bonuses): the effects of a
- * resolved bonus ("Speed ×1.1", "Ore chance ×1.1", "Raw Iron drops +50%"), the line of today's biome for the JobBlock
+ * resolved bonus ("Speed ×1.1", "Walk speed ×1.2", "Ore chance ×1.1", "Raw Iron drops +50%"), the line of today's biome for the JobBlock
  * window and the action bar ("Desert · Ore chance ×1.5"), and the "?" overview of every bonus file acting on a Job.
  */
 public final class BiomeBonusText {
@@ -75,12 +75,15 @@ public final class BiomeBonusText {
     /**
      * @param job   the Job the bonus was resolved for
      * @param bonus a resolved bonus
-     * @return its effects: speed, rare chance, then the double drops ({@link #doubleDrops})
+     * @return its effects: speed, walk speed, rare chance, then the double drops ({@link #doubleDrops})
      */
     public static List<Component> effects(Job job, BiomeBonus bonus) {
         List<Component> effects = new ArrayList<>();
         if (!bonus.speed().sources().isEmpty()) {
             effects.add(speed(bonus.speed().value()));
+        }
+        if (!bonus.walkSpeed().sources().isEmpty()) {
+            effects.add(walkSpeed(bonus.walkSpeed().value()));
         }
         if (!bonus.rareChance().sources().isEmpty()) {
             rareChance(job, bonus.rareChance().value()).ifPresent(effects::add);
@@ -131,24 +134,27 @@ public final class BiomeBonusText {
     }
 
     /**
-     * The "?" overview of a Job's biome bonuses: a title, one line per bonus file with an effect for the Job ("Desert:
-     * Ore chance ×1.5 · Raw Iron drops +50%") and the note that all other biomes have no effect.
+     * The "?" overview of the biome bonuses of a JobBlock's Jobs: a title, one line per bonus file with an effect for one
+     * of them ("Desert: Ore chance ×1.5 · Raw Iron drops +50%") and the note that all other biomes have no effect.
      *
-     * @param job a Job
-     * @return the lines, empty for a Job without biome position (Mission Jobs)
+     * @param jobs the Jobs, the block's own first
+     * @return the lines, empty if no Job has a biome position (Mission Jobs)
      */
-    public static List<Component> overview(Job job) {
-        if (BiomeBonuses.position(job) == BiomePosition.NONE) {
+    public static List<Component> overview(List<Job> jobs) {
+        if (jobs.stream().allMatch(job -> BiomeBonuses.position(job) == BiomePosition.NONE)) {
             return List.of();
         }
         List<Component> lines = new ArrayList<>();
         for (BiomeBonuses.BonusFile file : BiomeBonuses.files().values()) {
-            if (!file.jobs().contains(job)) {
+            List<Job> named = jobs.stream().filter(file.jobs()::contains).toList();
+            if (named.isEmpty()) {
                 continue;
             }
             List<Component> effects = new ArrayList<>();
             file.speed().ifPresent(value -> effects.add(speed(value)));
-            file.rareChance().flatMap(value -> rareChance(job, value)).ifPresent(effects::add);
+            file.walkSpeed().ifPresent(value -> effects.add(walkSpeed(value)));
+            file.rareChance().ifPresent(value -> named.stream().map(job -> rareChance(job, value)).flatMap(Optional::stream)
+                    .distinct().forEach(effects::add));
             file.doubleDrop().forEach(drop -> effects.add(doubleDrop(drop.items(), drop.chance())));
             if (!effects.isEmpty()) {
                 // The biomes stand out, so an entry wrapped over two tooltip lines still reads as one.
@@ -170,6 +176,14 @@ public final class BiomeBonusText {
      */
     private static Component speed(double value) {
         return Component.translatable("civmod.biome_bonus.speed", factor(value));
+    }
+
+    /**
+     * @param value a walk speed factor
+     * @return "Walk speed ×1.2"
+     */
+    private static Component walkSpeed(double value) {
+        return Component.translatable("civmod.biome_bonus.walk_speed", factor(value));
     }
 
     /**

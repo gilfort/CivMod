@@ -4,9 +4,6 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
  * The walking factor of a settler's Guard Job ({@link GuardSpecializationProfile#walkingFactor}). It is a modifier on the
@@ -24,17 +21,8 @@ public final class GuardStride {
      * @param settler the settler whose job list changed
      */
     public static void apply(Settler settler) {
-        AttributeInstance speed = settler.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed == null) {
-            throw new IllegalStateException("A settler without movement speed: " + settler);
-        }
         double factor = GuardDuty.guardJob(settler).map(job -> GuardSpecializationProfile.of(job).walkingFactor())
                 .orElse(GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR);
-        if (factor == GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR) {
-            speed.removeModifier(ID);
-        } else {
-            speed.addOrUpdateTransientModifier(new AttributeModifier(ID, factor - GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR,
-                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        }
+        SpeedModifiers.apply(settler, ID, factor - GuardSpecializationProfile.NEUTRAL_WALKING_FACTOR);
     }
 }

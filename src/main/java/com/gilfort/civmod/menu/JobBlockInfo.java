@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.ownership.WindowAccess;
+import com.gilfort.civmod.settlement.JobPlaces;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -18,7 +19,7 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param jobType  the offered job
  * @param level    the JobBlock level
- * @param overview the "?" overview of the Job's biome bonuses ({@link BiomeBonusText#overview}), static for the Job
+ * @param overview the "?" overview of the biome bonuses of the block's Jobs ({@link BiomeBonusText#overview}), static for the Job
  * @param access   what the viewer may do in the window (a stranger gets a read-only window)
  * @param patternsOnly whether the window holds the Patterns tabs only, opened from a Clerk's recipe tab
  */
@@ -59,7 +60,7 @@ public record JobBlockInfo(Job jobType, int level, List<Component> overview, Win
      * @return the info of a JobBlock of that Job and level
      */
     public static JobBlockInfo of(Job jobType, int jobLevel, WindowAccess access) {
-        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(jobType), access, false);
+        return new JobBlockInfo(jobType, jobLevel, BiomeBonusText.overview(JobPlaces.offered(jobType)), access, false);
     }
 
     /**

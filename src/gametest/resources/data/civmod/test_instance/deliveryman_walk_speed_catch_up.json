@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:deliveryman_walk_catch_up",
+  "function": "civmod:deliveryman_walk_speed_catch_up",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

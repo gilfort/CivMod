@@ -15,6 +15,7 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -31,7 +32,7 @@ import net.minecraft.world.item.Items;
  * The "Workers" tab of every JobBlock (vault {@code Systems/GUI.md}, "Info becomes Workers"): per offered Job its line
  * with the automatic assignment button, below it one row per settler with ✕ (unassigns it at once) and a click on head
  * or name that opens the settler window; plus the leaf collection toggle (Lumberjack), the treasure toggle
- * (Fisherman) and the "Auto supply" toggle (Clerk). Its data is the synced {@link WorkersTabData}; the server changes the state and sends the data again
+ * (Fisherman), the "Auto supply" and tool toggles (Clerk). Its data is the synced {@link WorkersTabData}; the server changes the state and sends the data again
  * ({@link JobBlockMenu#resend}), the client only renders and asks. JobBlocks are upgraded with the JobBlock Upgrade
  * items, not here ({@link com.gilfort.civmod.block.JobBlockUpgrade}).
  */
@@ -43,8 +44,10 @@ public final class WorkersTab extends JobBlockTab {
     private static final int TREASURE = LEAVES + 2;
     /** Buttons: set the Clerk's automatic supply off / on ({@link #supplyButtonId}). */
     private static final int SUPPLY = TREASURE + 2;
+    /** Buttons: set the Clerk's tool preference, one per {@link ToolPreference} in its order ({@link #toolButtonId}). */
+    private static final int TOOL = SUPPLY + 2;
     /** Buttons: set the mode of a Guard Post, one per {@link GuardMode} in its order ({@link #guardModeButtonId}). */
-    private static final int GUARD_MODE = SUPPLY + 2;
+    private static final int GUARD_MODE = TOOL + ToolPreference.values().length;
 
     private final TabData<WorkersTabData> data = new TabData<>(WorkersTabData.EMPTY,
             (menu, level, pos) -> WorkersTabData.of(level, pos, menu.getInfo().jobType(), menu.getInfo().level()), WorkersTabData.Sync::new);
@@ -119,6 +122,16 @@ public final class WorkersTab extends JobBlockTab {
     }
 
     /**
+     * Like {@link #leavesButtonId}, the tool toggle carries the wanted preference.
+     *
+     * @param preference the wanted tool preference of the Clerk's supply
+     * @return the menu button id that sets it
+     */
+    public int toolButtonId(ToolPreference preference) {
+        return buttonId(TOOL + preference.ordinal());
+    }
+
+    /**
      * Like {@link #leavesButtonId}, a mode button carries the wanted mode.
      *
      * @param mode the wanted mode of the Guard Post
@@ -134,8 +147,11 @@ public final class WorkersTab extends JobBlockTab {
             setLeaves(button - LEAVES == 1);
         } else if (button < SUPPLY) {
             setTreasure(button - TREASURE == 1);
-        } else if (button < GUARD_MODE) {
+        } else if (button < TOOL) {
             menu().editSettlement((data, pos) -> JobAssignments.setAutoSupply(data, pos, button - SUPPLY == 1));
+        } else if (button < GUARD_MODE) {
+            ToolPreference preference = ToolPreference.values()[button - TOOL];
+            menu().editSettlement((data, pos) -> JobAssignments.setToolPreference(data, pos, preference));
         } else {
             GuardMode mode = GuardMode.values()[button - GUARD_MODE];
             menu().editSettlement((data, pos) -> GuardPosts.setMode(data, pos, mode));

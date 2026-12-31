@@ -16,6 +16,7 @@ import com.gilfort.civmod.inn.VisitorDay;
 import com.gilfort.civmod.inn.VisitorStroll;
 import com.gilfort.civmod.item.BookOfKnowledgeItem;
 import com.gilfort.civmod.item.ScrollOfAssignmentItem;
+import com.gilfort.civmod.job.BiomeStride;
 import com.gilfort.civmod.job.BriskStride;
 import com.gilfort.civmod.job.GuardStride;
 import com.gilfort.civmod.job.InfirmaryBeds;
@@ -590,6 +591,7 @@ public class Settler extends PathfinderMob {
     private void jobsChanged() {
         GuardStride.apply(this);
         BriskStride.apply(this);
+        BiomeStride.apply(this);
         // Knowledge for a Job waits until the settler first holds it.
         Learning.settle(this);
         SettlementRoster.record(this);

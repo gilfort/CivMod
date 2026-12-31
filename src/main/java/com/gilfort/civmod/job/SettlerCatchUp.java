@@ -26,6 +26,7 @@ import com.gilfort.civmod.settlement.StockRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The catch-up runner of one settler (vault {@code Systems/Settlement.md}): the missed time while it was unloaded, the
@@ -45,6 +46,7 @@ final class SettlerCatchUp {
     private final Settler settler;
     /** The missed time waiting to be caught up. */
     private final CatchUpWindow window = new CatchUpWindow();
+    private @Nullable SettlerJob busyJob;
     private boolean quiet;
     /** What the running catch-up produced. */
     private CatchUpCounters counters = CatchUpCounters.NONE;
@@ -84,6 +86,11 @@ final class SettlerCatchUp {
      */
     boolean pending() {
         return window.pending();
+    }
+
+    /** The Job that took all the work time left in the last simulated hour, if one did ({@link SpecialistPreference}). */
+    Optional<SettlerJob> busyJob() {
+        return Optional.ofNullable(busyJob);
     }
 
     /**
@@ -199,6 +206,7 @@ final class SettlerCatchUp {
         quiet = true;
         shell.allLoops().forEach(CategoryLoop::startCatchUp);
         shell.workplaces().all().forEach(workplace -> workplace.setCatchUpEnded(false));
+        busyJob = null;
     }
 
     /**
@@ -398,6 +406,7 @@ final class SettlerCatchUp {
     private int simulateWork(ServerLevel level, long day, double workTicks, SimulatedSpan span) {
         int rolls = 0;
         double remaining = workTicks;
+        busyJob = null;
         for (SettlerJob job : settler.getWorkingJobs()) {
             if (!job.openAt(span.dayTime()) || ended(job) || remaining <= 0.0 || !SettlerWork.connected(level, job)) {
                 continue;
@@ -410,6 +419,9 @@ final class SettlerCatchUp {
             CategoryLoop.SimulatedWork simulated = loop.simulateWork(level, job, day, remaining, span);
             rolls += simulated.rolls();
             remaining = simulated.remaining();
+            if (remaining <= 0.0) {
+                busyJob = job;
+            }
         }
         boolean onlyApprentice = settler.getWorkingJobs().isEmpty() && !settler.getJobs().isEmpty();
         if (remaining > 0.0 && !onlyApprentice) {

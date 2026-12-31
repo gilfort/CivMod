@@ -14,6 +14,7 @@ import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.StudyMaterial;
 import com.gilfort.civmod.job.StudyMaterials;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -145,6 +146,9 @@ public final class ResearcherGameTests {
         settler.getWork().decideNow(level);
         JobStatus researcher = settler.getWork().status(helper.absolutePos(DESK));
         helper.assertTrue(researcher == JobStatus.MISSING_INPUTS, "Researcher status: " + researcher);
+        helper.assertTrue(settler.getWork().recentThoughts()
+                            .contains(new ThoughtBubble.Show(settler.getId(), ThoughtBubble.MISSING_INPUTS, Items.PAPER, true)),
+                "Paper in the bubble: " + settler.getWork().recentThoughts());
         helper.assertTrue(settler.getWork().status(teachersDesk) == JobStatus.TEACHING, "Teaches instead");
         done(helper, settler, forced);
         helper.succeed();

@@ -20,6 +20,7 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.ToolPreference;
 import com.gilfort.civmod.settlement.WorkPoint;
 
 import net.minecraft.SharedConstants;
@@ -412,12 +413,13 @@ final class GuardLoop implements CategoryLoop {
             }
             Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
             ToolKind weapon = GuardSpecializationProfile.of(job).weapon();
-            boolean armed = SettlerTools.swap(settler, stock, weapon, shell.toolRule(job, weapon));
+            ToolPreference preference = ToolOrders.preference(site.get());
+            boolean armed = SettlerTools.swap(settler, stock, weapon, shell.toolRule(job, weapon), preference);
             if (armed) {
                 ToolOrders.settled(level, settler, job, weapon);
             }
             boolean geared = GuardOffhand.take(level, settler, job, stock);
-            boolean sidearmed = GuardSidearm.take(settler, job, stock);
+            boolean sidearmed = GuardSidearm.take(settler, job, stock, preference);
             if (!armed && !geared && !sidearmed) {
                 // Nothing to take after all: the next search waits an hour.
                 shell.toolNeeds().visitedInVain(job, level.getGameTime());
