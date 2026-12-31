@@ -322,7 +322,7 @@ public final class SettlementTabGameTests {
     private static void payloads(GameTestHelper helper) {
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(),
                 ConnectionType.NEOFORGE);
-        SettlementTabData.Report report = new SettlementTabData.Report(4, "Newtown", BLUE_DYE, 12, 3, 5, 2, 7);
+        SettlementTabData.Report report = new SettlementTabData.Report(4, "Newtown", BLUE_DYE, 12, 3, 5, 2, 7, 4);
         SettlementTabData.Report.STREAM_CODEC.encode(buffer, report);
         helper.assertValueEqual(SettlementTabData.Report.STREAM_CODEC.decode(buffer), report, "The report");
         SettlementTabData.Rename rename = new SettlementTabData.Rename(4, "Newtown");

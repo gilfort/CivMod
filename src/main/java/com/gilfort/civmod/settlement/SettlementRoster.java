@@ -9,6 +9,7 @@ import java.util.function.Function;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 
 import net.minecraft.network.chat.Component;
@@ -60,16 +61,46 @@ public final class SettlementRoster {
         write(settler, settlement -> missing);
     }
 
+    /**
+     * Notes whether an Administrator is at something else than its Job during its shift; does nothing for a settler that is
+     * no Administrator of a settlement.
+     *
+     * @param settler the settler
+     * @param away    whether it is
+     */
+    public static void recordAway(Settler settler, boolean away) {
+        if (!(settler.level() instanceof ServerLevel level)) {
+            return;
+        }
+        SettlementData data = SettlementData.get(level);
+        data.settlement(settler.getSettlementId()).ifPresent(settlement -> settlement.rosterEntry(settler.getUUID())
+                .ifPresent(entry -> entry.administration().filter(post -> post.away() != away).ifPresent(post -> {
+                    settlement.putRosterEntry(settler.getUUID(), new RosterEntry(entry.name(), entry.jobs(), entry.missing(),
+                            Optional.of(new RosterEntry.Administration(post.window(), away))));
+                    data.setDirty();
+                })));
+    }
+
     private static void write(Settler settler, Function<Settlement, List<Component>> missing) {
         if (settler.level() instanceof ServerLevel level) {
             SettlementData data = SettlementData.get(level);
             data.settlement(settler.getSettlementId()).filter(settlement -> settlement.members().contains(settler.getUUID()))
                     .ifPresent(settlement -> {
-                        if (settlement.putRosterEntry(settler.getUUID(), new RosterEntry(settler.getName(), jobs(settler), missing.apply(settlement)))) {
+                        RosterEntry entry = new RosterEntry(settler.getName(), jobs(settler), missing.apply(settlement),
+                                administration(settler, settlement));
+                        if (settlement.putRosterEntry(settler.getUUID(), entry)) {
                             data.setDirty();
                         }
                     });
         }
+    }
+
+    /** The settler's post as Administrator as it holds it now; where it is stays as it was last noted. */
+    private static Optional<RosterEntry.Administration> administration(Settler settler, Settlement settlement) {
+        boolean away = settlement.rosterEntry(settler.getUUID()).flatMap(RosterEntry::administration)
+                .map(RosterEntry.Administration::away).orElse(false);
+        return settler.getWorkingJobs().stream().filter(job -> job.jobType() == ModJobs.ADMINISTRATOR.get()).findFirst()
+                .map(SettlerJob::window).map(window -> new RosterEntry.Administration(window, away));
     }
 
     /** The Jobs of a settler by priority; the same Job at two JobBlocks is one. */

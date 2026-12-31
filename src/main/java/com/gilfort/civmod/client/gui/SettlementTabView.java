@@ -31,7 +31,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 final class SettlementTabView {
 
     /** Y of the first line (panel coordinates). */
-    private static final int TOP = 22;
+    private static final int TOP = 19;
     private static final int LINE_HEIGHT = 11;
     private static final int NAME_LABEL_Y = 52;
     private static final int NAME_BOX_Y = 63;
@@ -143,6 +143,8 @@ final class SettlementTabView {
                     CivGui.PADDING, TOP, CivGui.LABEL_COLOR, false);
             graphics.text(font, Component.translatable("civmod.gui.administrator.settlement.history", report.births(), report.deaths()),
                     CivGui.PADDING, TOP + LINE_HEIGHT, CivGui.LABEL_COLOR, false);
+            graphics.text(font, Component.translatable("civmod.gui.administrator.settlement.bonus", report.bonus()),
+                    CivGui.PADDING, TOP + 2 * LINE_HEIGHT, CivGui.LABEL_COLOR, false);
             if (report.retried() != SettlementTabData.NOT_ASKED) {
                 Component retried = Component.translatable("civmod.gui.administrator.settlement.retried", report.retried());
                 graphics.text(font, retried, CivGui.PADDING, panelHeight - CivGui.PADDING - BUTTON_HEIGHT - LINE_HEIGHT,

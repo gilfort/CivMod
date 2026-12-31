@@ -69,7 +69,8 @@ public final class Apprenticeship {
             delivery.known().forEach((id, tier) -> Learning.teach(apprentice, delivery.job(), id, tier));
             apprentice.jobAt(jobBlock).filter(SettlerJob::apprentice).ifPresent(job -> {
                 if (delivery.points() > 0) {
-                    apprentice.getWork().gainExp(level, job, delivery.points(), SettlementRules.skillCap(JobBlockSite.levelAt(level, jobBlock)));
+                    apprentice.getWork().gainApprenticeExp(level, job, delivery.points(),
+                            SettlementRules.skillCap(JobBlockSite.levelAt(level, jobBlock)));
                 }
             });
         });

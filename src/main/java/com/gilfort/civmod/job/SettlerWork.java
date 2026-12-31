@@ -1915,6 +1915,11 @@ public final class SettlerWork {
         exp.gain(level, job, amount, cap);
     }
 
+    /** {@link SettlerExp#gainAsApprentice} */
+    void gainApprenticeExp(ServerLevel level, SettlerJob job, int amount, int cap) {
+        exp.gainAsApprentice(level, job, amount, cap);
+    }
+
     /** {@link SettlerExp#collectXp} */
     void collectXp(ServerLevel level, SettlerJob job, List<XpGain> gains, ItemStack used, SimulatedSpan span) {
         exp.collectXp(level, job, gains, used, span);

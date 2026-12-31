@@ -61,6 +61,7 @@ public final class ApprenticeshipGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "apprentice_places", ApprenticeshipGameTests::places);
             register(helper, "apprentice_exp", ApprenticeshipGameTests::exp);
+            register(helper, "administrator_bonus_apprentice", ApprenticeshipGameTests::noAdministratorBonus);
             register(helper, "apprentice_slows_master", ApprenticeshipGameTests::slowsMaster);
             register(helper, "apprentice_learns", ApprenticeshipGameTests::learns);
             register(helper, "apprentice_ends", ApprenticeshipGameTests::ends);
@@ -179,6 +180,24 @@ public final class ApprenticeshipGameTests {
         helper.assertValueEqual(skillExp(first), 10, "all of it at level 100");
         master.discard();
         first.discard();
+        helper.succeed();
+    }
+
+    /** What an apprentice is paid from its master's work gets no Administrator bonus (spec #554, A4). */
+    private static void noAdministratorBonus(GameTestHelper helper) {
+        Settlement settlement = settlement(helper, 5);
+        Settler master = master(helper, settlement, 2);
+        Settler first = settler(helper, settlement, 2);
+        Settler administrator = settler(helper, settlement, 3);
+        administrator.addJob(new SettlerJob(ModJobs.ADMINISTRATOR.get(), helper.absolutePos(BLOCK)));
+        Talent.gainExp(administrator, ModJobs.ADMINISTRATOR.get(), 10_000_000, 100);
+        helper.assertValueEqual(apprentice(helper, first), AssignResult.OK, "apprentice");
+        gain(master, 10);
+        gain(master, 10);
+        helper.assertValueEqual(skillExp(first), 10, "half of what the master did");
+        master.discard();
+        first.discard();
+        administrator.discard();
         helper.succeed();
     }
 

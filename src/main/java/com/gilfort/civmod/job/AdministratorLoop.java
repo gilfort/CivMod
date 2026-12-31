@@ -6,8 +6,10 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.job.Schedule.Activity;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.settlement.JobBlockSite;
+import com.gilfort.civmod.settlement.SettlementRoster;
 import com.gilfort.civmod.settlement.SettlementRules;
 
 import net.minecraft.core.BlockPos;
@@ -19,7 +21,8 @@ import net.minecraft.world.phys.Vec3;
  * takes fatigue breaks there.
  * <p>
  * It is on duty from the decision at which its Job gets its turn. Breaks, meals and conversations leave it on duty; anything
- * else ends the duty: another Job, the end of the shift, a visit to an Infirmary, foraging or a Book of Knowledge. Duty EXP
+ * else ends the duty: another Job, the end of the shift, a visit to an Infirmary, foraging or a Book of Knowledge. All of these but the end of
+ * the shift are also noted in the settlement's Roster, where the {@link AdministratorBonus} reads them. Duty EXP
  * is the Job's base EXP times the level of the Center Block for every whole in-game hour: live from the clock, in catch-up for
  * the shift time the Job got.
  */
@@ -91,6 +94,7 @@ final class AdministratorLoop implements CategoryLoop {
      * @param active   its active job
      */
     void observe(ServerLevel level, Activity activity, Optional<SettlerJob> active) {
+        noteAway(level, activity, active);
         SettlerJob own = job;
         if (!onDuty || own == null) {
             return;
@@ -104,6 +108,32 @@ final class AdministratorLoop implements CategoryLoop {
             payLiveDuty(level, own);
         } else {
             leave(level);
+        }
+    }
+
+    /**
+     * A higher priority Job or a Book of Knowledge takes the settler: the duty ends before the settler counts as working
+     * the Center Block, which a book at this Job's own block would look like.
+     */
+    @Override
+    public void outranked(ServerLevel level, SettlerJob job, long day, long dayTime) {
+        leave(level);
+        if (AdministratorDuty.inShift(job.window(), dayTime)) {
+            SettlementRoster.recordAway(shell.settler(), true);
+        }
+    }
+
+    /** Notes a visit to an Infirmary, foraging or work for another Job, if it falls into the shift. */
+    private void noteAway(ServerLevel level, Activity activity, Optional<SettlerJob> active) {
+        boolean elsewhere = switch (activity) {
+            case PATIENT, FORAGE -> true;
+            case JOB, DELIVER -> active.filter(found -> found.jobType() != ModJobs.ADMINISTRATOR.get()).isPresent();
+            default -> false;
+        };
+        long dayTime = DayClock.dayTime(level);
+        if (elsewhere && shell.settler().getWorkingJobs().stream()
+                .anyMatch(held -> held.jobType() == ModJobs.ADMINISTRATOR.get() && AdministratorDuty.inShift(held.window(), dayTime))) {
+            SettlementRoster.recordAway(shell.settler(), true);
         }
     }
 
@@ -123,6 +153,7 @@ final class AdministratorLoop implements CategoryLoop {
             leftAt = NOT_SET;
         }
         onDuty = true;
+        SettlementRoster.recordAway(shell.settler(), false);
         payLiveDuty(level, found);
     }
 

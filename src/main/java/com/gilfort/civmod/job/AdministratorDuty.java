@@ -13,6 +13,8 @@ public final class AdministratorDuty {
 
     /** The Job's base EXP: what it earns for every in-game hour on duty, times the level of the Center Block. */
     public static final int EXP_PER_HOUR_AND_LEVEL = 3;
+    /** Skill levels of the Administrator per percent of work EXP it adds for its settlement. */
+    public static final int SKILL_LEVELS_PER_PERCENT = 10;
     /** The day time the shift ends at the latest: 18:00. */
     private static final long SHIFT_END_DAY_TIME = 12 * DayClock.HOUR_TICKS;
 
@@ -25,6 +27,15 @@ public final class AdministratorDuty {
      */
     static boolean inShift(long dayTime) {
         return dayTime >= 0 && dayTime < SHIFT_END_DAY_TIME;
+    }
+
+    /**
+     * @param window  the Job's time window, empty for none
+     * @param dayTime a day time
+     * @return whether it lies in the shift inside that window
+     */
+    static boolean inShift(Optional<TimeWindow> window, long dayTime) {
+        return inShift(dayTime) && TimeWindow.allows(window, dayTime);
     }
 
     /**

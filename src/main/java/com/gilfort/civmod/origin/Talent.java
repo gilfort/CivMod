@@ -8,6 +8,7 @@ import com.gilfort.civmod.improvement.Learning;
 import com.gilfort.civmod.improvement.Research;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.chronicle.Diary;
+import com.gilfort.civmod.job.AdministratorBonus;
 import com.gilfort.civmod.job.Apprenticeship;
 import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.SkillRules;
@@ -30,7 +31,7 @@ import net.minecraft.resources.Identifier;
  * <p>
  * {@link #gainExp} and {@link #gainStudyExp} are the two places where a settler gains skill EXP, both through the same steps,
  * so the talent bonus, the {@link Education} bonus, the confirmation and the chronicle line of level 100 apply to every EXP
- * path, live and caught up.
+ * path, live and caught up. Work EXP also gets the settlement's {@link AdministratorBonus}.
  */
 public final class Talent {
 
@@ -86,7 +87,20 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainExp(Settler settler, Job job, int amount, int cap) {
-        return grant(settler, job, amount, cap, Talent::pay);
+        return grant(settler, job, amount, cap, bonusPercent(settler, job) + AdministratorBonus.percent(settler, job), Talent::pay);
+    }
+
+    /**
+     * {@link #gainExp} for what an apprentice is paid from its master's work: without the Administrator's bonus.
+     *
+     * @param settler the apprentice
+     * @param job     the Job the EXP is for
+     * @param amount  the EXP, without bonuses
+     * @param cap     the skill cap of the Job's JobBlock
+     * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
+     */
+    public static Gain gainApprenticeExp(Settler settler, Job job, int amount, int cap) {
+        return grant(settler, job, amount, cap, bonusPercent(settler, job), Talent::pay);
     }
 
     /**
@@ -100,7 +114,7 @@ public final class Talent {
      * @return the levels gained, the EXP granted and whether the talent was confirmed by this gain
      */
     public static Gain gainStudyExp(Settler settler, Job job, int amount, int cap) {
-        return grant(settler, job, amount, cap, Talent::paySkill);
+        return grant(settler, job, amount, cap, bonusPercent(settler, job), Talent::paySkill);
     }
 
     /**
@@ -120,7 +134,7 @@ public final class Talent {
      * @param job          the Job the EXP is for
      * @param cap          the skill cap of the Job's JobBlock
      * @param rules        the skill rules
-     * @param bonusPercent the talent and education bonus
+     * @param bonusPercent the talent and education bonus, for work also the Administrator's
      */
     private record Earning(Settler settler, Job job, int cap, SkillRules rules, int bonusPercent) {
     }
@@ -131,10 +145,9 @@ public final class Talent {
         Gain pay(Earning earning, int amount);
     }
 
-    private static Gain grant(Settler settler, Job job, int amount, int cap, Payment payment) {
+    private static Gain grant(Settler settler, Job job, int amount, int cap, int bonusPercent, Payment payment) {
         SkillRules rules = SkillRules.get();
         boolean favoured = favours(settler, job);
-        int bonusPercent = bonusPercent(settler, job);
         // An apprentice gets its share of what its master earns, judged by the skill the master has now.
         Apprenticeship.share(settler, job, amount);
         // While anything is researched or learned, a lump (an apprentice's owed EXP, missed guard duty) is paid point by

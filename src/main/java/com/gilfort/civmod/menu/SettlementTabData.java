@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.job.AdministratorBonus;
 import com.gilfort.civmod.registry.ModSettlementEntryTypes;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
@@ -49,7 +50,7 @@ public final class SettlementTabData {
     static Report report(int containerId, SettlementData data, Settlement settlement, int retried) {
         return new Report(containerId, settlement.name().orElse(""), settlement.color(), settlement.members().size(),
                 children(data, settlement), entries(settlement, ModSettlementEntryTypes.BIRTH.getId()),
-                entries(settlement, ModSettlementEntryTypes.DEATH.getId()), retried);
+                entries(settlement, ModSettlementEntryTypes.DEATH.getId()), retried, AdministratorBonus.percentOf(settlement));
     }
 
     private static int children(SettlementData data, Settlement settlement) {
@@ -197,8 +198,10 @@ public final class SettlementTabData {
      * @param births      the births in the chronicle
      * @param deaths      the deaths in the chronicle
      * @param retried     {@link #NOT_ASKED}, or how many settlers a click on "Try again" reached
+     * @param bonus       the work EXP the Administrator adds during its shift, in percent
      */
-    public record Report(int containerId, String name, int color, int settlers, int children, int births, int deaths, int retried)
+    public record Report(int containerId, String name, int color, int settlers, int children, int births, int deaths, int retried,
+            int bonus)
             implements CustomPacketPayload {
 
         /** Payload type. */
@@ -214,6 +217,7 @@ public final class SettlementTabData {
                 ByteBufCodecs.VAR_INT, Report::births,
                 ByteBufCodecs.VAR_INT, Report::deaths,
                 ByteBufCodecs.VAR_INT, Report::retried,
+                ByteBufCodecs.VAR_INT, Report::bonus,
                 Report::new);
 
         @Override

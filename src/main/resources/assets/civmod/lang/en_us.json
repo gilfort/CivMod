@@ -1213,6 +1213,7 @@
   "civmod.gui.administrator.help.try_again": "Try again: waiting settlers check again",
   "civmod.gui.administrator.settlement.settlers": "Settlers: %1$s, of them %2$s children",
   "civmod.gui.administrator.settlement.history": "Births: %1$s   Deaths: %2$s",
+  "civmod.gui.administrator.settlement.bonus": "Administrator: work EXP +%s%%",
   "civmod.gui.administrator.settlement.name": "Name",
   "civmod.gui.administrator.settlement.rename": "Rename",
   "civmod.gui.administrator.settlement.colour": "Colour",

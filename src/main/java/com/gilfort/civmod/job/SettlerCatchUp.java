@@ -231,7 +231,8 @@ final class SettlerCatchUp {
      * @return the number of production rolls
      */
     int simulateHour(ServerLevel level, long day, int hour) {
-        return shell.onDayResult(day, () -> simulateHourOf(level, day, hour));
+        long hourStart = day * DayClock.DAY_TICKS + hour * DayClock.HOUR_TICKS;
+        return shell.onDayResult(day, () -> GrantClock.at(hourStart, () -> simulateHourOf(level, day, hour)));
     }
 
     private int simulateHourOf(ServerLevel level, long day, int hour) {

@@ -69,6 +69,18 @@ final class SettlerExp {
     }
 
     /**
+     * {@link #gain} for what an apprentice is paid from its master's work ({@link Talent#gainApprenticeExp}).
+     *
+     * @param level  the level
+     * @param job    the job
+     * @param amount the EXP
+     * @param cap    the skill cap of the job's JobBlock
+     */
+    void gainAsApprentice(ServerLevel level, SettlerJob job, int amount, int cap) {
+        announce(level, job, Talent.gainApprenticeExp(settler, job.jobType(), amount, cap));
+    }
+
+    /**
      * Writes a Researcher's surprise into the diary and shows its speech bubble, which catch-up leaves out.
      *
      * @param surprise what the surprise went into
