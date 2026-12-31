@@ -110,7 +110,9 @@ public enum JobStatus {
     /** A Researcher whose jobs have no improvement it can research further. */
     NOTHING_TO_RESEARCH("nothing_to_research"),
     /** The job's time window is closed: the next job of the list works meanwhile. */
-    OUTSIDE_HOURS("outside_hours");
+    OUTSIDE_HOURS("outside_hours"),
+    /** An Administrator on duty at its Center Block. */
+    ADMINISTERING("administering");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);
