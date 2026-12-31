@@ -416,7 +416,7 @@ final class LogisticsChapter extends HandbookChapter {
 
                 A visit that moves something starts over.
 
-                While you are away, slips run too: one visit per slip and hour, in the same order.
+                While you are away, slips run too: one visit per slip and hour, in the same order. A trip too long for an hour arrives later.
                 """,
                 seconds, step, seconds * SlipOrders.cooldownFactor(step), step,
                 seconds * SlipOrders.cooldownFactor(2 * step)));

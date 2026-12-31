@@ -60,6 +60,7 @@ public final class SlipCatchUpGameTests {
             register(helper, "slip_catch_up_order", SlipCatchUpGameTests::order);
             register(helper, "slip_catch_up_auto_off", SlipCatchUpGameTests::autoOff);
             register(helper, "slip_catch_up_unloaded", SlipCatchUpGameTests::unloaded);
+            register(helper, "slip_catch_up_carry_over", SlipCatchUpGameTests::carryOver);
         });
     }
 
@@ -160,6 +161,34 @@ public final class SlipCatchUpGameTests {
         helper.succeed();
     }
 
+    /**
+     * A trip longer than an hour's work time uses several caught-up hours and moves its items when it arrives; the slip
+     * behind it is served with the time left. A trip still under way at the end of the run moves nothing.
+     */
+    private static void carryOver(GameTestHelper helper) {
+        Layout layout = Layout.of(helper);
+        // 170 blocks up: inside the test's own chunks, and a trip of about two work hours.
+        BlockPos farSource = chest(helper, 3, 170, 5);
+        BlockPos farTarget = chest(helper, 5, 5);
+        BlockPos nearSource = chest(helper, 3, 3);
+        BlockPos nearTarget = chest(helper, 5, 3);
+        fill(helper, farSource, Items.BREAD, 4);
+        fill(helper, nearSource, Items.OAK_LOG, 4);
+        layout.slip(0, farSource, List.of(farTarget), Items.BREAD);
+        layout.slip(1, nearSource, List.of(nearTarget), Items.OAK_LOG);
+
+        layout.catchUp(2, 3);
+        layout.catchUp(2, 3);
+        helper.assertTrue(count(helper, farSource, Items.BREAD) == 4 * 64 && count(helper, farTarget, Items.BREAD) == 0,
+                "An unfinished trip moves nothing, also not in a later run: " + count(helper, farTarget, Items.BREAD));
+        layout.catchUp(2, 8);
+        helper.assertTrue(count(helper, farTarget, Items.BREAD) == 4 * 64, "The long trip arrives: " + count(helper, farTarget, Items.BREAD));
+        helper.assertTrue(count(helper, nearTarget, Items.OAK_LOG) == 4 * 64, "The later slip is served too: " + count(helper, nearTarget, Items.OAK_LOG));
+        helper.getLevel().setBlockAndUpdate(farSource, Blocks.AIR.defaultBlockState());
+        layout.remove();
+        helper.succeed();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** A Warehouse with a linked storage chest and its Deliveryman. */
@@ -202,8 +231,12 @@ public final class SlipCatchUpGameTests {
     }
 
     private static BlockPos chest(GameTestHelper helper, int x, int z) {
-        helper.setBlock(new BlockPos(x, 1, z), Blocks.CHEST);
-        return helper.absolutePos(new BlockPos(x, 1, z));
+        return chest(helper, x, 1, z);
+    }
+
+    private static BlockPos chest(GameTestHelper helper, int x, int y, int z) {
+        helper.setBlock(new BlockPos(x, y, z), Blocks.CHEST);
+        return helper.absolutePos(new BlockPos(x, y, z));
     }
 
     private static void fill(GameTestHelper helper, BlockPos pos, Item item, int stacks) {
