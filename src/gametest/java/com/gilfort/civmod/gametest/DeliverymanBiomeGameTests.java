@@ -77,8 +77,10 @@ public final class DeliverymanBiomeGameTests {
 
         static Scene of(GameTestHelper helper, int distance) {
             ServerLevel level = helper.getLevel();
-            List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(distance + 2, 0, 16));
-            fillBiome(helper, new BlockPos(BiomeBonusGameTests.BEFORE_AREA, -4, 0), new BlockPos(12, 8, 12), Biomes.SAVANNA);
+            // The JobBlock at x 1, z 1 may read the biome cell before 0 on either axis, so the fill starts before it.
+            List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(BiomeBonusGameTests.BEFORE_AREA, 0, BiomeBonusGameTests.BEFORE_AREA),
+                    new BlockPos(distance + 2, 0, 16));
+            fillBiome(helper, new BlockPos(BiomeBonusGameTests.BEFORE_AREA, -4, BiomeBonusGameTests.BEFORE_AREA), new BlockPos(12, 8, 12), Biomes.SAVANNA);
             BlockPos warehouse = helper.absolutePos(new BlockPos(1, 1, 1));
             TestSettlements.setBlock(level, warehouse, ModBlocks.CLERK_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
             SettlementData data = SettlementData.get(level);
@@ -120,7 +122,7 @@ public final class DeliverymanBiomeGameTests {
             dropOffs.forEach(dropOff -> level.setBlock(dropOff, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
             level.setBlock(storeChest, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(warehouse, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            fillBiome(helper, new BlockPos(BiomeBonusGameTests.BEFORE_AREA, -4, 0), new BlockPos(12, 8, 12), Biomes.PLAINS);
+            fillBiome(helper, new BlockPos(BiomeBonusGameTests.BEFORE_AREA, -4, BiomeBonusGameTests.BEFORE_AREA), new BlockPos(12, 8, 12), Biomes.PLAINS);
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         }
     }
