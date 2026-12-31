@@ -10,6 +10,8 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -148,6 +150,11 @@ final class DoctorLoop implements CategoryLoop {
     public void dayEnded(ServerLevel level, SettlerJob job) {
         endShift(job.jobBlock());
         treatment.forgetShortage(job.jobBlock());
+    }
+
+    @Override
+    public Optional<Item> missingItem(SettlerJob job) {
+        return Optional.of(Items.POTION);
     }
 
     /** A running treatment holds the decision, so meals and the end of work wait for its few seconds. */

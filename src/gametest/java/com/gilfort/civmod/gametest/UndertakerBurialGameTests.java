@@ -330,8 +330,8 @@ public final class UndertakerBurialGameTests {
                 .thenExecute(() -> UndertakerFetchGameTests.decide(undertaker))
                 .thenExecute(() -> {
                     helper.assertTrue(fixture.status() == JobStatus.MISSING_INPUTS, "Missing materials: " + fixture.status());
-                    helper.assertTrue(undertaker.getWork().recentThoughts().stream().anyMatch(show -> show.bubble() == ThoughtBubble.MISSING_INPUTS && show.on()),
-                            "A problem bubble: " + undertaker.getWork().recentThoughts());
+                    helper.assertTrue(says(undertaker, ThoughtBubble.MISSING_INPUTS, ModItems.GRAVESTONE.get()),
+                            "A problem bubble with the Gravestone: " + undertaker.getWork().recentThoughts());
                     helper.assertFalse(UndertakerFetchGameTests.busy(undertaker), "It does not go for the corpse");
                     helper.assertFalse(fixture.victim().corpse().isRemoved(), "The corpse lies where it lay");
                     helper.assertTrue(fixture.entry().filter(entry -> entry.state() == DeadState.CORPSE && entry.claim().isEmpty()).isPresent(),

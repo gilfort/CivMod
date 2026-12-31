@@ -9,6 +9,8 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -35,6 +37,11 @@ final class ResearcherLoop implements CategoryLoop {
             return JobStep.skip(idle.get());
         }
         return JobStep.walk(site.pos(), SettlerWork.REACH, JobStatus.STUDYING);
+    }
+
+    @Override
+    public Optional<Item> missingItem(SettlerJob job) {
+        return Optional.of(Items.PAPER);
     }
 
     @Override
