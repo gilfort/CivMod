@@ -285,7 +285,15 @@ final class ProducingJobEntries {
                         + " make one bone meal.", CompostPoints.POINTS_PER_BONE_MEAL),
                 "unlock: composter",
                 "station: composter",
-                "tool: hoe"))
+                "tool: hoe"),
+                new HandbookPage.Text("feed", "Animal Feed", """
+                        Give it a pattern for Animal Feed and it mixes that too, without using the hoe. It takes three \
+                        different of wheat, carrot, potato, beetroot and wheat seeds. A pattern made from the output takes \
+                        wheat, carrot and potato.
+
+                        A Craftsperson makes it more slowly, and you can craft it yourself.
+                        """),
+                new HandbookPage.Recipes("feed_recipe", ModItems.ANIMAL_FEED.getId()))
                 .withLocation(1, 8).withParent(craftsperson);
         jobs.node("florist", "Florist", Items.FLOWER_POT, about("Florist",
                 "Grows more flowers from one flower and one bone meal.",
