@@ -14,7 +14,6 @@ import com.gilfort.civmod.npc.Settler;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -29,7 +28,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -104,22 +102,12 @@ public final class FishermanProfile implements FishingProfile {
 
     @Override
     public double speed(int skillLevel, ItemStack tool) {
-        return speed(skillLevel, enchantmentLevel(tool, Enchantments.LURE)) * ToolTiers.multiplier(ToolTiers.tier(tool));
+        return speed(skillLevel, EnchantmentLevels.of(tool, Enchantments.LURE)) * ToolTiers.multiplier(ToolTiers.tier(tool));
     }
 
     @Override
     public double productivity(@Nullable ScanResult scan) {
         return scan instanceof WaterScan.Result water ? waterProductivity(water.water()) : 1.0;
-    }
-
-    private static int enchantmentLevel(ItemStack stack, ResourceKey<Enchantment> key) {
-        for (var entry : stack.getEnchantments().entrySet()) {
-            Holder<Enchantment> holder = entry.getKey();
-            if (holder.is(key)) {
-                return entry.getIntValue();
-            }
-        }
-        return 0;
     }
 
     // ---------------------------------------------------------------- work places
@@ -228,7 +216,7 @@ public final class FishermanProfile implements FishingProfile {
         ServerLevel level = context.level();
         // With the option off the chance is not rolled at all.
         boolean treasure = treasureOption == TreasureOption.ALLOWED && level.getRandom().nextDouble()
-                < context.rareChance(treasureChance(context.skillLevel(), enchantmentLevel(context.tool(), Enchantments.LUCK_OF_THE_SEA)));
+                < context.rareChance(treasureChance(context.skillLevel(), EnchantmentLevels.of(context.tool(), Enchantments.LUCK_OF_THE_SEA)));
         List<ItemStack> items;
         if (treasure) {
             LootParams params = new LootParams.Builder(level)
@@ -277,7 +265,7 @@ public final class FishermanProfile implements FishingProfile {
             lines.add(Component.translatable("civmod.gui.found.water_penalty", Math.round((1.0 - waterProductivity(water)) * 100)));
         }
         lines.add(worker.<Component>map(found -> Component.translatable("civmod.gui.found.treasure",
-                        Math.round(treasureChance(found.skillLevel(), enchantmentLevel(found.tool(), Enchantments.LUCK_OF_THE_SEA)) * 1000) / 10.0))
+                        Math.round(treasureChance(found.skillLevel(), EnchantmentLevels.of(found.tool(), Enchantments.LUCK_OF_THE_SEA)) * 1000) / 10.0))
                 .orElseGet(() -> Component.translatable("civmod.gui.found.treasure_none")));
         return lines;
     }

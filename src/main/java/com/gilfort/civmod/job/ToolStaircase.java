@@ -16,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
@@ -57,21 +58,29 @@ public final class ToolStaircase {
      * @param allowed  the highest tool tier it may use
      * @param required the tier it needs, {@link #NO_TIER} if none
      * @param enchanted whether the required tool must be enchanted
-     * @param efficiencyCounts whether Efficiency orders tools of one tier, true for the tool of a Resource Collection Job
+     * @param efficiency what Efficiency means for the order of the tools
      */
-    public record Rule(int allowed, int required, boolean enchanted, boolean efficiencyCounts) {
+    public record Rule(int allowed, int required, boolean enchanted, Efficiency efficiency) {
 
         /** No restriction: every tier is allowed and nothing is required (Jobs outside the staircase). */
         public static final Rule NONE = new Rule(ToolTiers.MAX_TIER, NO_TIER, false);
 
+        /** What Efficiency means for the order of tools of one tier. */
+        public enum Efficiency {
+            /** The tool of a Resource Collection Job: the higher level goes first. */
+            ORDERS_TOOLS,
+            /** Weapons and everything else that is no collecting tool. */
+            IGNORED
+        }
+
         /** A rule that pays no attention to Efficiency: weapons and everything that is no collecting tool. */
         public Rule(int allowed, int required, boolean enchanted) {
-            this(allowed, required, enchanted, false);
+            this(allowed, required, enchanted, Efficiency.IGNORED);
         }
 
         /** @return this rule for the tool of a Resource Collection Job */
         private Rule collecting() {
-            return new Rule(allowed, required, enchanted, true);
+            return new Rule(allowed, required, enchanted, Efficiency.ORDERS_TOOLS);
         }
 
         /**
@@ -120,17 +129,25 @@ public final class ToolStaircase {
             if (preference != ToolPreference.SMALLEST || !meets(stack)) {
                 return rank(stack);
             }
-            // Only Efficiency counts in favor: the tier and any other enchantment count against the tool.
-            return MEETS_RANK - strength(stack) + 2 * efficiencyStrength(stack);
+            // The lower tier first, then the higher Efficiency, then the plain tool.
+            return MEETS_RANK - tierStrength(stack) + efficiencyStrength(stack) - enchantedStrength(stack);
         }
 
         private int strength(ItemStack stack) {
-            return ToolTiers.tier(stack) * TIER_STRENGTH + efficiencyStrength(stack) + (isEnchanted(stack) ? 1 : 0);
+            return tierStrength(stack) + efficiencyStrength(stack) + enchantedStrength(stack);
+        }
+
+        private int tierStrength(ItemStack stack) {
+            return ToolTiers.tier(stack) * TIER_STRENGTH;
         }
 
         /** Two per level, so one level outweighs the enchanted mark. */
         private int efficiencyStrength(ItemStack stack) {
-            return efficiencyCounts ? 2 * ToolEfficiency.level(stack) : 0;
+            return efficiency == Efficiency.ORDERS_TOOLS ? 2 * EnchantmentLevels.of(stack, Enchantments.EFFICIENCY) : 0;
+        }
+
+        private int enchantedStrength(ItemStack stack) {
+            return isEnchanted(stack) ? 1 : 0;
         }
     }
 

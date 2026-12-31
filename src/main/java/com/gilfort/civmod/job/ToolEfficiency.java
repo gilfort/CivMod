@@ -1,9 +1,7 @@
 package com.gilfort.civmod.job;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
  * Efficiency on a collecting tool (vault {@code Systems/Resource Collection Jobs.md}): it speeds up the work at every
@@ -19,22 +17,9 @@ public final class ToolEfficiency {
 
     /**
      * @param tool a tool
-     * @return its Efficiency level, 0 without
-     */
-    static int level(ItemStack tool) {
-        for (var entry : tool.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).entrySet()) {
-            if (entry.getKey().is(Enchantments.EFFICIENCY)) {
-                return entry.getIntValue();
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * @param tool a tool
      * @return what the work speed is multiplied by, on top of the tool's tier
      */
     static double speedFactor(ItemStack tool) {
-        return 1.0 + SPEED_PER_LEVEL * level(tool);
+        return 1.0 + SPEED_PER_LEVEL * EnchantmentLevels.of(tool, Enchantments.EFFICIENCY);
     }
 }

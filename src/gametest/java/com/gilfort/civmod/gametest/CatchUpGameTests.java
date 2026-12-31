@@ -24,6 +24,7 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
@@ -213,7 +214,7 @@ public final class CatchUpGameTests {
         settler.getSkills().set(ModJobs.LUMBERJACK.get(), new SettlerSkills.Skill(1, 0));
         settler.getFood().setLevel(20);
         ItemStack axe = new ItemStack(Items.STONE_AXE);
-        axe.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 100000);
+        axe.set(DataComponents.MAX_DAMAGE, 100000);
         if (efficiency > 0) {
             axe.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), efficiency);
         }
@@ -243,7 +244,7 @@ public final class CatchUpGameTests {
             }
             // A stone axe is the best a level 1 JobBlock allows (the staircase); it must outlast the six days.
             ItemStack axe = new ItemStack(Items.STONE_AXE);
-            axe.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 100000);
+            axe.set(DataComponents.MAX_DAMAGE, 100000);
             settler.getInventory().setItem(Settler.BELT_START, axe);
             long clock = level.getOverworldClockTime();
             settler.getWork().setCatchUp(clock - 6 * DAY, clock);
