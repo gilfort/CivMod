@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,7 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementRules;
+import com.gilfort.civmod.settlement.SlipOrders;
 import com.gilfort.civmod.settlement.StockRules;
 import com.gilfort.civmod.settlement.Warehouses;
 
@@ -49,7 +51,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
  * <p>
  * The carry inventory is the job's buffer (saved with the settler, delivered at the end of work, dropped at the
  * settler when the job is removed), 9 stacks at skill level 1 to 27 at 100. EXP per delivered stack. Catch-up: per
- * simulated hour at most the carry capacity times the trips the distance allows.
+ * simulated hour at most the carry capacity times the trips the distance allows, and one visit per Delivery Slip.
  */
 public final class DeliverymanLoop implements CategoryLoop {
 
@@ -149,9 +151,9 @@ public final class DeliverymanLoop implements CategoryLoop {
         Settlement settlement = site.settlement();
         SettlementBlock warehouseBlock = site.block();
         SettlementData data = SettlementData.get(level);
-        SlipTrips.sync(level, data, settlement, warehouseBlock);
-        Deliveries.Scope scope = job.auto() ? Deliveries.Scope.ALL : Deliveries.Scope.SLIPS_ONLY;
-        Optional<DeliveryTask> first = Deliveries.pick(settlement, warehouseBlock, settler.blockPosition(), level.getGameTime(), day, unreachable, scope);
+        SlipTrips.sync(level, data, settlement, warehouseBlock, SlipOrders.World.of(level));
+        Optional<DeliveryTask> first = Deliveries.pick(settlement, warehouseBlock, settler.blockPosition(), level.getGameTime(), day, unreachable,
+                scope(job));
         if (first.isEmpty()) {
             return false;
         }
@@ -163,6 +165,11 @@ public final class DeliverymanLoop implements CategoryLoop {
         store = Deliveries.destination(settlement, first.get()).orElse(null);
         checked = null;
         return true;
+    }
+
+    /** With "Auto" off the Deliveryman takes Delivery Slips only. */
+    private static Deliveries.Scope scope(SettlerJob job) {
+        return job.auto() ? Deliveries.Scope.ALL : Deliveries.Scope.SLIPS_ONLY;
     }
 
     private boolean mine(Settlement settlement, UUID id, long day) {
@@ -535,9 +542,10 @@ public final class DeliverymanLoop implements CategoryLoop {
     }
 
     /**
-     * Moves items of the Warehouse's tasks into their stores: trip by trip (best task, batched like live play), each
-     * trip costing the walk from the store to its sources and back plus a stop at each; at most the carry capacity per
-     * trip. A full store ends the hour with the rest carried.
+     * Works the Warehouse's tasks: trip by trip in the live order (automatic tasks batched like live play, a Delivery Slip
+     * on its own), each trip costing the walk from the store along its stops and back plus the time at each; at most the
+     * carry capacity per trip. A slip is visited once per caught-up hour. A full store ends the hour with the rest
+     * carried.
      */
     @Override
     public SimulatedWork simulateWork(ServerLevel level, SettlerJob job, long day, double workTicks, SimulatedSpan span) {
@@ -548,6 +556,7 @@ public final class DeliverymanLoop implements CategoryLoop {
         }
         warehouse = job.jobBlock();
         Settlement settlement = found.get().settlement();
+        SettlementBlock warehouseBlock = found.get().block();
         JobBuffer load = shell.workplace(job.jobBlock()).buffer();
         int capacity = carryStacks(shell.effectiveLevel(job));
         double time = workTicks;
@@ -563,30 +572,32 @@ public final class DeliverymanLoop implements CategoryLoop {
             moved += before;
             store = null;
         }
-        Set<BlockPos> skipped = new HashSet<>();
+        SlipTrips.sync(level, SettlementData.get(level), settlement, warehouseBlock, SlipOrders.World.of(level).catchingUp(span.hour()));
+        // The sources of the automatic tasks already worked this hour; a slip at the same place is still visited.
+        Set<BlockPos> visited = new HashSet<>();
+        Predicate<DeliveryTask> open = scope(job).and(task -> task.slip().isPresent() || !visited.contains(task.source()));
         while (time > 0) {
-            Optional<DeliveryTask> first = Deliveries.pick(settlement, found.get().block(), job.jobBlock(), level.getGameTime(), day, skipped,
-                    Deliveries.Scope.AUTOMATIC_ONLY);
+            Optional<DeliveryTask> first = Deliveries.pick(settlement, warehouseBlock, job.jobBlock(), level.getGameTime(), day, Set.of(), open);
             if (first.isEmpty()) {
                 break;
             }
-            List<DeliveryTask> trip = Deliveries.batch(settlement, found.get().block(), first.get(), capacity, task -> stacksOf(level, task), day,
-                    skipped);
-            BlockPos target = Deliveries.destination(settlement, first.get()).orElse(job.jobBlock());
-            double ticks = tripTicks(target, trip.stream().map(DeliveryTask::source).distinct().toList());
-            if (ticks > time) {
+            Collection visit = new Collection(level, settlement, load, capacity,
+                    // Catch-up reaches every counter.
+                    staff(settlement, job, first.get().source()) ? null : true, span.dayTime(), false);
+            Optional<CatchUpTrip> trip = first.get().slip().isPresent() ? slipTrip(visit, job, first.get(), span.hour())
+                    : Optional.of(automaticTrip(visit, job, warehouseBlock, first.get(), visited));
+            if (trip.isEmpty()) {
+                continue;
+            }
+            if (trip.get().ticks() > time) {
                 break;
             }
-            time -= ticks;
-            long dayTime = span.dayTime();
-            for (DeliveryTask task : trip) {
-                skipped.add(task.source());
-                // Catch-up reaches every counter.
-                collect(new Collection(level, settlement, load, capacity, staff(settlement, job, task.source()) ? null : true, dayTime, false), task);
-            }
+            time -= trip.get().ticks();
+            trip.get().collect().run();
             int carried = load.stacks().size();
-            store = target;
-            if (!unload(level, job, target, load)) {
+            slips.unloadAll(level, job);
+            store = trip.get().target();
+            if (!load.isEmpty() && !unload(level, job, trip.get().target(), load)) {
                 // Storage full: the rest is carried and delivered live.
                 return new SimulatedWork(moved + carried - load.stacks().size(), 0.0);
             }
@@ -598,19 +609,52 @@ public final class DeliverymanLoop implements CategoryLoop {
     }
 
     /**
-     * @param target  the store
-     * @param sources the trip's sources in order
-     * @return the ticks of the trip: from the store along the sources and back, plus a stop at each source and the
-     *         store
+     * A trip of the catch-up, worked out but not made yet: it may not fit into the hour.
+     *
+     * @param ticks   what it takes
+     * @param target  the store what is left of the load goes into
+     * @param collect takes the items at the sources
      */
-    static double tripTicks(BlockPos target, List<BlockPos> sources) {
+    private record CatchUpTrip(double ticks, BlockPos target, Runnable collect) {
+    }
+
+    private CatchUpTrip automaticTrip(Collection visit, SettlerJob job, SettlementBlock warehouseBlock, DeliveryTask first,
+            Set<BlockPos> visited) {
+        ServerLevel level = visit.level();
+        Settlement settlement = visit.settlement();
+        List<DeliveryTask> trip = Deliveries.batch(settlement, warehouseBlock, first, visit.capacity(), task -> stacksOf(level, task),
+                DayClock.day(level), visited);
+        BlockPos target = Deliveries.destination(settlement, first).orElse(job.jobBlock());
+        return new CatchUpTrip(tripTicks(target, trip.stream().map(DeliveryTask::source).distinct().toList()), target, () -> {
+            for (DeliveryTask task : trip) {
+                visited.add(task.source());
+                collect(new Collection(level, settlement, visit.load(), visit.capacity(),
+                        staff(settlement, job, task.source()) ? null : true, visit.dayTime(), false), task);
+            }
+        });
+    }
+
+    /** Empty when the slip cannot be visited (its source is unloaded); its task is gone then. */
+    private Optional<CatchUpTrip> slipTrip(Collection visit, SettlerJob job, DeliveryTask task, long hour) {
+        return slips.plan(visit, task).map(planned -> new CatchUpTrip(tripTicks(job.jobBlock(), SlipTrips.stops(planned)), job.jobBlock(), () -> {
+            slips.carryOut(visit, task, planned);
+            planned.order().clerk().orders().markCaughtUp(planned.order().slip().id(), hour);
+        }));
+    }
+
+    /**
+     * @param start the store
+     * @param stops the places the trip calls at, in order
+     * @return the ticks of the trip: from the store along the stops and back, plus the time at each stop and the store
+     */
+    static double tripTicks(BlockPos start, List<BlockPos> stops) {
         double distance = 0.0;
-        BlockPos at = target;
-        for (BlockPos source : sources) {
-            distance += Math.sqrt(at.distSqr(source));
-            at = source;
+        BlockPos at = start;
+        for (BlockPos stop : stops) {
+            distance += Math.sqrt(at.distSqr(stop));
+            at = stop;
         }
-        distance += Math.sqrt(at.distSqr(target));
-        return distance / WALK_BLOCKS_PER_TICK + STOP_TICKS * (sources.size() + 1);
+        distance += Math.sqrt(at.distSqr(start));
+        return distance / WALK_BLOCKS_PER_TICK + STOP_TICKS * (stops.size() + 1);
     }
 }

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
+import java.util.stream.Stream;
 
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.DeliveryTask;
@@ -56,8 +56,7 @@ final class SlipTrips {
     }
 
     /** Brings the slip tasks of the Clerks of the Warehouse up to date before the pick. */
-    static void sync(ServerLevel level, SettlementData data, Settlement settlement, SettlementBlock warehouseBlock) {
-        SlipOrders.World world = SlipOrders.World.of(level);
+    static void sync(ServerLevel level, SettlementData data, Settlement settlement, SettlementBlock warehouseBlock, SlipOrders.World world) {
         for (BlockPos clerk : Warehouses.handled(settlement, warehouseBlock)) {
             settlement.block(clerk).ifPresent(block -> SlipOrders.sync(data, settlement, block, level.getGameTime(), world));
         }
@@ -139,6 +138,28 @@ final class SlipTrips {
         SlipOrders.visited(data, order.clerk(), order.slip().id(),
                 new SlipOrders.Visit(level.getGameTime(), moved, SlipOrders.World.of(level).baseSeconds(), planned.plan().next()));
         Deliveries.done(data, visit.settlement(), task.id());
+    }
+
+    /**
+     * @param planned a visit worked out by {@link #plan}
+     * @return the places of its trip in order: the source and the targets
+     */
+    static List<BlockPos> stops(Planned planned) {
+        return Stream.concat(planned.order().slip().source().stream(), planned.plan().legs().stream().map(SlipPlan.Leg::target)).toList();
+    }
+
+    /**
+     * Unloads every stop left of the trip at once (catch-up, which walks nowhere). What no target took stays in the carry
+     * inventory, for the Warehouse.
+     *
+     * @param level the level
+     * @param job   the Deliveryman job
+     */
+    void unloadAll(ServerLevel level, SettlerJob job) {
+        for (Optional<SlipPlan.Leg> leg = currentLeg(level); leg.isPresent(); leg = currentLeg(level)) {
+            unloadLeg(level, job, leg.get());
+        }
+        legs.clear();
     }
 
     /**

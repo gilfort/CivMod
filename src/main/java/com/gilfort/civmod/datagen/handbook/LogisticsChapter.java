@@ -395,6 +395,8 @@ final class LogisticsChapter extends HandbookChapter {
                 seconds, after %d more %d seconds.
 
                 A visit that moves something starts over.
+
+                While you are away, slips run too: one visit per slip and hour, in the same order.
                 """,
                 seconds, step, seconds * SlipOrders.cooldownFactor(step), step,
                 seconds * SlipOrders.cooldownFactor(2 * step)));

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:deliveryman_area",
+  "function": "civmod:slip_catch_up_unloaded",
+  "max_ticks": 600,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

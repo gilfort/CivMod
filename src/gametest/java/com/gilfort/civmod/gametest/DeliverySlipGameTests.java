@@ -335,8 +335,6 @@ public final class DeliverySlipGameTests {
         helper.assertTrue(urgent.filter(task -> task.slip().isEmpty() && task.urgent()).isPresent(), "An urgent task beats a slip: " + urgent);
         Optional<DeliveryTask> slipsOnly = Deliveries.pick(settlement, clerk, warehouse, NOW, 0L, Set.of(), Deliveries.Scope.SLIPS_ONLY);
         helper.assertTrue(slipsOnly.flatMap(DeliveryTask::slip).map(DeliveryTask.SlipRef::slot).equals(Optional.of(2)), "Auto off: slips only");
-        Optional<DeliveryTask> automatic = Deliveries.pick(settlement, clerk, warehouse, NOW, 0L, Set.of(), Deliveries.Scope.AUTOMATIC_ONLY);
-        helper.assertTrue(automatic.filter(task -> task.slip().isEmpty()).isPresent(), "Catch-up: automatic tasks only");
         helper.assertTrue(Deliveries.batch(settlement, clerk, slipsOnly.orElseThrow(), 9, task -> 1, 0L, Set.of()).size() == 1, "A slip is a trip of its own");
         helper.assertTrue(Deliveries.destination(settlement, slipsOnly.orElseThrow()).isEmpty(), "Its targets are worked out at the source");
         helper.assertTrue(Deliveries.get(settlement, sourceB).isEmpty(), "A slip task is no pickup of its source");

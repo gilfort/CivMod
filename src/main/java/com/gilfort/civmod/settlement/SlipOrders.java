@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -66,8 +67,10 @@ public final class SlipOrders {
      * @param missing     whether a container is gone (an unloaded one counts as there)
      * @param roomLeft    whether a target of the slip may take something (cheap and local: no scan of the source)
      * @param baseSeconds the base cooldown in seconds (config)
+     * @param caughtUpHour the hour being caught up; then a slip rests once it was visited in that hour, whatever its
+     *                     cooldown says (the game time stands still during a catch-up)
      */
-    public record World(Predicate<BlockPos> missing, Predicate<DeliverySlip> roomLeft, int baseSeconds) {
+    public record World(Predicate<BlockPos> missing, Predicate<DeliverySlip> roomLeft, int baseSeconds, OptionalLong caughtUpHour) {
 
         /**
          * @param level the level
@@ -75,7 +78,16 @@ public final class SlipOrders {
          */
         public static World of(ServerLevel level) {
             return new World(pos -> SlipSites.isMissing(level, pos),
-                    slip -> SlipPlan.roomLeft(slip, target -> ClerkStorage.stock(level, target, true)), CivModConfig.SLIP_COOLDOWN_SECONDS.get());
+                    slip -> SlipPlan.roomLeft(slip, target -> ClerkStorage.stock(level, target, true)), CivModConfig.SLIP_COOLDOWN_SECONDS.get(),
+                    OptionalLong.empty());
+        }
+
+        /**
+         * @param hour the caught-up hour (clock value in hours)
+         * @return this world as catch-up sees it
+         */
+        public World catchingUp(long hour) {
+            return new World(missing, roomLeft, baseSeconds, OptionalLong.of(hour));
         }
 
         /**
@@ -83,7 +95,7 @@ public final class SlipOrders {
          * @return a world where every target has room and the cooldown is 30 s (tests)
          */
         public static World open(Predicate<BlockPos> missing) {
-            return new World(missing, slip -> true, 30);
+            return new World(missing, slip -> true, 30, OptionalLong.empty());
         }
     }
 
@@ -182,7 +194,8 @@ public final class SlipOrders {
      * and whose cooldown is over has one task, as long as a target has room; the others have none (a task a Deliveryman
      * already took stays until he is done). The status of a slip ("Source missing", "Target missing") is written onto it;
      * a slip with a destroyed target still serves the targets that are left. Without room anywhere the slip rests for
-     * its cooldown, so the check runs once per cooldown and not per sync.
+     * its cooldown, so the check runs once per cooldown and not per sync. In catch-up "cooldown over" means "not visited in
+     * the caught-up hour yet" ({@link World#caughtUpHour}).
      *
      * @param data       the dimension's settlement data
      * @param settlement the settlement
@@ -206,7 +219,7 @@ public final class SlipOrders {
                 data.setDirty();
             }
             active.add(slip.id());
-            boolean ready = status != DeliverySlip.Status.SOURCE_MISSING && orders.clock(slip.id()).readyAt() <= gameTime;
+            boolean ready = status != DeliverySlip.Status.SOURCE_MISSING && !resting(orders, slip.id(), gameTime, world);
             if (ready && task(settlement, slip).isEmpty() && !world.roomLeft().test(slip)) {
                 rest(data, clerk, slip.id(), gameTime, world.baseSeconds());
                 ready = false;
@@ -236,6 +249,10 @@ public final class SlipOrders {
             }
         }
         sync(SettlementData.get(level), settlement, clerk, level.getGameTime(), World.open(pos -> false));
+    }
+
+    private static boolean resting(DeliveryOrders orders, UUID slip, long gameTime, World world) {
+        return world.caughtUpHour().isPresent() ? orders.caughtUp(slip, world.caughtUpHour().getAsLong()) : orders.clock(slip).readyAt() > gameTime;
     }
 
     /** A slip with a missing target is still worked (the plan leaves the gone target out); only a missing source stops it. */
