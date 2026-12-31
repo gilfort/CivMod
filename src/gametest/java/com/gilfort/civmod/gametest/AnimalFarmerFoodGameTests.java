@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -14,7 +13,6 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
-import com.gilfort.civmod.job.AnimalFood;
 import com.gilfort.civmod.job.JobDrops;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.logistics.ClerkStorage;
@@ -24,9 +22,9 @@ import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.ThoughtBubble;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Holds;
-import com.gilfort.civmod.settlement.Patterns;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.JobAssignments;
 import com.gilfort.civmod.settlement.Settlement;
@@ -52,8 +50,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * GameTests for the food cost of the Animal Farmer (vault {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15): every
- * roll uses up the breeding food of the rolled animal type from the collect inventory, here a chest at the edge of the pen.
+ * GameTests for the food cost of the Animal Farmer (vault {@code Jobs/Animal Farmer.md}, decisions of 2026-11-15 and
+ * 2026-12-30): every roll uses up 2 Animal Feed from the collect inventory, here a chest at the edge of the pen.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class AnimalFarmerFoodGameTests {
@@ -70,15 +68,13 @@ public final class AnimalFarmerFoodGameTests {
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "animal_farmer_food_cost", AnimalFarmerFoodGameTests::costPerRoll);
-            register(helper, "animal_farmer_food_by_type", AnimalFarmerFoodGameTests::foodByType);
-            register(helper, "animal_farmer_food_type_drops_out", AnimalFarmerFoodGameTests::typeDropsOut);
-            register(helper, "animal_farmer_food_several", AnimalFarmerFoodGameTests::severalFoods);
+            register(helper, "animal_farmer_food_every_animal", AnimalFarmerFoodGameTests::everyAnimal);
+            register(helper, "animal_farmer_food_one_supply", AnimalFarmerFoodGameTests::oneSupply);
             register(helper, "animal_farmer_food_modded", AnimalFarmerFoodGameTests::moddedAnimal);
             register(helper, "animal_farmer_food_no_food_bubble", AnimalFarmerFoodGameTests::noFoodBubble);
             register(helper, "animal_farmer_food_held_for_farmer", AnimalFarmerFoodGameTests::heldForFarmer);
             register(helper, "animal_farmer_food_from_store", AnimalFarmerFoodGameTests::fromStore);
             register(helper, "animal_farmer_food_arrives_after_asking", AnimalFarmerFoodGameTests::arrivesAfterAsking);
-            register(helper, "animal_farmer_food_asks_what_can_be_made", AnimalFarmerFoodGameTests::asksWhatCanBeMade);
             register(helper, "animal_farmer_food_job_removed", AnimalFarmerFoodGameTests::jobRemoved);
         });
     }
@@ -99,6 +95,11 @@ public final class AnimalFarmerFoodGameTests {
     /** Whether the farmer would ask for shears. */
     static boolean asksShears(ResourceCollectionProfile.Context context, JobDrops.Tools tools) {
         return farmer().needs(context, tools).missing().stream().anyMatch(need -> need.items().contains(Items.SHEARS));
+    }
+
+    /** So many Animal Feed. */
+    static ItemStack feed(int count) {
+        return new ItemStack(ModItems.ANIMAL_FEED.get(), count);
     }
 
     /** Food for every roll without end: for tests that look at the loot and not at the cost. */
@@ -160,60 +161,62 @@ public final class AnimalFarmerFoodGameTests {
         return AnimalFarmerGameTests.profile().createScan(helper.absolutePos(AnimalFarmerGameTests.HAY), 10).runAll(helper.getLevel());
     }
 
-    /** One roll: a cow in the pen, 5 wheat in the chest. Each roll uses up 2 wheat and gives loot; 1 wheat is not enough. */
+    /** One roll: a cow in the pen, 5 Animal Feed in the chest. Each roll uses up 2 and gives loot; 1 is not enough. */
     private static void costPerRoll(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         AnimalFarmerGameTests.animal(helper, EntityTypes.COW, ANIMAL, false);
-        BlockPos chest = chest(helper, new ItemStack(Items.WHEAT, 5));
+        BlockPos chest = chest(helper, feed(5));
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, scan(helper), Set.of());
         JobDrops.Tools tools = collect(helper, chest);
-        helper.assertFalse(noFood(context, tools), "Wheat is there");
+        helper.assertFalse(noFood(context, tools), "Feed is there");
         for (int expected = 3; expected >= 1; expected -= FOOD_PER_ROLL) {
             List<ItemStack> loot = farmer().produce(context, tools).orElseThrow().stacks();
             helper.assertFalse(loot.isEmpty(), "A roll with food gives loot");
-            helper.assertValueEqual(inChest(helper, Items.WHEAT), expected, "A roll uses up 2 wheat");
+            helper.assertValueEqual(inChest(helper, ModItems.ANIMAL_FEED.get()), expected, "A roll uses up 2 Animal Feed");
         }
-        helper.assertTrue(noFood(context, tools), "One wheat is not enough for a roll");
+        helper.assertTrue(noFood(context, tools), "One Animal Feed is not enough for a roll");
         helper.assertTrue(farmer().produce(context, tools).isEmpty(), "Without food no loot is given");
-        helper.assertValueEqual(inChest(helper, Items.WHEAT), 1, "Nothing is used up without a roll");
+        helper.assertValueEqual(inChest(helper, ModItems.ANIMAL_FEED.get()), 1, "Nothing is used up without a roll");
         settler.discard();
         helper.succeed();
     }
 
-    /** A cow and a sheep eat wheat, a pig carrots or potatoes, a chicken seeds; the other foods do not feed them. */
-    private static void foodByType(GameTestHelper helper) {
+    /** Every counted animal eats Animal Feed, and none takes the food that breeds it. */
+    private static void everyAnimal(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
-        feeds(helper, settler, EntityTypes.COW, Items.WHEAT, Items.CARROT);
-        feeds(helper, settler, EntityTypes.SHEEP, Items.WHEAT, Items.CARROT);
-        feeds(helper, settler, EntityTypes.PIG, Items.CARROT, Items.WHEAT);
-        feeds(helper, settler, EntityTypes.PIG, Items.POTATO, Items.WHEAT);
-        feeds(helper, settler, EntityTypes.CHICKEN, Items.WHEAT_SEEDS, Items.WHEAT);
+        eatsFeed(helper, settler, EntityTypes.COW, Items.WHEAT);
+        eatsFeed(helper, settler, EntityTypes.SHEEP, Items.WHEAT);
+        eatsFeed(helper, settler, EntityTypes.PIG, Items.CARROT);
+        eatsFeed(helper, settler, EntityTypes.CHICKEN, Items.WHEAT_SEEDS);
+        eatsFeed(helper, settler, EntityTypes.GOAT, Items.WHEAT);
+        eatsFeed(helper, settler, EntityTypes.RABBIT, Items.CARROT);
+        eatsFeed(helper, settler, EntityTypes.MOOSHROOM, Items.WHEAT);
         settler.discard();
         helper.succeed();
     }
 
-    private static void feeds(GameTestHelper helper, Settler settler, EntityType<? extends Animal> type, Item food, Item other) {
+    private static void eatsFeed(GameTestHelper helper, Settler settler, EntityType<? extends Animal> type, Item breedingFood) {
         Animal animal = AnimalFarmerGameTests.animal(helper, type, ANIMAL, false);
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, scan(helper), Set.of());
         String name = type.getDescriptionId();
-        BlockPos chest = chest(helper, new ItemStack(other, 10));
-        helper.assertTrue(noFood(context, collect(helper, chest)), name + " is not fed with " + other);
-        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isEmpty(), name + " gives nothing for " + other);
-        chest = chest(helper, new ItemStack(food, FOOD_PER_ROLL));
-        helper.assertTrue(farmer().produce(context, collect(helper, chest)).filter(produced -> !produced.stacks().isEmpty()).isPresent(),
-                name + " gives loot for " + food);
-        helper.assertValueEqual(inChest(helper, food), 0, name + " used up its food");
+        BlockPos chest = chest(helper, new ItemStack(breedingFood, 10));
+        helper.assertTrue(noFood(context, collect(helper, chest)), name + " is not fed with " + breedingFood);
+        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isEmpty(), name + " gives nothing for " + breedingFood);
+        helper.assertTrue(animal.isFood(new ItemStack(breedingFood)) && !animal.isFood(feed(1)), name + " still breeds as before");
+        chest = chest(helper, feed(FOOD_PER_ROLL));
+        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isPresent(), name + " eats Animal Feed");
+        helper.assertValueEqual(inChest(helper, ModItems.ANIMAL_FEED.get()), 0, name + " used up its feed");
         animal.discard();
     }
 
-    /** With a cow and a pig and wheat only, the pig leaves the roll and the cow is still rolled. */
-    private static void typeDropsOut(GameTestHelper helper) {
+    /** One supply feeds different animals: a cow and a pig share it, and every roll costs 2. */
+    private static void oneSupply(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         AnimalFarmerGameTests.animal(helper, EntityTypes.COW, ANIMAL, false);
         AnimalFarmerGameTests.animal(helper, EntityTypes.PIG, OTHER_ANIMAL, false);
-        BlockPos chest = chest(helper, new ItemStack(Items.WHEAT, 64), new ItemStack(Items.WHEAT, 64), new ItemStack(Items.WHEAT, 64));
+        BlockPos chest = chest(helper, feed(64), feed(64), feed(64));
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, scan(helper), Set.of());
         JobDrops.Tools tools = collect(helper, chest);
@@ -222,48 +225,28 @@ public final class AnimalFarmerFoodGameTests {
         for (int i = 0; i < rolls; i++) {
             loot.addAll(farmer().produce(context, tools).orElseThrow().stacks());
         }
-        helper.assertFalse(loot.stream().anyMatch(stack -> stack.is(Items.PORKCHOP)), "The pig has no food and is left out");
-        helper.assertTrue(loot.stream().anyMatch(stack -> stack.is(Items.BEEF)), "The cow is still rolled");
-        helper.assertValueEqual(inChest(helper, Items.WHEAT), 192 - rolls * FOOD_PER_ROLL, "Every roll cost the cow's wheat");
-        settler.discard();
-        helper.succeed();
-    }
-
-    /** A pig takes what is there: beetroot alone, or a carrot and a potato together. */
-    private static void severalFoods(GameTestHelper helper) {
-        BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
-        AnimalFarmerGameTests.animal(helper, EntityTypes.PIG, ANIMAL, false);
-        Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
-        ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, scan(helper), Set.of());
-        BlockPos chest = chest(helper, new ItemStack(Items.BEETROOT, FOOD_PER_ROLL));
-        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isPresent(), "Beetroot feeds a pig");
-        helper.assertValueEqual(inChest(helper, Items.BEETROOT), 0, "The beetroot is used up");
-        chest = chest(helper, new ItemStack(Items.CARROT), new ItemStack(Items.POTATO));
-        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isPresent(), "A carrot and a potato together are two feeds");
-        helper.assertValueEqual(inChest(helper, stack -> !stack.isEmpty()), 0, "Both are used up");
-        chest = chest(helper, new ItemStack(Items.POTATO, FOOD_PER_ROLL), new ItemStack(Items.CARROT, FOOD_PER_ROLL));
-        helper.assertTrue(farmer().produce(context, collect(helper, chest)).isPresent(), "Enough of either");
-        helper.assertValueEqual(inChest(helper, Items.CARROT), 0, "The carrots come first in registry order, wherever they lie");
-        helper.assertValueEqual(inChest(helper, Items.POTATO), FOOD_PER_ROLL, "The potatoes stay");
+        helper.assertTrue(loot.stream().anyMatch(stack -> stack.is(Items.PORKCHOP)), "The pig is rolled");
+        helper.assertTrue(loot.stream().anyMatch(stack -> stack.is(Items.BEEF)), "The cow is rolled");
+        helper.assertValueEqual(inChest(helper, ModItems.ANIMAL_FEED.get()), 192 - rolls * FOOD_PER_ROLL, "Every roll cost 2");
         settler.discard();
         helper.succeed();
     }
 
     /**
-     * An animal the mod does not know: the armadillo (counted through a drop pool entry of the test pack) eats spider eyes.
-     * Its food comes from the animal itself, so no datapack entry is needed.
+     * An animal the mod does not know: the armadillo (counted through a drop pool entry of the test pack) eats Animal Feed
+     * like any other, not its own breeding food.
      */
     private static void moddedAnimal(GameTestHelper helper) {
         BlockPos jobBlock = AnimalFarmerGameTests.pen(helper);
         AnimalFarmerGameTests.animal(helper, EntityTypes.ARMADILLO, ANIMAL, false);
         Settler settler = GathererGameTests.settler(helper, jobBlock, new BlockPos(3, 1, 2), "Herder");
         ResourceCollectionProfile.Context context = AnimalFarmerGameTests.context(helper, settler, scan(helper), Set.of());
-        BlockPos chest = chest(helper, new ItemStack(Items.WHEAT, 10));
-        helper.assertTrue(noFood(context, collect(helper, chest)), "Wheat does not feed an armadillo");
-        chest = chest(helper, new ItemStack(Items.SPIDER_EYE, FOOD_PER_ROLL));
+        BlockPos chest = chest(helper, new ItemStack(Items.SPIDER_EYE, 10));
+        helper.assertTrue(noFood(context, collect(helper, chest)), "Spider eyes do not feed an armadillo");
+        chest = chest(helper, feed(FOOD_PER_ROLL));
         List<ItemStack> loot = farmer().produce(context, collect(helper, chest)).orElseThrow().stacks();
-        helper.assertTrue(loot.stream().anyMatch(stack -> stack.is(Items.ARMADILLO_SCUTE)), "A scute for two spider eyes: " + loot);
-        helper.assertValueEqual(inChest(helper, Items.SPIDER_EYE), 0, "The spider eyes are used up");
+        helper.assertTrue(loot.stream().anyMatch(stack -> stack.is(Items.ARMADILLO_SCUTE)), "A scute for two Animal Feed: " + loot);
+        helper.assertValueEqual(inChest(helper, ModItems.ANIMAL_FEED.get()), 0, "The feed is used up");
         settler.discard();
         helper.succeed();
     }
@@ -353,7 +336,7 @@ public final class AnimalFarmerFoodGameTests {
 
     /**
      * A farmer without any food for its cow stops with the status "No food" and the problem bubble, and asks its Home Clerk
-     * for wheat, reserved for itself. It does not stall silently.
+     * for 16 Animal Feed, reserved for itself. It does not stall silently, and the bubble shows the feed.
      */
     private static void noFoodBubble(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -368,10 +351,11 @@ public final class AnimalFarmerFoodGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(sawStatus.get(), "Status " + farm.settler().getWork().status(farm.jobBlock()) + " at " + farm.settler().blockPosition()
                     + " requests " + farm.settlement().requests() + " thoughts " + farm.settler().getWork().recentThoughts());
-            helper.assertTrue(farm.settler().getWork().recentThoughts().stream().anyMatch(show -> show.bubble() == ThoughtBubble.NO_FOOD && show.on()),
+            helper.assertTrue(farm.settler().getWork().recentThoughts().stream().anyMatch(show -> show.bubble() == ThoughtBubble.NO_FOOD && show.on()
+                    && ModItems.ANIMAL_FEED.get().equals(show.icon())),
                     "The problem bubble shows: " + farm.settler().getWork().recentThoughts());
-            helper.assertTrue(farm.requests().stream().anyMatch(request -> request.item().is(Items.WHEAT) && request.amount() > 0
-                    && request.target().equals(Optional.of(farm.clerk()))), "A request for wheat reached the Home Clerk: " + farm.settlement().requests());
+            helper.assertTrue(farm.requests().stream().anyMatch(request -> request.item().is(ModItems.ANIMAL_FEED.get()) && request.amount() == 16
+                    && request.target().equals(Optional.of(farm.clerk()))), "A request for Animal Feed reached the Home Clerk: " + farm.settlement().requests());
             helper.assertFalse(gaveLoot(farm, Items.BEEF, Items.LEATHER), "No loot without food");
             farm.close(level);
         });
@@ -383,51 +367,27 @@ public final class AnimalFarmerFoodGameTests {
      */
     private static void heldForFarmer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Farm farm = farm(helper, EntityTypes.COW, Collect.CLERK, new ItemStack(Items.WHEAT, 8));
-        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(Items.WHEAT), 8);
+        Farm farm = farm(helper, EntityTypes.COW, Collect.CLERK, feed(8));
+        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(ModItems.ANIMAL_FEED.get()), 8);
         helper.succeedWhen(() -> {
             helper.assertTrue(gaveLoot(farm, Items.BEEF, Items.LEATHER), "No loot yet, status " + farm.settler().getWork().status(farm.jobBlock()));
-            int left = ClerkStorage.stock(level, farm.clerk(), true).count(stack -> stack.is(Items.WHEAT));
-            helper.assertTrue(left < 8 && left % FOOD_PER_ROLL == 0, "Rolls used up wheat in pairs: " + left + " left");
+            int left = ClerkStorage.stock(level, farm.clerk(), true).count(stack -> stack.is(ModItems.ANIMAL_FEED.get()));
+            helper.assertTrue(left < 8 && left % FOOD_PER_ROLL == 0, "Rolls used up feed in pairs: " + left + " left");
             helper.assertTrue(Holds.heldFor(farm.settlement(), farm.me()).isEmpty() && farm.requests().isEmpty(), "Nothing held and nothing asked for");
             farm.close(level);
         });
     }
 
     /**
-     * A chicken eats several seeds. Nothing lies in the store, so the farmer asks for the first seed a producer of the
-     * settlement can make (pumpkin seeds, from a Craftsperson's checked pattern) and not for the first in registry order
-     * (wheat seeds).
-     */
-    private static void asksWhatCanBeMade(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Farm farm = farm(helper, EntityTypes.CHICKEN, Collect.CLERK);
-        SettlementData data = SettlementData.get(level);
-        BlockPos craft = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 5));
-        helper.assertTrue(TestAssignments.assign(data, craft, UUID.randomUUID(), "Maker", farm.settlement().id(), List.of(), CraftspersonGameTests.craftJob())
-                == JobAssignments.AssignResult.OK, "Craftsperson assigned");
-        helper.assertTrue(Patterns.setOutput(level, craft, CraftspersonGameTests.craftJob(), 0, ItemKey.of(Items.PUMPKIN_SEEDS)).orElseThrow().checked(),
-                "Pumpkin seeds checked");
-        helper.succeedWhen(() -> {
-            helper.assertTrue(farm.requests().stream().anyMatch(request -> request.item().is(Items.PUMPKIN_SEEDS) && request.target().equals(Optional.of(farm.clerk()))),
-                    "The farmer asks for the seeds that can be made: " + farm.settlement().requests());
-            helper.assertTrue(farm.requests().size() == 1, "One request: " + farm.requests());
-            farm.close(level);
-        });
-    }
-
-    /**
-     * The farmer loses its Job: its requests for food and what is held for it end, also when the foods of the animal types
-     * are not known (after a restart or a tag reload the cache is empty).
+     * The farmer loses its Job: its requests for food and what is held for it end.
      */
     private static void jobRemoved(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Farm farm = farm(helper, EntityTypes.COW, Collect.CLERK);
         SettlementData data = SettlementData.get(level);
-        Requests.postReserved(data, farm.settlement(), ItemKey.of(Items.WHEAT), 16, farm.clerk(), farm.me());
-        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(Items.CARROT), 4);
+        Requests.postReserved(data, farm.settlement(), ItemKey.of(ModItems.ANIMAL_FEED.get()), 16, farm.clerk(), farm.me());
+        Holds.hold(farm.settlement(), farm.clerk(), farm.me(), ItemKey.of(ModItems.ANIMAL_FEED.get()), 4);
         helper.assertFalse(farm.requests().isEmpty() || Holds.heldFor(farm.settlement(), farm.me()).isEmpty(), "Set-up: a request and a hold");
-        AnimalFood.forget();
         farm.settler().removeJob(farm.jobBlock());
         helper.assertTrue(farm.requests().isEmpty(), "The request for food is withdrawn: " + farm.requests());
         helper.assertTrue(Holds.heldFor(farm.settlement(), farm.me()).isEmpty(), "Nothing is held for the settler: " + Holds.heldFor(farm.settlement(), farm.me()));
@@ -436,19 +396,19 @@ public final class AnimalFarmerFoodGameTests {
     }
 
     /**
-     * Food that reaches the store after the farmer asked for it is taken from there, and the request ends: wheat comes
-     * from a collecting Job, so no producer takes the request.
+     * Food that reaches the store after the farmer asked for it is taken from there, and the request ends: no producer
+     * of this settlement takes the request.
      */
     private static void arrivesAfterAsking(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Farm farm = farm(helper, EntityTypes.COW, Collect.CHEST);
         Container store = (Container) level.getBlockEntity(helper.absolutePos(STORE));
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(farm.requests().size() == 1, "Asks for wheat: " + farm.settlement().requests()))
-                .thenExecute(() -> store.setItem(0, new ItemStack(Items.WHEAT, 32)))
+                .thenWaitUntil(() -> helper.assertTrue(farm.requests().size() == 1, "Asks for Animal Feed: " + farm.settlement().requests()))
+                .thenExecute(() -> store.setItem(0, feed(32)))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(((Container) level.getBlockEntity(helper.absolutePos(COLLECT_CHEST))).hasAnyMatching(stack -> stack.is(Items.WHEAT)),
-                            "The wheat is in the collect chest, status " + farm.settler().getWork().status(farm.jobBlock()));
+                    helper.assertTrue(((Container) level.getBlockEntity(helper.absolutePos(COLLECT_CHEST))).hasAnyMatching(stack -> stack.is(ModItems.ANIMAL_FEED.get())),
+                            "The feed is in the collect chest, status " + farm.settler().getWork().status(farm.jobBlock()));
                     helper.assertTrue(farm.requests().isEmpty(), "The request is covered: " + farm.requests());
                 })
                 .thenExecute(() -> farm.close(level))
@@ -461,12 +421,12 @@ public final class AnimalFarmerFoodGameTests {
      */
     private static void fromStore(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Farm farm = farm(helper, EntityTypes.PIG, Collect.CHEST, new ItemStack(Items.POTATO, 8));
+        Farm farm = farm(helper, EntityTypes.PIG, Collect.CHEST, feed(8));
         helper.succeedWhen(() -> {
             helper.assertTrue(gaveLoot(farm, Items.PORKCHOP), "No loot yet, status " + farm.settler().getWork().status(farm.jobBlock()));
             helper.assertTrue(farm.settlement().requests().isEmpty(), "Nothing is asked for: " + farm.settlement().requests());
-            helper.assertTrue(((Container) level.getBlockEntity(helper.absolutePos(COLLECT_CHEST))).hasAnyMatching(stack -> stack.is(Items.POTATO)),
-                    "The potatoes are in the collect chest");
+            helper.assertTrue(((Container) level.getBlockEntity(helper.absolutePos(COLLECT_CHEST))).hasAnyMatching(stack -> stack.is(ModItems.ANIMAL_FEED.get())),
+                    "The feed is in the collect chest");
             farm.close(level);
         });
     }

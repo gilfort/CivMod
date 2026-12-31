@@ -304,7 +304,7 @@ A Specialization of the Gatherer (unlocked by bamboo) that collects with an axe 
 A Specialization of the Gatherer (unlocked by a composter) that works the crop field around a **Scarecrow**: with a hoe it collects the loot of the mature crops of `#minecraft:crops` and mature nether wart within 5 × JobBlock level of the scarecrow of the day; without a scarecrow "Blocked", "No scarecrow". Code: `VeggyFarmerProfile`, `ModJobs.VEGGY_FARMER`.
 
 **Animal Farmer**:
-A Specialization of the Gatherer (unlocked by a hay bale) that collects the loot of the adult animals of `#civmod:farm_animals` around an exposed hay bale (5 × JobBlock level) without killing them, and eggs from chickens; with an axe, whose Looting counts. An animal type is at its Max only when every item its loot can give is. Innate recipes: milk, mushroom stew. Code: `AnimalFarmerProfile`, `AnimalScan`, `LootItems`, `ModJobs.ANIMAL_FARMER`.
+A Specialization of the Gatherer (unlocked by a hay bale) that collects the loot of the adult animals of `#civmod:farm_animals` around an exposed hay bale (5 × JobBlock level) without killing them, and eggs from chickens; with an axe, whose Looting counts. Every roll on an animal costs Animal Feed. An animal type is at its Max only when every item its loot can give is. Innate recipes: milk, mushroom stew. Code: `AnimalFarmerProfile`, `AnimalScan`, `LootItems`, `ModJobs.ANIMAL_FARMER`.
 _Avoid_: Rancher, butcher (no animal is killed)
 
 **Beekeeper**:

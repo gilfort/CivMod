@@ -200,7 +200,7 @@
   "book.civmod.handbook.jobs.alchemist.description": "",
   "book.civmod.handbook.jobs.alchemist.name": "Alchemist",
   "book.civmod.handbook.jobs.animal_farmer.description": "",
-  "book.civmod.handbook.jobs.animal_farmer.food.text": "Taking an animal's drops costs 2 of its breeding food from the collect inventory.\n\nWith shears there it shears sheep, with buckets it milks cows, with bowls it gets mooshroom stew.\nThese cost no food.\n",
+  "book.civmod.handbook.jobs.animal_farmer.food.text": "Taking an animal's drops costs 2 Animal Feed from the collect inventory, for every kind of animal. Without it the farmer waits with \"No food\".\n\nWith shears there it shears sheep, with buckets it milks cows, with bowls it gets mooshroom stew.\nThese cost no food.\n",
   "book.civmod.handbook.jobs.animal_farmer.food.title": "Feed",
   "book.civmod.handbook.jobs.animal_farmer.herd.text": "It takes a hay bale within 20 blocks and counts adults within 5 blocks of it per block level.\n\nA bigger herd is faster: 20 animals count at level 1 (60 %% speed), 100 at level 5 (200 %%,\ndefault).\n",
   "book.civmod.handbook.jobs.animal_farmer.herd.title": "The herd",

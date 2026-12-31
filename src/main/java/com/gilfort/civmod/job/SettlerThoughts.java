@@ -189,7 +189,7 @@ final class SettlerThoughts {
             case CRAFTING, MISSING_INPUTS -> Items.CRAFTING_TABLE;
             case EATING, HUNGRY_NO_FOOD -> Items.BREAD;
             case SEVERELY_INJURED -> ModItems.CROSSED_OUT_BONE.get();
-            case NO_FOOD -> Items.WHEAT;
+            case NO_FOOD -> ModItems.ANIMAL_FEED.get();
             case BED -> ModItems.BED_ICON.get();
             case MISSION -> Items.MAP;
             case RECORD -> Items.MUSIC_DISC_CAT;

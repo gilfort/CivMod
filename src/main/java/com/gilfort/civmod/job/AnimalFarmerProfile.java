@@ -3,7 +3,6 @@ package com.gilfort.civmod.job;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +17,7 @@ import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.JobCraftingRecipe;
 import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.SectionScan;
+import com.gilfort.civmod.registry.ModItems;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -57,9 +57,9 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
  * <li>Roll: an animal type weighted by its count, then the loot table of a live adult of that type in the box of the
  * scan (one small, bounded query per output) with the settler as attacker; a chicken lays an egg instead 20 % of the time.
  * No animal is hurt, no XP drops.</li>
- * <li>Food: every roll takes {@link AnimalFood#PER_ROLL} of the breeding food of the rolled type from the collect inventory; a type
- * without food leaves the roll, and when nothing is possible (no fed type, no shearing, no recipe) the Job stops with "No
- * food" ({@link ConsumablesProfile}, {@link ConsumableOrders}).</li>
+ * <li>Food: every roll takes {@link #FEED_PER_ROLL} Animal Feed from the collect inventory, whatever the animal. Without it
+ * no animal is rolled, and when nothing else is possible either (no shearing, no recipe) the Job stops with "No food"
+ * ({@link ConsumablesProfile}, {@link ConsumableOrders}). What breeds an animal does not feed the farmer's rolls.</li>
  * <li>Shearing: while a sheep is counted the roll has one more entry, {@link #SHEAR_SHEEP}, weighted like the sheep. With
  * shears in the collect inventory it gives 1 to 3 wool for no food and wears the shears, not the axe; without shears, or
  * switched off, it leaves the roll. {@link ConsumableOrders} asks for missing shears.</li>
@@ -69,6 +69,11 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
  * </ul>
  */
 public final class AnimalFarmerProfile extends FarmProfile implements ConsumablesProfile {
+
+    /** How much Animal Feed every loot roll costs. */
+    public static final int FEED_PER_ROLL = 2;
+    /** How many Animal Feed one request asks for: the feed of 8 rolls. */
+    private static final int FEED_PER_REQUEST = 8 * FEED_PER_ROLL;
 
     private static final Identifier JOB = CivMod.id("animal_farmer");
 
@@ -171,7 +176,8 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
             // Every type excluded or at Max: an empty roll still counts as work (EXP, tool wear).
             return Optional.of(new Produced(List.of(), context.tool()));
         }
-        Map<Identifier, List<Item>> fed = fedTypes(context, group, tools);
+        // One feed serves every animal: either the whole group can be rolled or none of it.
+        List<Identifier> fed = hasFeed(tools) ? group : List.of();
         if (fed.isEmpty() && !shear) {
             // Nothing can be rolled without food: no loot, no work (the loop shows "No food", see needs).
             return Optional.empty();
@@ -179,7 +185,7 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
         ServerLevel level = context.level();
         // The shear entry weighs as much as the sheep it shears, like the sheep's slaughter entry.
         int shearWeight = shear ? scan.counts().get(SHEEP) : 0;
-        Optional<Identifier> rolled = rollType(level, scan, fed.keySet(), shearWeight);
+        Optional<Identifier> rolled = rollType(level, scan, fed, shearWeight);
         if (rolled.isEmpty()) {
             return Optional.of(shear(context, tools));
         }
@@ -190,9 +196,8 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
             return Optional.of(new Produced(List.of(), context.tool()));
         }
         Animal animal = sample.get();
-        // Every roll costs the breeding food of its type; the check above made sure it is there.
-        List<Item> food = fed.get(rolled.get());
-        if (!tools.take(stack -> food.contains(stack.getItem()), AnimalFood.PER_ROLL)) {
+        // The check above made sure the feed of this roll is there.
+        if (!tools.take(AnimalFarmerProfile::isFeed, FEED_PER_ROLL)) {
             return Optional.empty();
         }
         List<JobDrops.Drop> entries = pool().of(type);
@@ -259,9 +264,8 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
     }
 
     /**
-     * What the farmer lacks: the food of every rollable type that has none in the collect inventory, and shears while the
-     * shear entry would work. Stuck while animals could be rolled but no type has food and no shearing is possible: the
-     * farmer shows "No food".
+     * What the farmer lacks: Animal Feed while an animal could be rolled, and shears while the shear entry would work.
+     * Stuck while animals could be rolled but there is no feed and no shearing is possible: the farmer shows "No food".
      */
     @Override
     public Needs needs(Context context, JobDrops.Tools tools) {
@@ -270,22 +274,14 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
         boolean wantsShears = wantsShears(context, scan);
         boolean hasShears = wantsShears && tools.find(SHEARS).isPresent();
         List<Need> missing = new ArrayList<>();
-        boolean anyFed = false;
-        for (Identifier type : group) {
-            Optional<List<Item>> foods = foodOf(context, type);
-            if (foods.isEmpty()) {
-                continue;
-            }
-            if (hasFood(foods.get(), tools)) {
-                anyFed = true;
-            } else if (!foods.get().isEmpty() && missing.stream().noneMatch(need -> need.items().equals(foods.get()))) {
-                missing.add(new Need(foods.get(), AnimalFood.REQUEST_ITEMS));
-            }
+        boolean lacksFeed = !group.isEmpty() && !hasFeed(tools);
+        if (lacksFeed) {
+            missing.add(new Need(List.of(ModItems.ANIMAL_FEED.get()), FEED_PER_REQUEST));
         }
         if (wantsShears && !hasShears) {
             missing.add(new Need(List.of(Items.SHEARS), 1));
         }
-        return new Needs(missing, !group.isEmpty() && !anyFed && !hasShears);
+        return new Needs(missing, lacksFeed && !hasShears);
     }
 
     /** The found types that are not excluded, at Max or used up by a replacing entry. */
@@ -296,24 +292,13 @@ public final class AnimalFarmerProfile extends FarmProfile implements Consumable
         return types.stream().filter(type -> !leftOut.contains(type) && !pool.exhausted(type, true, context.atMax(), tools)).toList();
     }
 
-    /** The types of the group that have the food of a roll in the collect inventory, with that food. */
-    private Map<Identifier, List<Item>> fedTypes(Context context, List<Identifier> group, JobDrops.Tools tools) {
-        Map<Identifier, List<Item>> fed = new LinkedHashMap<>();
-        for (Identifier type : group) {
-            foodOf(context, type).filter(food -> hasFood(food, tools)).ifPresent(food -> fed.put(type, food));
-        }
-        return fed;
+    private static boolean isFeed(ItemStack stack) {
+        return stack.is(ModItems.ANIMAL_FEED.get());
     }
 
-    /** The foods of a type, worked out at a live animal of it in the box of the scan when they are not known yet. */
-    private Optional<List<Item>> foodOf(Context context, Identifier type) {
-        EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(type);
-        return AnimalFood.of(entityType, () -> sampleOf(context, entityType));
-    }
-
-    /** Whether the collect inventory holds the food of one roll of a type. */
-    private static boolean hasFood(List<Item> food, JobDrops.Tools tools) {
-        return tools.count(stack -> food.contains(stack.getItem())) >= AnimalFood.PER_ROLL;
+    /** Whether the collect inventory holds the feed of one roll. */
+    private static boolean hasFeed(JobDrops.Tools tools) {
+        return tools.count(AnimalFarmerProfile::isFeed) >= FEED_PER_ROLL;
     }
 
     /** The loot of an animal as if the settler had killed it (Looting from the settler's main hand). */

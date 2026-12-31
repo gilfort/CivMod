@@ -115,7 +115,7 @@ public final class AnimalFarmerGameTests {
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         BlockPos jobBlock = pen(helper);
         // The JobBlock is the collect inventory here: its cows get fed from it.
-        ((Container) level.getBlockEntity(jobBlock)).setItem(0, new ItemStack(Items.WHEAT, 64));
+        ((Container) level.getBlockEntity(jobBlock)).setItem(0, AnimalFarmerFoodGameTests.feed(64));
         List<Animal> animals = List.of(animal(helper, EntityTypes.COW, new BlockPos(6, 1, 6), false),
                 animal(helper, EntityTypes.COW, new BlockPos(6, 1, 3), false), animal(helper, EntityTypes.SHEEP, new BlockPos(3, 1, 6), true));
         Job job = ModJobs.ANIMAL_FARMER.get();

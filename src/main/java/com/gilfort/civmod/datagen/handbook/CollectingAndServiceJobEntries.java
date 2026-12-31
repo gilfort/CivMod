@@ -21,7 +21,6 @@ import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.InnRules;
 import com.gilfort.civmod.job.AdministratorDuty;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
-import com.gilfort.civmod.job.AnimalFood;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.BeekeeperProfile;
 import com.gilfort.civmod.job.DoctorNumbers;
@@ -285,12 +284,12 @@ final class CollectingAndServiceJobEntries {
                         The settler needs an axe, and the pasture a hay bale.
                         """),
                 new HandbookPage.Text("food", "Feed", HandbookChapter.text("""
-                        Taking an animal's drops costs %d of its breeding food from the collect inventory.
+                        Taking an animal's drops costs %d Animal Feed from the collect inventory, for every kind of animal. Without it the farmer waits with "No food".
 
                         With shears there it shears sheep, with buckets it milks cows, with bowls it gets mooshroom stew.
                         These cost no food.
                         """,
-                        AnimalFood.PER_ROLL)),
+                        AnimalFarmerProfile.FEED_PER_ROLL)),
                 new HandbookPage.Text("herd", "The herd", HandbookChapter.text("""
                         It takes a hay bale within %d blocks and counts adults within %d blocks of it per block level.
 
