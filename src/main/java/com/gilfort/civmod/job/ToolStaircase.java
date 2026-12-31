@@ -76,6 +76,9 @@ public final class ToolStaircase {
             return allows(stack) && ToolTiers.tier(stack) >= required && (!enchanted || isEnchanted(stack));
         }
 
+        /** The rank of a tool that meets the requirement, above the strength of any tool. */
+        private static final int MEETS_RANK = 1000;
+
         /**
          * Orders tools: one that meets the requirement beats one that does not, then the higher tier, then an enchanted tool.
          *
@@ -83,7 +86,7 @@ public final class ToolStaircase {
          * @return its rank, higher is better
          */
         int rank(ItemStack stack) {
-            return (meets(stack) ? 1000 : 0) + strength(stack);
+            return (meets(stack) ? MEETS_RANK : 0) + strength(stack);
         }
 
         /**
@@ -96,7 +99,7 @@ public final class ToolStaircase {
          * @return its value, higher is taken first
          */
         int fetchRank(ItemStack stack, ToolPreference preference) {
-            return preference == ToolPreference.SMALLEST && meets(stack) ? 1000 - strength(stack) : rank(stack);
+            return preference == ToolPreference.SMALLEST && meets(stack) ? MEETS_RANK - strength(stack) : rank(stack);
         }
 
         private static int strength(ItemStack stack) {

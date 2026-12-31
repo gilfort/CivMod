@@ -14,8 +14,8 @@ import com.gilfort.civmod.menu.JobBlockTab;
 import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.GuardMode;
-import com.gilfort.civmod.settlement.ToolPreference;
 import com.gilfort.civmod.settlement.JobPlaces;
+import com.gilfort.civmod.settlement.ToolPreference;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;

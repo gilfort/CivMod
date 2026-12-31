@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.logistics.StockRule;
@@ -66,9 +67,21 @@ public final class DeliveryOrders {
     }
 
     private final List<ItemStack> slips = new ArrayList<>();
-    private final Map<UUID, Clock> clocks = new HashMap<>();
-    /** The caught-up hour each slip was last visited in. Not saved: a catch-up runs within one session. */
-    private final Map<UUID, Long> caughtUpHours = new HashMap<>();
+    private final Map<UUID, Visits> clocks = new HashMap<>();
+
+    /** No caught-up hour. */
+    private static final long NEVER_CAUGHT_UP = Long.MIN_VALUE;
+
+    /**
+     * What is known about the visits of a slip.
+     *
+     * @param clock        its clock
+     * @param caughtUpHour the caught-up hour it was last visited in. Not saved: a catch-up runs within one session.
+     */
+    private record Visits(Clock clock, long caughtUpHour) {
+
+        private static final Visits NONE = new Visits(Clock.NEW, NEVER_CAUGHT_UP);
+    }
 
     DeliveryOrders() {
         for (int slot = 0; slot < MAX_SLOTS; slot++) {
@@ -84,14 +97,16 @@ public final class DeliveryOrders {
         for (int slot = 0; slot < Math.min(MAX_SLOTS, saved.slips().size()); slot++) {
             slips.set(slot, saved.slips().get(slot).copy());
         }
-        clocks.putAll(saved.clocks());
+        saved.clocks().forEach(this::setClock);
     }
 
     /**
      * @return the saved form
      */
     Saved saved() {
-        return new Saved(slips.stream().map(ItemStack::copy).toList(), Map.copyOf(clocks));
+        Map<UUID, Clock> saved = clocks.entrySet().stream().filter(entry -> !entry.getValue().clock().equals(Clock.NEW))
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().clock()));
+        return new Saved(slips.stream().map(ItemStack::copy).toList(), saved);
     }
 
     /**
@@ -110,7 +125,6 @@ public final class DeliveryOrders {
         slips.set(slot, stack);
         // The clock of a slip that left every slot is of no use any more.
         clocks.keySet().retainAll(slipIds());
-        caughtUpHours.keySet().retainAll(slipIds());
     }
 
     /**
@@ -133,7 +147,7 @@ public final class DeliveryOrders {
      * @return its clock
      */
     public Clock clock(UUID slip) {
-        return clocks.getOrDefault(slip, Clock.NEW);
+        return clocks.getOrDefault(slip, Visits.NONE).clock();
     }
 
     /**
@@ -142,7 +156,7 @@ public final class DeliveryOrders {
      * @return whether a Deliveryman visited the slip in that hour already
      */
     boolean caughtUp(UUID slip, long hour) {
-        return Long.valueOf(hour).equals(caughtUpHours.get(slip));
+        return clocks.getOrDefault(slip, Visits.NONE).caughtUpHour() == hour;
     }
 
     /**
@@ -150,7 +164,7 @@ public final class DeliveryOrders {
      * @param hour the caught-up hour in which it was just visited
      */
     public void markCaughtUp(UUID slip, long hour) {
-        caughtUpHours.put(slip, hour);
+        clocks.put(slip, new Visits(clock(slip), hour));
     }
 
     /**
@@ -158,6 +172,6 @@ public final class DeliveryOrders {
      * @param clock its new clock
      */
     void setClock(UUID slip, Clock clock) {
-        clocks.put(slip, clock);
+        clocks.put(slip, new Visits(clock, clocks.getOrDefault(slip, Visits.NONE).caughtUpHour()));
     }
 }

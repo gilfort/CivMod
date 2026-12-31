@@ -19,7 +19,6 @@ import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.google.common.base.Suppliers;
 
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -33,15 +32,23 @@ import net.minecraft.world.item.crafting.Recipe;
 final class SpecialistPreference {
 
     /**
+     * When a request is picked.
+     *
+     * @param day     the day (catch-up: the simulated one)
+     * @param dayTime the day time (catch-up: the simulated one)
+     * @param now     the clock of the skips (live: game time, catch-up: the simulated clock)
+     */
+    record Moment(long day, long dayTime, long now) {
+    }
+
+    /**
      * The producer about to pick a request.
      *
      * @param settler   the settler
      * @param jobFactor its job factor of the day at its JobBlock
-     * @param day       the day (catch-up: the simulated one)
-     * @param dayTime   the day time (catch-up: the simulated one)
-     * @param now       the clock of the skips (live: game time, catch-up: the simulated clock)
+     * @param moment    when it picks
      */
-    record Picker(Settler settler, double jobFactor, long day, long dayTime, long now) {
+    record Picker(Settler settler, double jobFactor, Moment moment) {
     }
 
     /**
@@ -102,7 +109,7 @@ final class SpecialistPreference {
             return Optional.empty();
         }
         SettlerJob job = held.get();
-        OptionalDouble factor = loop.jobFactorOfDay(level, job, site.get(), picker.day());
+        OptionalDouble factor = loop.jobFactorOfDay(level, job, site.get(), picker.moment().day());
         if (factor.isEmpty() || factor.getAsDouble() <= picker.jobFactor()) {
             return Optional.empty();
         }
@@ -118,9 +125,9 @@ final class SpecialistPreference {
      */
     private boolean free(Settler settler, SettlerJob job) {
         SettlerWork work = settler.getWork();
-        Schedule.DayTimes times = work.dayTimes(picker.day());
-        boolean onShift = !settler.isAway() && job.openAt(picker.dayTime()) && picker.dayTime() >= times.wake()
-                && picker.dayTime() < times.workEnd() && settler.getFood().level() > 0 && !work.bedRest().keptInBed(level);
+        Schedule.DayTimes times = work.dayTimes(picker.moment().day());
+        boolean onShift = !settler.isAway() && job.openAt(picker.moment().dayTime()) && picker.moment().dayTime() >= times.wake()
+                && picker.moment().dayTime() < times.workEnd() && settler.getFood().level() > 0 && !work.bedRest().keptInBed(level);
         if (!onShift || settlement.requests().stream().anyMatch(request -> request.claimOf(settler.getUUID()).isPresent())) {
             return false;
         }
@@ -130,7 +137,7 @@ final class SpecialistPreference {
                 .orElse(false);
         Optional<SettlerJob> other = catchingUp ? work.catchUp().busyJob() : work.activeJob();
         List<SettlerJob> jobs = settler.getJobs();
-        return !heldUp && other.filter(busy -> busy.openAt(picker.dayTime()) && jobs.indexOf(busy) >= 0 && jobs.indexOf(busy) < jobs.indexOf(job))
+        return !heldUp && other.filter(busy -> busy.openAt(picker.moment().dayTime()) && jobs.indexOf(busy) >= 0 && jobs.indexOf(busy) < jobs.indexOf(job))
                 .isEmpty();
     }
 }

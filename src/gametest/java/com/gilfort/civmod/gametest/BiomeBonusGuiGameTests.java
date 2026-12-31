@@ -133,7 +133,7 @@ public final class BiomeBonusGuiGameTests {
     private static void infoLine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(16, 0, 16));
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.MUSHROOM_FIELDS);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.MUSHROOM_FIELDS);
         TestSettlements.setBlock(helper, new BlockPos(6, 1, 6), ModBlocks.CLERK_BLOCK.get());
         BlockPos clerk = helper.absolutePos(new BlockPos(6, 1, 6));
         WorkersTabData mushroom = WorkersTabData.of(level, clerk, ModJobs.CLERK.get(), 1);
@@ -141,10 +141,10 @@ public final class BiomeBonusGuiGameTests {
         List<String> overview = strings(JobBlockInfo.of(ModJobs.CLERK.get(), 1).overview());
         helper.assertTrue(overview.equals(List.of("Biome bonuses:", "Plains, Savanna: Walk speed ×1.2", "Mushroom Fields: Speed ×1.3",
                 "All other biomes: no effect")), "The Clerk block's overview: " + overview);
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.DESERT);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.DESERT);
         WorkersTabData desert = WorkersTabData.of(level, clerk, ModJobs.CLERK.get(), 1);
         helper.assertTrue(today(desert).equals(Optional.of("Desert")), "The biome alone: " + today(desert));
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.SAVANNA);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.SAVANNA);
         SettlementData data = SettlementData.get(level);
         Settlement settlement = data.settlementAt(clerk).orElseThrow();
         Settler settler = ClerkGameTests.settler(helper, new BlockPos(3, 1, 3), data, settlement);
@@ -158,7 +158,7 @@ public final class BiomeBonusGuiGameTests {
         TestSettlements.setBlock(helper, new BlockPos(10, 1, 10), ModBlocks.MINER_BLOCK.get());
         BlockPos miner = helper.absolutePos(new BlockPos(10, 1, 10));
         helper.assertTrue(today(WorkersTabData.of(level, miner, ModJobs.MINER.get(), 1)).isEmpty(), "No work place of the day, no biome");
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.PLAINS);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.PLAINS);
         forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         helper.succeed();
     }
@@ -230,15 +230,15 @@ public final class BiomeBonusGuiGameTests {
     private static void actionBar(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(32, 0, 32));
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(12, 8, 12), Biomes.DESERT);
-        fillBiome(helper,new BlockPos(20, -4, 20), new BlockPos(32, 8, 32), Biomes.SAVANNA);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(12, 8, 12), Biomes.DESERT);
+        fillBiome(helper, new BlockPos(20, -4, 20), new BlockPos(32, 8, 32), Biomes.SAVANNA);
         String desert = ScrollOfAssignmentItem.workPointMessage(level, ModJobs.MINER.get(), helper.absolutePos(new BlockPos(6, 1, 6))).getString();
         helper.assertTrue(desert.equals("Work place for Miner added · Desert · Ore chance ×1.5 · Raw Iron drops +75% · Cobblestone drops +25%"),
                 "Desert: " + desert);
         String savanna = ScrollOfAssignmentItem.workPointMessage(level, ModJobs.MINER.get(), helper.absolutePos(new BlockPos(26, 1, 26))).getString();
         helper.assertTrue(savanna.equals("Work place for Miner added · Savanna"), "Savanna: " + savanna);
-        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(12, 8, 12), Biomes.PLAINS);
-        fillBiome(helper,new BlockPos(20, -4, 20), new BlockPos(32, 8, 32), Biomes.PLAINS);
+        fillBiome(helper, new BlockPos(0, -4, 0), new BlockPos(12, 8, 12), Biomes.PLAINS);
+        fillBiome(helper, new BlockPos(20, -4, 20), new BlockPos(32, 8, 32), Biomes.PLAINS);
         forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         helper.succeed();
     }

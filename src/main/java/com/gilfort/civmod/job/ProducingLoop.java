@@ -187,7 +187,7 @@ public final class ProducingLoop implements CategoryLoop {
         Round round = Objects.requireNonNull(workplace.round());
         if (round.always() && round.phase == Round.Phase.WAIT
                 && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), level.getGameTime(), dayTime, false).workable(),
-                        specialists(level, job, site, day, dayTime, level.getGameTime()))) {
+                        specialists(level, job, site, new SpecialistPreference.Moment(day, dayTime, level.getGameTime())))) {
             // A request goes first: an always-produce round does not wait for its inputs in front of it.
             release(level, jobBlock);
             return JobStep.skip();
@@ -268,7 +268,8 @@ public final class ProducingLoop implements CategoryLoop {
         // A request the own step claims waits for something the step may make itself (a book): its idle work still runs.
         boolean ownWaits = false;
         Optional<Request.Missing> fuelLacking = Optional.empty();
-        SpecialistPreference specialists = specialists(level, job, site, catchUp ? Math.floorDiv(now, DayClock.DAY_TICKS) : DayClock.day(level), dayTime, now);
+        SpecialistPreference specialists = specialists(level, job, site,
+                new SpecialistPreference.Moment(catchUp ? Math.floorDiv(now, DayClock.DAY_TICKS) : DayClock.day(level), dayTime, now));
         Optional<OwnStep> own = profile.ownStep();
         Optional<OwnTurn> ownTurn = own.map(step -> new OwnTurn(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
         Optional<FuelSupply> fuel = Fuels.forJob(job.jobType(), site.block())
@@ -447,7 +448,6 @@ public final class ProducingLoop implements CategoryLoop {
         }
         skips.put(OwnWork.MISSING_SLOT, turn.now() + SKIP_TICKS);
         workplace.setMissingOwnItem(firstItem(cover.missing().stream()));
-        workplace.setMissingItem(workplace.missingOwnItem());
         // What it cannot make itself, it asks the settlement for, like a request's inputs.
         homeClerk(turn.site()).ifPresent(clerk -> SubRequests.postForOwnWork(turn.level(), SettlementData.get(turn.level()), turn.site().settlement(), clerk,
                 cover.missing()));
@@ -693,9 +693,9 @@ public final class ProducingLoop implements CategoryLoop {
     }
 
     /** Who is picking at this JobBlock, to leave requests to free specialists. */
-    private SpecialistPreference specialists(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime, long now) {
+    private SpecialistPreference specialists(ServerLevel level, SettlerJob job, JobBlockSite site, SpecialistPreference.Moment moment) {
         double factor = shell.workplace(job.jobBlock()).jobFactor(level, job.jobType());
-        return new SpecialistPreference(level, site.settlement(), new SpecialistPreference.Picker(settler, factor, day, dayTime, now));
+        return new SpecialistPreference(level, site.settlement(), new SpecialistPreference.Picker(settler, factor, moment));
     }
 
     /**
@@ -1948,7 +1948,7 @@ public final class ProducingLoop implements CategoryLoop {
             if (round.phase == Round.Phase.WAIT) {
                 long now = (long) clock;
                 if (round.always() && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), now,
-                        DayClock.dayTime(now), true).workable(), specialists(level, job, site, day, DayClock.dayTime(now), now))) {
+                        DayClock.dayTime(now), true).workable(), specialists(level, job, site, new SpecialistPreference.Moment(day, DayClock.dayTime(now), now)))) {
                     // A request goes first, like in a live decision.
                     release(level, jobBlock);
                     continue;

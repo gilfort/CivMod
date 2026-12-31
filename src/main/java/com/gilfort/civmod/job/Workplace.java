@@ -284,9 +284,10 @@ final class Workplace {
         return dayState.missingOwnItem;
     }
 
-    /** @param item the item the own step lacks without a request */
+    /** @param item the item the own step lacks without a request; the Job waits for it now */
     void setMissingOwnItem(Optional<Item> item) {
         dayState.missingOwnItem = item;
+        dayState.missingItem = item;
     }
 
     /**
