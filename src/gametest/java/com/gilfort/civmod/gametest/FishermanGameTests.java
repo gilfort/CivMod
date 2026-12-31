@@ -40,6 +40,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,6 +64,7 @@ public final class FishermanGameTests {
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "fisherman_formulas", FishermanGameTests::formulas);
+            register(helper, "fisherman_rod_tier", FishermanGameTests::rodTier);
             register(helper, "fisherman_fish_table", FishermanGameTests::fishTable);
             register(helper, "fisherman_enabled_fish", FishermanGameTests::enabledFish);
             register(helper, "fisherman_water_scan", FishermanGameTests::waterScan);
@@ -107,6 +109,18 @@ public final class FishermanGameTests {
         helper.assertTrue(Math.abs(FishermanProfile.treasureChance(1, 3) - 0.06) < 1.0E-9, "Luck of the Sea III: +6 points");
         helper.assertTrue(Math.abs(FishermanProfile.waterProductivity(35) - 0.85) < 1.0E-9 && FishermanProfile.waterProductivity(80) == 1.0,
                 "−1 % per missing water block below 50");
+        helper.succeed();
+    }
+
+    /** A better rod is faster by its tool tier, on top of Lure; the vanilla rod stays at ×1.0. */
+    private static void rodTier(GameTestHelper helper) {
+        ResourceCollectionProfile profile = ModJobs.FISHERMAN.get().profile(ResourceCollectionProfile.class).orElseThrow();
+        ItemStack vanilla = new ItemStack(Items.FISHING_ROD);
+        ItemStack netherite = GearTierGameTests.repairedWith(Items.FISHING_ROD, Items.NETHERITE_INGOT);
+        helper.assertTrue(Math.abs(profile.speed(1, vanilla) - 0.05) < 1.0E-9, "Vanilla rod: " + profile.speed(1, vanilla));
+        helper.assertTrue(Math.abs(profile.speed(1, netherite) - 0.1) < 1.0E-9, "Netherite-repaired rod, T4: " + profile.speed(1, netherite));
+        netherite.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LURE), 3);
+        helper.assertTrue(Math.abs(profile.speed(1, netherite) - 0.145) < 1.0E-9, "T4 with Lure III: " + profile.speed(1, netherite));
         helper.succeed();
     }
 

@@ -104,7 +104,7 @@ public final class FishermanProfile implements FishingProfile {
 
     @Override
     public double speed(int skillLevel, ItemStack tool) {
-        return speed(skillLevel, enchantmentLevel(tool, Enchantments.LURE));
+        return speed(skillLevel, enchantmentLevel(tool, Enchantments.LURE)) * ToolTiers.multiplier(ToolTiers.tier(tool));
     }
 
     @Override

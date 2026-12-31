@@ -81,7 +81,12 @@ public final class GearTierGameTests {
 
     /** A plain item with a repair material and nothing else: no item tag knows it. */
     private static ItemStack repairedWith(Item material) {
-        ItemStack stack = new ItemStack(Items.STICK);
+        return repairedWith(Items.STICK, material);
+    }
+
+    /** A modded {@code item} repaired with {@code material}, which gives it that material's tier. */
+    static ItemStack repairedWith(Item item, Item material) {
+        ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.REPAIRABLE, new Repairable(HolderSet.direct(BuiltInRegistries.ITEM.wrapAsHolder(material))));
         return stack;
     }
