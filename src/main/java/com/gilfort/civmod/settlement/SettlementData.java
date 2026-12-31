@@ -521,6 +521,9 @@ public final class SettlementData extends SavedData {
             return Optional.empty();
         }
         SettlementBlock removed = settlement.remove(pos);
+        if (removed != null) {
+            removed.everyone().forEach(settlement::endLostPost);
+        }
         if (removed != null && Warehouses.isClerk(removed)) {
             Warehouses.assignHomeClerks(settlement);
         }

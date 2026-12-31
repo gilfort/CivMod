@@ -1,0 +1,18 @@
+{
+  "double_chance": 0.25,
+  "loss_chance": 0.25,
+  "min_days": 5,
+  "max_days": 10,
+  "min_interval": 20,
+  "max_interval": 30,
+  "good_share": 0.6666666666666666,
+  "jobs": {
+    "civmod:lumberjack": true,
+    "civmod:gatherer": true,
+    "civmod:plantation_farmer": true,
+    "civmod:veggy_farmer": true,
+    "civmod:beekeeper": true,
+    "civmod:fisherman": true,
+    "civmod:animal_farmer": true
+  }
+}

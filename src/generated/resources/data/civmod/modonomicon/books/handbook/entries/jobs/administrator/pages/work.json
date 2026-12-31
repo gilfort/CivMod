@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "work",
+  "show_title_separator": true,
+  "sort_number": 1,
+  "text": "book.civmod.handbook.jobs.administrator.work.text",
+  "title": "book.civmod.handbook.jobs.administrator.work.title"
+}

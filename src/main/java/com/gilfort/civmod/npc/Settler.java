@@ -632,6 +632,7 @@ public class Settler extends PathfinderMob {
      */
     public void setJobWindow(BlockPos jobBlock, Optional<TimeWindow> window) {
         jobs = jobs.stream().map(job -> job.jobBlock().equals(jobBlock) ? job.withWindow(window) : job).toList();
+        SettlementRoster.record(this);
     }
 
     /**

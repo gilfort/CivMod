@@ -231,7 +231,8 @@ final class SettlerCatchUp {
      * @return the number of production rolls
      */
     int simulateHour(ServerLevel level, long day, int hour) {
-        return shell.onDayResult(day, () -> simulateHourOf(level, day, hour));
+        long hourStart = day * DayClock.DAY_TICKS + hour * DayClock.HOUR_TICKS;
+        return shell.onDayResult(day, () -> GrantClock.at(hourStart, () -> simulateHourOf(level, day, hour)));
     }
 
     private int simulateHourOf(ServerLevel level, long day, int hour) {
@@ -298,10 +299,11 @@ final class SettlerCatchUp {
         int rolls = 0;
         if (decide(level, day, dayTime) == Intent.WORK && work > 0 && !abed) {
             // The blessing counts where it falls into the simulated work time.
-            SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work);
+            double workShare = share * CivModConfig.CATCH_UP_MULTIPLIER.get();
+            SimulatedSpan span = new SimulatedSpan(hourDayTime, from, from + work, work * workShare);
             // Writing and reading a book take their time off the job work.
             long jobWork = work - shell.books().catchUp(work, hourDayTime);
-            rolls = simulateWork(level, day, jobWork * share * CivModConfig.CATCH_UP_MULTIPLIER.get(), span);
+            rolls = simulateWork(level, day, jobWork * workShare, span);
         }
         shell.healing().catchUpHour(level, dayTime);
         bedRest.releaseIfFull(level);

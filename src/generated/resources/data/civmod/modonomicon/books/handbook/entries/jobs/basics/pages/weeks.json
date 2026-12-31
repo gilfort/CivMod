@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "weeks",
+  "show_title_separator": true,
+  "sort_number": 26,
+  "text": "book.civmod.handbook.jobs.basics.weeks.text",
+  "title": "book.civmod.handbook.jobs.basics.weeks.title"
+}

@@ -314,7 +314,7 @@ final class GuardLoop implements CategoryLoop {
     public SimulatedWork simulateWork(ServerLevel level, SettlerJob job, long day, double workTicks, SimulatedSpan span) {
         Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
         long from = duty.catchUpPaidUntil == NOT_PAID ? catchUpStart : duty.catchUpPaidUntil;
-        pay(level, job, span.workTo() - from);
+        pay(level, job, from, span.workTo());
         duty.catchUpPaidUntil = Math.max(from, span.workTo());
         return new SimulatedWork(0, 0.0);
     }
@@ -346,7 +346,7 @@ final class GuardLoop implements CategoryLoop {
                 Duty duty = duties.computeIfAbsent(job.jobBlock(), pos -> new Duty());
                 long from = duty.catchUpPaidUntil == NOT_PAID ? catchUpStart : duty.catchUpPaidUntil;
                 if (!shell.bedRest().keptInBed(level)) {
-                    pay(level, job, shell.catchUp().to() - from);
+                    pay(level, job, from, shell.catchUp().to());
                 }
                 duty.catchUpPaidUntil = NOT_PAID;
                 // Live duty counts from the end of the missed time.
@@ -585,15 +585,17 @@ final class GuardLoop implements CategoryLoop {
         long hours = (clock - duty.paidUntil) / DayClock.HOUR_TICKS;
         if (hours > 0) {
             duty.paidUntil += hours * DayClock.HOUR_TICKS;
-            pay(level, job, hours * DayClock.HOUR_TICKS);
+            pay(level, job, duty.paidUntil - hours * DayClock.HOUR_TICKS, duty.paidUntil);
         }
     }
 
-    private void pay(ServerLevel level, SettlerJob job, long ticks) {
+    /** Pays the duty between two clock values; the Administrator's bonus goes by when the duty was done, not by now. */
+    private void pay(ServerLevel level, SettlerJob job, long from, long to) {
         int jobBlockLevel = shell.jobBlockLevel(job);
-        int exp = GuardDuty.dutyExp(ticks, job.jobType().baseExp(), jobBlockLevel);
+        int exp = GuardDuty.dutyExp(to - from, job.jobType().baseExp(), jobBlockLevel);
         if (exp > 0) {
-            shell.gainExp(level, job, exp, SettlementRules.skillCap(jobBlockLevel));
+            AdministratorBonus.splitByPercent(settler, job.jobType(), new AdministratorBonus.ClockSpan(from, to), exp,
+                    part -> shell.gainExp(level, job, part, SettlementRules.skillCap(jobBlockLevel)));
         }
     }
 }

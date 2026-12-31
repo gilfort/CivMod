@@ -49,7 +49,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class AdministratorOwnershipGameTests {
 
     private static final String REFUSED_KEY = "civmod.ownership.refused";
-    private static final BlockPos LUMBERJACK_BLOCK = new BlockPos(2, 1, 2);
+    static final BlockPos LUMBERJACK_BLOCK = new BlockPos(2, 1, 2);
 
     private AdministratorOwnershipGameTests() {
     }
@@ -72,7 +72,7 @@ public final class AdministratorOwnershipGameTests {
     // ---------------------------------------------------------------- fixtures
 
     /** The settlement of the test, its Administrator, and the players around it. */
-    private record Office(GameTestHelper helper, Settlement settlement, Settler administrator, OwnershipPlayer founder, OwnershipPlayer mate,
+    record Office(GameTestHelper helper, Settlement settlement, Settler administrator, OwnershipPlayer founder, OwnershipPlayer mate,
             OwnershipPlayer stranger) {
 
         /** A settlement with an Administrator, and a founder who has one team mate; the stranger is in no team. */
@@ -108,7 +108,7 @@ public final class AdministratorOwnershipGameTests {
         }
     }
 
-    private static Settler settler(GameTestHelper helper, Settlement settlement, BlockPos at) {
+    static Settler settler(GameTestHelper helper, Settlement settlement, BlockPos at) {
         ServerLevel level = helper.getLevel();
         Settler settler = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.EVENT);
         Vec3 spawn = Vec3.atBottomCenterOf(helper.absolutePos(at));

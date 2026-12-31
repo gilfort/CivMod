@@ -20,6 +20,7 @@ import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.TimeWindow;
+import com.gilfort.civmod.settlement.WeekRules;
 import com.mojang.serialization.JsonOps;
 
 /** The pages of the core node of the Jobs map: what holds for every Job. */
@@ -32,7 +33,7 @@ final class JobBasics {
      * @return the pages in reading order
      */
     static HandbookPage[] pages() {
-        return Stream.of(assigning(), places(), skill(), research(), book(), apprentices(), upgrading(), stationTypes(), laborer(), biomes(), routine())
+        return Stream.of(assigning(), places(), skill(), research(), book(), apprentices(), upgrading(), stationTypes(), laborer(), biomes(), weeks(), routine())
                 .flatMap(List::stream)
                 .toArray(HandbookPage[]::new);
     }
@@ -273,6 +274,34 @@ final class JobBasics {
                         - cold biomes: %d %% chance of double salmon
                         """,
                         faster("fisherman_rivers"), rarer("fisherman_oceans"), doubled("fisherman_cold"))));
+    }
+
+    private static List<HandbookPage> weeks() {
+        WeekRules rules = WeekRules.merge(List.of(HandbookChapter.shippedData("civmod_weeks/rules.json")));
+        return List.of(
+                new HandbookPage.Text("weeks", "Good and bad weeks", HandbookChapter.text("""
+                        Lumberjack, Gatherer, Plantation Farmer, Veggy Farmer, Beekeeper, Fisherman and Animal Farmer
+                        have good and bad weeks, each Job its own (default).
+
+                        A week lasts %d to %d days and starts at 06:00. The next one starts %d to %d days after it
+                        ends, the first as long after the founding.
+                        """,
+                        rules.minDays(), rules.maxDays(), rules.minInterval(), rules.maxInterval())),
+                new HandbookPage.Text("week_yield", "What a week does", HandbookChapter.text("""
+                        In a good week each gathered stack has a %d %% chance to be doubled, in a bad week a %d %% chance
+                        to be lost. It adds to the biome bonus. Recipes are not touched.
+
+                        %d %% of the weeks are good (default). The Settlement Chronicle writes each one down.
+                        """,
+                        HandbookChapter.percent(rules.doubleChance()), HandbookChapter.percent(rules.lossChance()),
+                        HandbookChapter.percent(rules.goodShare()))),
+                new HandbookPage.Text("week_news", "Hearing of a week", """
+                        At 06:00 on its first day the settler of that Job with the highest level tells the members of the
+                        settlement in chat. Without a settler in the Job there is no message, and the end of a week is not
+                        announced.
+
+                        The Settlement tab of the Administrator window lists the running weeks with their days left.
+                        """));
     }
 
     private static List<HandbookPage> routine() {

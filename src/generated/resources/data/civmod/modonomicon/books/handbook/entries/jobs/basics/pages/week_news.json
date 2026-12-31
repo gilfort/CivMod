@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "week_news",
+  "show_title_separator": true,
+  "sort_number": 28,
+  "text": "book.civmod.handbook.jobs.basics.week_news.text",
+  "title": "book.civmod.handbook.jobs.basics.week_news.title"
+}

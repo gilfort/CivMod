@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * Sets the status of a settler's job and sends it delivering, for the tests of other packages, which cannot reach the package-private
+ * Sets the status of a settler's job, blocks it and sends it delivering, for the tests of other packages, which cannot reach the package-private
  * methods. The class exists only in the GameTest source set.
  */
 public final class TalkJobStatus {
@@ -22,6 +22,17 @@ public final class TalkJobStatus {
      */
     public static void set(Settler settler, BlockPos jobBlock, JobStatus status) {
         settler.getWork().setStatus(jobBlock, status);
+    }
+
+    /**
+     * Blocks one of its jobs, as when it cannot be reached.
+     *
+     * @param level    the level
+     * @param settler  the settler
+     * @param jobBlock the JobBlock of the job
+     */
+    public static void block(ServerLevel level, Settler settler, BlockPos jobBlock) {
+        settler.getWork().block(level, jobBlock, JobStatus.BLOCKED);
     }
 
     /**

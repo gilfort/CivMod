@@ -76,7 +76,7 @@ public final class Apprentices {
         if (level.getEntity(assignee.id()) instanceof Settler settler) {
             return settler.getSkills().get(assignee.job()).level();
         }
-        return seen(settlement, assignee.id(), assignee.job()).map(RosterEntry.JobLevel::level).orElse(0);
+        return settlement.rosterEntry(assignee.id()).map(entry -> entry.level(assignee.job().id())).orElse(0);
     }
 
     private static Map<Identifier, Integer> tiers(ServerLevel level, Settlement settlement, UUID id, Job job) {

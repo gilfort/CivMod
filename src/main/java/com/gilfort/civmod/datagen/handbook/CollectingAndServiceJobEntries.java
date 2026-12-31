@@ -19,6 +19,7 @@ import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.entertainment.EntertainmentRules;
 import com.gilfort.civmod.food.SettlerFood;
 import com.gilfort.civmod.inn.InnRules;
+import com.gilfort.civmod.job.AdministratorDuty;
 import com.gilfort.civmod.job.AnimalFarmerProfile;
 import com.gilfort.civmod.job.AnimalFood;
 import com.gilfort.civmod.job.BardProfile;
@@ -650,18 +651,34 @@ final class CollectingAndServiceJobEntries {
     private static HandbookPage[] administrator() {
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Administrator", """
-                        A Job of the Center Block. It has no work to do: a settler who holds it moves on to the next Job
-                        on its list.
+                        A Job of the Center Block. The settler stays at the block during the workday.
 
-                        Holding it is what counts. In that settler's window, the Overview tab offers "Manage settlement".
-                        It opens the window of the whole settlement, with the tabs Chronicle, Settlement and Roster.
+                        In that settler's window, the Overview tab offers "Manage settlement". It opens the window of the
+                        whole settlement, with the tabs Chronicle, Settlement and Roster.
 
                         The window closes if the settler loses the Job or dies, or if you walk away.
                         """),
+                new HandbookPage.Text("work", "Work", HandbookChapter.text("""
+                        The workday runs from 06:00 to about 18:00. A time window narrows it.
+
+                        The settler earns %d EXP per block level for every full hour on duty, also while you are away.
+                        Breaks, meals and conversations count. Another Job, lying as a patient, foraging, a Book of
+                        Knowledge and standing idle because it starves or is blocked do not.
+                        """,
+                        ModJobs.ADMINISTRATOR.get().baseExp())),
+                new HandbookPage.Text("bonus", "Bonus", HandbookChapter.text("""
+                        While it is on duty in its shift, every member gets more work EXP: 1 %% per %d skill levels, at most
+                        %d %%. It adds to talent and education. Study EXP, XP and apprentices get none.
+
+                        Several Administrators: the best one counts. An unloaded one counts as last seen, also for
+                        time you are away.
+                        """,
+                        AdministratorDuty.SKILL_LEVELS_PER_PERCENT,
+                        SkillRules.MAX_LEVEL / AdministratorDuty.SKILL_LEVELS_PER_PERCENT)),
                 new HandbookPage.Text("chronicle", "Chronicle tab", HandbookChapter.text("""
                         The record of the settlement, newest line first, each with its day: the founding, every settler
-                        who joins, is born, grows up, dies or is brought back, and the first masterwork, the first
-                        level %d and the first successful mission of a settler in a Job.
+                        who joins, is born, grows up, dies or is brought back, every good or bad week that starts,
+                        and a settler's first masterwork, level %d and first successful mission in a Job.
 
                         It shows %d lines. "Load more" adds %d older ones.
 
@@ -670,7 +687,9 @@ final class CollectingAndServiceJobEntries {
                         """,
                         SkillRules.MAX_LEVEL, ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
                 new HandbookPage.Text("settlement", "Settlement tab", HandbookChapter.text("""
-                        The numbers: settlers, children, and the births and deaths since the founding.
+                        The numbers: the Administrator's EXP bonus, settlers, children, and the births and deaths since the
+                        founding. Under the colours it lists the good and bad weeks that run, with the days left, today
+                        included.
 
                         Name the settlement with 1 to %d characters, and pick its colour from %d swatches: red and black
                         are not offered. The outline and the names change at once. Old lines keep the old name. Only

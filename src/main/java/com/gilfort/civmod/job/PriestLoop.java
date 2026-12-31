@@ -114,7 +114,9 @@ public final class PriestLoop implements CategoryLoop {
     private boolean roll(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long clock, RandomSource random) {
         Settlement settlement = site.settlement();
         int priestLevel = shell.effectiveLevel(job);
-        shell.gainExp(level, job, job.jobType().baseExp() * site.level(), SettlementRules.skillCap(site.level()));
+        // A prayer of missed time counts at its own time.
+        GrantClock.at(clock,
+                () -> shell.gainExp(level, job, job.jobType().baseExp() * site.level(), SettlementRules.skillCap(site.level())));
         boolean success = Shrine.roll(random, priestLevel);
         SettlementData data = SettlementData.get(level);
         if (success) {

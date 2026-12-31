@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.logistics.Request;
+import com.gilfort.civmod.registry.ModJobs;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.mojang.datafixers.util.Pair;
@@ -80,9 +81,10 @@ public final class Settlement {
             // next to "origins".
             Codec.mapPair(Codec.mapPair(SettlementOrigins.CODEC.optionalFieldOf("origins", SettlementOrigins.NONE), InnState.MAP_CODEC),
                     Codec.mapPair(DeadRecord.MAP_CODEC, Codec.mapPair(SettlementHistory.MAP_CODEC,
-                            Codec.unboundedMap(UUIDUtil.STRING_CODEC, RosterEntry.CODEC).optionalFieldOf("roster", Map.of()))))
+                            Codec.mapPair(Codec.unboundedMap(Identifier.CODEC, JobWeek.CODEC.listOf()).optionalFieldOf("weeks", Map.of()),
+                                    Codec.unboundedMap(UUIDUtil.STRING_CODEC, RosterEntry.CODEC).optionalFieldOf("roster", Map.of())))))
                     .forGetter(settlement -> Pair.of(Pair.of(settlement.origins, settlement.inn),
-                            Pair.of(settlement.dead, Pair.of(settlement.history, settlement.roster))))
+                            Pair.of(settlement.dead, Pair.of(settlement.history, Pair.of(settlement.weeks, settlement.roster)))))
     ).apply(instance, Settlement::new));
 
     /**
@@ -151,6 +153,8 @@ public final class Settlement {
     private DeadRecord dead;
     /** What the settlement remembers of its own past. */
     private SettlementHistory history;
+    /** Job id → its good and bad weeks, the next one to come last (see {@link JobWeeks}). */
+    private Map<Identifier, List<JobWeek>> weeks;
     /** Member → what the settlement last saw of it (see {@link SettlementRoster}). */
     private final Map<UUID, RosterEntry> roster = new HashMap<>();
 
@@ -170,7 +174,7 @@ public final class Settlement {
                 List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
                 Pair.of(Shrine.State.NONE, Bonuses.NONE),
                 Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE),
-                        Pair.of(DeadRecord.NONE, Pair.of(SettlementHistory.UNKNOWN, Map.of()))));
+                        Pair.of(DeadRecord.NONE, Pair.of(SettlementHistory.UNKNOWN, Pair.of(Map.of(), Map.of())))));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
@@ -178,7 +182,8 @@ public final class Settlement {
             List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
             Pair<Shrine.State, Bonuses> shrineAndBonuses,
-            Pair<Pair<SettlementOrigins, InnState>, Pair<DeadRecord, Pair<SettlementHistory, Map<UUID, RosterEntry>>>> originsInnDeadAndPast) {
+            Pair<Pair<SettlementOrigins, InnState>, Pair<DeadRecord,
+                    Pair<SettlementHistory, Pair<Map<Identifier, List<JobWeek>>, Map<UUID, RosterEntry>>>>> originsInnDeadAndPast) {
         this.bonuses = shrineAndBonuses.getSecond();
         this.centerGrace = centerGrace;
         this.shrine = shrineAndBonuses.getFirst();
@@ -186,7 +191,8 @@ public final class Settlement {
         this.inn = originsInnDeadAndPast.getFirst().getSecond();
         this.dead = originsInnDeadAndPast.getSecond().getFirst();
         this.history = originsInnDeadAndPast.getSecond().getSecond().getFirst();
-        this.roster.putAll(originsInnDeadAndPast.getSecond().getSecond().getSecond());
+        this.weeks = Map.copyOf(originsInnDeadAndPast.getSecond().getSecond().getSecond().getFirst());
+        this.roster.putAll(originsInnDeadAndPast.getSecond().getSecond().getSecond().getSecond());
         this.bedReservations.putAll(bedReservations);
         this.hearths.addAll(hearths);
         this.hearthBorderHash = hearthBorderHash;
@@ -250,6 +256,14 @@ public final class Settlement {
         return history.chronicle();
     }
 
+    Map<Identifier, List<JobWeek>> weeks() {
+        return weeks;
+    }
+
+    void setWeeks(Map<Identifier, List<JobWeek>> weeks) {
+        this.weeks = Map.copyOf(weeks);
+    }
+
     SettlementHistory history() {
         return history;
     }
@@ -269,6 +283,16 @@ public final class Settlement {
     /** Keeps what was seen of a member; returns whether it is news. */
     boolean putRosterEntry(UUID member, RosterEntry entry) {
         return !entry.equals(roster.put(member, entry));
+    }
+
+    /**
+     * Drops the Administrator post in the Roster of a member that no JobBlock lists as Administrator any more. The member
+     * may be unloaded, so the settlement cannot look at it again, and the post is what the Administrator's bonus reads.
+     */
+    void endLostPost(UUID member) {
+        rosterEntry(member).filter(entry -> entry.administration().isPresent() && blocks().stream()
+                        .noneMatch(block -> block.assignee(member).filter(held -> held.job() == ModJobs.ADMINISTRATOR.get()).isPresent()))
+                .ifPresent(entry -> putRosterEntry(member, entry.withAdministration(Optional.empty())));
     }
 
     /**
