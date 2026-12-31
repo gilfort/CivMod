@@ -131,17 +131,17 @@ public final class AdministratorScreen extends CivContainerScreen<AdministratorM
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return chronicle.mouseScrolled(scrollY) || roster.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return chronicle.mouseScrolled(scrollY) || settlement.mouseScrolled(scrollY) || roster.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        return chronicle.mouseDragged(event) || roster.mouseDragged(event) || super.mouseDragged(event, dx, dy);
+        return chronicle.mouseDragged(event) || settlement.mouseDragged(event) || roster.mouseDragged(event) || super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        return chronicle.mouseReleased() || roster.mouseReleased() || super.mouseReleased(event);
+        return chronicle.mouseReleased() || settlement.mouseReleased() || roster.mouseReleased() || super.mouseReleased(event);
     }
 
     @Override

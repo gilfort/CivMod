@@ -677,7 +677,8 @@ final class CollectingAndServiceJobEntries {
                         """,
                         SkillRules.MAX_LEVEL, ChronicleTabData.PAGE_SIZE, ChronicleTabData.PAGE_SIZE)),
                 new HandbookPage.Text("settlement", "Settlement tab", HandbookChapter.text("""
-                        The numbers: settlers, children, and the births and deaths since the founding.
+                        The numbers: settlers, children, and the births and deaths since the founding. Under the colours it
+                        lists the good and bad weeks that run, with the days left, today included.
 
                         Name the settlement with 1 to %d characters, and pick its colour from %d swatches: red and black
                         are not offered. The outline and the names change at once. Old lines keep the old name. Only

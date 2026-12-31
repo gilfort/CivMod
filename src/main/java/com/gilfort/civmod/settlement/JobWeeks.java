@@ -78,6 +78,20 @@ public final class JobWeeks {
         return WeekRules.current().weekJobs().stream().flatMap(job -> runningOn(settlement, job, day).stream()).toList();
     }
 
+    /** Marks the start of a week as dealt with ({@link WeekAnnouncements}). */
+    static void markAnnounced(SettlementData data, Settlement settlement, JobWeek week) {
+        keep(data, settlement, week.job(), settlement.weeks().get(week.job()).stream()
+                .map(own -> own.equals(week) ? own.asAnnounced() : own)
+                .toList());
+    }
+
+    private static void keep(SettlementData data, Settlement settlement, Identifier job, List<JobWeek> own) {
+        Map<Identifier, List<JobWeek>> weeks = new HashMap<>(settlement.weeks());
+        weeks.put(job, List.copyOf(own));
+        settlement.setWeeks(weeks);
+        data.setDirty();
+    }
+
     private static Optional<JobWeek> runningOn(Settlement settlement, Identifier job, long day) {
         return settlement.weeks().getOrDefault(job, List.of()).stream().filter(week -> week.runsOn(day)).findFirst();
     }
@@ -99,10 +113,7 @@ public final class JobWeeks {
         }
         long oldest = day - CivModConfig.CATCH_UP_MAX_DAYS.get() - 1;
         own.removeIf(week -> week.endDay() <= oldest);
-        Map<Identifier, List<JobWeek>> weeks = new HashMap<>(settlement.weeks());
-        weeks.put(job, List.copyOf(own));
-        settlement.setWeeks(weeks);
-        data.setDirty();
+        keep(data, settlement, job, own);
     }
 
     private static long interval(WeekRules rules, RandomSource random) {

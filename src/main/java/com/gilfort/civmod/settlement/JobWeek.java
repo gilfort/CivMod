@@ -14,8 +14,9 @@ import net.minecraft.resources.Identifier;
  * @param endDay   the first day after it
  * @param good     whether it is a good week
  * @param chance   what it adds to the double drop chance of a gathered stack: positive in a good week, negative in a bad one
+ * @param announced whether the morning of its first day has been through it ({@link WeekAnnouncements})
  */
-public record JobWeek(Identifier job, long startDay, long endDay, boolean good, double chance) {
+public record JobWeek(Identifier job, long startDay, long endDay, boolean good, double chance, boolean announced) {
 
     /** Save codec. */
     static final Codec<JobWeek> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -23,8 +24,19 @@ public record JobWeek(Identifier job, long startDay, long endDay, boolean good, 
             Codec.LONG.fieldOf("start").forGetter(JobWeek::startDay),
             Codec.LONG.fieldOf("end").forGetter(JobWeek::endDay),
             Codec.BOOL.fieldOf("good").forGetter(JobWeek::good),
-            Codec.DOUBLE.fieldOf("chance").forGetter(JobWeek::chance)
+            Codec.DOUBLE.fieldOf("chance").forGetter(JobWeek::chance),
+            Codec.BOOL.optionalFieldOf("announced", false).forGetter(JobWeek::announced)
     ).apply(instance, JobWeek::new));
+
+    /** A week nothing has been said about yet. */
+    public JobWeek(Identifier job, long startDay, long endDay, boolean good, double chance) {
+        this(job, startDay, endDay, good, chance, false);
+    }
+
+    /** This week with its start dealt with. */
+    JobWeek asAnnounced() {
+        return new JobWeek(job, startDay, endDay, good, chance, true);
+    }
 
     /**
      * @param day a settler day

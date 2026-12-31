@@ -294,7 +294,14 @@ final class JobBasics {
                         %d %% of the weeks are good (default). The Settlement Chronicle writes each one down.
                         """,
                         HandbookChapter.percent(rules.doubleChance()), HandbookChapter.percent(rules.lossChance()),
-                        HandbookChapter.percent(rules.goodShare()))));
+                        HandbookChapter.percent(rules.goodShare()))),
+                new HandbookPage.Text("week_news", "Hearing of a week", """
+                        At 06:00 on its first day the settler of that Job with the highest level tells the members of the
+                        settlement in chat. Without a settler in the Job there is no message, and the end of a week is not
+                        announced.
+
+                        The Settlement tab of the Administrator window lists the running weeks with their days left.
+                        """));
     }
 
     private static List<HandbookPage> routine() {

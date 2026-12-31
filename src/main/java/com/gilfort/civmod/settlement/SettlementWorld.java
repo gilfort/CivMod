@@ -500,7 +500,8 @@ public final class SettlementWorld {
         Graves.endMemorials(level);
         SettlementData data = SettlementData.get(level);
         SettlementManager.morning(data, day, listener(level));
-        data.settlements().forEach(settlement -> JobWeeks.advance(data, settlement, day, level.getRandom()));
+        data.settlements().forEach(settlement ->
+                WeekAnnouncements.announce(level, settlement, day, level.getServer().getPlayerList().getPlayers()));
     }
 
     /**

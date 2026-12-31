@@ -230,7 +230,7 @@ public class AdministratorMenu extends CivMenu {
     }
 
     private SettlementTabData.Report report(Player player, Settlement office, int retried) {
-        return SettlementTabData.report(containerId, data(player), office, retried);
+        return SettlementTabData.report(containerId, (ServerLevel) player.level(), office, retried);
     }
 
     /**
