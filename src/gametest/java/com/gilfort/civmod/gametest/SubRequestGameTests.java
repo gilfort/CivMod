@@ -79,7 +79,7 @@ public final class SubRequestGameTests {
     }
 
     /** A working Clerk whose storage holds the items. */
-    private static BlockPos clerkWith(GameTestHelper helper, List<ItemStack> stock) {
+    static BlockPos clerkWith(GameTestHelper helper, List<ItemStack> stock) {
         BlockPos clerk = StockRuleGameTests.workingClerk(helper);
         Container chest = (Container) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(4, 1, 1)));
         for (int i = 0; i < stock.size(); i++) {
@@ -93,7 +93,7 @@ public final class SubRequestGameTests {
     }
 
     /** A settler working a Job at a JobBlock. */
-    private static Settler worker(GameTestHelper helper, SettlementData data, Settlement settlement, BlockPos jobBlock, BlockPos at, String name, Job job) {
+    static Settler worker(GameTestHelper helper, SettlementData data, Settlement settlement, BlockPos jobBlock, BlockPos at, String name, Job job) {
         Settler settler = ClerkGameTests.settler(helper, at, data, settlement);
         settler.setCustomName(Component.literal(name));
         settler.getFood().setMorningDay(Math.floorDiv(helper.getLevel().getOverworldClockTime(), 24000L));

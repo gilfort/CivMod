@@ -217,6 +217,12 @@ final class LogisticsChapter extends HandbookChapter {
 
                         Collecting Jobs take no requests.
                         """),
+                new HandbookPage.Text("specialists", "Specialists first", """
+                        A producer leaves a request to a free settler that works faster and can make it, such as a
+                        Smith next to an anvil.
+
+                        Free means on shift, with no request of its own and not busy with a Job higher in its list.
+                        """),
                 new HandbookPage.Text("self", "Delivery: Self", """
                         The Workers tab of a producer's JobBlock has a Delivery switch. It starts on Self.
 

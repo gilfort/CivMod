@@ -567,6 +567,8 @@
   "book.civmod.handbook.logistics.requests.name": "Requests",
   "book.civmod.handbook.logistics.requests.self.text": "The Workers tab of a producer's JobBlock has a Delivery switch. It starts on Self.\n\nThe producer takes materials from its collect inventory and the Clerk that asked, then brings the\nresult to that Clerk.\n",
   "book.civmod.handbook.logistics.requests.self.title": "Delivery: Self",
+  "book.civmod.handbook.logistics.requests.specialists.text": "A producer leaves a request to a free settler that works faster and can make it, such as a\nSmith next to an anvil.\n\nFree means on shift, with no request of its own and not busy with a Job higher in its list.\n",
+  "book.civmod.handbook.logistics.requests.specialists.title": "Specialists first",
   "book.civmod.handbook.logistics.requests.tasks.text": "The Tasks tab of a Clerk Block lists its requests and deliveries.\n\n\"Missing: ...\" names what a producer lacks. \"No Craftsperson can make this\" means no producer has\na checked pattern for the item.\n",
   "book.civmod.handbook.logistics.requests.tasks.title": "The Tasks tab",
   "book.civmod.handbook.logistics.requests.who.text": "A rule below Min posts a request. Producers such as the Craftsperson or Smelter take it if they\nhave a checked pattern for the item. Several can share one.\n\nCollecting Jobs take no requests.\n",

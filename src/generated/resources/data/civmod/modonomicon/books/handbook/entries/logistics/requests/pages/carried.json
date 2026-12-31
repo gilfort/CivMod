@@ -5,7 +5,7 @@
   },
   "id": "carried",
   "show_title_separator": true,
-  "sort_number": 2,
+  "sort_number": 3,
   "text": "book.civmod.handbook.logistics.requests.carried.text",
   "title": "book.civmod.handbook.logistics.requests.carried.title"
 }
