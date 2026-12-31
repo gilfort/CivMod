@@ -125,9 +125,10 @@ public final class BiomeBonusGuiGameTests {
     }
 
     /**
-     * The JobBlock window's line: today's biome and its effects (a Clerk reads its JobBlock's biome, so it has one
-     * without a settler), the biome alone without an effect, nothing for a Miner that has no work place of the day yet.
-     * The window carries the Job's "?" overview too.
+     * The JobBlock window's line: today's biome and the effects for all Jobs of the block (a Clerk block reads its own
+     * biome for the Clerk and the Deliveryman, so it has one without a settler and keeps the Deliveryman's walk speed
+     * with a Clerk assigned), the biome alone without an effect, nothing for a Miner that has no work place of the day
+     * yet. The window carries the "?" overview of those Jobs too.
      */
     private static void infoLine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -137,11 +138,23 @@ public final class BiomeBonusGuiGameTests {
         BlockPos clerk = helper.absolutePos(new BlockPos(6, 1, 6));
         WorkersTabData mushroom = WorkersTabData.of(level, clerk, ModJobs.CLERK.get(), 1);
         helper.assertTrue(today(mushroom).equals(Optional.of("Mushroom Fields · Speed ×1.3")), "With an effect: " + today(mushroom));
-        helper.assertTrue(strings(JobBlockInfo.of(ModJobs.CLERK.get(), 1).overview()).equals(List.of("Biome bonuses:", "Mushroom Fields: Speed ×1.3", "All other biomes: no effect")),
-                "The Clerk's overview: " + strings(JobBlockInfo.of(ModJobs.CLERK.get(), 1).overview()));
+        List<String> overview = strings(JobBlockInfo.of(ModJobs.CLERK.get(), 1).overview());
+        helper.assertTrue(overview.equals(List.of("Biome bonuses:", "Plains, Savanna: Walk speed ×1.2", "Mushroom Fields: Speed ×1.3",
+                "All other biomes: no effect")), "The Clerk block's overview: " + overview);
+        fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.DESERT);
+        WorkersTabData desert = WorkersTabData.of(level, clerk, ModJobs.CLERK.get(), 1);
+        helper.assertTrue(today(desert).equals(Optional.of("Desert")), "The biome alone: " + today(desert));
         fillBiome(helper,new BlockPos(0, -4, 0), new BlockPos(16, 8, 16), Biomes.SAVANNA);
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = data.settlementAt(clerk).orElseThrow();
+        Settler settler = ClerkGameTests.settler(helper, new BlockPos(3, 1, 3), data, settlement);
+        helper.assertTrue(TestAssignments.assign(data, clerk, settler.getUUID(), "Clara", settlement.id(), List.of())
+                == JobAssignments.AssignResult.OK, "Assignment failed");
+        settler.addJob(new SettlerJob(ModJobs.CLERK.get(), clerk));
         WorkersTabData savanna = WorkersTabData.of(level, clerk, ModJobs.CLERK.get(), 1);
-        helper.assertTrue(today(savanna).equals(Optional.of("Savanna")), "The biome alone: " + today(savanna));
+        helper.assertTrue(today(savanna).equals(Optional.of("Savanna · Walk speed ×1.2")), "With a Clerk assigned: " + today(savanna));
+        TestAssignments.unassign(data, clerk);
+        settler.discard();
         TestSettlements.setBlock(helper, new BlockPos(10, 1, 10), ModBlocks.MINER_BLOCK.get());
         BlockPos miner = helper.absolutePos(new BlockPos(10, 1, 10));
         helper.assertTrue(today(WorkersTabData.of(level, miner, ModJobs.MINER.get(), 1)).isEmpty(), "No work place of the day, no biome");
@@ -176,17 +189,17 @@ public final class BiomeBonusGuiGameTests {
      * (rare chance for the Lumberjack) and Jobs without a biome position (Mission Jobs) list nothing.
      */
     private static void overview(GameTestHelper helper) {
-        List<String> miner = strings(BiomeBonusText.overview(ModJobs.MINER.get()));
+        List<String> miner = strings(BiomeBonusText.overview(List.of(ModJobs.MINER.get())));
         helper.assertTrue(miner.size() > 2 && miner.get(0).equals("Biome bonuses:") && miner.get(miner.size() - 1).equals("All other biomes: no effect"),
                 "Title and note: " + miner);
         helper.assertTrue(miner.contains("Desert: Ore chance ×1.5 · Raw Iron drops +50% · Cobblestone drops +25%"), "Both effects of a file: " + miner);
         helper.assertTrue(miner.contains("Desert: Raw Iron drops +25%"), "One line per file: " + miner);
         helper.assertTrue(miner.contains("Mushroom Fields: Ore chance ×2 · Cobblestone, Granite drops +100%"), "An item list: " + miner);
         helper.assertTrue(miner.contains("Mountains: Ore chance ×1.1"), "A biome tag by its name: " + miner);
-        List<String> lumberjack = strings(BiomeBonusText.overview(ModJobs.LUMBERJACK.get()));
+        List<String> lumberjack = strings(BiomeBonusText.overview(List.of(ModJobs.LUMBERJACK.get())));
         helper.assertTrue(lumberjack.stream().noneMatch(line -> line.contains("Desert")), "Rare chance does nothing for the Lumberjack: " + lumberjack);
         helper.assertTrue(lumberjack.contains("Forests: Speed ×1.1"), "The forest speed: " + lumberjack);
-        helper.assertTrue(BiomeBonusText.overview(ModJobs.ADVENTURER.get()).isEmpty(), "A Mission Job has no biome bonuses");
+        helper.assertTrue(BiomeBonusText.overview(List.of(ModJobs.ADVENTURER.get())).isEmpty(), "A Mission Job has no biome bonuses");
         helper.succeed();
     }
 
@@ -196,7 +209,7 @@ public final class BiomeBonusGuiGameTests {
      * Iron +75%, Raw Gold +60% and Raw Copper +10%.
      */
     private static void overlappingDrops(GameTestHelper helper) {
-        BiomeBonus bonus = new BiomeBonus(Optional.of(Biomes.DESERT), BiomeBonus.Factor.ONE, BiomeBonus.Factor.ONE, List.of(
+        BiomeBonus bonus = new BiomeBonus(Optional.of(Biomes.DESERT), BiomeBonus.Factor.ONE, BiomeBonus.Factor.ONE, BiomeBonus.Factor.ONE, List.of(
                 new BiomeBonus.DoubleDrop(List.of(item("raw_iron"), item("raw_gold")), 0.5, CivMod.id("a")),
                 new BiomeBonus.DoubleDrop(List.of(item("raw_iron")), 0.25, CivMod.id("b")),
                 new BiomeBonus.DoubleDrop(List.of(item("raw_copper"), item("raw_gold")), 0.1, CivMod.id("c"))));

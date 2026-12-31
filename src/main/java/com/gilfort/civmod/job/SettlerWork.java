@@ -593,6 +593,7 @@ public final class SettlerWork {
             }
         }
         BriskStride.apply(settler);
+        BiomeStride.apply(settler);
         observe();
     }
 

@@ -1,0 +1,10 @@
+{
+  "jobs": [
+    "civmod:deliveryman"
+  ],
+  "biomes": [
+    "#c:is_plains",
+    "#minecraft:is_savanna"
+  ],
+  "walk_speed": 1.2
+}

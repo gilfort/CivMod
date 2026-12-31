@@ -8,6 +8,7 @@ import java.util.stream.IntStream;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.DeliverymanLoop;
 import com.gilfort.civmod.job.Schedule;
 import com.gilfort.civmod.job.SkillRules;
@@ -314,7 +315,13 @@ final class LogisticsChapter extends HandbookChapter {
                         In the Workers tab, every Deliveryman has an Auto switch.
 
                         With Auto off, that settler works Delivery Slips only.
-                        """));
+                        """),
+                new HandbookPage.Text("biomes", "Biome bonus", text("""
+                        If the Clerk Block stands in plains or savanna, its Deliverymen walk %d %% faster, also while
+                        you are away (default).
+                        """,
+                        HandbookChapter.percent(BiomeBonuses.parse(HandbookChapter.shippedData("civmod_biome_bonuses/deliveryman_plains.json"))
+                                .getOrThrow().walkSpeed().orElseThrow() - 1))));
     }
 
     private BookEntryModel warehouses() {

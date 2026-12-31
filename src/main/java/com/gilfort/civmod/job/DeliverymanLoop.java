@@ -560,6 +560,7 @@ public final class DeliverymanLoop implements CategoryLoop {
         JobBuffer load = shell.workplace(job.jobBlock()).buffer();
         int capacity = carryStacks(shell.effectiveLevel(job));
         double time = workTicks;
+        double walkSpeed = shell.workplace(job.jobBlock()).biomeBonus(level, job.jobType()).walkSpeed().value();
         int moved = 0;
         if (!load.isEmpty()) {
             // What it still carries goes first.
@@ -589,10 +590,11 @@ public final class DeliverymanLoop implements CategoryLoop {
             if (trip.isEmpty()) {
                 continue;
             }
-            if (trip.get().ticks() > time) {
+            double ticks = tripTicks(trip.get().target(), trip.get().stops(), walkSpeed);
+            if (ticks > time) {
                 break;
             }
-            time -= trip.get().ticks();
+            time -= ticks;
             trip.get().collect().run();
             int carried = load.stacks().size();
             slips.unloadAll(level, job);
@@ -611,11 +613,11 @@ public final class DeliverymanLoop implements CategoryLoop {
     /**
      * A trip of the catch-up, worked out but not made yet: it may not fit into the hour.
      *
-     * @param ticks   what it takes
-     * @param target  the store what is left of the load goes into
+     * @param target  the store it starts from, where what is left of the load goes
+     * @param stops   the places it calls at, in order
      * @param collect takes the items at the sources
      */
-    private record CatchUpTrip(double ticks, BlockPos target, Runnable collect) {
+    private record CatchUpTrip(BlockPos target, List<BlockPos> stops, Runnable collect) {
     }
 
     private CatchUpTrip automaticTrip(Collection visit, SettlerJob job, SettlementBlock warehouseBlock, DeliveryTask first,
@@ -625,7 +627,7 @@ public final class DeliverymanLoop implements CategoryLoop {
         List<DeliveryTask> trip = Deliveries.batch(settlement, warehouseBlock, first, visit.capacity(), task -> stacksOf(level, task),
                 DayClock.day(level), visited);
         BlockPos target = Deliveries.destination(settlement, first).orElse(job.jobBlock());
-        return new CatchUpTrip(tripTicks(target, trip.stream().map(DeliveryTask::source).distinct().toList()), target, () -> {
+        return new CatchUpTrip(target, trip.stream().map(DeliveryTask::source).distinct().toList(), () -> {
             for (DeliveryTask task : trip) {
                 visited.add(task.source());
                 collect(new Collection(level, settlement, visit.load(), visit.capacity(),
@@ -636,18 +638,19 @@ public final class DeliverymanLoop implements CategoryLoop {
 
     /** Empty when the slip cannot be visited (its source is unloaded); its task is gone then. */
     private Optional<CatchUpTrip> slipTrip(Collection visit, SettlerJob job, DeliveryTask task, long hour) {
-        return slips.plan(visit, task).map(planned -> new CatchUpTrip(tripTicks(job.jobBlock(), SlipTrips.stops(planned)), job.jobBlock(), () -> {
+        return slips.plan(visit, task).map(planned -> new CatchUpTrip(job.jobBlock(), SlipTrips.stops(planned), () -> {
             slips.carryOut(visit, task, planned);
             planned.order().clerk().orders().markCaughtUp(planned.order().slip().id(), hour);
         }));
     }
 
     /**
-     * @param start the store
-     * @param stops the places the trip calls at, in order
+     * @param start     the store
+     * @param stops     the places the trip calls at, in order
+     * @param walkSpeed the walk speed factor of the biome at the JobBlock
      * @return the ticks of the trip: from the store along the stops and back, plus the time at each stop and the store
      */
-    static double tripTicks(BlockPos start, List<BlockPos> stops) {
+    static double tripTicks(BlockPos start, List<BlockPos> stops, double walkSpeed) {
         double distance = 0.0;
         BlockPos at = start;
         for (BlockPos stop : stops) {
@@ -655,6 +658,6 @@ public final class DeliverymanLoop implements CategoryLoop {
             at = stop;
         }
         distance += Math.sqrt(at.distSqr(start));
-        return distance / WALK_BLOCKS_PER_TICK + STOP_TICKS * (stops.size() + 1);
+        return distance / (WALK_BLOCKS_PER_TICK * walkSpeed) + STOP_TICKS * (stops.size() + 1);
     }
 }

@@ -536,6 +536,8 @@
   "book.civmod.handbook.logistics.delivery_slips.write.title": "Writing a slip",
   "book.civmod.handbook.logistics.deliveryman.auto.text": "In the Workers tab, every Deliveryman has an Auto switch.\n\nWith Auto off, that settler works Delivery Slips only.\n",
   "book.civmod.handbook.logistics.deliveryman.auto.title": "The Auto switch",
+  "book.civmod.handbook.logistics.deliveryman.biomes.text": "If the Clerk Block stands in plains or savanna, its Deliverymen walk 20 %% faster, also while\nyou are away (default).\n",
+  "book.civmod.handbook.logistics.deliveryman.biomes.title": "Biome bonus",
   "book.civmod.handbook.logistics.deliveryman.description": "",
   "book.civmod.handbook.logistics.deliveryman.job.text": "Deliverymen work from a Clerk Block, which takes 1 / 2 / 4 / 6 / 8 of them by block level (default).\n\nThey need no tool. One carries 9 stacks at skill 1 and 27 at skill 100, and earns EXP for the\nstacks it delivers.\n",
   "book.civmod.handbook.logistics.deliveryman.job.title": "Carrying",

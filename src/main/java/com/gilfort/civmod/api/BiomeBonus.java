@@ -21,26 +21,29 @@ import net.minecraft.world.level.biome.Biome;
  * from the datapack files {@code data/<namespace>/civmod_biome_bonuses/<name>.json} that name the Job and match the
  * biome. Ask for the bonuses acting on a settler today with {@link CivModApi#biomeBonus}.
  * <p>
- * Combining rules: the {@code speed} and {@code rare_chance} factors of all matching files multiply (1.1 × 1.1 = 1.21);
- * the {@code double_drop} chances of all entries matching a produced item add up ({@link #doubleDropChance}). A Job
+ * Combining rules: the {@code speed}, {@code walk_speed} and {@code rare_chance} factors of all matching files multiply
+ * (1.1 × 1.1 = 1.21); the {@code double_drop} chances of all entries matching a produced item add up ({@link #doubleDropChance}). A Job
  * without a rare group ({@link ResourceCollectionProfile#rareGroup()}) has a rare chance factor of 1.
  *
  * @param biome       the biome the bonuses were read at, empty if the Job has no biome position (Mission Jobs) or no
  *                    work place yet
  * @param speed       the factor on the Job's work speed
  * @param rareChance  the factor on the chance of the rare group of a roll ({@link #cappedChance})
+ * @param walkSpeed   the factor on the settler's walking speed, on top of its other walk speed bonuses
  * @param doubleDrops the {@code double_drop} entries of all matching files, in file order
  */
 @ApiStatus.Experimental
-public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Factor rareChance, List<DoubleDrop> doubleDrops) {
+public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Factor rareChance, Factor walkSpeed,
+        List<DoubleDrop> doubleDrops) {
 
     /** No biome and no effect. */
-    public static final BiomeBonus NONE = new BiomeBonus(Optional.empty(), Factor.ONE, Factor.ONE, List.of());
+    public static final BiomeBonus NONE = new BiomeBonus(Optional.empty(), Factor.ONE, Factor.ONE, Factor.ONE, List.of());
 
     /**
      * @param biome       the biome
      * @param speed       the speed factor
      * @param rareChance  the rare chance factor
+     * @param walkSpeed   the walk speed factor
      * @param doubleDrops the double drop entries
      */
     public BiomeBonus {
@@ -51,7 +54,7 @@ public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Facto
      * @return whether no file acts on the Job (the biome may still be known)
      */
     public boolean isEmpty() {
-        return speed.sources().isEmpty() && rareChance.sources().isEmpty() && doubleDrops.isEmpty();
+        return speed.sources().isEmpty() && rareChance.sources().isEmpty() && walkSpeed.sources().isEmpty() && doubleDrops.isEmpty();
     }
 
     /**
@@ -148,7 +151,7 @@ public record BiomeBonus(Optional<ResourceKey<Biome>> biome, Factor speed, Facto
     }
 
     /**
-     * A factor of {@code speed} or {@code rare_chance}.
+     * A factor of {@code speed}, {@code walk_speed} or {@code rare_chance}.
      *
      * @param value   the product of the matching files' values (1 without any)
      * @param sources the ids of the files that set the value

@@ -49,7 +49,7 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
  * ({@link #resolve}) and the biome position of a Job ({@link #today}).
  * <p>
  * A file names its Jobs as an exact list (no inheritance to Specializations), its biomes as a biome id, a list or a
- * {@code #tag}, and optional effects: {@code speed} and {@code rare_chance} (factors 0.1–10) and {@code double_drop}
+ * {@code #tag}, and optional effects: {@code speed}, {@code walk_speed} and {@code rare_chance} (factors 0.1–10) and {@code double_drop}
  * (entries of {@code items}, an item id, list or {@code #item tag}, and {@code chance}, −1 … 10). A pack overrides a
  * single file by shipping the same id; an invalid file is logged and ignored.
  */
@@ -89,16 +89,18 @@ public final class BiomeBonuses {
      * @param biomes     the biome ids and {@code #biome tags} it matches
      * @param speed      the factor on the work speed
      * @param rareChance the factor on the rare group's chance
+     * @param walkSpeed  the factor on the walking speed
      * @param doubleDrop the double drop entries
      */
     public record BonusFile(List<Job> jobs, List<ExtraCodecs.TagOrElementLocation> biomes, Optional<Double> speed, Optional<Double> rareChance,
-            List<DoubleDropEntry> doubleDrop) {
+            Optional<Double> walkSpeed, List<DoubleDropEntry> doubleDrop) {
 
         static final Codec<BonusFile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(BonusFile::jobs),
                 IDS_OR_TAGS.fieldOf("biomes").forGetter(BonusFile::biomes),
                 FACTOR.optionalFieldOf("speed").forGetter(BonusFile::speed),
                 FACTOR.optionalFieldOf("rare_chance").forGetter(BonusFile::rareChance),
+                FACTOR.optionalFieldOf("walk_speed").forGetter(BonusFile::walkSpeed),
                 DoubleDropEntry.CODEC.listOf().optionalFieldOf("double_drop", List.of()).forGetter(BonusFile::doubleDrop)
         ).apply(instance, BonusFile::new));
 
@@ -155,6 +157,8 @@ public final class BiomeBonuses {
         boolean rareGroup = job.profile(ResourceCollectionProfile.class).flatMap(ResourceCollectionProfile::rareGroup).isPresent();
         double speed = 1.0;
         double rare = 1.0;
+        double walk = 1.0;
+        List<Identifier> walkSources = new ArrayList<>();
         List<Identifier> speedSources = new ArrayList<>();
         List<Identifier> rareSources = new ArrayList<>();
         List<BiomeBonus.DoubleDrop> doubleDrops = new ArrayList<>();
@@ -171,9 +175,14 @@ public final class BiomeBonuses {
                 rare *= file.rareChance().get();
                 rareSources.add(entry.getKey());
             }
+            if (file.walkSpeed().isPresent()) {
+                walk *= file.walkSpeed().get();
+                walkSources.add(entry.getKey());
+            }
             file.doubleDrop().forEach(drop -> doubleDrops.add(new BiomeBonus.DoubleDrop(drop.items(), drop.chance(), entry.getKey())));
         }
-        return new BiomeBonus(biome.unwrapKey(), new BiomeBonus.Factor(speed, speedSources), new BiomeBonus.Factor(rare, rareSources), doubleDrops);
+        return new BiomeBonus(biome.unwrapKey(), new BiomeBonus.Factor(speed, speedSources), new BiomeBonus.Factor(rare, rareSources),
+                new BiomeBonus.Factor(walk, walkSources), doubleDrops);
     }
 
     /**
