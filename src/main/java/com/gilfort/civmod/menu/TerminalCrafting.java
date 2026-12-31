@@ -12,6 +12,7 @@ import com.gilfort.civmod.block.ClerkUpgrades;
 import com.gilfort.civmod.block.CraftingGrid;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.logistics.ClerkStorage;
+import com.gilfort.civmod.logistics.DistinctShapelessRecipe;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.settlement.DayClock;
@@ -161,7 +162,8 @@ final class TerminalCrafting {
 
     /**
      * The "+" button of a recipe viewer: what lies in the grid goes back to the storage (else the inventory), then each slot gets
-     * one of its choices, from the storage first and then from the player inventory.
+     * one of its choices, from the storage first and then from the player inventory. For a recipe of different items
+     * ({@link DistinctShapelessRecipe}) no two slots get the same item.
      *
      * @param player  the player
      * @param choices per grid slot the items it takes, empty for a free slot
@@ -175,23 +177,25 @@ final class TerminalCrafting {
             return false;
         }
         Stock stock = found.get();
+        Repeats repeats = serverLevel().filter(level -> DistinctShapelessRecipe.isShownBy(level.recipeAccess().getRecipes(), choices))
+                .isPresent() ? Repeats.REFUSED : Repeats.ALLOWED;
         clear(player, stock);
         int rounds = amount == CraftingFill.Amount.AS_MANY_AS_POSSIBLE ? Integer.MAX_VALUE : 1;
         boolean another = true;
         for (int round = 0; another && round < rounds; round++) {
-            another = addRound(player, stock, choices);
+            another = addRound(player, stock, choices, repeats);
         }
         menu.terminal().syncSoon();
         return true;
     }
 
     /** One more item in every slot that takes one; false once a slot got none, or no slot takes anything. */
-    private boolean addRound(Player player, Stock stock, List<List<ItemStack>> choices) {
+    private boolean addRound(Player player, Stock stock, List<List<ItemStack>> choices, Repeats repeats) {
         boolean added = false;
         boolean complete = true;
         for (int slot = 0; slot < choices.size(); slot++) {
             if (!choices.get(slot).isEmpty()) {
-                boolean one = addOne(player, stock, slot, choices.get(slot));
+                boolean one = addOne(player, stock, slot, choices.get(slot), repeats);
                 added |= one;
                 complete &= one;
             }
@@ -212,9 +216,9 @@ final class TerminalCrafting {
     }
 
     /** One more item of a slot's choices; false if the slot is full or none can be had. */
-    private boolean addOne(Player player, Stock stock, int slot, List<ItemStack> choices) {
+    private boolean addOne(Player player, Stock stock, int slot, List<ItemStack> choices, Repeats repeats) {
         ItemStack held = grid.getItem(slot);
-        Optional<ItemResource> resource = held.isEmpty() ? pick(player.getInventory(), stock, choices)
+        Optional<ItemResource> resource = held.isEmpty() ? pick(player.getInventory(), stock, offered(choices, repeats))
                 : Optional.of(ItemResource.of(held)).filter(kept -> choices.stream().anyMatch(choice -> ItemResource.of(choice).equals(kept)));
         if (resource.isEmpty() || !held.isEmpty() && held.getCount() >= held.getMaxStackSize()) {
             return false;
@@ -228,6 +232,12 @@ final class TerminalCrafting {
         }
         grid.setItem(slot, taken.copyWithCount(held.getCount() + taken.getCount()));
         return true;
+    }
+
+    /** The choices an empty slot may still take. */
+    private List<ItemStack> offered(List<ItemStack> choices, Repeats repeats) {
+        return repeats == Repeats.ALLOWED ? choices
+                : choices.stream().filter(choice -> grid.getItems().stream().noneMatch(used -> used.is(choice.getItem()))).toList();
     }
 
     /** The choice the storage has most of, else the first one in the player inventory. */
@@ -342,6 +352,12 @@ final class TerminalCrafting {
                 menu.terminal().syncSoon();
             });
         }
+    }
+
+    /** Whether two slots of a fill may get the same item. */
+    private enum Repeats {
+        ALLOWED,
+        REFUSED
     }
 
     /** What the result was last worked out from. */

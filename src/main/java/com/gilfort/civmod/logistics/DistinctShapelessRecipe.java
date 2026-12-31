@@ -1,7 +1,10 @@
 package com.gilfort.civmod.logistics;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -18,6 +21,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.Level;
@@ -62,6 +66,26 @@ public final class DistinctShapelessRecipe extends ShapelessRecipe {
     public boolean matches(CraftingInput input, Level level) {
         return super.matches(input, level)
                 && input.items().stream().filter(stack -> !stack.isEmpty()).map(ItemStack::getItem).distinct().count() == input.ingredientCount();
+    }
+
+    /**
+     * Whether a recipe viewer's slots are those of such a recipe: as many filled slots as it has ingredients, each
+     * offering exactly the items of its ingredient. The viewer does not always name the recipe.
+     *
+     * @param recipes the server's recipes
+     * @param slots   per grid slot the items the viewer offers, empty for a free slot
+     * @return whether the items put into these slots must all differ
+     */
+    public static boolean isShownBy(Collection<RecipeHolder<?>> recipes, List<List<ItemStack>> slots) {
+        List<Set<Item>> shown = slots.stream().filter(slot -> !slot.isEmpty())
+                .map(slot -> slot.stream().map(ItemStack::getItem).collect(Collectors.toSet())).toList();
+        return recipes.stream().map(RecipeHolder::value).filter(DistinctShapelessRecipe.class::isInstance)
+                .anyMatch(recipe -> shown.equals(((DistinctShapelessRecipe) recipe).itemsPerCell()));
+    }
+
+    @SuppressWarnings("deprecation") // Ingredient#items, as in namedItems
+    private List<Set<Item>> itemsPerCell() {
+        return cells().stream().map(ingredient -> ingredient.items().map(Holder::value).collect(Collectors.toSet())).toList();
     }
 
     /**

@@ -26,6 +26,8 @@ import com.gilfort.civmod.settlement.TestAssignments;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -77,6 +79,7 @@ public final class CraftingGridGameTests {
             register(helper, "crafting_grid_fill", CraftingGridGameTests::fill);
             register(helper, "crafting_grid_fill_max", CraftingGridGameTests::fillMax);
             register(helper, "crafting_grid_fill_shaped", CraftingGridGameTests::fillShaped);
+            register(helper, "crafting_grid_fill_distinct", CraftingGridGameTests::fillDistinct);
             register(helper, "crafting_grid_fill_nothing", CraftingGridGameTests::fillNothing);
             register(helper, "crafting_grid_fill_early", CraftingGridGameTests::fillEarly);
         });
@@ -344,6 +347,36 @@ public final class CraftingGridGameTests {
         helper.assertTrue(at(counter, RESULT).is(Items.STICK), "Sticks can be taken");
         close(helper, counter, player);
         helper.succeed();
+    }
+
+    /** A recipe of different items (Animal Feed) gets one each, although one of them is stocked far more. */
+    private static void fillDistinct(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Counter counter = counter(helper, player);
+        chest(helper).setItem(0, new ItemStack(Items.WHEAT, 5));
+        chest(helper).setItem(1, new ItemStack(Items.CARROT, 2));
+        player.getInventory().add(new ItemStack(Items.POTATO, 3));
+
+        helper.assertTrue(counter.menu().fillCraftingGrid(player, feed(), CraftingFill.Amount.ONE_EACH), "Filled");
+        helper.assertTrue(at(counter, GRID).is(Items.WHEAT) && at(counter, GRID + 1).is(Items.CARROT) && at(counter, GRID + 2).is(Items.POTATO),
+                "Three different: " + at(counter, GRID) + " " + at(counter, GRID + 1) + " " + at(counter, GRID + 2));
+        helper.assertTrue(at(counter, RESULT).is(ModItems.ANIMAL_FEED.get()), "Animal Feed can be taken");
+
+        helper.assertTrue(counter.menu().fillCraftingGrid(player, feed(), CraftingFill.Amount.AS_MANY_AS_POSSIBLE), "Filled");
+        // Two carrots: the last round stops there, and no slot takes another item twice.
+        helper.assertTrue(at(counter, GRID).is(Items.WHEAT) && at(counter, GRID + 1).is(Items.CARROT) && at(counter, GRID + 2).is(Items.POTATO)
+                && at(counter, GRID + 1).getCount() == 2, "Still three different: " + at(counter, GRID) + " " + at(counter, GRID + 1) + " "
+                + at(counter, GRID + 2));
+        close(helper, counter, player);
+        helper.succeed();
+    }
+
+    /** The choices a recipe viewer sends for Animal Feed: the whole ingredient tag in three slots. */
+    private static List<List<ItemStack>> feed() {
+        List<ItemStack> tag = new ArrayList<>();
+        BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, CivMod.id("animal_feed_ingredients")))
+                .forEach(item -> tag.add(new ItemStack(item)));
+        return List.of(tag, tag, tag);
     }
 
     /** Shift on "+": the stacks are filled evenly as far as storage and inventory reach. */
