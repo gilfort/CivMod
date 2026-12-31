@@ -662,8 +662,8 @@ final class CollectingAndServiceJobEntries {
                         The workday runs from 06:00 to about 18:00. A time window narrows it.
 
                         The settler earns %d EXP per block level for every full hour on duty, also while you are away.
-                        Breaks, meals and conversations count. Another Job, an Infirmary bed, foraging and a Book of
-                        Knowledge do not.
+                        Breaks, meals and conversations count. Another Job, lying as a patient, foraging, a Book of
+                        Knowledge and standing idle because it starves or is blocked do not.
                         """,
                         ModJobs.ADMINISTRATOR.get().baseExp())),
                 new HandbookPage.Text("bonus", "Bonus", HandbookChapter.text("""

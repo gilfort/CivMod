@@ -12,6 +12,10 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.improvement.Improvements;
 import com.gilfort.civmod.improvement.Knowledge;
+import com.gilfort.civmod.job.AdministratorBonus;
+import com.gilfort.civmod.job.InfirmaryBeds;
+import com.gilfort.civmod.job.JobStatus;
+import com.gilfort.civmod.job.TalkJobStatus;
 import com.gilfort.civmod.item.BookOfKnowledgeItem;
 import com.gilfort.civmod.job.BookOffer;
 import com.gilfort.civmod.job.CatchUp;
@@ -78,6 +82,9 @@ public final class AdministratorBonusGameTests {
             register(helper, "administrator_bonus_unloaded", AdministratorBonusGameTests::unloaded);
             register(helper, "administrator_bonus_catch_up", AdministratorBonusGameTests::catchUp);
             register(helper, "administrator_bonus_catch_up_guard", AdministratorBonusGameTests::catchUpGuard);
+            register(helper, "administrator_bonus_job_lost", AdministratorBonusGameTests::jobLostUnloaded);
+            register(helper, "administrator_bonus_patient", AdministratorBonusGameTests::notAsPatient);
+            register(helper, "administrator_bonus_idle", AdministratorBonusGameTests::notStarvingOrBlocked);
             register(helper, "administrator_bonus_tab", AdministratorBonusGameTests::settlementTab);
         });
     }
@@ -246,6 +253,100 @@ public final class AdministratorBonusGameTests {
         helper.assertTrue(loaded.settlement(office.settlement().id()).orElseThrow().rosterEntry(administrator.getUUID())
                 .flatMap(RosterEntry::administration).isPresent(), "With its post");
         SettlementData.get(level).removeMember(office.settlement(), administrator.getUUID());
+        cleanUp(helper, office);
+        helper.succeed();
+    }
+
+    /** A Job taken from an Administrator that is not loaded ends its bonus at once. */
+    private static void jobLostUnloaded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Office office = office(helper);
+        Settler administrator = office.administrator();
+        train(administrator, 100);
+        decideAt(level, administrator, MORNING);
+        administrator.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 10, "Unloaded");
+        helper.assertTrue(SettlementWorld.unassign(level, office.center(), administrator.getUUID()), "Removed in the Workers tab");
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 0, "No Administrator any more");
+        helper.assertValueEqual(AdministratorBonus.percentOf(office.settlement()), 0, "Nor in the Settlement tab");
+
+        Settler second = settler(helper, office.settlement(), new BlockPos(6, 1, 2), "Cid");
+        helper.assertTrue(SettlementWorld.assign(level, office.center(), second, ModJobs.ADMINISTRATOR.get())
+                == JobAssignments.AssignResult.OK, "A new one");
+        train(second, 100);
+        second.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        SettlementWorld.unassign(level, office.center());
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 0, "The whole block freed");
+
+        Settler third = settler(helper, office.settlement(), new BlockPos(6, 1, 4), "Dot");
+        helper.assertTrue(SettlementWorld.assign(level, office.center(), third, ModJobs.ADMINISTRATOR.get())
+                == JobAssignments.AssignResult.OK, "A third one");
+        train(third, 100);
+        third.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        helper.setBlock(CENTER, Blocks.AIR);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 0, "The Center Block broken");
+        SettlementData.get(level).removeMember(office.settlement(), third.getUUID());
+        SettlementData.get(level).removeMember(office.settlement(), administrator.getUUID());
+        SettlementData.get(level).removeMember(office.settlement(), second.getUUID());
+        cleanUp(helper, office);
+        helper.succeed();
+    }
+
+    /** A patient in bed adds nothing: admitted by an Infirmary, also outside the shift, or severely injured at home. */
+    private static void notAsPatient(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Office office = office(helper);
+        Settler administrator = office.administrator();
+        train(administrator, 100);
+        TestSettlements.setBlock(helper, DESK, ModBlocks.INFIRMARY.get());
+        BlockPos infirmary = helper.absolutePos(DESK);
+        BlockPos bed = VillagerConversionGameTests.bed(helper, new BlockPos(4, 1, 6));
+        helper.assertTrue(InfirmaryBeds.toggle(level, infirmary, bed) == InfirmaryBeds.Result.BOUND, "The bed is bound");
+        decideAt(level, administrator, MORNING);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 10, "On duty");
+
+        decideAt(level, administrator, EVENING);
+        administrator.setHealth(10.0F);
+        helper.assertTrue(InfirmaryBeds.assign(level, infirmary, administrator.getUUID()).isPresent(), "Given the bed");
+        decideAt(level, administrator, EVENING);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING), 0, "Admitted in the evening");
+
+        InfirmaryBeds.release(level, office.settlement(), administrator.getUUID());
+        administrator.setHealth(administrator.getMaxHealth());
+        decideAt(level, administrator, MORNING);
+        decideAt(level, administrator, MORNING + 100);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING + 100), 10, "Back at work");
+
+        administrator.setHealth(2.0F);
+        decideAt(level, administrator, MORNING + HOUR);
+        helper.assertTrue(administrator.getWork().status(office.center()) == JobStatus.IDLE, "Laid up");
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING + HOUR), 0, "In its own bed");
+        cleanUp(helper, office);
+        helper.succeed();
+    }
+
+    /** An Administrator that stands around for lack of food or a blocked Job adds nothing. */
+    private static void notStarvingOrBlocked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Office office = office(helper);
+        Settler administrator = office.administrator();
+        train(administrator, 100);
+        decideAt(level, administrator, MORNING);
+        administrator.getFood().setMorningDay(DayClock.day(level));
+        administrator.getInventory().setItem(Settler.POCKETS_START, ItemStack.EMPTY);
+        administrator.getFood().setLevel(0);
+        decideAt(level, administrator, MORNING + HOUR);
+        helper.assertFalse(administrator.getWork().administratorOnDuty(), "Starving, no duty");
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING + HOUR), 0, "Starving");
+
+        administrator.getFood().setLevel(20);
+        decideAt(level, administrator, MORNING + 2 * HOUR);
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING + 2 * HOUR), 10, "Fed");
+
+        TalkJobStatus.block(level, administrator, office.center());
+        decideAt(level, administrator, MORNING + 2 * HOUR + 100);
+        helper.assertFalse(administrator.getWork().administratorOnDuty(), "Blocked, no duty");
+        helper.assertValueEqual(bonusAt(helper, office.worker(), MORNING + 2 * HOUR + 100), 0, "Blocked");
         cleanUp(helper, office);
         helper.succeed();
     }

@@ -472,6 +472,7 @@ public final class JobAssignments {
         // The holder goes first without a full check: after a JobBlock downgrade the Job may stay full without it.
         block.removeAssignee(holder);
         MissionOffers.removeAssignee(data, jobBlock, holder);
+        endLostPost(data, jobBlock, holder);
         add(data, jobBlock, block, settler, settlerName, job);
         return AssignResult.OK;
     }
@@ -580,6 +581,7 @@ public final class JobAssignments {
         }
         JobBlockSite.blockAt(data, jobBlock).orElseThrow().setAssigneeJob(settler, job);
         MissionOffers.removeAssignee(data, jobBlock, settler);
+        endLostPost(data, jobBlock, settler);
         if (job == ModJobs.DELIVERYMAN.get()) {
             JobBlockSite.at(data, jobBlock).ifPresent(site -> site.settlement().blocks().forEach(other -> other.mutableServed().remove(jobBlock)));
         }
@@ -619,7 +621,10 @@ public final class JobAssignments {
         List<UUID> previous = block.map(SettlementBlock::everyone).orElse(List.of());
         if (!previous.isEmpty()) {
             block.get().clearAssignees();
-            previous.forEach(settler -> MissionOffers.removeAssignee(data, jobBlock, settler));
+            previous.forEach(settler -> {
+                MissionOffers.removeAssignee(data, jobBlock, settler);
+                endLostPost(data, jobBlock, settler);
+            });
             releaseUntendedPatients(data, block.get());
             data.changed();
         }
@@ -642,10 +647,15 @@ public final class JobAssignments {
         boolean removed = block.map(b -> b.removeAssignee(settler)).orElse(false);
         if (removed) {
             MissionOffers.removeAssignee(data, jobBlock, settler);
+            endLostPost(data, jobBlock, settler);
             releaseUntendedPatients(data, block.orElseThrow());
             data.changed();
         }
         return removed;
+    }
+
+    private static void endLostPost(SettlementData data, BlockPos jobBlock, UUID settler) {
+        JobBlockSite.at(data, jobBlock).ifPresent(site -> site.settlement().endLostPost(settler));
     }
 
     /**

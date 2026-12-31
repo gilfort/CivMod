@@ -21,8 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * takes fatigue breaks there.
  * <p>
  * It is on duty from the decision at which its Job gets its turn. Breaks, meals and conversations leave it on duty; anything
- * else ends the duty: another Job, the end of the shift, a visit to an Infirmary, foraging or a Book of Knowledge. All of these but the end of
- * the shift are also noted in the settlement's Roster, where the {@link AdministratorBonus} reads them. Duty EXP
+ * else ends the duty: another Job, the end of the shift, a visit to an Infirmary or a bed as a patient, foraging, a Book of
+ * Knowledge, or standing idle because it starves or its Job is blocked. All of these but the end of the shift are also noted
+ * in the settlement's Roster, where the {@link AdministratorBonus} reads them. Duty EXP
  * is the Job's base EXP times the level of the Center Block for every whole in-game hour: live from the clock, in catch-up for
  * the shift time the Job got.
  */
@@ -123,18 +124,37 @@ final class AdministratorLoop implements CategoryLoop {
         }
     }
 
-    /** Notes a visit to an Infirmary, foraging or work for another Job, if it falls into the shift. */
+    /**
+     * Notes that the Administrator is not administering. A patient is noted at any hour, as one that is admitted after its
+     * shift still lies there when the next one starts; everything else only during the shift.
+     */
     private void noteAway(ServerLevel level, Activity activity, Optional<SettlerJob> active) {
-        boolean elsewhere = switch (activity) {
-            case PATIENT, FORAGE -> true;
-            case JOB, DELIVER -> active.filter(found -> found.jobType() != ModJobs.ADMINISTRATOR.get()).isPresent();
+        long dayTime = DayClock.dayTime(level);
+        shell.settler().getWorkingJobs().stream().filter(held -> held.jobType() == ModJobs.ADMINISTRATOR.get()).findFirst()
+                .filter(own -> isPatient(activity)
+                        || AdministratorDuty.inShift(own.window(), dayTime) && isElsewhere(level, own, activity, active))
+                .ifPresent(own -> SettlementRoster.recordAway(shell.settler(), true));
+    }
+
+    /** On a visit to an Infirmary, or in a bed there or at home. A normal night's sleep is neither. */
+    private boolean isPatient(Activity activity) {
+        return switch (activity) {
+            case PATIENT -> true;
+            case GO_TO_BED, SLEEP -> shell.bedRest().holdsInfirmaryBed() || shell.bedRest().holdsOwnBed();
             default -> false;
         };
-        long dayTime = DayClock.dayTime(level);
-        if (elsewhere && shell.settler().getWorkingJobs().stream()
-                .anyMatch(held -> held.jobType() == ModJobs.ADMINISTRATOR.get() && AdministratorDuty.inShift(held.window(), dayTime))) {
-            SettlementRoster.recordAway(shell.settler(), true);
-        }
+    }
+
+    /** Foraging, at another Job, or standing idle because it starves or cannot work at its JobBlock. */
+    private boolean isElsewhere(ServerLevel level, SettlerJob own, Activity activity, Optional<SettlerJob> active) {
+        return switch (activity) {
+            case FORAGE -> true;
+            case JOB, DELIVER -> active.filter(found -> found.jobType() != ModJobs.ADMINISTRATOR.get()).isPresent();
+            case IDLE -> shell.settler().getFood().level() <= 0
+                    || shell.workplace(own.jobBlock()).isBlocked(level.getGameTime())
+                    || !SettlerWork.connected(level, own);
+            default -> false;
+        };
     }
 
     @Override

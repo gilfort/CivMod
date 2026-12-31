@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.logistics.Request;
+import com.gilfort.civmod.registry.ModJobs;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.mojang.datafixers.util.Pair;
@@ -282,6 +283,16 @@ public final class Settlement {
     /** Keeps what was seen of a member; returns whether it is news. */
     boolean putRosterEntry(UUID member, RosterEntry entry) {
         return !entry.equals(roster.put(member, entry));
+    }
+
+    /**
+     * Drops the Administrator post in the Roster of a member that no JobBlock lists as Administrator any more. The member
+     * may be unloaded, so the settlement cannot look at it again, and the post is what the Administrator's bonus reads.
+     */
+    void endLostPost(UUID member) {
+        rosterEntry(member).filter(entry -> entry.administration().isPresent() && blocks().stream()
+                        .noneMatch(block -> block.assignee(member).filter(held -> held.job() == ModJobs.ADMINISTRATOR.get()).isPresent()))
+                .ifPresent(entry -> putRosterEntry(member, entry.withAdministration(Optional.empty())));
     }
 
     /**
