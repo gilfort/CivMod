@@ -14,6 +14,7 @@ import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.DeliveryTask;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.ThoughtBubble;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.JobAssignments;
@@ -197,6 +198,10 @@ public final class EnchanterStepGameTests {
             helper.assertTrue(settler.getWork().status(craft) == JobStatus.MISSING_INPUTS, "Decision " + i + ", status: " + settler.getWork().status(craft));
         }
         helper.assertTrue(seeds.size() == 1, "The table is scanned once: " + seeds);
+        List<Item> icons = settler.getWork().recentThoughts().stream().filter(show -> show.bubble() == ThoughtBubble.MISSING_INPUTS)
+                .map(ThoughtBubble.Show::icon).distinct().toList();
+        helper.assertTrue(icons.size() == 1 && icons.getFirst() != Items.CRAFTING_TABLE,
+                "One missing item in the bubble while the step is skipped: " + icons);
         EnchanterGameTests.cleanUp(setup, settler);
         helper.succeed();
     }

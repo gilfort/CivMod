@@ -89,6 +89,9 @@ final class Workplace {
         private boolean noFreeWorkPlace;
         /** What the last request a Producing Job failed to start lacked of fuel, empty if it lacked inputs. */
         private Optional<Request.Missing> missingFuel = Optional.empty();
+        /** The item "Missing materials" is about, and the one the own step missed last without a request. */
+        private Optional<Item> missingItem = Optional.empty();
+        private Optional<Item> missingOwnItem = Optional.empty();
         /** The further stations of the day a Producing Job works at in parallel to the work place of the day, each occupied. */
         private final List<BlockPos> parallelStations = new ArrayList<>();
         private long parallelDay = -1L;
@@ -264,6 +267,26 @@ final class Workplace {
      */
     void setMissingFuel(Optional<Request.Missing> missing) {
         dayState.missingFuel = missing;
+    }
+
+    /** @return the item a Producing Job waits for while its status is "Missing materials", if it knows one */
+    Optional<Item> missingItem() {
+        return dayState.missingItem;
+    }
+
+    /** @param item the item the Producing Job waits for now, empty if none */
+    void setMissingItem(Optional<Item> item) {
+        dayState.missingItem = item;
+    }
+
+    /** @return the item the own step lacked at its last look without a request (it does not look while it is skipped) */
+    Optional<Item> missingOwnItem() {
+        return dayState.missingOwnItem;
+    }
+
+    /** @param item the item the own step lacks without a request */
+    void setMissingOwnItem(Optional<Item> item) {
+        dayState.missingOwnItem = item;
     }
 
     /**
