@@ -15,6 +15,7 @@ import com.gilfort.civmod.job.BookRules;
 import com.gilfort.civmod.settlement.DayClock;
 import com.gilfort.civmod.job.Laborer;
 import com.gilfort.civmod.job.SkillRules;
+import com.gilfort.civmod.job.ToolEfficiency;
 import com.gilfort.civmod.origin.Education;
 import com.gilfort.civmod.settlement.Apprentices;
 import com.gilfort.civmod.settlement.SettlementBlock;
@@ -315,6 +316,13 @@ final class JobBasics {
                         CivModConfig.BREAK_MIN_SECONDS.getDefault(), CivModConfig.BREAK_MAX_SECONDS.getDefault(),
                         CivModConfig.BREAK_CHANCE_PERCENT.getDefault(), CivModConfig.BREAK_FREE_MINUTES.getDefault(),
                         HandbookChapter.number(CivModConfig.TOOL_WEAR_MULTIPLIER.getDefault()))),
+                new HandbookPage.Text("efficiency", "Efficiency", HandbookChapter.text("""
+                        Efficiency on a collecting tool adds %d %% work speed per level, at every skill.
+
+                        Of two tools of one tier a settler takes the one with the higher Efficiency. Guard weapons get
+                        nothing from it.
+                        """,
+                        HandbookChapter.percent(ToolEfficiency.SPEED_PER_LEVEL))),
                 new HandbookPage.Text("away", "While you are away", HandbookChapter.text("""
                         Settlers in an unloaded area make up the missed work when it loads again: up to %d in-game days,
                         at %d %% of the usual output (default).

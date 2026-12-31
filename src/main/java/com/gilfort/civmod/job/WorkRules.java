@@ -214,7 +214,8 @@ final class WorkRules {
         boolean talentConfirmed = false;
         End end = End.NONE;
         while (true) {
-            double perTick = SettlerSpeed.withBiome(profile.speed(skillLevel, tool.get()) * job.jobType().productivity(scan, site.level()), bonus, speedFactor) / 20.0;
+            double base = profile.speed(skillLevel, tool.get()) * ToolEfficiency.speedFactor(tool.get());
+            double perTick = SettlerSpeed.withBiome(base * job.jobType().productivity(scan, site.level()), bonus, speedFactor) / 20.0;
             if (perTick <= 0.0 || (1.0 - accumulated) / perTick > ticks) {
                 accumulated += Math.max(0.0, perTick) * ticks;
                 ticks = 0.0;
