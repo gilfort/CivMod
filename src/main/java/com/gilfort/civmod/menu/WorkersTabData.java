@@ -23,6 +23,7 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.JobPlaces;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
+import com.gilfort.civmod.settlement.ToolPreference;
 import com.gilfort.civmod.settlement.SettlementManager;
 import com.gilfort.civmod.settlement.SettlementWorld;
 
@@ -108,17 +109,19 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      * @param treasure   whether a Fisherman may catch treasure (the "Treasure" toggle of its JobBlock)
      * @param autoSupply whether a Clerk gets missing tools, food and clothing made and delivered for its settlers (the "Auto supply" toggle)
      * @param guardMode  the mode of a Guard Post (the mode button of its window)
+     * @param toolPreference whether a Clerk's supply takes and orders the best or the smallest tool (the tool toggle)
      */
-    public record Options(boolean treasure, boolean autoSupply, GuardMode guardMode) {
+    public record Options(boolean treasure, boolean autoSupply, GuardMode guardMode, ToolPreference toolPreference) {
 
         /** The options of a block that has none set. */
-        public static final Options DEFAULT = new Options(true, true, GuardMode.GUARD);
+        public static final Options DEFAULT = new Options(true, true, GuardMode.GUARD, ToolPreference.BEST);
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Options::treasure,
                 ByteBufCodecs.BOOL, Options::autoSupply,
                 GuardMode.STREAM_CODEC, Options::guardMode,
+                ToolPreference.STREAM_CODEC, Options::toolPreference,
                 Options::new);
     }
 
@@ -134,6 +137,13 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      */
     public boolean autoSupply() {
         return options.autoSupply();
+    }
+
+    /**
+     * @return the tool preference of a Clerk's supply
+     */
+    public ToolPreference toolPreference() {
+        return options.toolPreference();
     }
 
     /**
@@ -337,7 +347,8 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
                 blessingEnd(settlement, block, level.getOverworldClockTime()),
                 jobType == ModJobs.CLERK.get() && block.map(found -> found.storage().isEmpty()).orElse(false),
                 new Options(block.map(SettlementBlock::treasure).orElse(true), block.map(SettlementBlock::autoSupply).orElse(true),
-                        block.map(found -> found.guard().mode()).orElse(GuardMode.GUARD)));
+                        block.map(found -> found.guard().mode()).orElse(GuardMode.GUARD),
+                        block.map(SettlementBlock::toolPreference).orElse(ToolPreference.BEST)));
     }
 
     private static long blessingEnd(Optional<Settlement> settlement, Optional<SettlementBlock> block, long now) {

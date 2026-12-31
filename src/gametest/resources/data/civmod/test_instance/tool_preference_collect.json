@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:tool_preference_chunks",
+  "function": "civmod:tool_preference_collect",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

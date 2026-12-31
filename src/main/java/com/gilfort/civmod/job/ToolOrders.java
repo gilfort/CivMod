@@ -22,6 +22,7 @@ import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,6 +41,10 @@ import net.minecraft.world.item.crafting.Ingredient;
  * ordered (decision of 2026-11-16). The chain of producers makes the tool ({@code Systems/Sub-Requests.md}), the result
  * waits in the Clerk for the settler ({@link Holds}), and an input delivery carries it into the collect inventory. With the
  * Clerk as collect inventory nothing needs to be carried.
+ * <p>
+ * The Home Clerk's tool toggle ({@link ToolPreference}) turns "highest tier" around: with "smallest" the store gives the lowest
+ * tier that is enough, the order names the lowest such tier a producer can make, and a dead end asks the next higher tier that
+ * can be made (below the requirement only when there is none).
  * <p>
  * The check runs inside the hourly search of the collect inventory ({@link ToolNeeds#search}) and only after a search that
  * found nothing, so it adds no polling. The same check looks at an open request: when its tree has a dead end
@@ -84,7 +89,7 @@ public final class ToolOrders {
         // tool that is not better (and never moves down). An enchanted tool is better than a plain one of its tier, and what the
         // settler carries does not meet the rule or the supply would not run.
         int floor = mark.isMarked() ? NO_TOOL : settler.getWork().tool(job, tool).map(ToolTiers::tier).orElse(NO_TOOL);
-        Need need = new Need(level, settlement, site, job, me, tool, rule, home.get(), floor, mark);
+        Need need = new Need(level, settlement, site, job, me, tool, rule, home.get(), floor, mark, preference(site));
         HeldSupply.Held held = HeldSupply.handOver(need.want());
         if (held != HeldSupply.Held.NOTHING) {
             return held == HeldSupply.Held.IN_COLLECT;
@@ -94,7 +99,7 @@ public final class ToolOrders {
         }
         Optional<Request> asked = HeldSupply.asked(need.want());
         if (asked.isPresent() && asked.get().mark() == mark) {
-            stepDown(need, asked.get());
+            afterDeadEnd(need, asked.get());
             return false;
         }
         // A request of another mark is out of date: the skill rose into an enchanted band, or into the next one.
@@ -109,7 +114,7 @@ public final class ToolOrders {
     /**
      * The tool supply of an innate recipe of a Producing Job (vault {@code Systems/Producing Jobs.md}), called when the
      * recipe lacks its tool and an open request or "Always produce" wants it. The tool staircase does not apply: any tool
-     * of the recipe's kind in the Home Clerk's store is held for the settler, the highest tier first. When none is in
+     * of the recipe's kind in the Home Clerk's store is held for the settler, the highest tier first (the lowest with "smallest"). When none is in
      * stock, the request goes to the Home Clerk, reserved for the settler, for the lowest tier a producer of the
      * settlement can make, else for the lowest tier; golden tools are never ordered. A request nobody can make waits
      * with "Missing: ..." and never steps down. Same Home Clerk, same "Auto supply" switch and same hand-over as
@@ -139,8 +144,9 @@ public final class ToolOrders {
         if (HeldSupply.onItsWay(want) || HeldSupply.asked(want).isPresent()) {
             return false;
         }
-        Comparator<ItemKey> highestTier = Comparator.comparingInt((ItemKey key) -> -ToolTiers.tier(key.toStack())).thenComparing(vanillaFirst());
-        if (HeldSupply.holdFromStore(want, home.get(), kind, highestTier, 1) > 0) {
+        int direction = preference(site) == ToolPreference.SMALLEST ? 1 : -1;
+        Comparator<ItemKey> byTier = Comparator.comparingInt((ItemKey key) -> direction * ToolTiers.tier(key.toStack())).thenComparing(vanillaFirst());
+        if (HeldSupply.holdFromStore(want, home.get(), kind, byTier, 1) > 0) {
             return HeldSupply.handOver(want) == HeldSupply.Held.IN_COLLECT;
         }
         List<Item> cheapestFirst = ToolStaircase.orderable(items, ToolStaircase.Rule.NONE)
@@ -174,13 +180,31 @@ public final class ToolOrders {
     }
 
     /**
+     * @param site the JobBlock of a settler
+     * @return which tool its Home Clerk's supply takes and orders; "best" when it has none or "Auto supply" is off
+     */
+    static ToolPreference preference(JobBlockSite site) {
+        return supplyClerk(site).flatMap(home -> site.settlement().block(home)).map(SettlementBlock::toolPreference).orElse(ToolPreference.BEST);
+    }
+
+    /**
+     * @param level the level
+     * @param job   a Job of a settler
+     * @return {@link #preference(JobBlockSite)} of the Job's JobBlock
+     */
+    static ToolPreference preference(ServerLevel level, SettlerJob job) {
+        return JobBlockSite.at(level, job.jobBlock()).map(ToolOrders::preference).orElse(ToolPreference.BEST);
+    }
+
+    /**
      * What the tool supply works with: the settler's need and where it stands.
      *
      * @param floor the tier of the best allowed tool the settler carries, {@link #NO_TOOL} if it has none; only a better one is asked for
      * @param mark  what the order asks: {@link EnchantMark#NONE} for a plain tool, the mark of the need tier for an enchanted one
+     * @param preference whether the Home Clerk hands out and orders the best or the smallest tool
      */
     private record Need(ServerLevel level, Settlement settlement, JobBlockSite site, SettlerJob job, ReservedFor me, ToolKind tool,
-            ToolStaircase.Rule rule, BlockPos home, int floor, EnchantMark mark) {
+            ToolStaircase.Rule rule, BlockPos home, int floor, EnchantMark mark, ToolPreference preference) {
 
         /** The items that are tools of the Job. */
         Predicate<ItemKey> kind() {
@@ -194,8 +218,8 @@ public final class ToolOrders {
     }
 
     /**
-     * A tool of the kind that lies in the Home Clerk's store and meets the rule is held for the settler, the best one if
-     * there are several. Nothing is ordered then.
+     * A tool of the kind that lies in the Home Clerk's store and meets the rule is held for the settler, the first of
+     * {@link #fetchOrder} if there are several. Nothing is ordered then.
      *
      * @return whether a tool is held for the settler now
      */
@@ -204,21 +228,25 @@ public final class ToolOrders {
             ItemStack stack = key.toStack();
             return need.rule().meets(stack) && ToolTiers.tier(stack) > need.floor();
         });
-        return HeldSupply.holdFromStore(need.want(), need.home(), fits, bestFirst(need), 1) > 0;
+        return HeldSupply.holdFromStore(need.want(), need.home(), fits, fetchOrder(need), 1) > 0;
     }
 
     /**
      * The hourly check of an open request: when its tree has a dead end, nobody can make the tool, so the request is
-     * withdrawn and one tier lower is asked, whether or not that tier has a pattern. At the weakest tier the request stays
-     * open with "Missing: ...". A request for an enchanted tool never steps down: a lower tool would not meet the requirement,
-     * so it stays open until the Smith and the Enchanter can serve it.
+     * withdrawn and another tier is asked. With "best" that is one tier lower, whether or not that tier has a pattern.
+     * With "smallest" it is the next higher tier that can be made and, when there is none, the highest tier below the
+     * requirement; from there it only goes down, so the request never swings back. At the end of its way the request stays
+     * open with "Missing: ...". A request for an enchanted tool never steps: it stays open until the Smith and the
+     * Enchanter can serve it.
      */
-    private static void stepDown(Need need, Request asked) {
+    private static void afterDeadEnd(Need need, Request asked) {
         if (need.mark().isMarked() || !Requests.deadEnd(need.settlement(), asked.id())) {
             return;
         }
         int tier = ToolTiers.tier(asked.item().toStack());
-        lowerTool(need, tier).ifPresent(tool -> {
+        Optional<Item> next = need.preference() == ToolPreference.SMALLEST ? higherTool(need, tier)
+                .or(() -> lowerTool(need, Math.min(tier, Math.max(need.rule().required(), 0)))) : lowerTool(need, tier);
+        next.ifPresent(tool -> {
             SettlementData data = SettlementData.get(need.level());
             Requests.withdrawReserved(data, need.settlement(), asked.id());
             Requests.postReserved(data, need.settlement(), ItemKey.of(tool), 1, need.home(), need.me());
@@ -226,10 +254,9 @@ public final class ToolOrders {
     }
 
     /**
-     * The first tool to ask for: the highest tier the skill allows for which a producer of the settlement has a checked
-     * pattern. Several tools of one tier: the one with a pattern first, then the order of {@link #bestFirst}. When no
-     * producer can make any, the highest allowed tier is asked for anyway: the request stays open with "Missing: ..."
-     * until somebody can (no timeout).
+     * The first tool to ask for: of the {@link #ladder} the first for which a producer of the settlement has a checked
+     * pattern. When no producer can make any, the first of the ladder is asked for anyway: the request stays open with
+     * "Missing: ..." until somebody can (no timeout).
      */
     private static Optional<Item> chooseTool(Need need) {
         List<Item> ladder = ladder(need, Integer.MAX_VALUE);
@@ -238,38 +265,61 @@ public final class ToolOrders {
     }
 
     /**
-     * The tool to ask for after a dead end: the best tool of the next lower tier, one with a pattern first. That tier needs
-     * no pattern: a lower tool is easier to make, and a producer may get a pattern later. Nothing at the weakest tier.
+     * The tool a "smallest" request asks after a dead end: of the tiers above the asked one the lowest that a producer can
+     * make. Nothing for an asked tier below the requirement, and nothing when no higher tier can be made.
+     */
+    private static Optional<Item> higherTool(Need need, int above) {
+        if (above < need.rule().required()) {
+            return Optional.empty();
+        }
+        return ladder(need, Integer.MAX_VALUE).stream()
+                .filter(item -> ToolTiers.tier(new ItemStack(item)) > above && Producers.canMake(need.level(), need.settlement(), ItemKey.of(item)))
+                .findFirst();
+    }
+
+    /**
+     * The tool to ask for on the way down after a dead end: of the highest tier below the given one, one with a pattern
+     * first. That tier needs no pattern: a lower tool is easier to make, and a producer may get a pattern later. Nothing
+     * at the weakest tier.
      */
     private static Optional<Item> lowerTool(Need need, int below) {
         List<Item> ladder = ladder(need, below);
         if (ladder.isEmpty()) {
             return Optional.empty();
         }
-        int tier = ToolTiers.tier(new ItemStack(ladder.getFirst()));
+        int tier = ladder.stream().mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().getAsInt();
         List<Item> nextTier = ladder.stream().filter(item -> ToolTiers.tier(new ItemStack(item)) == tier).toList();
         return nextTier.stream().filter(item -> Producers.canMake(need.level(), need.settlement(), ItemKey.of(item))).findFirst()
                 .or(() -> nextTier.stream().findFirst());
     }
 
     /**
-     * The items the settler may be ordered, best first: of the Job's tool kind, not golden, allowed by its
-     * skill, better than the tool it carries and below the given tier. Highest tier first, then {@link #bestFirst}. An
+     * The items the settler may be ordered: of the Job's tool kind, not golden, allowed by its skill, better than the tool
+     * it carries and below the given tier. With "best" the highest tier comes first; with "smallest" the tiers that meet the
+     * requirement from the lowest up, then those below it from the highest down. Within a tier {@link #fetchOrder}. An
      * enchanted order names only items the Enchanter can enchant, of exactly the tier the requirement asks (any tier where
      * the requirement names none, as for bows).
      */
     private static List<Item> ladder(Need need, int below) {
         record Rated(Item item, int tier) {
         }
-        Comparator<ItemKey> order = bestFirst(need);
+        Comparator<ItemKey> order = fetchOrder(need);
         return ToolStaircase.orderable(item -> need.kind().test(ItemKey.of(item)), need.rule())
                 .map(item -> new Rated(item, ToolTiers.tier(new ItemStack(item))))
                 .filter(rated -> rated.tier() > need.floor() && rated.tier() < below)
                 .filter(rated -> !need.mark().isMarked() || enchantable(need, rated.item(), rated.tier()))
-                .sorted(Comparator.comparingInt((Rated rated) -> -rated.tier())
+                .sorted(Comparator.comparingInt((Rated rated) -> tierOrder(need, rated.tier()))
                         .thenComparing((first, second) -> order.compare(ItemKey.of(first.item()), ItemKey.of(second.item()))))
                 .map(Rated::item)
                 .toList();
+    }
+
+    /** The place of a tier in the {@link #ladder}, the lowest number first. */
+    private static int tierOrder(Need need, int tier) {
+        if (need.preference() == ToolPreference.BEST) {
+            return -tier;
+        }
+        return tier >= need.rule().required() ? tier : 2 * ToolTiers.MAX_TIER - tier;
     }
 
     /** Whether an item of the given tier can be ordered enchanted for the need: the Enchanter can enchant it and its tier is the required one. */
@@ -279,16 +329,16 @@ public final class ToolOrders {
     }
 
     /**
-     * The one order of "best tool", used for the tools in the store and for the items of the ladder: a tool that meets the
-     * requirement first, then the higher tier, then an enchanted one; after that the one the tool kind prefers
+     * The one order of the tools the supply takes, used for the tools in the store and for the items of the ladder:
+     * {@link ToolStaircase.Rule#fetchRank} of the Home Clerk's choice; after that the one the tool kind prefers
      * ({@link ToolKind#preferred}), then vanilla before other namespaces, then the later id (so the stone tool comes before the
      * copper one).
      *
      * @param need the settler's need
-     * @return the comparator, the best tool first
+     * @return the comparator, the tool to take first
      */
-    private static Comparator<ItemKey> bestFirst(Need need) {
-        return Comparator.comparingInt((ItemKey key) -> -need.rule().rank(key.toStack()))
+    private static Comparator<ItemKey> fetchOrder(Need need) {
+        return Comparator.comparingInt((ItemKey key) -> -need.rule().fetchRank(key.toStack(), need.preference()))
                 .thenComparing(ItemKey::toStack, need.tool().preferred())
                 .thenComparing(vanillaFirst());
     }

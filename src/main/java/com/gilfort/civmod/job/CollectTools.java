@@ -14,6 +14,7 @@ import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Stock;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -30,12 +31,14 @@ final class CollectTools implements JobDrops.Tools {
     private final @Nullable LivingEntity settler;
     private final Supplier<Stock> collect;
     private final double wearPerUse;
+    private final ToolPreference preference;
     private @Nullable Stock stock;
 
-    private CollectTools(ServerLevel level, @Nullable LivingEntity settler, double wearPerUse, Supplier<Stock> collect) {
+    private CollectTools(ServerLevel level, @Nullable LivingEntity settler, double wearPerUse, ToolPreference preference, Supplier<Stock> collect) {
         this.level = level;
         this.settler = settler;
         this.wearPerUse = wearPerUse;
+        this.preference = preference;
         this.collect = collect;
     }
 
@@ -46,12 +49,15 @@ final class CollectTools implements JobDrops.Tools {
      * @return the view
      */
     static CollectTools of(ServerLevel level, @Nullable LivingEntity settler, Supplier<Stock> collect) {
-        return new CollectTools(level, settler, 1.0, collect);
+        return new CollectTools(level, settler, 1.0, ToolPreference.BEST, collect);
     }
 
-    /** As {@link #of(ServerLevel, LivingEntity, Supplier)}, with the Careful Hands of the job the tools are used for. */
+    /**
+     * As {@link #of(ServerLevel, LivingEntity, Supplier)}, with the Careful Hands of the job the tools are used for and the
+     * Home Clerk's choice of which tool is used.
+     */
     static CollectTools of(ServerLevel level, Settler settler, SettlerJob job, Supplier<Stock> collect) {
-        return new CollectTools(level, settler, SettlerTools.careful(settler, job), collect);
+        return new CollectTools(level, settler, SettlerTools.careful(settler, job), ToolOrders.preference(level, job), collect);
     }
 
     /** Reads the collect inventory again at the next question: something was put into it or released there. */
@@ -68,12 +74,12 @@ final class CollectTools implements JobDrops.Tools {
 
     @Override
     public Optional<ItemStack> find(Predicate<ItemStack> kind) {
-        return SettlerTools.find(stock(), kind).map(index -> stock().contents().get(index));
+        return SettlerTools.find(stock(), kind, preference).map(index -> stock().contents().get(index));
     }
 
     @Override
     public void wear(Predicate<ItemStack> kind) {
-        Optional<Integer> index = SettlerTools.find(stock(), kind);
+        Optional<Integer> index = SettlerTools.find(stock(), kind, preference);
         if (settler == null || index.isEmpty()) {
             return;
         }

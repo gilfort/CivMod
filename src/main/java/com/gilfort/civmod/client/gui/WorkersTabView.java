@@ -14,6 +14,7 @@ import com.gilfort.civmod.menu.JobBlockTab;
 import com.gilfort.civmod.menu.WorkersTab;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.GuardMode;
+import com.gilfort.civmod.settlement.ToolPreference;
 import com.gilfort.civmod.settlement.JobPlaces;
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -54,6 +55,7 @@ final class WorkersTabView implements JobBlockTabView {
     private static final int BOTTOM_MARGIN = 6;
     /** Height of the toggle row (button and gap above it). */
     private static final int TOGGLE_HEIGHT = 24;
+    private static final int BUTTON_HEIGHT = 20;
     /** Gap between the list and its scrollbar. */
     private static final int SCROLLBAR_GAP = 4;
     /** Colour of a greyed head (settler away or not loaded). */
@@ -135,6 +137,8 @@ final class WorkersTabView implements JobBlockTabView {
         if (supplyToggle()) {
             toggles.add(new WorkersToggle(Component.translatable(menu.workers().autoSupply() ? "civmod.gui.job_block.supply.on"
                     : "civmod.gui.job_block.supply.off"), tab.supplyButtonId(!menu.workers().autoSupply())));
+            ToolPreference tool = menu.workers().toolPreference();
+            toggles.add(new WorkersToggle(tool.buttonLabel(), tab.toolButtonId(tool.other()), menu.workers().autoSupply()));
         }
         if (guardModeToggle()) {
             GuardMode mode = menu.workers().guardMode();
@@ -182,9 +186,9 @@ final class WorkersTabView implements JobBlockTabView {
         return rows;
     }
 
-    /** Top of the footer lines (panel coordinates): above the toggle row. */
+    /** Top of the footer lines (panel coordinates): above the toggle rows. */
     private int footerY() {
-        return screen.panelHeight() - BOTTOM_MARGIN - (toggles().isEmpty() ? 0 : TOGGLE_HEIGHT) - footer().size() * LINE_HEIGHT;
+        return screen.panelHeight() - BOTTOM_MARGIN - toggles().size() * TOGGLE_HEIGHT - footer().size() * LINE_HEIGHT;
     }
 
     /** How many rows fit between the header and the lines and buttons below the list. */
@@ -232,9 +236,14 @@ final class WorkersTabView implements JobBlockTabView {
                     pressed -> ClientPacketDistributor.sendToServer(new WorkersTab.Worker(menu.containerId, settler, false))).bounds(x, screen.top() + rowY(i - first) + 1, ICON, ICON).build());
             remove.setTooltip(Tooltip.create(Component.translatable("civmod.gui.job_block.unassign")));
         }
-        for (WorkersToggle toggle : toggles()) {
-            screen.addWidget(tab.index(), Button.builder(toggle.label(), pressed -> screen.clickMenuButton(toggle.buttonId())).bounds(screen.left() + CivGui.PADDING, screen.top() + screen.panelHeight() - BOTTOM_MARGIN - 20, screen.panelWidth() - 2 * CivGui.PADDING, 20)
-                    .build());
+        List<WorkersToggle> toggles = toggles();
+        for (int i = 0; i < toggles.size(); i++) {
+            WorkersToggle toggle = toggles.get(i);
+            // One row per toggle, the first one on top.
+            int y = screen.top() + screen.panelHeight() - BOTTOM_MARGIN - (toggles.size() - i) * TOGGLE_HEIGHT;
+            screen.addWidget(tab.index(), Button.builder(toggle.label(), pressed -> screen.clickMenuButton(toggle.buttonId()))
+                    .bounds(screen.left() + CivGui.PADDING, y + TOGGLE_HEIGHT - BUTTON_HEIGHT, screen.panelWidth() - 2 * CivGui.PADDING, BUTTON_HEIGHT)
+                    .build()).active = toggle.active();
         }
     }
 
@@ -259,6 +268,7 @@ final class WorkersTabView implements JobBlockTabView {
         }
         if (supplyToggle()) {
             lines.add(Component.translatable("civmod.gui.job_block.help.supply"));
+            lines.add(Component.translatable("civmod.gui.job_block.help.tool"));
         }
         if (guardModeToggle()) {
             lines.add(Component.translatable("civmod.gui.job_block.help.guard_mode"));

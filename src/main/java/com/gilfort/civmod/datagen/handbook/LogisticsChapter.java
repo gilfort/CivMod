@@ -133,6 +133,13 @@ final class LogisticsChapter extends HandbookChapter {
                         Settlers with this Home Clerk then get missing tools, clothing, luxury items and Job supplies from the
                         store.
                         Missing things are ordered and end up in their collect inventory.
+                        """),
+                new HandbookPage.Text("tools", "Best or smallest", """
+                        Below it, Tools switches between best and smallest. Best takes and orders the highest tier the skill allows.
+
+                        Smallest takes the lowest tier that is enough, to save rare materials, also for a Guard's weapons and armor.
+
+                        A better tool already held stays until it breaks. It is greyed while Auto supply is off.
                         """));
     }
 
@@ -217,6 +224,12 @@ final class LogisticsChapter extends HandbookChapter {
                         have a checked pattern for the item. Several can share one.
 
                         Collecting Jobs take no requests.
+                        """),
+                new HandbookPage.Text("specialists", "Specialists first", """
+                        A producer leaves a request to a free settler that works faster and can make it, such as a
+                        Smith next to an anvil.
+
+                        Free means on shift, with no request of its own and not busy with a Job higher in its list.
                         """),
                 new HandbookPage.Text("self", "Delivery: Self", """
                         The Workers tab of a producer's JobBlock has a Delivery switch. It starts on Self.

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -185,7 +186,8 @@ public final class ProducingLoop implements CategoryLoop {
         }
         Round round = Objects.requireNonNull(workplace.round());
         if (round.always() && round.phase == Round.Phase.WAIT
-                && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), level.getGameTime(), dayTime, false).workable())) {
+                && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), level.getGameTime(), dayTime, false).workable(),
+                        specialists(level, job, site, day, dayTime, level.getGameTime()))) {
             // A request goes first: an always-produce round does not wait for its inputs in front of it.
             release(level, jobBlock);
             return JobStep.skip();
@@ -266,6 +268,7 @@ public final class ProducingLoop implements CategoryLoop {
         // A request the own step claims waits for something the step may make itself (a book): its idle work still runs.
         boolean ownWaits = false;
         Optional<Request.Missing> fuelLacking = Optional.empty();
+        SpecialistPreference specialists = specialists(level, job, site, catchUp ? Math.floorDiv(now, DayClock.DAY_TICKS) : DayClock.day(level), dayTime, now);
         Optional<OwnStep> own = profile.ownStep();
         Optional<OwnTurn> ownTurn = own.map(step -> new OwnTurn(level, job, site, step, held, room, now, dayTime, catchUp, stations.getFirst()));
         Optional<FuelSupply> fuel = Fuels.forJob(job.jobType(), site.block())
@@ -275,7 +278,8 @@ public final class ProducingLoop implements CategoryLoop {
         for (Request request : open) {
             // A request the own step claims is not crafted from a pattern, whatever the library holds.
             boolean ownClaim = claimedByOwnStep(level, own, request);
-            if (!ownClaim && requestable.stream().noneMatch(pattern -> request.servedByPattern(pattern.output()))) {
+            if (!ownClaim && requestable.stream().noneMatch(pattern -> request.servedByPattern(pattern.output()))
+                    || specialists.holdsBack(request)) {
                 continue;
             }
             if (skips.containsKey(request.id())) {
@@ -688,12 +692,33 @@ public final class ProducingLoop implements CategoryLoop {
         return Optional.empty();
     }
 
-    /** Whether a request one of the patterns the settler can work now makes, or the Job's own step claims, is open. */
-    private static boolean requested(ServerLevel level, SettlerJob job, JobBlockSite site, List<Pattern> patterns) {
+    /** Who is picking at this JobBlock, to leave requests to free specialists. */
+    private SpecialistPreference specialists(ServerLevel level, SettlerJob job, JobBlockSite site, long day, long dayTime, long now) {
+        double factor = shell.workplace(job.jobBlock()).jobFactor(level, job.jobType());
+        return new SpecialistPreference(level, site.settlement(), new SpecialistPreference.Picker(settler, factor, day, dayTime, now));
+    }
+
+    /**
+     * The job factor of the day of this settler at the JobBlock, choosing the station of the day if it has none yet (the
+     * next decision would choose the same one).
+     *
+     * @return the factor, empty without a station to work at
+     */
+    OptionalDouble jobFactorOfDay(ServerLevel level, SettlerJob job, JobBlockSite site, long day) {
+        return station(level, job, site, day) == null ? OptionalDouble.empty()
+                : OptionalDouble.of(shell.workplace(job.jobBlock()).jobFactor(level, job.jobType()));
+    }
+
+    /**
+     * Whether a request one of the patterns the settler can work now makes, or the Job's own step claims, is open and not
+     * left to a specialist.
+     */
+    private static boolean requested(ServerLevel level, SettlerJob job, JobBlockSite site, List<Pattern> patterns,
+            SpecialistPreference specialists) {
         List<Pattern> requestable = requestable(level, patterns);
         Optional<OwnStep> own = profile(job).ownStep();
-        return Requests.claimable(site.settlement()).stream().anyMatch(request -> claimedByOwnStep(level, own, request)
-                || requestable.stream().anyMatch(pattern -> request.servedByPattern(pattern.output())));
+        return Requests.claimable(site.settlement()).stream().anyMatch(request -> (claimedByOwnStep(level, own, request)
+                || requestable.stream().anyMatch(pattern -> request.servedByPattern(pattern.output()))) && !specialists.holdsBack(request));
     }
 
     private static boolean claimedByOwnStep(ServerLevel level, Optional<OwnStep> own, Request request) {
@@ -704,7 +729,7 @@ public final class ProducingLoop implements CategoryLoop {
      * The patterns that can serve a request: not those of a recipe with {@code drops}, whose result is not known
      * beforehand. They run only as "Always produce" patterns.
      */
-    private static List<Pattern> requestable(ServerLevel level, List<Pattern> patterns) {
+    static List<Pattern> requestable(ServerLevel level, List<Pattern> patterns) {
         return patterns.stream().filter(pattern -> !drawsAtRandom(level, pattern)).toList();
     }
 
@@ -1160,7 +1185,7 @@ public final class ProducingLoop implements CategoryLoop {
         if (source.equals(site.collect())) {
             for (Ingredient tool : round.tools) {
                 if (SettlerTools.best(settler, tool).isEmpty()) {
-                    SettlerTools.take(settler, stock, tool);
+                    SettlerTools.take(settler, stock, tool, ToolOrders.preference(site));
                 }
             }
         }
@@ -1923,7 +1948,7 @@ public final class ProducingLoop implements CategoryLoop {
             if (round.phase == Round.Phase.WAIT) {
                 long now = (long) clock;
                 if (round.always() && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), now,
-                        DayClock.dayTime(now), true).workable())) {
+                        DayClock.dayTime(now), true).workable(), specialists(level, job, site, day, DayClock.dayTime(now), now))) {
                     // A request goes first, like in a live decision.
                     release(level, jobBlock);
                     continue;

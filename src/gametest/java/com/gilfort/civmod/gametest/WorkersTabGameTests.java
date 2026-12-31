@@ -111,7 +111,7 @@ public final class WorkersTabGameTests {
     }
 
     /** The Clerk JobBlock window as the server opens it for a player at the block. */
-    private static JobBlockMenu menu(GameTestHelper helper, Player player) {
+    static JobBlockMenu menu(GameTestHelper helper, Player player) {
         return menu(helper, player, CLERK);
     }
 
@@ -130,12 +130,12 @@ public final class WorkersTabGameTests {
     }
 
     /** The Workers data a window holds after its next broadcast: the server reads the block again. */
-    private static WorkersTabData sees(JobBlockMenu menu) {
+    static WorkersTabData sees(JobBlockMenu menu) {
         menu.resend();
         return shown(menu);
     }
 
-    private static Player player(GameTestHelper helper) {
+    static Player player(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         BlockPos pos = helper.absolutePos(CLERK);
         player.snapTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 1.5);
