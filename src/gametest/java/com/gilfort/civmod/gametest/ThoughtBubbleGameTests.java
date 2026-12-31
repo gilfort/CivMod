@@ -62,6 +62,7 @@ public final class ThoughtBubbleGameTests {
             register(helper, "thought_bubble_auto_assigned", ThoughtBubbleGameTests::autoAssigned);
             register(helper, "thought_bubble_no_tool", ThoughtBubbleGameTests::noTool);
             register(helper, "thought_bubble_missing_inputs", ThoughtBubbleGameTests::missingInputs);
+            register(helper, "thought_bubble_first_missing_item", ThoughtBubbleGameTests::firstMissingItem);
             register(helper, "thought_bubble_live_round", ThoughtBubbleGameTests::liveRound);
             register(helper, "thought_bubble_problem_after_catch_up", ThoughtBubbleGameTests::problemAfterCatchUp);
             register(helper, "thought_bubble_need_unmet_chance", ThoughtBubbleGameTests::needUnmetChance);
@@ -252,7 +253,7 @@ public final class ThoughtBubbleGameTests {
     }
 
     /**
-     * Missing inputs: a problem bubble with the crafting table (no job bubble yet); when the next request can be made the
+     * Missing inputs: a problem bubble with the missing item (no job bubble yet); when the next request can be made the
      * problem goes off, the Job's bubble shows and fetching the inputs shows the collect marker.
      */
     private static void missingInputs(GameTestHelper helper) {
@@ -278,8 +279,8 @@ public final class ThoughtBubbleGameTests {
         helper.assertTrue(settler.getWork().status(craft) == JobStatus.MISSING_INPUTS || settler.getWork().status(craft) == JobStatus.FETCHING_INPUTS,
                 "Status: " + settler.getWork().status(craft));
         if (settler.getWork().status(craft) == JobStatus.MISSING_INPUTS) {
-            helper.assertTrue(sent(settler).equals(List.of(show(settler, ThoughtBubble.MISSING_INPUTS, Items.CRAFTING_TABLE))),
-                    "Problem on with the crafting table: " + sent(settler));
+            helper.assertTrue(sent(settler).equals(List.of(show(settler, ThoughtBubble.MISSING_INPUTS, Items.COBBLESTONE))),
+                    "Problem on with the missing item: " + sent(settler));
             settler.getWork().decideNow(level);
         }
         helper.assertTrue(settler.getWork().status(craft) == JobStatus.FETCHING_INPUTS, "Fetching: " + settler.getWork().status(craft));
@@ -287,10 +288,43 @@ public final class ThoughtBubbleGameTests {
         helper.assertTrue(sent.contains(show(settler, ThoughtBubble.JOB, ModItems.HAMMER.get())), "The Job's bubble: " + sent);
         helper.assertTrue(sent.getLast().equals(show(settler, ThoughtBubble.COLLECT, ModItems.COLLECT_MARKER.get())),
                 "Fetching inputs: the collect marker " + sent);
-        helper.assertTrue(!sent.contains(show(settler, ThoughtBubble.MISSING_INPUTS, Items.CRAFTING_TABLE))
-                || sent.contains(off(settler, ThoughtBubble.MISSING_INPUTS, Items.CRAFTING_TABLE)), "Missing inputs went off: " + sent);
+        helper.assertTrue(!sent.contains(show(settler, ThoughtBubble.MISSING_INPUTS, Items.COBBLESTONE))
+                || sent.contains(off(settler, ThoughtBubble.MISSING_INPUTS, Items.COBBLESTONE)), "Missing inputs went off: " + sent);
         helper.assertTrue(Requests.forRule(settlement, clerk, 1).orElseThrow().claimOf(settler.getUUID()).map(Request.Claim::amount)
                 .equals(Optional.of(1)), "The hoe is claimed");
+        settler.removeJob(craft);
+        TestAssignments.unassign(data, clerk);
+        settler.discard();
+        helper.succeed();
+    }
+
+    /**
+     * The bubble shows the first missing item of the first request that waits, in priority order, and keeps it while the
+     * requests are skipped: the icon does not rotate and does not fall back to the crafting table.
+     */
+    private static void firstMissingItem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = StockRuleGameTests.workingClerk(helper);
+        SettlementData data = SettlementData.get(level);
+        Container chest = (Container) level.getBlockEntity(helper.absolutePos(new BlockPos(4, 1, 1)));
+        chest.setItem(0, new ItemStack(Items.COBBLESTONE, 2));
+        chest.setItem(1, new ItemStack(Items.STICK, 4));
+        StockRules.setRule(data, clerk, StockRule.minimum(0, ItemKey.of(Items.STONE_PICKAXE), 1, 30));
+        StockRules.setRule(data, clerk, StockRule.minimum(1, ItemKey.of(Items.IRON_PICKAXE), 1, 5));
+        StockRules.check(level, clerk, ClerkGameTests.MORNING);
+        BlockPos craft = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 5));
+        CraftspersonGameTests.placeTable(helper, new BlockPos(3, 1, 5));
+        CraftspersonGameTests.define(helper, craft, 0, Items.STONE_PICKAXE);
+        CraftspersonGameTests.define(helper, craft, 1, Items.IRON_PICKAXE);
+        hearth(helper);
+        Settler settler = CraftspersonGameTests.craftsperson(helper, craft, new BlockPos(2, 1, 7), "Cora");
+
+        List<ThoughtBubble.Show> cobblestone = List.of(show(settler, ThoughtBubble.MISSING_INPUTS, Items.COBBLESTONE));
+        settler.getWork().decideNow(level);
+        helper.assertTrue(settler.getWork().status(craft) == JobStatus.MISSING_INPUTS, "Status: " + settler.getWork().status(craft));
+        helper.assertTrue(sent(settler).equals(cobblestone), "The cobblestone of the first request: " + sent(settler));
+        settler.getWork().decideNow(level);
+        helper.assertTrue(sent(settler).equals(cobblestone), "Unchanged while the requests are skipped: " + sent(settler));
         settler.removeJob(craft);
         TestAssignments.unassign(data, clerk);
         settler.discard();

@@ -13,6 +13,7 @@ import com.gilfort.civmod.npc.FallenSettler;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.npc.SettlerRevival;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.DeadEntry;
 import com.gilfort.civmod.settlement.DeadState;
 import com.gilfort.civmod.settlement.JobBlockSite;
@@ -22,6 +23,7 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -272,6 +274,11 @@ final class UndertakerLoop implements CategoryLoop {
     private Optional<JobStep> withoutTotem(ServerLevel level, JobBlockSite site) {
         boolean corpseWaits = fetch != null || DeadTargets.nextCorpse(level, site.settlement(), shell.settler().getUUID(), unreachable::contains).isPresent();
         return corpseWaits ? burial.lacking(level, site) : Optional.of(JobStep.skip(JobStatus.IDLE));
+    }
+
+    @Override
+    public Optional<Item> missingItem(SettlerJob job) {
+        return Optional.of(ModItems.GRAVESTONE.get());
     }
 
     /** A carry holds the decision, so meals, sleep and the end of the work day wait for it. */

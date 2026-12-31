@@ -40,6 +40,13 @@ record SimulatedSpan(long dayTime, long workFrom, long workTo, double fullWorkTi
     }
 
     /**
+     * @return which hour of the clock is being caught up (catch-up only), the same for every settler
+     */
+    long hour() {
+        return Math.floorDiv(workFrom, DayClock.HOUR_TICKS);
+    }
+
+    /**
      * @return the day time at which catch-up delivers straight into a drop-off; empty live (output goes into the buffer)
      */
     OptionalLong catchUpDayTime() {

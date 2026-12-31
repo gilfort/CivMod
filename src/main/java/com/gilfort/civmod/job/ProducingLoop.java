@@ -358,9 +358,26 @@ public final class ProducingLoop implements CategoryLoop {
                 return idle.get();
             }
         }
+        workplace.setMissingItem(firstStalledItem(settlement, skips.keySet()));
         Optional<Request.Missing> missingFuel = workplace.missingFuel();
         return new Pick(Optional.empty(), more, Optional.of(missingFuel.isPresent() ? JobStatus.MISSING_FUEL : JobStatus.MISSING_INPUTS),
                 missingFuel.filter(missing -> !missing.anyFuel()).map(Request.Missing::text));
+    }
+
+    /** The first missing item of the first request by priority that waits out its skip with something missing. */
+    private static Optional<Item> firstStalledItem(Settlement settlement, Set<UUID> skipped) {
+        return firstItem(Requests.claimable(settlement).stream().filter(request -> skipped.contains(request.id()))
+                .flatMap(request -> request.missing().stream()));
+    }
+
+    /** The item of the first entry that names one ({@link Request.Missing#ANY_FUEL} names none). */
+    private static Optional<Item> firstItem(Stream<Request.Missing> missing) {
+        return missing.filter(entry -> !entry.anyFuel()).map(entry -> entry.item().item()).findFirst();
+    }
+
+    @Override
+    public Optional<Item> missingItem(SettlerJob job) {
+        return shell.workplaces().existing(job.jobBlock()).flatMap(Workplace::missingItem);
     }
 
     /**
@@ -408,6 +425,7 @@ public final class ProducingLoop implements CategoryLoop {
         }
         if (skips.containsKey(OwnWork.MISSING_SLOT)) {
             // The inputs were missing a moment ago: the step is not asked again before the skip ends.
+            workplace.setMissingItem(workplace.missingOwnItem());
             return Optional.of(new Pick(Optional.empty(), false, Optional.of(JobStatus.MISSING_INPUTS), Optional.empty()));
         }
         Supplies supplies = ownSupplies(turn, homeClerk(turn.site()));
@@ -424,6 +442,8 @@ public final class ProducingLoop implements CategoryLoop {
             return Optional.empty();
         }
         skips.put(OwnWork.MISSING_SLOT, turn.now() + SKIP_TICKS);
+        workplace.setMissingOwnItem(firstItem(cover.missing().stream()));
+        workplace.setMissingItem(workplace.missingOwnItem());
         // What it cannot make itself, it asks the settlement for, like a request's inputs.
         homeClerk(turn.site()).ifPresent(clerk -> SubRequests.postForOwnWork(turn.level(), SettlementData.get(turn.level()), turn.site().settlement(), clerk,
                 cover.missing()));
@@ -965,6 +985,8 @@ public final class ProducingLoop implements CategoryLoop {
         }
         if (!lacking.isEmpty()) {
             fail(level, site.pos(), round, lacking, now);
+            Workplace workplace = shell.workplace(site.pos());
+            workplace.setMissingItem(firstStalledItem(settlement, workplace.skips().keySet()));
             return Optional.of(round.always() ? JobStatus.NO_REQUEST : JobStatus.MISSING_INPUTS);
         }
         return Optional.of(JobStatus.WAITING_FOR_INPUTS);
