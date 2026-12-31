@@ -202,8 +202,14 @@ interface JobBlockTabView {
      *
      * @param label    the label (the current state)
      * @param buttonId the menu button id
+     * @param active   whether it can be pressed; a greyed one cannot
      */
-    record WorkersToggle(Component label, int buttonId) {
+    record WorkersToggle(Component label, int buttonId, boolean active) {
+
+        /** A toggle that can be pressed. */
+        WorkersToggle(Component label, int buttonId) {
+            this(label, buttonId, true);
+        }
     }
 
     /**

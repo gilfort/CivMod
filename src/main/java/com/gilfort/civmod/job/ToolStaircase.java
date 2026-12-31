@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -8,6 +9,7 @@ import java.util.stream.Stream;
 
 import com.gilfort.civmod.api.ResourceCollectionProfile;
 import com.gilfort.civmod.logistics.EnchantMark;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
@@ -81,7 +83,24 @@ public final class ToolStaircase {
          * @return its rank, higher is better
          */
         int rank(ItemStack stack) {
-            return (meets(stack) ? 1000 : 0) + ToolTiers.tier(stack) * 10 + (isEnchanted(stack) ? 1 : 0);
+            return (meets(stack) ? 1000 : 0) + strength(stack);
+        }
+
+        /**
+         * Orders tools for taking one into use. With {@link ToolPreference#BEST} this is {@link #rank}. With
+         * {@link ToolPreference#SMALLEST} a tool that meets the requirement still beats one that does not, but among those
+         * that meet it the lower tier and the plain tool win; among those that do not, the higher tier still does.
+         *
+         * @param stack      a tool
+         * @param preference which tool to take
+         * @return its value, higher is taken first
+         */
+        int fetchRank(ItemStack stack, ToolPreference preference) {
+            return preference == ToolPreference.SMALLEST && meets(stack) ? 1000 - strength(stack) : rank(stack);
+        }
+
+        private static int strength(ItemStack stack) {
+            return ToolTiers.tier(stack) * 10 + (isEnchanted(stack) ? 1 : 0);
         }
     }
 
@@ -142,12 +161,21 @@ public final class ToolStaircase {
     /**
      * @param kind which items are the Job's tool
      * @param rule what the settler's skill allows
-     * @return the tier the tool supply asks for first: the highest tier of an orderable item; for an enchanted requirement the tier it
-     *         names, which is what the supply orders ({@link ToolOrders}); {@link #NO_TIER} if there is none
+     * @param preference the Home Clerk's choice of the best or the smallest tool
+     * @return the tier the tool supply asks for first: with "best" the highest tier of an orderable item, with "smallest" the
+     *         lowest one that meets the requirement; for an enchanted requirement the tier it names, which is what the supply orders
+     *         ({@link ToolOrders}); {@link #NO_TIER} if there is none
      */
-    static int askedTier(Predicate<Item> kind, Rule rule) {
-        int highest = orderable(kind, rule).mapToInt(item -> ToolTiers.tier(new ItemStack(item))).max().orElse(NO_TIER);
-        return rule.enchanted() && rule.required() != NO_TIER && highest != NO_TIER ? rule.required() : highest;
+    static int askedTier(Predicate<Item> kind, Rule rule, ToolPreference preference) {
+        List<Integer> tiers = orderable(kind, rule).map(item -> ToolTiers.tier(new ItemStack(item))).sorted().toList();
+        if (tiers.isEmpty()) {
+            return NO_TIER;
+        }
+        if (rule.enchanted() && rule.required() != NO_TIER) {
+            return rule.required();
+        }
+        int highest = tiers.getLast();
+        return preference == ToolPreference.SMALLEST ? tiers.stream().filter(tier -> tier >= rule.required()).findFirst().orElse(highest) : highest;
     }
 
     /**

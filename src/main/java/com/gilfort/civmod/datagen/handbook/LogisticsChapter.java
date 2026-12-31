@@ -132,6 +132,13 @@ final class LogisticsChapter extends HandbookChapter {
                         Settlers with this Home Clerk then get missing tools, clothing, luxury items and Job supplies from the
                         store.
                         Missing things are ordered and end up in their collect inventory.
+                        """),
+                new HandbookPage.Text("tools", "Best or smallest", """
+                        Below it, Tools switches between best and smallest. Best takes and orders the highest tier the skill allows.
+
+                        Smallest takes the lowest tier that is enough, to save rare materials, also for a Guard's weapons and armor.
+
+                        A better tool already held stays until it breaks. It is greyed while Auto supply is off.
                         """));
     }
 
@@ -401,6 +408,8 @@ final class LogisticsChapter extends HandbookChapter {
                 seconds, after %d more %d seconds.
 
                 A visit that moves something starts over.
+
+                While you are away, slips run too: one visit per slip and hour, in the same order.
                 """,
                 seconds, step, seconds * SlipOrders.cooldownFactor(step), step,
                 seconds * SlipOrders.cooldownFactor(2 * step)));

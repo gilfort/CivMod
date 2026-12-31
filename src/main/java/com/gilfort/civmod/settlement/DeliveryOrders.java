@@ -67,6 +67,8 @@ public final class DeliveryOrders {
 
     private final List<ItemStack> slips = new ArrayList<>();
     private final Map<UUID, Clock> clocks = new HashMap<>();
+    /** The caught-up hour each slip was last visited in. Not saved: a catch-up runs within one session. */
+    private final Map<UUID, Long> caughtUpHours = new HashMap<>();
 
     DeliveryOrders() {
         for (int slot = 0; slot < MAX_SLOTS; slot++) {
@@ -108,6 +110,7 @@ public final class DeliveryOrders {
         slips.set(slot, stack);
         // The clock of a slip that left every slot is of no use any more.
         clocks.keySet().retainAll(slipIds());
+        caughtUpHours.keySet().retainAll(slipIds());
     }
 
     /**
@@ -131,6 +134,23 @@ public final class DeliveryOrders {
      */
     public Clock clock(UUID slip) {
         return clocks.getOrDefault(slip, Clock.NEW);
+    }
+
+    /**
+     * @param slip a slip id
+     * @param hour a caught-up hour (clock value in hours)
+     * @return whether a Deliveryman visited the slip in that hour already
+     */
+    boolean caughtUp(UUID slip, long hour) {
+        return Long.valueOf(hour).equals(caughtUpHours.get(slip));
+    }
+
+    /**
+     * @param slip a slip id
+     * @param hour the caught-up hour in which it was just visited
+     */
+    public void markCaughtUp(UUID slip, long hour) {
+        caughtUpHours.put(slip, hour);
     }
 
     /**

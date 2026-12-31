@@ -25,6 +25,7 @@ import com.gilfort.civmod.settlement.JobWeeks;
 import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.StockRules;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -486,13 +487,14 @@ final class WorkRules {
      */
     static boolean refill(Settler settler, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Stock collect) {
         boolean taken = false;
+        ToolPreference preference = ToolOrders.preference(site);
         if (profile.needsTool()) {
             ToolKind tool = ToolKind.of(profile);
-            taken |= SettlerTools.swap(settler, collect, tool, settler.getWork().toolRule(job, tool));
+            taken |= SettlerTools.swap(settler, collect, tool, settler.getWork().toolRule(job, tool), preference);
         }
         Optional<Predicate<ItemStack>> secondary = secondaryTool(profile, site.block());
         if (secondary.isPresent() && SettlerTools.best(settler, secondary.get()).isEmpty()) {
-            taken |= SettlerTools.take(settler, collect, secondary.get());
+            taken |= SettlerTools.take(settler, collect, secondary.get(), preference);
         }
         return taken;
     }

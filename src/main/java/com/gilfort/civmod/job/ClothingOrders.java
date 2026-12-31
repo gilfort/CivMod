@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
@@ -11,6 +12,7 @@ import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.clothing.SettlerClothing.Want;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
+import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
@@ -18,6 +20,7 @@ import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.ToolPreference;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -35,6 +38,9 @@ import net.minecraft.world.item.ItemStack;
  * piece it replaces goes back into the collect inventory. A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
  * tier its need asks, one a producer can make first. At need tier 4 and 5 each missing piece is ordered enchanted ({@link Want#mark}): the
  * request names the plain piece, the Enchanter enchants it, and only an enchanted piece in the store or on its way counts.
+ * <p>
+ * A Guard whose Home Clerk is set to "smallest" tool ({@link ToolPreference}) asks the next higher rank it may wear when nobody
+ * can make the wanted one, and again when its request has a dead end; an enchanted piece never moves up.
  * <p>
  * The check runs inside the hourly search of the collect inventory, after a search that found nothing to put on, so it adds no
  * polling. The Clerk's switch "Auto supply" turns it off. A request ends when the piece is worn ({@link #settled}), the Job goes away
@@ -88,6 +94,15 @@ public final class ClothingOrders {
         return Optional.empty();
     }
 
+    /**
+     * @param level   the level
+     * @param settler the settler
+     * @return which armor its supply takes and orders: the choice of the Home Clerk of {@link #place}, else "best"
+     */
+    public static ToolPreference preference(ServerLevel level, Settler settler) {
+        return place(level, settler).map(place -> ToolOrders.preference(place.site())).orElse(ToolPreference.BEST);
+    }
+
     /** @return whether the piece reached the collect inventory */
     private static boolean supply(ServerLevel level, Settler settler, Place place, Want want) {
         Settlement settlement = place.site().settlement();
@@ -104,28 +119,69 @@ public final class ClothingOrders {
         if (state != HeldSupply.Held.NOTHING) {
             return state == HeldSupply.Held.IN_COLLECT;
         }
-        if (HeldSupply.onItsWay(held) || HeldSupply.asked(held).isPresent()) {
+        // The toggle counts for the armor of a Guard only; cloth is always ordered the same way.
+        ToolPreference preference = outfit == GuardArmor.OUTFIT ? ToolOrders.preference(place.site()) : ToolPreference.BEST;
+        if (HeldSupply.onItsWay(held)) {
+            return false;
+        }
+        Optional<Request> asked = HeldSupply.asked(held);
+        if (asked.isPresent()) {
+            if (preference == ToolPreference.SMALLEST) {
+                stepUp(level, settlement, place, want, asked.get());
+            }
             return false;
         }
         if (reserveFromStore(held, place.home(), want, outfit)) {
             return HeldSupply.handOver(held) == HeldSupply.Held.IN_COLLECT;
         }
-        piece(level, settlement, want, outfit)
+        piece(level, settlement, want, outfit, preference)
                 .ifPresent(item -> Requests.postReserved(SettlementData.get(level), settlement, ItemKey.of(item), 1, place.home(), me, want.mark()));
         return false;
     }
 
     /**
      * The piece to ask for: of the pieces of exactly the wanted rank, one that a producer of the settlement has a checked pattern
-     * for, else the first (the request then waits with "Missing: ...").
+     * for, else the first (the request then waits with "Missing: ..."). With "smallest", when nobody can make the wanted rank,
+     * the lowest higher rank the settler may wear that somebody can; a plain piece only.
      */
-    private static Optional<Item> piece(ServerLevel level, Settlement settlement, Want want, Outfit outfit) {
-        List<Item> candidates = outfit.itemsFor(want.minRank(), want.slot()).stream()
-                .filter(item -> !want.mark().isMarked() || new ItemStack(item).isEnchantable()).toList();
-        if (candidates.size() <= 1) {
-            return candidates.stream().findFirst();
+    private static Optional<Item> piece(ServerLevel level, Settlement settlement, Want want, Outfit outfit, ToolPreference preference) {
+        List<Item> wanted = ofRank(want, outfit, want.minRank());
+        Optional<Item> first = wanted.size() <= 1 ? wanted.stream().findFirst()
+                : producible(level, settlement, wanted).or(() -> wanted.stream().findFirst());
+        if (preference == ToolPreference.BEST || want.mark().isMarked()) {
+            return first;
         }
-        return candidates.stream().filter(item -> Producers.canMake(level, settlement, ItemKey.of(item))).findFirst().or(() -> candidates.stream().findFirst());
+        return producibleFrom(level, settlement, want, outfit, want.minRank()).or(() -> first);
+    }
+
+    /** The pieces of a rank that fit the want's slot and can carry its mark. */
+    private static List<Item> ofRank(Want want, Outfit outfit, int rank) {
+        return outfit.itemsFor(rank, want.slot()).stream()
+                .filter(item -> !want.mark().isMarked() || new ItemStack(item).isEnchantable()).toList();
+    }
+
+    private static Optional<Item> producible(ServerLevel level, Settlement settlement, List<Item> candidates) {
+        return candidates.stream().filter(item -> Producers.canMake(level, settlement, ItemKey.of(item))).findFirst();
+    }
+
+    /** The first piece somebody can make, from the given rank up to the highest the settler may wear. */
+    private static Optional<Item> producibleFrom(ServerLevel level, Settlement settlement, Want want, Outfit outfit, int rank) {
+        return IntStream.rangeClosed(rank, want.maxRank()).boxed()
+                .flatMap(found -> producible(level, settlement, ofRank(want, outfit, found)).stream()).findFirst();
+    }
+
+    /** A "smallest" request with a dead end is withdrawn for the next higher rank somebody can make; an enchanted one stays. */
+    private static void stepUp(ServerLevel level, Settlement settlement, Place place, Want want, Request asked) {
+        if (want.mark().isMarked() || !Requests.deadEnd(settlement, asked.id())) {
+            return;
+        }
+        Outfit outfit = GuardArmor.OUTFIT;
+        producibleFrom(level, settlement, want, outfit, outfit.rank(asked.item().toStack()) + 1).ifPresent(item -> {
+            SettlementData data = SettlementData.get(level);
+            ReservedFor me = asked.reservedFor().orElseThrow();
+            Requests.withdrawReserved(data, settlement, asked.id());
+            Requests.postReserved(data, settlement, ItemKey.of(item), 1, place.home(), me);
+        });
     }
 
     /**
