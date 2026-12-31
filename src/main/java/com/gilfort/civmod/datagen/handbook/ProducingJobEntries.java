@@ -227,7 +227,15 @@ final class ProducingJobEntries {
                 "Crafts food such as bread, cake and cookies. Cooking over heat is the Cook's work.",
                 "unlock: hay bale",
                 "station: crafting table",
-                fasterNear("baker", "a furnace")))
+                fasterNear("baker", "a furnace")),
+                new HandbookPage.Text("feed", "Animal Feed", """
+                        A pattern for Animal Feed takes three different of wheat, carrot, potato, beetroot and wheat \
+                        seeds. A pattern made from the output takes wheat, carrot and potato.
+
+                        With a furnace nearby the Baker is faster than a Craftsperson and gets the request first. A \
+                        Craftsperson makes it too, and you can craft it yourself.
+                        """),
+                new HandbookPage.Recipes("feed_recipe", ModItems.ANIMAL_FEED.getId()))
                 .withLocation(-6, 6).withParent(craftsperson);
         jobs.node("printer", "Printer", Items.LECTERN, about("Printer",
                 "Crafts paper, books, bookshelves and lecterns.",
@@ -285,15 +293,7 @@ final class ProducingJobEntries {
                         + " make one bone meal.", CompostPoints.POINTS_PER_BONE_MEAL),
                 "unlock: composter",
                 "station: composter",
-                "tool: hoe"),
-                new HandbookPage.Text("feed", "Animal Feed", """
-                        Give it a pattern for Animal Feed and it mixes that too, without using the hoe. It takes three \
-                        different of wheat, carrot, potato, beetroot and wheat seeds. A pattern made from the output takes \
-                        wheat, carrot and potato.
-
-                        A Craftsperson makes it more slowly, and you can craft it yourself.
-                        """),
-                new HandbookPage.Recipes("feed_recipe", ModItems.ANIMAL_FEED.getId()))
+                "tool: hoe"))
                 .withLocation(1, 8).withParent(craftsperson);
         jobs.node("florist", "Florist", Items.FLOWER_POT, about("Florist",
                 "Grows more flowers from one flower and one bone meal.",

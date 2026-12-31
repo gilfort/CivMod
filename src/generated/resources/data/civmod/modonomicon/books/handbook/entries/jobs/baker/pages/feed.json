@@ -6,6 +6,6 @@
   "id": "feed",
   "show_title_separator": true,
   "sort_number": 1,
-  "text": "book.civmod.handbook.jobs.composter.feed.text",
-  "title": "book.civmod.handbook.jobs.composter.feed.title"
+  "text": "book.civmod.handbook.jobs.baker.feed.text",
+  "title": "book.civmod.handbook.jobs.baker.feed.title"
 }

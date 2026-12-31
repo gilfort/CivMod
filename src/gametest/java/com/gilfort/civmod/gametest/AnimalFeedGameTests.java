@@ -3,16 +3,21 @@ package com.gilfort.civmod.gametest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.gametest.FletcherGameTests.Setup;
 import com.gilfort.civmod.logistics.CraftPlan;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Pattern;
+import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.settlement.Patterns;
-import com.gilfort.civmod.logistics.Request;
+import com.gilfort.civmod.settlement.Requests;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.TestAssignments;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -32,7 +37,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * GameTests for Animal Feed (#570, vault {@code Jobs/Animal Farmer.md}): three different items of the tag
- * {@code civmod:animal_feed_ingredients} make three Animal Feed, crafted by the player, a Craftsperson or a Composter.
+ * {@code civmod:animal_feed_ingredients} make three Animal Feed, crafted by the player, a Baker or a Craftsperson.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class AnimalFeedGameTests {
@@ -49,7 +54,8 @@ public final class AnimalFeedGameTests {
             TestFunctions.register(helper, "animal_feed_recipe", AnimalFeedGameTests::recipe);
             TestFunctions.register(helper, "animal_feed_patterns", AnimalFeedGameTests::patterns);
             TestFunctions.register(helper, "animal_feed_craftsperson", AnimalFeedGameTests::craftsperson);
-            TestFunctions.register(helper, "animal_feed_composter", AnimalFeedGameTests::composter);
+            TestFunctions.register(helper, "animal_feed_baker", AnimalFeedGameTests::baker);
+            TestFunctions.register(helper, "animal_feed_baker_preferred", AnimalFeedGameTests::bakerPreferred);
         });
     }
 
@@ -112,24 +118,72 @@ public final class AnimalFeedGameTests {
     }
 
     /**
-     * The Composter is the specialist for the pattern: it makes 3 Animal Feed at its composter without a hoe, and the
-     * vegetables turn into no compost points.
+     * The Baker makes a pattern placed in the grid from any three of the tag, at its crafting table and without a tool.
+     * The Composter does not take the pattern.
      */
-    private static void composter(GameTestHelper helper) {
+    private static void baker(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Setup setup = FletcherGameTests.setup(helper, vegetables(), List.of(new ItemStack(ModItems.ANIMAL_FEED.get(), 3)));
-        BlockPos craft = ComposterGameTests.composting(helper, new BlockPos(1, 1, 5));
-        helper.setBlock(new BlockPos(3, 1, 5), Blocks.COMPOSTER);
-        Pattern pattern = Patterns.setOutput(level, craft, ComposterGameTests.composter(), 1, feed()).orElseThrow();
-        helper.assertTrue(pattern.checked(), "The Composter may use it: " + pattern);
-        Settler settler = FletcherGameTests.worker(helper, setup, craft, ComposterGameTests.composter());
+        Setup setup = FletcherGameTests.setup(helper,
+                List.of(new ItemStack(Items.BEETROOT), new ItemStack(Items.WHEAT_SEEDS), new ItemStack(Items.CARROT)),
+                List.of(new ItemStack(ModItems.ANIMAL_FEED.get(), 3)));
+        BlockPos craft = BakerGameTests.bakery(helper, new BlockPos(1, 1, 5));
+        helper.setBlock(new BlockPos(3, 1, 5), Blocks.CRAFTING_TABLE);
+        Pattern pattern = null;
+        List<Item> placed = List.of(Items.BEETROOT, Items.WHEAT_SEEDS, Items.CARROT);
+        for (int cell = 0; cell < placed.size(); cell++) {
+            pattern = Patterns.setInput(level, craft, BakerGameTests.baker(), 0, cell, ItemKey.of(placed.get(cell))).orElseThrow();
+        }
+        helper.assertTrue(pattern.checked() && pattern.output().equals(feed()), "The Baker may use it: " + pattern);
+        BlockPos composting = ComposterGameTests.composting(helper, new BlockPos(5, 1, 1));
+        Pattern refused = Patterns.setOutput(level, composting, ComposterGameTests.composter(), 1, feed()).orElseThrow();
+        helper.assertFalse(refused.checked(), "Outside the Composter's domain: " + refused);
+        Settler settler = FletcherGameTests.worker(helper, setup, craft, BakerGameTests.baker());
         CraftspersonGameTests.catchUp(level, settler, WORK_TICKS);
         helper.assertTrue(FletcherGameTests.count(level, setup.clerk(), ModItems.ANIMAL_FEED.get()) == 3,
                 "3 Animal Feed delivered (status " + settler.getWork().status(craft) + ")");
-        helper.assertTrue(StationTypeGameTests.block(level, craft).restPoints(ComposterGameTests.composter()) == 0, "No compost points");
-        helper.assertTrue(FletcherGameTests.count(level, setup.clerk(), Items.BONE_MEAL) == 0, "No bone meal");
+        TestAssignments.unassign(SettlementData.get(level), composting);
         FletcherGameTests.cleanUp(setup, settler);
         helper.succeed();
+    }
+
+    /** With a furnace the Baker is the faster one: a free Craftsperson leaves the request to it. */
+    private static void bakerPreferred(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = SubRequestGameTests.clerkWith(helper, vegetables());
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = data.settlementAt(clerk).orElseThrow();
+        BlockPos bakery = BakerGameTests.bakery(helper, new BlockPos(1, 1, 5));
+        helper.setBlock(new BlockPos(3, 1, 5), Blocks.CRAFTING_TABLE);
+        helper.setBlock(new BlockPos(3, 1, 4), Blocks.FURNACE);
+        BlockPos workshop = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 11));
+        CraftspersonGameTests.placeTable(helper, new BlockPos(3, 1, 11));
+        Settler baker = SubRequestGameTests.worker(helper, data, settlement, bakery, new BlockPos(2, 1, 7), "Bertha",
+                BakerGameTests.baker());
+        Settler crafter = SubRequestGameTests.worker(helper, data, settlement, workshop, new BlockPos(2, 1, 9), "Carl",
+                CraftspersonGameTests.craftJob());
+        Patterns.setOutput(level, bakery, BakerGameTests.baker(), 0, feed());
+        Patterns.setOutput(level, workshop, CraftspersonGameTests.craftJob(), 0, feed());
+        Request order = Requests.post(data, settlement, feed(), 3, Optional.of(clerk), Optional.empty());
+
+        crafter.getWork().decideNow(level);
+        helper.assertFalse(claimed(settlement, order, crafter),
+                "The Craftsperson leaves it, status " + crafter.getWork().status(workshop));
+        baker.getWork().decideNow(level);
+        helper.assertTrue(claimed(settlement, order, baker), "The Baker takes it, status " + baker.getWork().status(bakery));
+
+        // Neighbouring tests can share the settlement: the requests of this test go with it.
+        settlement.requests().stream().filter(found -> found.target().equals(Optional.of(clerk))).toList()
+                .forEach(found -> Requests.withdraw(data, settlement, found.id()));
+        TestAssignments.unassign(data, bakery);
+        TestAssignments.unassign(data, workshop);
+        baker.discard();
+        crafter.discard();
+        helper.succeed();
+    }
+
+    private static boolean claimed(Settlement settlement, Request request, Settler settler) {
+        return settlement.requests().stream()
+                .anyMatch(found -> found.id().equals(request.id()) && found.claimOf(settler.getUUID()).isPresent());
     }
 
     private static List<ItemStack> vegetables() {
