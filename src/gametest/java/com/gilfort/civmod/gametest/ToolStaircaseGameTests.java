@@ -152,7 +152,8 @@ public final class ToolStaircaseGameTests {
         for (Job job : out) {
             helper.assertFalse(applies(job), job + " stays outside the staircase");
         }
-        helper.assertTrue(ToolStaircase.rule(ModJobs.FISHERMAN.get().profile(ResourceCollectionProfile.class).orElseThrow(), 90).equals(ToolStaircase.Rule.NONE),
+        ToolStaircase.Rule outside = ToolStaircase.rule(ModJobs.FISHERMAN.get().profile(ResourceCollectionProfile.class).orElseThrow(), 90);
+        helper.assertTrue(outside.allowed() == ToolStaircase.Rule.NONE.allowed() && outside.required() == ToolStaircase.NO_TIER && !outside.enchanted(),
                 "No rule for a Job outside");
         helper.succeed();
     }

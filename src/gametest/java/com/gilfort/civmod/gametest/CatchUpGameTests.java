@@ -8,6 +8,7 @@ import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.Fatigue;
 import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.SavedScan;
+import com.gilfort.civmod.job.SettlerSkills;
 import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.job.WaterScan;
 import com.gilfort.civmod.npc.Settler;
@@ -31,6 +32,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,6 +46,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CatchUpGameTests {
 
     private static final long DAY = 24000L;
+    /** Work time of one Efficiency comparison, short enough that the drop-off takes the output. */
+    private static final long EFFICIENCY_WINDOW = 6000L;
 
     private CatchUpGameTests() {
     }
@@ -54,6 +58,7 @@ public final class CatchUpGameTests {
             register(helper, "catch_up_rules", CatchUpGameTests::rules);
             register(helper, "catch_up_persistence", CatchUpGameTests::persistence);
             register(helper, "catch_up_lumberjack", CatchUpGameTests::lumberjack);
+            register(helper, "catch_up_efficiency", CatchUpGameTests::efficiency);
             register(helper, "catch_up_full_drop_off", CatchUpGameTests::fullDropOff);
             register(helper, "catch_up_foraging", CatchUpGameTests::foraging);
         });
@@ -171,6 +176,53 @@ public final class CatchUpGameTests {
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
             helper.succeed();
         });
+    }
+
+    /**
+     * Efficiency V doubles the work speed, Efficiency II adds 40 %, also at skill 1: the same missed time gives that many more
+     * rolls, counted by the wear of the axe. The drop-off is emptied between the runs.
+     */
+    private static void efficiency(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Settler settler = lumberjack(helper, forced);
+        BlockPos jobBlock = settler.getJobs().get(0).jobBlock();
+        boolean[] done = new boolean[1];
+        helper.onEachTick(() -> {
+            if (done[0] || LumberjackGameTests.foundNothing(settler, settler.getJobs().get(0))) {
+                return;
+            }
+            done[0] = true;
+            int plain = rolls(level, settler, jobBlock, 0);
+            int two = rolls(level, settler, jobBlock, 2);
+            int five = rolls(level, settler, jobBlock, 5);
+            helper.assertTrue(plain >= 30, "Too few rolls to compare: " + plain);
+            helper.assertTrue(Math.abs(two - 1.4 * plain) <= 0.07 * plain && Math.abs(five - 2.0 * plain) <= 0.1 * plain,
+                    "Rolls with Efficiency 0 / II / V: " + plain + " / " + two + " / " + five);
+            settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+            helper.succeed();
+        });
+    }
+
+    /** The rolls of the same missed time with a fresh stone axe of that Efficiency that outlasts it, at skill 1. */
+    private static int rolls(ServerLevel level, Settler settler, BlockPos jobBlock, int efficiency) {
+        ((Container) level.getBlockEntity(jobBlock)).clearContent();
+        while (!settler.getWork().buffer(jobBlock).takeOne(stack -> true).isEmpty()) {
+        }
+        settler.getSkills().set(ModJobs.LUMBERJACK.get(), new SettlerSkills.Skill(1, 0));
+        settler.getFood().setLevel(20);
+        ItemStack axe = new ItemStack(Items.STONE_AXE);
+        axe.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 100000);
+        if (efficiency > 0) {
+            axe.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), efficiency);
+        }
+        settler.getInventory().setItem(Settler.BELT_START, axe);
+        long yesterday = Math.floorDiv(level.getOverworldClockTime(), DAY) * DAY - DAY;
+        long from = yesterday + settler.getWork().dayTimes(Math.floorDiv(yesterday, DAY)).wake();
+        settler.getWork().setCatchUp(from, from + EFFICIENCY_WINDOW);
+        CatchUp.runNow(level, List.of(settler));
+        return settler.getInventory().getItem(Settler.BELT_START).getDamageValue();
     }
 
     /** A full drop-off fills the buffer, then the job ends with "Drop-off full". */

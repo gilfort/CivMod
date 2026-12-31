@@ -138,6 +138,7 @@ final class LogisticsChapter extends HandbookChapter {
                         Below it, Tools switches between best and smallest. Best takes and orders the highest tier the skill allows.
 
                         Smallest takes the lowest tier that is enough, to save rare materials, also for a Guard's weapons and armor.
+                        Higher Efficiency still goes first within a tier of collecting tools.
 
                         A better tool already held stays until it breaks. It is greyed while Auto supply is off.
                         """));
