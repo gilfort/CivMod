@@ -337,12 +337,12 @@ public final class TimeWindowGameTests {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = CatchUpGameTests.lumberjack(helper, forced);
-        boolean[] done = new boolean[1];
-        helper.onEachTick(() -> {
-            if (done[0] || LumberjackGameTests.foundNothing(settler, settler.getJobs().get(0))) {
-                return;
-            }
-            done[0] = true;
+        SettlerJob job = settler.getJobs().get(0);
+        helper.startSequence().thenWaitUntil(() -> {
+            settler.getWork().decideNow(level);
+            helper.assertFalse(LumberjackGameTests.foundNothing(settler, job),
+                    "No scan yet (status " + settler.getWork().status(job.jobBlock()) + ")");
+        }).thenExecute(() -> {
             long dayStart = DayClock.day(level) * DayClock.DAY_TICKS;
             setWindow(helper, settler, 0, Optional.of(new TimeWindow(10, 12)));
             int before = exp(settler);
