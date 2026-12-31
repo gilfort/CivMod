@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
+import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.npc.Settler;
@@ -70,8 +71,12 @@ public final class SpecialistGameTests {
             Settler smith, Settler crafter) {
 
         static Scene build(GameTestHelper helper, boolean anvil) {
+            return build(helper, anvil, List.of(new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.STICK, 2)));
+        }
+
+        static Scene build(GameTestHelper helper, boolean anvil, List<ItemStack> stock) {
             ServerLevel level = helper.getLevel();
-            BlockPos clerk = SubRequestGameTests.clerkWith(helper, List.of(new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.STICK, 2)));
+            BlockPos clerk = SubRequestGameTests.clerkWith(helper, stock);
             SettlementData data = SettlementData.get(level);
             Settlement settlement = data.settlementAt(clerk).orElseThrow();
             BlockPos smithy = SmithGameTests.smithy(helper, new BlockPos(1, 1, 5));
@@ -125,6 +130,9 @@ public final class SpecialistGameTests {
         }
 
         void finish() {
+            // Neighbouring tests can share the settlement: the requests of this test go with it.
+            settlement.requests().stream().filter(found -> found.target().equals(Optional.of(clerk))).toList()
+                    .forEach(found -> Requests.withdraw(data, settlement, found.id()));
             TestAssignments.unassign(data, smithy);
             TestAssignments.unassign(data, workshop);
             smith.discard();
@@ -188,13 +196,11 @@ public final class SpecialistGameTests {
 
     /** A Smith that could not cover the request when it last looked holds nothing back, even once the inputs are there. */
     private static void lackedInputs(GameTestHelper helper) {
-        Scene scene = Scene.build(helper, true);
-        Container store = (Container) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(4, 1, 1)));
-        ItemStack ingots = store.getItem(0).copy();
-        store.setItem(0, ItemStack.EMPTY);
+        Scene scene = Scene.build(helper, true, List.of(new ItemStack(Items.STICK, 2)));
         scene.order();
         scene.decide(scene.smith);
-        store.setItem(0, ingots);
+        helper.assertTrue(!scene.claimedBy(scene.smith), "The Smith lacks the ingots");
+        ClerkStorage.dropOff(helper.getLevel(), scene.clerk).insert(new ItemStack(Items.IRON_INGOT, 3));
         scene.crafterTakesIt("The Smith lacked inputs");
         scene.finish();
     }
