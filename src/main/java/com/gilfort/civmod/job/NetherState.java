@@ -3,6 +3,7 @@ package com.gilfort.civmod.job;
 import java.util.Optional;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
@@ -41,7 +42,8 @@ public record NetherState(Optional<Trip> trip, long departureDay, Optional<FireW
                 BlockPos.CODEC.fieldOf("portal").forGetter(Trip::portal),
                 Codec.LONG.fieldOf("day").forGetter(Trip::day),
                 Codec.LONG.fieldOf("worked_until").forGetter(Trip::workedUntil),
-                Codec.LONG.fieldOf("away_ticks").forGetter(Trip::awayTicks)
+                Codec.LONG.validate(ticks -> ticks >= 0 ? DataResult.success(ticks) : DataResult.error(() -> "away_ticks " + ticks + " is negative"))
+                        .fieldOf("away_ticks").forGetter(Trip::awayTicks)
         ).apply(instance, Trip::new));
     }
 }

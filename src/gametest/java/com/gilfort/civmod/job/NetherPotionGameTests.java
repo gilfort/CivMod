@@ -7,6 +7,10 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModEntityTypes;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -44,6 +48,7 @@ public final class NetherPotionGameTests {
             register(helper, "netherminer_potion_long", NetherPotionGameTests::longer);
             register(helper, "netherminer_potion_level_two", NetherPotionGameTests::levelTwo);
             register(helper, "netherminer_potion_expires", NetherPotionGameTests::expires);
+            register(helper, "netherminer_saved_ranges", NetherPotionGameTests::savedRanges);
         });
     }
 
@@ -134,5 +139,20 @@ public final class NetherPotionGameTests {
         miner.assertLosses(DAY + 2, 4, 4);
         helper.assertTrue(miner.carried() == 0, "Both drunk");
         miner.finish();
+    }
+
+    /** A save with a value no trip can have does not load. */
+    private static void savedRanges(GameTestHelper helper) {
+        refuses(helper, FireWard.CODEC, "{day:1,hits:-1,damage_taken:0.5}");
+        refuses(helper, FireWard.CODEC, "{day:1,hits:99,damage_taken:0.5}");
+        refuses(helper, FireWard.CODEC, "{day:1,hits:3,damage_taken:-0.5}");
+        refuses(helper, FireWard.CODEC, "{day:1,hits:3,damage_taken:1.5}");
+        refuses(helper, NetherState.Trip.CODEC, "{job_block:[0,0,0],portal:[0,0,0],day:1,worked_until:0,away_ticks:-1}");
+        helper.succeed();
+    }
+
+    private static void refuses(GameTestHelper helper, Codec<?> codec, String saved) {
+        JsonElement json = JsonParser.parseString(saved);
+        helper.assertTrue(codec.parse(JsonOps.INSTANCE, json).isError(), "Refused: " + saved);
     }
 }

@@ -23,15 +23,20 @@ import net.minecraft.world.item.alchemy.PotionContents;
  */
 public record FireWard(long day, int hits, float damageTaken) {
 
+    /** The hits a normal potion covers. */
+    public static final int HITS = 3;
+    /** The hits a long potion covers. */
+    public static final int LONG_HITS = 8;
+    /** The hits a potion of Fire Resistance II cancels. */
+    public static final int LEVEL_II_HITS = 3;
+
     /** Save codec. */
     public static final Codec<FireWard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.LONG.fieldOf("day").forGetter(FireWard::day),
-            Codec.INT.fieldOf("hits").forGetter(FireWard::hits),
-            Codec.FLOAT.fieldOf("damage_taken").forGetter(FireWard::damageTaken)
+            Codec.intRange(0, LONG_HITS).fieldOf("hits").forGetter(FireWard::hits),
+            Codec.floatRange(0.0F, 1.0F).fieldOf("damage_taken").forGetter(FireWard::damageTaken)
     ).apply(instance, FireWard::new));
 
-    private static final int HITS = 3;
-    private static final int LONG_HITS = 8;
     private static final float HALVED = 0.5F;
     private static final float CANCELLED = 0.0F;
     /** The duration of vanilla's plain potion in ticks: a longer one is a long potion. */
@@ -49,7 +54,7 @@ public record FireWard(long day, int hits, float damageTaken) {
         for (MobEffectInstance effect : stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects()) {
             if (effect.is(MobEffects.FIRE_RESISTANCE)) {
                 if (effect.getAmplifier() > 0) {
-                    return Optional.of(new FireWard(day, HITS, CANCELLED));
+                    return Optional.of(new FireWard(day, LEVEL_II_HITS, CANCELLED));
                 }
                 return Optional.of(new FireWard(day, effect.getDuration() > PLAIN_DURATION ? LONG_HITS : HITS, HALVED));
             }
