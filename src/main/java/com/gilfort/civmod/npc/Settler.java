@@ -913,7 +913,7 @@ public class Settler extends PathfinderMob {
 
     /** An injury behind the portal is not heard: the settler is out of sight. */
     @Override
-    protected @org.jspecify.annotations.Nullable SoundEvent getHurtSound(DamageSource source) {
+    protected @Nullable SoundEvent getHurtSound(DamageSource source) {
         return SettlerDamage.isNetherInjury(source) ? null : super.getHurtSound(source);
     }
 

@@ -267,7 +267,7 @@
   "civmod.scroll.point.invalid": "Not a valid work place for %s (needs %s) and not a container",
   "civmod.scroll.work_place.lumberjack": "a log or mushroom stem",
   "civmod.scroll.work_place.miner": "stone or ore",
-  "civmod.scroll.work_place.netherminer": "active nether portal",
+  "civmod.scroll.work_place.netherminer": "an active nether portal",
   "civmod.scroll.work_place.fisherman": "a water source",
   "civmod.scroll.work_place.gatherer": "a wild plant",
   "civmod.scroll.work_place.plantation_farmer": "a plantation plant",

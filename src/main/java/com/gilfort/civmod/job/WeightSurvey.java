@@ -37,6 +37,8 @@ public final class WeightSurvey {
     private static final double TOP_WEIGHT = 100.0;
     /** No found block weighs less than this. */
     private static final double MIN_WEIGHT = 0.1;
+    /** Keeps three decimal places of a weight. */
+    private static final double ROUNDING = 1000.0;
 
     private static @Nullable WeightSurvey running;
 
@@ -121,7 +123,7 @@ public final class WeightSurvey {
         int top = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         Map<Identifier, Double> weights = new LinkedHashMap<>();
         counts.entrySet().stream().sorted(Map.Entry.<Identifier, Integer>comparingByValue().reversed()).forEach(entry -> weights.put(
-                entry.getKey(), Math.max(MIN_WEIGHT, Math.round(entry.getValue() * TOP_WEIGHT * 1000.0 / top) / 1000.0)));
+                entry.getKey(), Math.max(MIN_WEIGHT, Math.round(entry.getValue() * TOP_WEIGHT * ROUNDING / top) / ROUNDING)));
         return weights;
     }
 }

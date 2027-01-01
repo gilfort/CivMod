@@ -26,7 +26,7 @@ public final class NetherHazard {
     private static final int PERCENT = 100;
 
     /** The damage of every hour instead of a roll, 0 for a miss; null to roll (for tests). */
-    private Integer forced;
+    private @Nullable Integer forced;
     /** What the potion drunk last still holds off; null before the first. */
     private @Nullable FireWard ward;
 
