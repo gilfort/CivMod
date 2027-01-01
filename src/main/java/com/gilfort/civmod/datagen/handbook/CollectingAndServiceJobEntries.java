@@ -417,6 +417,12 @@ final class CollectingAndServiceJobEntries {
                         Craft the Mission Board from 4 planks, a barrel and leather boots.
                         """),
                 offerPage(),
+                new HandbookPage.Text("gear", "Armor and weapon", """
+                        Armor counts as clothing here, cloth too. The Home Clerk orders armor, and a sword if the
+                        settler carries no weapon.
+
+                        You can hand it any sword, axe, spear, bow, crossbow or trident. It also leaves without one.
+                        """),
                 new HandbookPage.Text("who", "Who goes", """
                         A free settler takes the hardest marked mission its skill reaches.
 

@@ -151,8 +151,8 @@ final class SettlersChapter extends HandbookChapter {
 
                         From tier 2 on settlers also want to feel Guarded, as the Defence chapter explains.
 
-                        A settler with a guard Job skips entertainment and wears armor, not cloth. A Netherminer may wear
-                        either.
+                        A settler with a guard Job skips entertainment and wears armor, not cloth. A Netherminer and a
+                        settler with a mission Job may wear either.
                         """));
     }
 

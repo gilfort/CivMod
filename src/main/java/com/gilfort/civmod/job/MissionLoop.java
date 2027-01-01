@@ -60,6 +60,7 @@ final class MissionLoop implements CategoryLoop {
 
     private final SettlerWork shell;
     private final Settler settler;
+    private final MissionGear gear;
     private @Nullable MissionTrip trip;
     /** Where a departing settler walks to (not saved: recomputed after loading). */
     private @Nullable BlockPos leaveTarget;
@@ -93,6 +94,7 @@ final class MissionLoop implements CategoryLoop {
     MissionLoop(SettlerWork shell) {
         this.shell = shell;
         this.settler = shell.settler();
+        this.gear = new MissionGear(shell);
     }
 
     /**
@@ -176,6 +178,10 @@ final class MissionLoop implements CategoryLoop {
         }
         if (trip != null && !trip.board().equals(board)) {
             forget(trip.board());
+        }
+        Optional<JobStep> fetch = gear.plan(level, job, site, dayTime);
+        if (fetch.isPresent()) {
+            return fetch.get();
         }
         if (trip == null) {
             MissionPicks.request(level, board, settler);
@@ -541,7 +547,10 @@ final class MissionLoop implements CategoryLoop {
             endLead(level);
             return JobStep.DONE_STANDING;
         }
-        return departed() && !isAway() ? vanish() : JobStep.STAY;
+        if (departed() && !isAway()) {
+            return vanish();
+        }
+        return gear.tickAtTarget(level, job, target).orElse(JobStep.STAY);
     }
 
     // ---------------------------------------------------------------- catch-up

@@ -38,7 +38,7 @@ import net.minecraft.world.level.storage.ValueOutput;
  * clothing, putting pieces on, the daily wear and the questions the clothing need and the supply ask ({@link #pieces},
  * {@link #wants}). The pieces sit in the settler's inventory ({@link Settler#ARMOR_START}), so a piece that wears out or goes back
  * to the collect inventory is changed in one place. What counts as clothing is the settler's {@link Outfit}: cloth, armor while it
- * holds a Guard job, or either of the two while it holds the Netherminer job.
+ * holds a Guard job, or either of the two while it holds the Netherminer job or a Mission Job.
  * <p>
  * Wear is one step per day: {@link #step} applies it at the first check of a day, in live play and in catch-up alike. Armor does
  * not wear by the day.
@@ -149,7 +149,7 @@ public final class SettlerClothing {
 
     /**
      * @return what counts as the settler's clothing: armor while it holds a Guard job, armor or cloth while it holds the
-     *         Netherminer job, cloth otherwise
+     *         Netherminer job or a Mission Job, cloth otherwise
      */
     public Outfit outfit() {
         if (GuardDuty.holdsGuardJob(settler)) {

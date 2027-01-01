@@ -6,6 +6,7 @@
     "#minecraft:hoes",
     "#minecraft:swords",
     "#minecraft:spears",
+    "#civmod:mission_weapons",
     {
       "id": "#c:tools",
       "required": false
