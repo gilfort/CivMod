@@ -64,7 +64,6 @@ final class MissionWeaponSupply {
      * @return the walk to the collect inventory if a sword waits there, else empty
      */
     Optional<JobStep> plan(ServerLevel level, SettlerJob job, JobBlockSite site, long dayTime) {
-        fetch.abandon();
         ToolStaircase.Rule rule = shell.toolRule(job, SWORD);
         if (ToolStaircase.best(SettlerTools.belt(settler), rule, stack -> stack.is(WEAPONS)).isPresent()) {
             // A Guard Job's sword request is its own.
@@ -82,6 +81,11 @@ final class MissionWeaponSupply {
      */
     Optional<JobStep> tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         return fetch.tickAtTarget(level, job, target);
+    }
+
+    /** Drops the way of an earlier decision. */
+    void abandon() {
+        fetch.abandon();
     }
 
     /** The next search does not wait out the hour ("Try again"). */

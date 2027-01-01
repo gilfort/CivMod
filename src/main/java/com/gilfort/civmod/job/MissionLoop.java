@@ -179,6 +179,7 @@ final class MissionLoop implements CategoryLoop {
             forget(trip.board());
         }
         // Both ways lead to the collect inventory: one of an earlier decision must not answer for the other.
+        weapons.abandon();
         brush.abandon();
         Optional<JobStep> fetch = weapons.plan(level, job, site, dayTime).or(() -> brush.plan(level, job, site, dayTime));
         if (fetch.isPresent()) {
@@ -240,6 +241,7 @@ final class MissionLoop implements CategoryLoop {
 
     /** The next search for a missing tool does not wait out the hour ("Try again"). */
     void forgetSearch() {
+        weapons.forgetSearch();
         brush.forgetSearch();
     }
 
