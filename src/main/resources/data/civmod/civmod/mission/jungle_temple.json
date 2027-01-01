@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.jungle_temple" },
+  "description": { "translate": "mission.civmod.jungle_temple.description" },
+  "icon": "minecraft:mossy_stone_bricks",
+  "loot_tables": ["minecraft:chests/jungle_temple"],
+  "days": 2,
+  "recommended_level": 30,
+  "rolls": 2,
+  "jobs": ["civmod:adventurer"],
+  "weight": 10,
+  "max_per_offer": 4
+}

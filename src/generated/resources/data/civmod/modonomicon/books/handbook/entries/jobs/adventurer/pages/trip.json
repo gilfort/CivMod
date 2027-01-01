@@ -5,7 +5,7 @@
   },
   "id": "trip",
   "show_title_separator": true,
-  "sort_number": 3,
+  "sort_number": 6,
   "text": "book.civmod.handbook.jobs.adventurer.trip.text",
   "title": "book.civmod.handbook.jobs.adventurer.trip.title"
 }

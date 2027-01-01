@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "provisions",
+  "show_title_separator": true,
+  "sort_number": 8,
+  "text": "book.civmod.handbook.jobs.adventurer.provisions.text",
+  "title": "book.civmod.handbook.jobs.adventurer.provisions.title"
+}

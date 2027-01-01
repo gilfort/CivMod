@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.pillager_outpost" },
+  "description": { "translate": "mission.civmod.pillager_outpost.description" },
+  "icon": "minecraft:crossbow",
+  "loot_tables": ["minecraft:chests/pillager_outpost"],
+  "days": 2,
+  "recommended_level": 35,
+  "rolls": 3,
+  "jobs": ["civmod:adventurer"],
+  "weight": 10,
+  "max_per_offer": 4
+}

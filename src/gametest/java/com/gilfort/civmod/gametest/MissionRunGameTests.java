@@ -118,7 +118,7 @@ public final class MissionRunGameTests {
                 recommendedLevel, rolls, List.of(ModJobs.ADVENTURER.get()), 1, 1);
     }
 
-    private static boolean near(double a, double b) {
+    static boolean near(double a, double b) {
         return Math.abs(a - b) < EPSILON;
     }
 
@@ -228,17 +228,17 @@ public final class MissionRunGameTests {
 
     // ---------------------------------------------------------------- a settler on a mission
 
-    /** A level-2 Mission Board with an Adventurer of skill {@value #SKILL}; the first offered mission is marked. */
+    /** A level-2 Mission Board with an Adventurer of skill {@value #SKILL}; the first offered one-day mission within its skill is marked. */
     static Settler adventurer(GameTestHelper helper) {
         return missionSettler(helper, ModJobs.ADVENTURER.get(), "Adventurer");
     }
 
     /**
-     * A settler holding a Mission Job on a level-2 board in a fresh settlement; the first offered mission the Job may take
-     * is marked.
+     * A settler holding a Mission Job on a level-2 board in a fresh settlement; the first offered one-day mission the Job may
+     * take within the settler's skill is marked.
      */
     static Settler missionSettler(GameTestHelper helper, Job missionJob, String name) {
-        return missionSettler(helper, missionJob, name, mission -> true);
+        return missionSettler(helper, missionJob, name, mission -> mission.recommendedLevel() <= SKILL && mission.days() == 1);
     }
 
     /**
@@ -289,6 +289,23 @@ public final class MissionRunGameTests {
         helper.assertTrue(index < offer.size(), "The offer holds a mission for " + missionJob + ": " + offer);
         helper.assertTrue(MissionOffers.setMarked(data, board, index, offer.get(index).mission(), true), "First mission for the Job marked");
         return settler;
+    }
+
+    /** Runs {@code whileAway} once the settler has vanished on its mission. */
+    static void onceAway(GameTestHelper helper, Settler settler, Consumer<MissionTrip> whileAway) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        boolean[] done = new boolean[1];
+        helper.onEachTick(() -> {
+            if (done[0] || !settler.getWork().isAway()) {
+                return;
+            }
+            done[0] = true;
+            whileAway.accept(settler.getWork().missionTrip().orElseThrow());
+            settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+            helper.succeed();
+        });
     }
 
     static List<MissionOffer.Entry> offer(GameTestHelper helper) {

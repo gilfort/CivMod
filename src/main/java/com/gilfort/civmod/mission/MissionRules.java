@@ -236,6 +236,20 @@ public final class MissionRules {
     }
 
     /**
+     * {@link #chances(OutcomeRules, int, int, Job)}, then what the settler's equipment changes about them.
+     *
+     * @param rules       the outcome constants
+     * @param recommended the mission's recommended level
+     * @param skill       the settler's (effective) Mission Job skill
+     * @param job         the settler's Mission Job
+     * @param odds        what the settler takes with it
+     * @return the chances
+     */
+    public static Chances chances(OutcomeRules rules, int recommended, int skill, Job job, MissionOdds odds) {
+        return odds.apply(chances(rules, recommended, skill, job));
+    }
+
+    /**
      * @param chances the chances
      * @param random  the random source
      * @return the rolled outcome

@@ -37,7 +37,7 @@ import net.minecraft.world.item.ItemStack;
  * cloth is missing. A fitting piece in the Clerk's store is held for the settler first; otherwise the request goes to the Clerk and
  * the Tailor makes it through the sub-requests ({@code Systems/Sub-Requests.md}). The finished piece waits in the Clerk for the settler
  * and {@link HeldSupply} carries it into the collect inventory, where the settler puts it on ({@link SettlerClothing#dress}); the worn
- * piece it replaces goes back into the collect inventory. A Netherminer ({@link ArmorOrCloth}) asks for armor while the
+ * piece it replaces goes back into the collect inventory. A settler in armor or cloth ({@link ArmorOrCloth}) asks for armor while the
  * settlement can supply it (held, on its way, in the store or made by a producer) and else for cloth where it wears neither.
  * A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
  * tier its need asks, one a producer can make first. At need tier 4 and 5 each missing piece is ordered enchanted ({@link Want#mark}): the

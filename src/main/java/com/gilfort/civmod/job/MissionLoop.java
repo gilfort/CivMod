@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -30,14 +31,9 @@ import com.gilfort.civmod.settlement.SettlementData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 /**
  * Work loop of the Mission Job Category (vault {@code Systems/Mission Jobs.md}). A settler whose Mission Job gets its
@@ -60,6 +56,7 @@ final class MissionLoop implements CategoryLoop {
 
     private final SettlerWork shell;
     private final Settler settler;
+    private final MissionWeaponSupply weapons;
     private @Nullable MissionTrip trip;
     /** Where a departing settler walks to (not saved: recomputed after loading). */
     private @Nullable BlockPos leaveTarget;
@@ -69,8 +66,8 @@ final class MissionLoop implements CategoryLoop {
      * settler's own end of work lets it work for the rest of that window).
      */
     private long returnedAt = -1L;
-    /** Outcome used instead of the roll (tests only, not saved). */
-    private MissionRules.@Nullable Outcome forcedOutcome;
+    /** Outcomes used instead of the rolls, in order, the last one repeating (tests only, not saved). */
+    private final Deque<MissionRules.Outcome> forcedOutcomes = new ArrayDeque<>();
     /**
      * The Villagers an Adventurer back from a Villager mission leads to its board, null when it leads none (not saved: after
      * loading they stay where they are as vanilla Villagers).
@@ -93,6 +90,7 @@ final class MissionLoop implements CategoryLoop {
     MissionLoop(SettlerWork shell) {
         this.shell = shell;
         this.settler = shell.settler();
+        this.weapons = new MissionWeaponSupply(shell);
     }
 
     /**
@@ -147,10 +145,11 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
-     * @param outcome the outcome of every following mission instead of the roll
+     * @param outcomes the outcomes of the following rolls instead of random ones, in order; the last one repeats
      */
-    void forceOutcome(MissionRules.Outcome outcome) {
-        forcedOutcome = outcome;
+    void forceOutcome(MissionRules.Outcome... outcomes) {
+        forcedOutcomes.clear();
+        forcedOutcomes.addAll(List.of(outcomes));
     }
 
     // ---------------------------------------------------------------- persistence
@@ -177,6 +176,10 @@ final class MissionLoop implements CategoryLoop {
         if (trip != null && !trip.board().equals(board)) {
             forget(trip.board());
         }
+        Optional<JobStep> fetch = weapons.plan(level, job, site, dayTime);
+        if (fetch.isPresent()) {
+            return fetch.get();
+        }
         if (trip == null) {
             MissionPicks.request(level, board, settler);
             return JobStep.skip();
@@ -195,7 +198,7 @@ final class MissionLoop implements CategoryLoop {
      * @param assigned whether the player assigned the mission to this settler
      */
     void reserve(BlockPos board, Identifier mission, boolean assigned) {
-        trip = new MissionTrip(board, mission, -1L, Optional.empty(), assigned);
+        trip = new MissionTrip(board, mission, -1L, Optional.empty(), assigned, 0.0);
         shell.setStatus(board, JobStatus.WAITING_DEPARTURE);
     }
 
@@ -236,7 +239,8 @@ final class MissionLoop implements CategoryLoop {
             noMission(level, reserved.board());
             return JobStep.skip();
         }
-        trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()));
+        trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()))
+                .withSuccessBonus(MissionProvisions.take(level, shell, mission.get().days()));
         settler.getClothing().onMission(day, DayClock.day(trip.returnTime()));
         leaveTarget = null;
         return leave(level);
@@ -350,8 +354,9 @@ final class MissionLoop implements CategoryLoop {
         shell.setStatus(board, JobStatus.IDLE);
         // What the return brings happened on the day it was due, also when that is only caught up now.
         long returnDay = DayClock.day(ended.returnTime());
-        if (mission.isPresent() && shell.onDayResult(returnDay,
-                () -> finish(level, job.get(), site.get(), mission.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
+        Optional<Homecoming> home = mission.map(found -> new Homecoming(job.get(), site.get(), found, ended.successBonus()));
+        if (home.isPresent() && shell.onDayResult(returnDay,
+                () -> finish(level, home.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
             shell.onDay(returnDay, () -> die(level, board, mission.get()));
             return true;
         }
@@ -362,28 +367,48 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
+     * A settler back from its mission.
+     *
+     * @param job          its Mission Job
+     * @param site         the Mission Board
+     * @param mission      the mission it was on
+     * @param successBonus what the provisions taken at departure add to the success chance
+     */
+    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus) {
+    }
+
+    /**
      * Rolls the outcome; a survivor gets its loot, XP, EXP and a return message.
      *
+     * @param home           what it comes back to
      * @param catchUpDayTime the day time of a catch-up delivery straight into the drop-off; empty in live play
      */
-    private MissionRules.Outcome finish(ServerLevel level, SettlerJob job, JobBlockSite site, Mission mission,
-            OptionalLong catchUpDayTime) {
+    private MissionRules.Outcome finish(ServerLevel level, Homecoming home, OptionalLong catchUpDayTime) {
+        SettlerJob job = home.job();
+        JobBlockSite site = home.site();
+        Mission mission = home.mission();
         boolean catchUp = catchUpDayTime.isPresent();
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
-        MissionRules.Outcome outcome = forcedOutcome != null ? forcedOutcome
-                : MissionRules.roll(MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType()), level.getRandom());
+        MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType(),
+                MissionEquipment.odds(settler, job).withSuccessBonus(home.successBonus()));
+        MissionRules.Outcome outcome = roll(level, chances);
+        if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
+            // A Totem saves only once: whatever the second roll says stands.
+            outcome = roll(level, chances);
+        }
         if (outcome == MissionRules.Outcome.DEATH) {
             return outcome;
         }
+        MissionEquipment.wear(settler, job, mission.days());
         Component message = Component.translatable("civmod.settler.mission.returned." + outcome.name().toLowerCase(Locale.ROOT),
                 settler.getName(), mission.title());
         if (outcome == MissionRules.Outcome.SUCCESS && mission.villagers().isPresent()) {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
-            List<ItemStack> loot = loot(level, mission, MissionRules.rolls(mission, skill));
+            List<ItemStack> loot = MissionLoot.roll(level, settler, mission, MissionRules.rolls(mission, skill));
             if (catchUp) {
                 shell.catchUp().deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
             } else {
@@ -398,6 +423,12 @@ final class MissionLoop implements CategoryLoop {
         shell.announce(level, message, RETURN_RANGE);
         shell.gainExp(level, job, MissionRules.exp(outcome, rules, job.jobType().baseExp(), site.level(), mission.recommendedLevel()), cap);
         return outcome;
+    }
+
+    /** One outcome roll, or the next forced outcome. */
+    private MissionRules.Outcome roll(ServerLevel level, MissionRules.Chances chances) {
+        MissionRules.Outcome forced = forcedOutcomes.size() > 1 ? forcedOutcomes.poll() : forcedOutcomes.peek();
+        return forced != null ? forced : MissionRules.roll(chances, level.getRandom());
     }
 
     /**
@@ -478,20 +509,6 @@ final class MissionLoop implements CategoryLoop {
         }
     }
 
-    /** Rolls the loot: each roll uses one of the mission's loot tables at random. */
-    private List<ItemStack> loot(ServerLevel level, Mission mission, int rolls) {
-        LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, settler.position())
-                .withOptionalParameter(LootContextParams.THIS_ENTITY, settler)
-                .create(LootContextParamSets.CHEST);
-        List<ItemStack> loot = new ArrayList<>();
-        for (int i = 0; i < rolls; i++) {
-            ResourceKey<LootTable> table = mission.lootTables().get(level.getRandom().nextInt(mission.lootTables().size()));
-            loot.addAll(level.getServer().reloadableRegistries().getLootTable(table).getRandomItems(params));
-        }
-        return loot;
-    }
-
     /**
      * @param jobs  a settler's jobs
      * @param board a Mission Board
@@ -541,7 +558,10 @@ final class MissionLoop implements CategoryLoop {
             endLead(level);
             return JobStep.DONE_STANDING;
         }
-        return departed() && !isAway() ? vanish() : JobStep.STAY;
+        if (departed() && !isAway()) {
+            return vanish();
+        }
+        return weapons.tickAtTarget(level, job, target).orElse(JobStep.STAY);
     }
 
     // ---------------------------------------------------------------- catch-up

@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.List;
 
+import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.clothing.ClothOutfit;
 import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
@@ -14,8 +15,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The outfit of a settler that goes where it can get hurt without being a Guard (vault {@code Jobs/Netherminer.md}): in each
- * slot cloth or armor, both meet the clothing need. Armor ({@link GuardArmor}) replaces cloth, cloth never replaces armor.
+ * The outfit of a settler that goes where it can get hurt without being a Guard (vault {@code Jobs/Netherminer.md},
+ * {@code Systems/Mission Jobs.md}): in each slot cloth or armor, both meet the clothing need. Armor ({@link GuardArmor}) replaces cloth, cloth never replaces armor.
  * Which of the two is ordered depends on what the settlement can make ({@link ClothingOrders}).
  * <p>
  * An armor piece ranks above every cloth piece, so that putting it on ends a request for cloth and not the other way round.
@@ -33,10 +34,11 @@ public final class ArmorOrCloth implements Outfit {
 
     /**
      * @param settler a settler
-     * @return whether it wears armor or cloth: it holds the Netherminer job
+     * @return whether it wears armor or cloth: it holds the Netherminer job or a Mission Job
      */
     public static boolean isFor(Settler settler) {
-        return settler.getJobs().stream().anyMatch(job -> job.jobType() == ModJobs.NETHERMINER.get());
+        return settler.getJobs().stream()
+                .anyMatch(job -> job.jobType() == ModJobs.NETHERMINER.get() || job.jobType().category() == JobCategory.MISSION);
     }
 
     @Override

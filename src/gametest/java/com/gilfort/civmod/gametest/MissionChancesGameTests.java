@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.mission.Mission;
+import com.gilfort.civmod.mission.MissionOdds;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.OutcomeRules;
@@ -24,6 +25,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -101,9 +103,9 @@ public final class MissionChancesGameTests {
 
         OutcomeRules rules = new OutcomeRules(0.5, 0.01, 0.1, 0.9, 0.05, 0.02, 0.02, 0.5, 3.0, 1.0);
         MissionsTabData tab = new MissionsTabData(List.of(marked("lv5")), List.of(),
-                List.of(new MissionsTabData.MissionSettler(ALICE, "Alice", ModJobs.ADVENTURER.get(), 7)), rules,
-                List.of(CivMod.id("lv5"), CivMod.id("lv6")), List.of(CivMod.id("lv5")));
-        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+                List.of(new MissionsTabData.MissionSettler(ALICE, "Alice", ModJobs.ADVENTURER.get(), 7, true, new MissionOdds(0.25, 0.01, 0.0))), rules,
+                List.of(CivMod.id("lv5"), CivMod.id("lv6")), List.of(CivMod.id("lv5")), 0.1);
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         MissionsTabData.STREAM_CODEC.encode(buffer, tab);
         MissionsTabData read = MissionsTabData.STREAM_CODEC.decode(buffer);
         helper.assertTrue(read.equals(tab), "Round trip: " + read);
