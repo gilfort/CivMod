@@ -1,14 +1,11 @@
 package com.gilfort.civmod.mission;
 
-import java.io.Reader;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.RulesLoader;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -18,10 +15,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
@@ -114,37 +107,7 @@ public record OutcomeRules(double successBase, double successPerLevel, double su
 
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(ID, new Loader());
-    }
-
-    private static final class Loader extends SimplePreparableReloadListener<OutcomeRules> {
-
-        @Override
-        protected OutcomeRules prepare(ResourceManager manager, ProfilerFiller profiler) {
-            List<JsonElement> files = new ArrayList<>();
-            FILES.listMatchingResourceStacks(manager).entrySet().stream()
-                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("outcome"))
-                    .sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> {
-                        for (Resource resource : entry.getValue()) {
-                            try (Reader reader = resource.openAsReader()) {
-                                files.add(JsonParser.parseReader(reader));
-                            } catch (Exception e) {
-                                CivMod.LOGGER.error("Failed to read mission outcome rules {} from pack {}", entry.getKey(), resource.sourcePackId(), e);
-                            }
-                        }
-                    });
-            try {
-                return merge(files);
-            } catch (Exception e) {
-                CivMod.LOGGER.error("Invalid mission outcome rules, using fallback values", e);
-                return FALLBACK;
-            }
-        }
-
-        @Override
-        protected void apply(OutcomeRules prepared, ResourceManager manager, ProfilerFiller profiler) {
-            current = prepared;
-        }
+        event.addListener(ID, new RulesLoader<>(FILES, "mission outcome rules", OutcomeRules::merge, FALLBACK, rules -> current = rules)
+                .reading("outcome"));
     }
 }

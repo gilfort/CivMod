@@ -1,7 +1,6 @@
 package com.gilfort.civmod.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.CatchUp;
@@ -35,7 +34,6 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MissionEquipmentGameTests {
 
-    private static final double EPSILON = 1.0E-9;
     private static final int[] ARMOR = {Settler.ARMOR_START, Settler.ARMOR_START + 1, Settler.ARMOR_START + 2, Settler.ARMOR_START + 3};
 
     private MissionEquipmentGameTests() {
@@ -53,18 +51,14 @@ public final class MissionEquipmentGameTests {
         });
     }
 
-    private static boolean near(double a, double b) {
-        return Math.abs(a - b) < EPSILON;
-    }
-
     /** The death chance is cut by a share of itself; what equipment pushes below 1 % is 0. */
     private static void odds(GameTestHelper helper) {
         MissionRules.Chances half = new MissionOdds(0.464, 0.01, 0.0).apply(new MissionRules.Chances(0.35, 0.33));
-        helper.assertTrue(near(half.death(), 0.33 * 0.536) && near(half.success(), 0.35), "Cut by 46.4 %: " + half);
+        helper.assertTrue(MissionRunGameTests.near(half.death(), 0.33 * 0.536) && MissionRunGameTests.near(half.success(), 0.35), "Cut by 46.4 %: " + half);
         MissionRules.Chances easy = new MissionOdds(0.5, 0.01, 0.0).apply(new MissionRules.Chances(0.95, 0.01));
-        helper.assertTrue(easy.death() == 0.0 && near(easy.failed(), 0.05), "Below 1 % is 0: " + easy);
+        helper.assertTrue(easy.death() == 0.0 && MissionRunGameTests.near(easy.failed(), 0.05), "Below 1 % is 0: " + easy);
         MissionRules.Chances bare = MissionOdds.NONE.apply(new MissionRules.Chances(0.95, 0.005));
-        helper.assertTrue(near(bare.death(), 0.005), "Without equipment nothing is rounded down: " + bare);
+        helper.assertTrue(MissionRunGameTests.near(bare.death(), 0.005), "Without equipment nothing is rounded down: " + bare);
         helper.succeed();
     }
 
@@ -72,41 +66,41 @@ public final class MissionEquipmentGameTests {
     private static void rules(GameTestHelper helper) {
         EquipmentRules merged = EquipmentRules.merge(List.of(JsonParser.parseString("{\"armor_per_piece\":0.2}"),
                 JsonParser.parseString("{\"wear_per_day\":3}")));
-        helper.assertTrue(near(merged.armorPerPiece(), 0.2) && merged.wearPerDay() == 3 && near(merged.weaponShare(), 0.1), "Merged: " + merged);
+        helper.assertTrue(MissionRunGameTests.near(merged.armorPerPiece(), 0.2) && merged.wearPerDay() == 3 && MissionRunGameTests.near(merged.weaponShare(), 0.1), "Merged: " + merged);
         helper.succeed();
     }
 
     /** The Missions tab sends what each settler's equipment cuts from the death chance. */
     private static void board(GameTestHelper helper) {
         Settler settler = MissionRunGameTests.adventurer(helper);
-        assertCut(helper, settler, 0.0, "nothing");
+        assertCut(helper, 0.0, "nothing");
 
         wear(settler, Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS);
         // Over-tier armor counts, as a Guard wears it.
-        assertCut(helper, settler, 0.4, "netherite armor");
+        assertCut(helper, 0.4, "netherite armor");
         for (int slot : ARMOR) {
             settler.getInventory().getItem(slot).enchant(enchantment(helper, Enchantments.PROTECTION), 4);
         }
-        assertCut(helper, settler, 0.4 * 1.16, "netherite armor, Protection 16 levels");
+        assertCut(helper, 0.4 * 1.16, "netherite armor, Protection 16 levels");
         wear(settler, Items.LEATHER_HELMET, Items.IRON_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.AIR);
-        assertCut(helper, settler, 0.1 * (0.2 + 0.6 + 0.4), "leather, iron and chain pieces");
+        assertCut(helper, 0.1 * (0.2 + 0.6 + 0.4), "leather, iron and chain pieces");
         wear(settler, Items.AIR, Items.AIR, Items.AIR, Items.AIR);
 
         // Skill 25 allows iron at most: a netherite sword is ignored, the best allowed weapon counts.
         belt(settler, new ItemStack(Items.NETHERITE_SWORD));
-        assertCut(helper, settler, 0.0, "over-tier sword");
+        assertCut(helper, 0.0, "over-tier sword");
         belt(settler, new ItemStack(Items.NETHERITE_SWORD), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.IRON_SWORD));
-        assertCut(helper, settler, 0.06, "iron beats stone");
+        assertCut(helper, 0.06, "iron beats stone");
         belt(settler, GuardEnchantmentGameTests.enchanted(helper, Items.IRON_SWORD, Enchantments.SHARPNESS, 5));
-        assertCut(helper, settler, 0.06 * 1.05, "Sharpness V");
+        assertCut(helper, 0.06 * 1.05, "Sharpness V");
         belt(settler, GuardEnchantmentGameTests.enchanted(helper, Items.BOW, Enchantments.POWER, 2));
-        assertCut(helper, settler, 0.06 * 1.02, "bow with Power II");
+        assertCut(helper, 0.06 * 1.02, "bow with Power II");
         belt(settler, new ItemStack(Items.CROSSBOW));
-        assertCut(helper, settler, 0.06, "crossbow");
+        assertCut(helper, 0.06, "crossbow");
         belt(settler, new ItemStack(Items.IRON_SWORD), new ItemStack(Items.TRIDENT));
-        assertCut(helper, settler, 0.1, "trident");
+        assertCut(helper, 0.1, "trident");
         belt(settler, new ItemStack(Items.IRON_PICKAXE));
-        assertCut(helper, settler, 0.0, "a pickaxe is no weapon");
+        assertCut(helper, 0.0, "a pickaxe is no weapon");
         settler.discard();
         helper.succeed();
     }
@@ -116,7 +110,7 @@ public final class MissionEquipmentGameTests {
         Settler settler = MissionRunGameTests.adventurer(helper);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         equip(settler);
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime());
             assertWorn(helper, settler, trip);
         });
@@ -128,7 +122,7 @@ public final class MissionEquipmentGameTests {
         Settler settler = MissionRunGameTests.adventurer(helper);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.SUCCESS);
         equip(settler);
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             settler.getWork().setCatchUp(level.getOverworldClockTime(), trip.returnTime() + 1000);
             CatchUp.runNow(level, List.of(settler));
             assertWorn(helper, settler, trip);
@@ -140,7 +134,7 @@ public final class MissionEquipmentGameTests {
         Settler settler = MissionRunGameTests.adventurer(helper);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         belt(settler, GuardEnchantmentGameTests.enchanted(helper, Items.IRON_SWORD, Enchantments.UNBREAKING, 3));
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime());
             ItemStack sword = settler.getInventory().getItem(Settler.BELT_START);
             // Each of the 10 points is ignored with 3 in 4: all of them landing has a chance of one in a million.
@@ -185,11 +179,11 @@ public final class MissionEquipmentGameTests {
         return helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
     }
 
-    private static void assertCut(GameTestHelper helper, Settler settler, double expected, String what) {
+    private static void assertCut(GameTestHelper helper, double expected, String what) {
         List<MissionsTabData.MissionSettler> settlers = MissionsTabData
                 .of(helper.getLevel(), helper.absolutePos(MissionRunGameTests.BOARD)).settlers();
         helper.assertTrue(settlers.size() == 1, "The Adventurer is listed: " + settlers);
         double cut = settlers.getFirst().odds().deathCut();
-        helper.assertTrue(near(cut, expected), "Death cut with " + what + ": " + cut + ", expected " + expected);
+        helper.assertTrue(MissionRunGameTests.near(cut, expected), "Death cut with " + what + ": " + cut + ", expected " + expected);
     }
 }

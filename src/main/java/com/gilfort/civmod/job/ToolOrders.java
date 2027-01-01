@@ -379,8 +379,8 @@ public final class ToolOrders {
         // A farmer asks for nothing but what its Job needs (food, shears), and which items count as food is known only for
         // the animal types seen since the last start: so everything reserved for it goes.
         job.jobType().profile(ConsumablesProfile.class).ifPresent(profile -> cancel(level, settler.getUUID(), key -> true));
-        if (MissionGear.ordersSword(job)) {
-            cancel(level, settler.getUUID(), byItem(kindOf(MissionGear.SWORD)));
+        if (MissionWeaponSupply.ordersSword(job)) {
+            cancel(level, settler.getUUID(), byItem(kindOf(MissionWeaponSupply.SWORD)));
         }
         if (job.jobType() == ModJobs.DOCTOR.get()) {
             cancel(level, settler.getUUID(), DoctorSupply::isSupply);

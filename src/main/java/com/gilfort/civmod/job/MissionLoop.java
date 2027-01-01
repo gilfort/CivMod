@@ -56,7 +56,7 @@ final class MissionLoop implements CategoryLoop {
 
     private final SettlerWork shell;
     private final Settler settler;
-    private final MissionGear gear;
+    private final MissionWeaponSupply weapons;
     private @Nullable MissionTrip trip;
     /** Where a departing settler walks to (not saved: recomputed after loading). */
     private @Nullable BlockPos leaveTarget;
@@ -66,7 +66,7 @@ final class MissionLoop implements CategoryLoop {
      * settler's own end of work lets it work for the rest of that window).
      */
     private long returnedAt = -1L;
-    /** Outcome used instead of the roll (tests only, not saved). */
+    /** Outcomes used instead of the rolls, in order, the last one repeating (tests only, not saved). */
     private final Deque<MissionRules.Outcome> forcedOutcomes = new ArrayDeque<>();
     /**
      * The Villagers an Adventurer back from a Villager mission leads to its board, null when it leads none (not saved: after
@@ -90,7 +90,7 @@ final class MissionLoop implements CategoryLoop {
     MissionLoop(SettlerWork shell) {
         this.shell = shell;
         this.settler = shell.settler();
-        this.gear = new MissionGear(shell);
+        this.weapons = new MissionWeaponSupply(shell);
     }
 
     /**
@@ -176,7 +176,7 @@ final class MissionLoop implements CategoryLoop {
         if (trip != null && !trip.board().equals(board)) {
             forget(trip.board());
         }
-        Optional<JobStep> fetch = gear.plan(level, job, site, dayTime);
+        Optional<JobStep> fetch = weapons.plan(level, job, site, dayTime);
         if (fetch.isPresent()) {
             return fetch.get();
         }
@@ -354,8 +354,9 @@ final class MissionLoop implements CategoryLoop {
         shell.setStatus(board, JobStatus.IDLE);
         // What the return brings happened on the day it was due, also when that is only caught up now.
         long returnDay = DayClock.day(ended.returnTime());
-        if (mission.isPresent() && shell.onDayResult(returnDay,
-                () -> finish(level, job.get(), site.get(), mission.get(), ended.successBonus(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
+        Optional<Homecoming> home = mission.map(found -> new Homecoming(job.get(), site.get(), found, ended.successBonus()));
+        if (home.isPresent() && shell.onDayResult(returnDay,
+                () -> finish(level, home.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
             shell.onDay(returnDay, () -> die(level, board, mission.get()));
             return true;
         }
@@ -366,19 +367,32 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
+     * A settler back from its mission.
+     *
+     * @param job          its Mission Job
+     * @param site         the Mission Board
+     * @param mission      the mission it was on
+     * @param successBonus what the provisions taken at departure add to the success chance
+     */
+    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus) {
+    }
+
+    /**
      * Rolls the outcome; a survivor gets its loot, XP, EXP and a return message.
      *
-     * @param successBonus   what the provisions taken at departure add to the success chance
+     * @param home           what it comes back to
      * @param catchUpDayTime the day time of a catch-up delivery straight into the drop-off; empty in live play
      */
-    private MissionRules.Outcome finish(ServerLevel level, SettlerJob job, JobBlockSite site, Mission mission,
-            double successBonus, OptionalLong catchUpDayTime) {
+    private MissionRules.Outcome finish(ServerLevel level, Homecoming home, OptionalLong catchUpDayTime) {
+        SettlerJob job = home.job();
+        JobBlockSite site = home.site();
+        Mission mission = home.mission();
         boolean catchUp = catchUpDayTime.isPresent();
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
         MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType(),
-                MissionEquipment.odds(settler, job).withSuccessBonus(successBonus));
+                MissionEquipment.odds(settler, job).withSuccessBonus(home.successBonus()));
         MissionRules.Outcome outcome = roll(level, chances);
         if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
             // A Totem saves only once: whatever the second roll says stands.
@@ -547,7 +561,7 @@ final class MissionLoop implements CategoryLoop {
         if (departed() && !isAway()) {
             return vanish();
         }
-        return gear.tickAtTarget(level, job, target).orElse(JobStep.STAY);
+        return weapons.tickAtTarget(level, job, target).orElse(JobStep.STAY);
     }
 
     // ---------------------------------------------------------------- catch-up

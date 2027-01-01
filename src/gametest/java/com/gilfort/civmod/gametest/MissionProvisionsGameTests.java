@@ -2,7 +2,6 @@ package com.gilfort.civmod.gametest;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.job.WorkSave;
@@ -19,7 +18,6 @@ import com.gilfort.civmod.settlement.TestSettlements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +30,6 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MissionProvisionsGameTests {
 
-    private static final double EPSILON = 1.0E-9;
     private static final BlockPos PANTRY = new BlockPos(6, 1, 1);
 
     private MissionProvisionsGameTests() {
@@ -41,30 +38,22 @@ public final class MissionProvisionsGameTests {
     @SubscribeEvent
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
-            register(helper, "mission_provisions_odds", MissionProvisionsGameTests::odds);
-            register(helper, "mission_provisions_full", MissionProvisionsGameTests::fullRation);
-            register(helper, "mission_provisions_partial", MissionProvisionsGameTests::partialRation);
-            register(helper, "mission_provisions_success", MissionProvisionsGameTests::success);
-            register(helper, "mission_provisions_board", MissionProvisionsGameTests::board);
+            TestFunctions.register(helper, "mission_provisions_odds", MissionProvisionsGameTests::odds);
+            TestFunctions.register(helper, "mission_provisions_full", MissionProvisionsGameTests::fullRation);
+            TestFunctions.register(helper, "mission_provisions_partial", MissionProvisionsGameTests::partialRation);
+            TestFunctions.register(helper, "mission_provisions_success", MissionProvisionsGameTests::success);
+            TestFunctions.register(helper, "mission_provisions_board", MissionProvisionsGameTests::board);
         });
-    }
-
-    private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
-        helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
-    }
-
-    private static boolean near(double a, double b) {
-        return Math.abs(a - b) < EPSILON;
     }
 
     /** The bonus is added to success, past its cap up to 100 %; death only takes what is left. */
     private static void odds(GameTestHelper helper) {
         MissionRules.Chances some = MissionOdds.NONE.withSuccessBonus(0.10).apply(new MissionRules.Chances(0.75, 0.03));
-        helper.assertTrue(near(some.success(), 0.85) && near(some.death(), 0.03), "+10 points: " + some);
+        helper.assertTrue(MissionRunGameTests.near(some.success(), 0.85) && MissionRunGameTests.near(some.death(), 0.03), "+10 points: " + some);
         MissionRules.Chances sure = MissionOdds.NONE.withSuccessBonus(0.10).apply(new MissionRules.Chances(0.95, 0.01));
-        helper.assertTrue(near(sure.success(), 1.0) && sure.death() == 0.0, "Capped at 100 %, no death: " + sure);
+        helper.assertTrue(MissionRunGameTests.near(sure.success(), 1.0) && sure.death() == 0.0, "Capped at 100 %, no death: " + sure);
         MissionRules.Chances squeezed = MissionOdds.NONE.withSuccessBonus(0.10).apply(new MissionRules.Chances(0.80, 0.15));
-        helper.assertTrue(near(squeezed.success(), 0.90) && near(squeezed.death(), 0.10), "Death takes the rest: " + squeezed);
+        helper.assertTrue(MissionRunGameTests.near(squeezed.success(), 0.90) && MissionRunGameTests.near(squeezed.death(), 0.10), "Death takes the rest: " + squeezed);
         helper.succeed();
     }
 
@@ -91,11 +80,11 @@ public final class MissionProvisionsGameTests {
         // A steak is a meal, so the settler fetches nothing on its own before it leaves.
         settler.getInventory().setItem(Settler.POCKETS_START + 2, new ItemStack(Items.COOKED_BEEF));
         pantry.setItem(0, new ItemStack(Items.BREAD, 5));
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             helper.assertTrue(count(settler, pantry, new ItemStack(Items.COOKED_BEEF)) == 0, "The pocket food went first");
             helper.assertTrue(count(settler, pantry, new ItemStack(Items.BREAD)) == 4, "One bread from the Pantry: "
                     + count(settler, pantry, new ItemStack(Items.BREAD)));
-            helper.assertTrue(near(trip.successBonus(), 0.10), "Full bonus: " + trip.successBonus());
+            helper.assertTrue(MissionRunGameTests.near(trip.successBonus(), 0.10), "Full bonus: " + trip.successBonus());
         });
     }
 
@@ -103,8 +92,8 @@ public final class MissionProvisionsGameTests {
     private static void partialRation(GameTestHelper helper) {
         Settler settler = twoDays(helper);
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.MUSHROOM_STEW));
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
-            helper.assertTrue(near(trip.successBonus(), 0.05), "Half the bonus: " + trip.successBonus());
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(MissionRunGameTests.near(trip.successBonus(), 0.05), "Half the bonus: " + trip.successBonus());
             helper.assertTrue(settler.getInventory().countItem(Items.MUSHROOM_STEW) == 0, "The stew is used up");
             helper.assertTrue(settler.getInventory().countItem(Items.BOWL) == 1, "Its bowl is kept");
         });
@@ -114,7 +103,7 @@ public final class MissionProvisionsGameTests {
     private static void success(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Settler settler = MissionRunGameTests.adventurer(helper);
-        MissionTotemGameTests.onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             // A bonus of 100 points leaves no other outcome than success.
             var ops = level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
             var saved = WorkSave.BuffersSnapshot.CODEC.encodeStart(ops, new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(),
@@ -136,7 +125,7 @@ public final class MissionProvisionsGameTests {
         ServerLevel level = helper.getLevel();
         Settler settler = MissionRunGameTests.adventurer(helper);
         MissionsTabData tab = MissionsTabData.of(level, helper.absolutePos(MissionRunGameTests.BOARD));
-        helper.assertTrue(near(tab.provisionBonus(), EquipmentRules.FALLBACK.provisionBonus()) && near(tab.provisionBonus(), 0.10),
+        helper.assertTrue(MissionRunGameTests.near(tab.provisionBonus(), EquipmentRules.FALLBACK.provisionBonus()) && MissionRunGameTests.near(tab.provisionBonus(), 0.10),
                 "Up to +10: " + tab.provisionBonus());
         helper.assertTrue(tab.settlers().getFirst().odds().successBonus() == 0.0, "Shown without provisions");
         settler.discard();

@@ -118,7 +118,7 @@ public final class MissionRunGameTests {
                 recommendedLevel, rolls, List.of(ModJobs.ADVENTURER.get()), 1, 1);
     }
 
-    private static boolean near(double a, double b) {
+    static boolean near(double a, double b) {
         return Math.abs(a - b) < EPSILON;
     }
 
@@ -289,6 +289,23 @@ public final class MissionRunGameTests {
         helper.assertTrue(index < offer.size(), "The offer holds a mission for " + missionJob + ": " + offer);
         helper.assertTrue(MissionOffers.setMarked(data, board, index, offer.get(index).mission(), true), "First mission for the Job marked");
         return settler;
+    }
+
+    /** Runs {@code whileAway} once the settler has vanished on its mission. */
+    static void onceAway(GameTestHelper helper, Settler settler, Consumer<MissionTrip> whileAway) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        boolean[] done = new boolean[1];
+        helper.onEachTick(() -> {
+            if (done[0] || !settler.getWork().isAway()) {
+                return;
+            }
+            done[0] = true;
+            whileAway.accept(settler.getWork().missionTrip().orElseThrow());
+            settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+            helper.succeed();
+        });
     }
 
     static List<MissionOffer.Entry> offer(GameTestHelper helper) {

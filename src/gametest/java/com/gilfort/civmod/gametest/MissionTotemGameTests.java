@@ -2,12 +2,10 @@ package com.gilfort.civmod.gametest;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.chronicle.DiaryEntry;
 import com.gilfort.civmod.job.CatchUp;
-import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.npc.Settler;
@@ -19,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -40,31 +37,10 @@ public final class MissionTotemGameTests {
     @SubscribeEvent
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
-            register(helper, "mission_totem_rescue", MissionTotemGameTests::rescue);
-            register(helper, "mission_totem_second_death", MissionTotemGameTests::secondDeath);
-            register(helper, "mission_totem_catch_up", MissionTotemGameTests::catchUp);
-            register(helper, "mission_totem_board", MissionTotemGameTests::board);
-        });
-    }
-
-    private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
-        helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
-    }
-
-    /** Runs {@code whileAway} once the settler has vanished on its mission. */
-    static void onceAway(GameTestHelper helper, Settler settler, Consumer<MissionTrip> whileAway) {
-        ServerLevel level = helper.getLevel();
-        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
-        boolean[] done = new boolean[1];
-        helper.onEachTick(() -> {
-            if (done[0] || !settler.getWork().isAway()) {
-                return;
-            }
-            done[0] = true;
-            whileAway.accept(settler.getWork().missionTrip().orElseThrow());
-            settler.discard();
-            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
-            helper.succeed();
+            TestFunctions.register(helper, "mission_totem_rescue", MissionTotemGameTests::rescue);
+            TestFunctions.register(helper, "mission_totem_second_death", MissionTotemGameTests::secondDeath);
+            TestFunctions.register(helper, "mission_totem_catch_up", MissionTotemGameTests::catchUp);
+            TestFunctions.register(helper, "mission_totem_board", MissionTotemGameTests::board);
         });
     }
 
@@ -81,7 +57,7 @@ public final class MissionTotemGameTests {
         Settler settler = MissionRunGameTests.adventurer(helper);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.DEATH, MissionRules.Outcome.SUCCESS);
         settler.getInventory().setItem(Settler.POCKETS_START + 3, new ItemStack(Items.TOTEM_OF_UNDYING));
-        onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
             helper.assertFalse(settler.isRemoved(), "Saved by the Totem");
             helper.assertTrue(totems(settler) == 0, "Totem used up: " + totems(settler));
@@ -96,7 +72,7 @@ public final class MissionTotemGameTests {
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.DEATH);
         settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
         settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.TOTEM_OF_UNDYING));
-        onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "The mission ends");
             helper.assertTrue(settler.isRemoved(), "The second death stands");
             // The offhand Totem went first; the one in the pockets was never used.
@@ -111,7 +87,7 @@ public final class MissionTotemGameTests {
         Settler settler = MissionRunGameTests.adventurer(helper);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.DEATH, MissionRules.Outcome.FAILED);
         settler.getInventory().setItem(Settler.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
-        onceAway(helper, settler, trip -> {
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
             long returnDay = DayClock.day(trip.returnTime());
             TestSettlements.foundedOn(SettlementData.get(level).settlementAt(helper.absolutePos(MissionRunGameTests.BOARD)).orElseThrow(),
                     returnDay - 5);

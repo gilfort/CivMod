@@ -1,24 +1,18 @@
 package com.gilfort.civmod.mission;
 
-import java.io.Reader;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.RulesLoader;
+import com.gilfort.civmod.job.ToolTiers;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
@@ -53,7 +47,7 @@ public record EquipmentRules(double armorPerPiece, double weaponShare, List<Doub
             0.01, 0.01, 10, 0.10, 1);
 
     /** One factor per gear tier. */
-    private static final int TIERS = 5;
+    private static final int TIERS = ToolTiers.MAX_TIER + 1;
     private static final int MAX_WEAR_PER_DAY = 10_000;
     private static final int MAX_FOOD_PER_DAY = 64;
 
@@ -111,37 +105,7 @@ public record EquipmentRules(double armorPerPiece, double weaponShare, List<Doub
 
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(ID, new Loader());
-    }
-
-    private static final class Loader extends SimplePreparableReloadListener<EquipmentRules> {
-
-        @Override
-        protected EquipmentRules prepare(ResourceManager manager, ProfilerFiller profiler) {
-            List<JsonElement> files = new ArrayList<>();
-            FILES.listMatchingResourceStacks(manager).entrySet().stream()
-                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("equipment"))
-                    .sorted(Map.Entry.comparingByKey())
-                    .forEach(entry -> {
-                        for (Resource resource : entry.getValue()) {
-                            try (Reader reader = resource.openAsReader()) {
-                                files.add(JsonParser.parseReader(reader));
-                            } catch (Exception e) {
-                                CivMod.LOGGER.error("Failed to read mission equipment rules {} from pack {}", entry.getKey(), resource.sourcePackId(), e);
-                            }
-                        }
-                    });
-            try {
-                return merge(files);
-            } catch (Exception e) {
-                CivMod.LOGGER.error("Invalid mission equipment rules, using fallback values", e);
-                return FALLBACK;
-            }
-        }
-
-        @Override
-        protected void apply(EquipmentRules prepared, ResourceManager manager, ProfilerFiller profiler) {
-            current = prepared;
-        }
+        event.addListener(ID, new RulesLoader<>(FILES, "mission equipment rules", EquipmentRules::merge, FALLBACK, rules -> current = rules)
+                .reading("equipment"));
     }
 }

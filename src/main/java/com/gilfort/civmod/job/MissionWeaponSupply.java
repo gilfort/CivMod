@@ -30,12 +30,12 @@ import net.minecraft.world.item.Items;
  * inventory as a Guard fetches its weapon, and with none there its Home Clerk is asked for a plain one ({@link ToolOrders}).
  * Armor is part of the clothing ({@link ArmorOrCloth}).
  */
-final class MissionGear {
+final class MissionWeaponSupply {
 
     private static final TagKey<Item> WEAPONS = TagKey.create(Registries.ITEM, CivMod.id("mission_weapons"));
 
     /** The part of the weapons the supply takes and orders, judged with {@link #rule}. */
-    static final ToolKind SWORD = new ToolKind(stack -> stack.is(ItemTags.SWORDS), () -> Items.IRON_SWORD, MissionGear::rule,
+    static final ToolKind SWORD = new ToolKind(stack -> stack.is(ItemTags.SWORDS), () -> Items.IRON_SWORD, MissionWeaponSupply::rule,
             ToolKind.Best.BY_RANK);
 
     private final SettlerWork shell;
@@ -45,7 +45,7 @@ final class MissionGear {
     /** The game time the collect inventory may be searched again (not saved). */
     private long searchAfter = Long.MIN_VALUE;
 
-    MissionGear(SettlerWork shell) {
+    MissionWeaponSupply(SettlerWork shell) {
         this.shell = shell;
         this.settler = shell.settler();
     }

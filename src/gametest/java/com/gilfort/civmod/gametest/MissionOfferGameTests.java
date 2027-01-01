@@ -293,11 +293,11 @@ public final class MissionOfferGameTests {
             helper.assertTrue(migration.recommendedLevel() == 40 && migration.days() == 3 && migration.villagers().orElseThrow().count() == 3,
                     "Village Migration: Lv 40, 3 days, 3 Villagers");
         }
-        assertStructureMission(helper, missions, "shipwreck", 15, 1, 2,
-                List.of(BuiltInLootTables.SHIPWRECK_SUPPLY, BuiltInLootTables.SHIPWRECK_TREASURE, BuiltInLootTables.SHIPWRECK_MAP));
-        assertStructureMission(helper, missions, "desert_pyramid", 25, 2, 2, List.of(BuiltInLootTables.DESERT_PYRAMID));
-        assertStructureMission(helper, missions, "jungle_temple", 30, 2, 2, List.of(BuiltInLootTables.JUNGLE_TEMPLE));
-        assertStructureMission(helper, missions, "pillager_outpost", 35, 2, 3, List.of(BuiltInLootTables.PILLAGER_OUTPOST));
+        assertStructureMission(helper, missions, new StructureMission("shipwreck", 15, 1, 2,
+                List.of(BuiltInLootTables.SHIPWRECK_SUPPLY, BuiltInLootTables.SHIPWRECK_TREASURE, BuiltInLootTables.SHIPWRECK_MAP)));
+        assertStructureMission(helper, missions, new StructureMission("desert_pyramid", 25, 2, 2, List.of(BuiltInLootTables.DESERT_PYRAMID)));
+        assertStructureMission(helper, missions, new StructureMission("jungle_temple", 30, 2, 2, List.of(BuiltInLootTables.JUNGLE_TEMPLE)));
+        assertStructureMission(helper, missions, new StructureMission("pillager_outpost", 35, 2, 3, List.of(BuiltInLootTables.PILLAGER_OUTPOST)));
         // The Villager missions weigh 24 in total (2 each, 1 for jungle and swamp), so they are about every fifth offer.
         int villagerWeight = missions.values().stream().filter(mission -> mission.villagers().isPresent()).mapToInt(Mission::weight).sum();
         helper.assertTrue(villagerWeight == 24, "Villager missions weigh 24 in total: " + villagerWeight);
@@ -312,15 +312,19 @@ public final class MissionOfferGameTests {
         helper.succeed();
     }
 
-    private static void assertStructureMission(GameTestHelper helper, Map<Identifier, Mission> missions, String name, int level, int days,
-            int rolls, List<ResourceKey<LootTable>> loot) {
+    /** What a structure loot mission is expected to be. */
+    private record StructureMission(String name, int level, int days, int rolls, List<ResourceKey<LootTable>> loot) {
+    }
+
+    private static void assertStructureMission(GameTestHelper helper, Map<Identifier, Mission> missions, StructureMission expected) {
+        String name = expected.name();
         Mission mission = missions.get(CivMod.id(name));
         helper.assertTrue(mission != null, "Loot mission " + name + " missing: " + missions.keySet());
         helper.assertTrue(mission.jobs().equals(List.of(ModJobs.ADVENTURER.get())), name + ": Adventurer only");
-        helper.assertTrue(mission.recommendedLevel() == level && mission.days() == days && mission.rolls() == rolls,
+        helper.assertTrue(mission.recommendedLevel() == expected.level() && mission.days() == expected.days() && mission.rolls() == expected.rolls(),
                 name + ": level " + mission.recommendedLevel() + ", days " + mission.days() + ", rolls " + mission.rolls());
         helper.assertTrue(mission.weight() == 10 && mission.maxPerOffer() == 4, name + ": weight " + mission.weight() + ", max " + mission.maxPerOffer());
-        helper.assertTrue(mission.lootTables().equals(loot), name + " loot: " + mission.lootTables());
+        helper.assertTrue(mission.lootTables().equals(expected.loot()), name + " loot: " + mission.lootTables());
     }
 
     /** Offer, marks and refill day survive a save / load round trip. */

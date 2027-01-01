@@ -80,8 +80,8 @@ public final class MissionEquipment {
     /** The counted weapon: the allowed one on the tool belt that is worth most. */
     private static Optional<ItemStack> weapon(Settler settler, SettlerJob job) {
         EquipmentRules rules = EquipmentRules.get();
-        ToolStaircase.Rule rule = settler.getWork().toolRule(job, MissionGear.SWORD);
-        return SettlerTools.belt(settler).stream().filter(stack -> MissionGear.isWeapon(stack) && rule.allows(stack))
+        ToolStaircase.Rule rule = settler.getWork().toolRule(job, MissionWeaponSupply.SWORD);
+        return SettlerTools.belt(settler).stream().filter(stack -> MissionWeaponSupply.isWeapon(stack) && rule.allows(stack))
                 .max(Comparator.comparingDouble((ItemStack stack) -> share(rules, stack)));
     }
 

@@ -25,6 +25,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -104,7 +105,7 @@ public final class MissionChancesGameTests {
         MissionsTabData tab = new MissionsTabData(List.of(marked("lv5")), List.of(),
                 List.of(new MissionsTabData.MissionSettler(ALICE, "Alice", ModJobs.ADVENTURER.get(), 7, true, new MissionOdds(0.25, 0.01, 0.0))), rules,
                 List.of(CivMod.id("lv5"), CivMod.id("lv6")), List.of(CivMod.id("lv5")), 0.1);
-        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         MissionsTabData.STREAM_CODEC.encode(buffer, tab);
         MissionsTabData read = MissionsTabData.STREAM_CODEC.decode(buffer);
         helper.assertTrue(read.equals(tab), "Round trip: " + read);
