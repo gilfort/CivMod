@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.SectionScan;
 
@@ -13,7 +14,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.neoforge.common.Tags;
@@ -26,6 +29,9 @@ import net.neoforged.neoforge.common.Tags;
  * touches counts whole, also the part outside the radius.
  */
 public final class MineScan implements SectionScan<MineScan.Result> {
+
+    /** Blocks that count as stone besides {@code c:stones}; work places stay {@code c:stones} and {@code c:ores}. */
+    private static final TagKey<Block> EXTRA_STONES = BlockTags.create(CivMod.id("mine_scan"));
 
     /**
      * Result of a scan.
@@ -115,7 +121,18 @@ public final class MineScan implements SectionScan<MineScan.Result> {
         if (section.hasOnlyAir()) {
             return;
         }
-        section.getStates().count(this::collect);
+        collect(section, stones, ores);
+    }
+
+    /** Adds the stone and ore blocks of a section to the counts per block type. */
+    static void collect(LevelChunkSection section, Map<Identifier, Integer> stones, Map<Identifier, Integer> ores) {
+        section.getStates().count((state, count) -> {
+            if (state.is(Tags.Blocks.ORES)) {
+                ores.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), count, Integer::sum);
+            } else if (state.is(Tags.Blocks.STONES) || state.is(EXTRA_STONES)) {
+                stones.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), count, Integer::sum);
+            }
+        });
     }
 
     private boolean intersects(int sx, int sz) {
@@ -124,13 +141,5 @@ public final class MineScan implements SectionScan<MineScan.Result> {
         long dx = nearestX - center.getX();
         long dz = nearestZ - center.getZ();
         return dx * dx + dz * dz <= (long) radius * radius;
-    }
-
-    private void collect(BlockState state, int count) {
-        if (state.is(Tags.Blocks.ORES)) {
-            ores.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), count, Integer::sum);
-        } else if (state.is(Tags.Blocks.STONES)) {
-            stones.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), count, Integer::sum);
-        }
     }
 }

@@ -70,6 +70,7 @@ public final class MinerGameTests {
             register(helper, "miner_found_chance", MinerGameTests::foundTabShowsChance);
             register(helper, "miner_weights_merge", MinerGameTests::weightsMerge);
             register(helper, "miner_palette_scan", MinerGameTests::paletteScan);
+            register(helper, "miner_scan_tag", MinerGameTests::scanCountsTag);
             register(helper, "miner_scan_edge_section", MinerGameTests::edgeSectionCountsWhole);
             register(helper, "miner_scan_codec", MinerGameTests::scanCodec);
             register(helper, "miner_scan_codec_negative", MinerGameTests::scanCodecRejectsNegativeCount);
@@ -213,6 +214,24 @@ public final class MinerGameTests {
         helper.assertTrue(result.ores().getOrDefault(Identifier.withDefaultNamespace("emerald_ore"), 0) == 1,
                 "A single emerald ore block is never missed: " + result);
         helper.assertFalse(result.stones().containsKey(Identifier.withDefaultNamespace("oak_log")), "Only stones and ores");
+        helper.succeed();
+    }
+
+    /** The blocks of the tag {@code civmod:mine_scan} count as stone, but are no work place. */
+    private static void scanCountsTag(GameTestHelper helper) {
+        List<net.minecraft.world.level.block.Block> tagged = List.of(Blocks.NETHERRACK, Blocks.BLACKSTONE, Blocks.BASALT, Blocks.GLOWSTONE,
+                Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.MAGMA_BLOCK);
+        for (int i = 0; i < tagged.size(); i++) {
+            helper.setBlock(new BlockPos(2 + i, 1, 2), tagged.get(i));
+        }
+        ServerLevel level = helper.getLevel();
+        MineScan.Result result = new MineScan(helper.absolutePos(new BlockPos(2, 1, 2)), 10).runAll(level);
+        for (var block : tagged) {
+            helper.assertTrue(result.stones().containsKey(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block)),
+                    block + " counts as stone: " + result);
+        }
+        var miner = ModJobs.MINER.get().profile(ResourceCollectionProfile.class).orElseThrow();
+        helper.assertFalse(miner.isWorkPlace(level, helper.absolutePos(new BlockPos(6, 1, 2))), "Soul sand is no work place");
         helper.succeed();
     }
 
