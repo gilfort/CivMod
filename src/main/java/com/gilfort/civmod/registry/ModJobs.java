@@ -86,6 +86,10 @@ public final class ModJobs {
     /** See vault {@code Jobs/Adventurer.md}; the Base Job of the Mission Board. */
     public static final DeferredHolder<Job, Job> ADVENTURER = JOBS.register("adventurer", () -> Job.builder(JobCategory.MISSION)
             .icon(ModItems.MISSION_BOARD).bubbleIcon(() -> Items.MAP).hungerFactor(1.0).baseExp(10).build());
+    /** See vault {@code Jobs/Archaeologian.md}; a Mission Specialization of the Adventurer, unlocked by a brush, which it needs to work. */
+    public static final DeferredHolder<Job, Job> ARCHAEOLOGIAN = JOBS.register("archaeologian", () -> Job.builder(JobCategory.MISSION)
+            .parent(ADVENTURER).icon(() -> Items.BRUSH).bubbleIcon(() -> Items.BRUSH).hungerFactor(1.0).baseExp(10).unlockItem(() -> Items.BRUSH)
+            .build());
     /** See vault {@code Jobs/Bard.md}; a Service Job on the Stage: it plays for the settlement's Entertainment. */
     public static final DeferredHolder<Job, Job> BARD = JOBS.register("bard", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.STAGE_BLOCK).bubbleIcon(() -> Items.NOTE_BLOCK).displayItem(() -> Items.GOAT_HORN).hungerFactor(0.5).baseExp(10)

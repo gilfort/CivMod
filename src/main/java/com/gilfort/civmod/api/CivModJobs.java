@@ -27,6 +27,8 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> GUARD = job("guard");
     /** Mission: the Base Job of the Mission Board and parent of every Mission Job. */
     public static final DeferredHolder<Job, Job> ADVENTURER = job("adventurer");
+    /** Mission: Specialization of the Adventurer, brings archaeology finds; unlocked by a brush. */
+    public static final DeferredHolder<Job, Job> ARCHAEOLOGIAN = job("archaeologian");
     /** Service: serves the food of a Pantry, the settlement's food point. */
     public static final DeferredHolder<Job, Job> TAVERN_HOST = job("tavern_host");
     /** Service: works at the Infirmary, the settlement's sickbay. */

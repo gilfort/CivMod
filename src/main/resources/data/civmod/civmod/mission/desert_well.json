@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.desert_well" },
+  "description": { "translate": "mission.civmod.desert_well.description" },
+  "icon": "minecraft:sandstone_slab",
+  "loot_tables": ["minecraft:archaeology/desert_well"],
+  "days": 1,
+  "recommended_level": 10,
+  "rolls": 3,
+  "rolls_max": 5,
+  "jobs": ["civmod:archaeologian"],
+  "weight": 10,
+  "max_per_offer": 3
+}
