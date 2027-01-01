@@ -114,8 +114,9 @@ final class CollectingAndServiceJobEntries {
     }
 
     private static void addServices(JobsChapter jobs, BookEntryModel core) {
-        jobs.node("adventurer", "Adventurer", ModItems.MISSION_BOARD.get(), adventurer())
+        BookEntryModel adventurer = jobs.node("adventurer", "Adventurer", ModItems.MISSION_BOARD.get(), adventurer())
                 .withLocation(3, -2).withParent(branch(core));
+        ArchaeologianEntry.add(jobs, adventurer);
         jobs.node("bard", "Bard", ModItems.STAGE_BLOCK.get(), bard()).withLocation(5, -3).withParent(branch(core));
         jobs.node("doctor", "Doctor", ModItems.INFIRMARY.get(), doctor()).withLocation(3, -4).withParent(branch(core));
         jobs.node("undertaker", "Undertaker", ModItems.MORTUARY.get(), undertaker())

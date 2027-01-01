@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "digs",
+  "show_title_separator": true,
+  "sort_number": 2,
+  "text": "book.civmod.handbook.jobs.archaeologian.digs.text",
+  "title": "book.civmod.handbook.jobs.archaeologian.digs.title"
+}
