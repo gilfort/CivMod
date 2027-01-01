@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.cold_ocean_ruin" },
+  "description": { "translate": "mission.civmod.cold_ocean_ruin.description" },
+  "icon": "minecraft:mossy_stone_bricks",
+  "loot_tables": ["minecraft:archaeology/ocean_ruin_cold"],
+  "days": 1,
+  "recommended_level": 20,
+  "rolls": 3,
+  "rolls_max": 5,
+  "jobs": ["civmod:archaeologian"],
+  "weight": 10,
+  "max_per_offer": 3
+}

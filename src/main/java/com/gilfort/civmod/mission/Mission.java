@@ -37,7 +37,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * @param villagers        the Villagers a successful settler brings, empty for a loot mission
  * @param days             the duration in game days
  * @param recommendedLevel the recommended skill level
- * @param rolls            the base number of loot rolls
+ * @param rolls            the base number of loot rolls, the fewest of a range
+ * @param maxRolls         the most base loot rolls; above {@code rolls} each success draws a number between the two
  * @param jobs             the Mission Jobs that may take the mission
  * @param weight           the draw weight in the daily offer
  * @param maxPerOffer      how often the mission may appear in one offer
@@ -47,7 +48,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
  *                         file naming an unknown one fails to load
  */
 public record Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables,
-        Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, List<Job> jobs, int weight, int maxPerOffer, XpGain xp,
+        Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, int maxRolls, List<Job> jobs, int weight, int maxPerOffer, XpGain xp,
         Optional<Identifier> place, Optional<Holder<BoardUpgrade>> upgrade) {
 
     private static final Codec<Mission> FIELDS = RecordCodecBuilder.create(instance -> instance.group(
@@ -59,13 +60,14 @@ public record Mission(Component title, Component description, Optional<Holder<It
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf("days").forGetter(Mission::days),
             Codec.intRange(1, SkillRules.MAX_LEVEL).fieldOf("recommended_level").forGetter(Mission::recommendedLevel),
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("rolls", 1).forGetter(Mission::rolls),
+            Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("rolls_max").forGetter(Mission::rollsMax),
             Job.CODEC.listOf(1, Integer.MAX_VALUE).fieldOf("jobs").forGetter(Mission::jobs),
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("weight", 1).forGetter(Mission::weight),
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("max_per_offer", 1).forGetter(Mission::maxPerOffer),
             XpGain.CODEC.optionalFieldOf("xp", XpGain.NONE).forGetter(Mission::xp),
             Identifier.CODEC.optionalFieldOf("place").forGetter(Mission::place),
             RegistryFixedCodec.create(BoardUpgrades.KEY).optionalFieldOf("upgrade").forGetter(Mission::upgrade)
-    ).apply(instance, Mission::new));
+    ).apply(instance, Mission::decoded));
 
     /** Data and network codec; a mission needs exactly one result, loot tables or Villagers. */
     public static final Codec<Mission> CODEC = FIELDS.validate(Mission::checkResult);
@@ -86,7 +88,20 @@ public record Mission(Component title, Component description, Optional<Holder<It
      */
     public Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables, int days,
             int recommendedLevel, int rolls, List<Job> jobs, int weight, int maxPerOffer) {
-        this(title, description, icon, lootTables, Optional.empty(), days, recommendedLevel, rolls, jobs, weight, maxPerOffer, XpGain.NONE, Optional.empty(), Optional.empty());
+        this(title, description, icon, lootTables, Optional.empty(), days, recommendedLevel, rolls, rolls, jobs, weight, maxPerOffer, XpGain.NONE,
+                Optional.empty(), Optional.empty());
+    }
+
+    /** The codec's constructor: a file without {@code rolls_max} has no range. */
+    private static Mission decoded(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables,
+            Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, Optional<Integer> rollsMax, List<Job> jobs, int weight,
+            int maxPerOffer, XpGain xp, Optional<Identifier> place, Optional<Holder<BoardUpgrade>> upgrade) {
+        return new Mission(title, description, icon, lootTables, villagers, days, recommendedLevel, rolls, rollsMax.orElse(rolls), jobs, weight,
+                maxPerOffer, xp, place, upgrade);
+    }
+
+    private Optional<Integer> rollsMax() {
+        return maxRolls == rolls ? Optional.empty() : Optional.of(maxRolls);
     }
 
     /**
@@ -98,6 +113,9 @@ public record Mission(Component title, Component description, Optional<Holder<It
     }
 
     private static DataResult<Mission> checkResult(Mission mission) {
+        if (mission.maxRolls < mission.rolls) {
+            return DataResult.error(() -> "rolls_max " + mission.maxRolls + " is below rolls " + mission.rolls);
+        }
         boolean loot = !mission.lootTables.isEmpty();
         if (loot && mission.villagers.isPresent()) {
             return DataResult.error(() -> "A mission has loot_tables or villagers, not both");

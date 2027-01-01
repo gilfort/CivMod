@@ -1,0 +1,18 @@
+{
+  "title": { "translate": "mission.civmod.trail_ruins" },
+  "description": { "translate": "mission.civmod.trail_ruins.description" },
+  "icon": "minecraft:suspicious_gravel",
+  "loot_tables": [
+    "minecraft:archaeology/trail_ruins_common",
+    "minecraft:archaeology/trail_ruins_common",
+    "minecraft:archaeology/trail_ruins_common",
+    "minecraft:archaeology/trail_ruins_rare"
+  ],
+  "days": 3,
+  "recommended_level": 50,
+  "rolls": 3,
+  "rolls_max": 5,
+  "jobs": ["civmod:archaeologian"],
+  "weight": 10,
+  "max_per_offer": 3
+}

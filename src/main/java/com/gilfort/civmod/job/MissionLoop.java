@@ -57,6 +57,7 @@ final class MissionLoop implements CategoryLoop {
     private final SettlerWork shell;
     private final Settler settler;
     private final MissionWeaponSupply weapons;
+    private final MissionBrush brush;
     private @Nullable MissionTrip trip;
     /** Where a departing settler walks to (not saved: recomputed after loading). */
     private @Nullable BlockPos leaveTarget;
@@ -91,6 +92,7 @@ final class MissionLoop implements CategoryLoop {
         this.shell = shell;
         this.settler = shell.settler();
         this.weapons = new MissionWeaponSupply(shell);
+        this.brush = new MissionBrush(shell);
     }
 
     /**
@@ -176,9 +178,18 @@ final class MissionLoop implements CategoryLoop {
         if (trip != null && !trip.board().equals(board)) {
             forget(trip.board());
         }
-        Optional<JobStep> fetch = weapons.plan(level, job, site, dayTime);
+        // Both ways lead to the collect inventory: one of an earlier decision must not answer for the other.
+        brush.abandon();
+        Optional<JobStep> fetch = weapons.plan(level, job, site, dayTime).or(() -> brush.plan(level, job, site, dayTime));
         if (fetch.isPresent()) {
             return fetch.get();
+        }
+        if (MissionBrush.lacks(settler, job)) {
+            if (trip != null) {
+                giveBack(level);
+            }
+            stayHome(level, board, JobStatus.NO_TOOL);
+            return JobStep.skip();
         }
         if (trip == null) {
             MissionPicks.request(level, board, settler);
@@ -210,9 +221,26 @@ final class MissionLoop implements CategoryLoop {
      * @param board the Mission Board
      */
     void noMission(ServerLevel level, BlockPos board) {
+        stayHome(level, board, JobStatus.NO_MISSION);
+    }
+
+    private void stayHome(ServerLevel level, BlockPos board, JobStatus why) {
         if (shell.buffer(board).isEmpty()) {
-            shell.workplace(board).block(JobStatus.NO_MISSION, level.getGameTime());
+            shell.workplace(board).block(why, level.getGameTime());
         }
+    }
+
+    /** The reserved mission goes back to the board, still assigned to this settler if the player assigned it. */
+    private void giveBack(ServerLevel level) {
+        MissionTrip reserved = Objects.requireNonNull(trip);
+        MissionOffers.giveBack(SettlementData.get(level), reserved.board(), reserved.mission(),
+                reserved.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), reserved.assigned());
+        trip = null;
+    }
+
+    /** The next search for a missing tool does not wait out the hour ("Try again"). */
+    void forgetSearch() {
+        brush.forgetSearch();
     }
 
     /**
@@ -233,9 +261,7 @@ final class MissionLoop implements CategoryLoop {
         }
         if (tooHurt(settler)) {
             // Hurt since the mission was reserved: it stays home, and the mission goes back to the board.
-            MissionOffers.giveBack(SettlementData.get(level), reserved.board(), reserved.mission(),
-                    reserved.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), reserved.assigned());
-            trip = null;
+            giveBack(level);
             noMission(level, reserved.board());
             return JobStep.skip();
         }
@@ -293,9 +319,7 @@ final class MissionLoop implements CategoryLoop {
         // A higher priority has work at the start of the day: the reserved mission goes back to the board (still
         // assigned to this settler if the player assigned it).
         if (trip != null && !trip.departed() && dayTime < MissionRules.DEPARTURE_END) {
-            MissionOffers.giveBack(SettlementData.get(level), trip.board(), trip.mission(),
-                    trip.assigned() ? Optional.of(settler.getUUID()) : Optional.empty(), trip.assigned());
-            trip = null;
+            giveBack(level);
             shell.setStatus(job.jobBlock(), JobStatus.IDLE);
         }
     }
@@ -408,7 +432,9 @@ final class MissionLoop implements CategoryLoop {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
-            List<ItemStack> loot = MissionLoot.roll(level, settler, mission, MissionRules.rolls(mission, skill));
+            int finds = MissionRules.rolls(mission, skill, level.getRandom());
+            List<ItemStack> loot = MissionLoot.roll(level, settler, mission, finds, shell.tool(job).orElse(ItemStack.EMPTY));
+            MissionBrush.wear(settler, job, finds);
             if (catchUp) {
                 shell.catchUp().deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
             } else {
@@ -561,7 +587,7 @@ final class MissionLoop implements CategoryLoop {
         if (departed() && !isAway()) {
             return vanish();
         }
-        return weapons.tickAtTarget(level, job, target).orElse(JobStep.STAY);
+        return weapons.tickAtTarget(level, job, target).or(() -> brush.tickAtTarget(level, job, target)).orElse(JobStep.STAY);
     }
 
     // ---------------------------------------------------------------- catch-up

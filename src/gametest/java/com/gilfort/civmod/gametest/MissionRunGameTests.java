@@ -209,10 +209,10 @@ public final class MissionRunGameTests {
      */
     private static void rollsAndExp(GameTestHelper helper) {
         Mission mission = mission(10, 2);
-        helper.assertTrue(MissionRules.rolls(mission, 5) == 2, "Below the recommendation: base rolls");
-        helper.assertTrue(MissionRules.rolls(mission, 29) == 2, "19 levels above: base rolls");
-        helper.assertTrue(MissionRules.rolls(mission, 30) == 3, "20 levels above: +1");
-        helper.assertTrue(MissionRules.rolls(mission, 70) == 5, "60 levels above: +3");
+        helper.assertTrue(MissionRules.rolls(mission, 5, RANDOM) == 2, "Below the recommendation: base rolls");
+        helper.assertTrue(MissionRules.rolls(mission, 29, RANDOM) == 2, "19 levels above: base rolls");
+        helper.assertTrue(MissionRules.rolls(mission, 30, RANDOM) == 3, "20 levels above: +1");
+        helper.assertTrue(MissionRules.rolls(mission, 70, RANDOM) == 5, "60 levels above: +3");
 
         OutcomeRules rules = OutcomeRules.FALLBACK;
         helper.assertTrue(MissionRules.exp(MissionRules.Outcome.SUCCESS, rules, 10, 1, 1) == 20, "Lv 1 board, Lv 1 mission: 10 × 2");
