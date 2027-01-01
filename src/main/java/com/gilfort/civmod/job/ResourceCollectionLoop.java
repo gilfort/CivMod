@@ -100,8 +100,8 @@ final class ResourceCollectionLoop implements CategoryLoop {
             return JobStep.skip();
         }
         ResourceCollectionProfile profile = found.get();
-        if (profile instanceof NetherminerProfile && trips.departedOn(day)) {
-            // One trip a day: what it brought is delivered, the next job gets the rest of the day.
+        if (profile instanceof NetherminerProfile && (trips.departedOn(day) || !trips.fitToLeave())) {
+            // One trip a day, and none hurt or hungry: what it brought is delivered, the next job gets the time.
             return shell.delivery().deliverable(job) ? JobStep.DELIVER : JobStep.skip();
         }
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counters().counterUnreachable(level, site.collect()));

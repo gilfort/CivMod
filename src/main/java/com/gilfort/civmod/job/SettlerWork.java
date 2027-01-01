@@ -439,6 +439,11 @@ public final class SettlerWork {
         return loops.netherTrips().isAway();
     }
 
+    /** Fixes the damage of every following hour behind the portal instead of rolling it, 0 for none (for tests). */
+    public void forceNetherDamage(int damage) {
+        loops.netherTrips().hazard().force(damage);
+    }
+
     /** @return what the settler window says while the settler is away */
     public Optional<Component> awayStatus() {
         return isInNether() ? Optional.of(JobStatus.IN_THE_NETHER.displayName()) : missionStatus();

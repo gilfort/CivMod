@@ -53,6 +53,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -908,6 +909,12 @@ public class Settler extends PathfinderMob {
     @Override
     protected void hurtArmor(DamageSource source, float damage) {
         ArmorWear.wear(this, source, damage);
+    }
+
+    /** An injury behind the portal is not heard: the settler is out of sight. */
+    @Override
+    protected @org.jspecify.annotations.Nullable SoundEvent getHurtSound(DamageSource source) {
+        return SettlerDamage.isNetherInjury(source) ? null : super.getHurtSound(source);
     }
 
     /**

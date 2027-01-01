@@ -26,6 +26,7 @@
   "job.civmod.lumberjack.indefinite": "a Lumberjack",
   "job.civmod.miner": "Miner",
   "job.civmod.miner.indefinite": "a Miner",
+  "civmod.nether.severely_injured": "%s came back from the Nether severely injured.",
   "job.civmod.netherminer": "Netherminer",
   "job.civmod.netherminer.indefinite": "a Netherminer",
   "job.civmod.netherminer.description": "Goes through an active nether portal for the day and brings back Nether materials",

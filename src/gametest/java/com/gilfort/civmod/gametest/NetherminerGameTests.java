@@ -56,8 +56,8 @@ public final class NetherminerGameTests {
 
     /** Fast enough to bring something within a few decisions; the level-1 block caps it. */
     private static final int SKILL = 60;
-    private static final BlockPos FIRST_BLOCK = new BlockPos(1, 1, 1);
-    private static final BlockPos SECOND_BLOCK = new BlockPos(1, 1, 7);
+    static final BlockPos FIRST_BLOCK = new BlockPos(1, 1, 1);
+    static final BlockPos SECOND_BLOCK = new BlockPos(1, 1, 7);
     /** The lower west block of the portal's 2 x 3 inside. */
     private static final BlockPos PORTAL = new BlockPos(6, 1, 5);
     /** What the default table of the spec can bring in, as items (stone drops as such, ores as vanilla loot). */
@@ -87,7 +87,7 @@ public final class NetherminerGameTests {
     }
 
     /** A floor, and a lit portal in its obsidian frame unless the test builds none. */
-    private static List<long[]> ground(GameTestHelper helper, boolean portal) {
+    static List<long[]> ground(GameTestHelper helper, boolean portal) {
         List<long[]> forced = LumberjackGameTests.forceChunks(helper, new BlockPos(10, 0, 10));
         for (int x = 0; x <= 10; x++) {
             for (int z = 0; z <= 10; z++) {
@@ -127,7 +127,7 @@ public final class NetherminerGameTests {
     }
 
     /** A Miner block with obsidian in its Station Types slot and a settler with a stone pickaxe as its Netherminer. */
-    private static Settler netherminer(GameTestHelper helper, BlockPos block, String name) {
+    static Settler netherminer(GameTestHelper helper, BlockPos block, String name) {
         ServerLevel level = helper.getLevel();
         TestSettlements.setBlock(helper, block, ModBlocks.MINER_BLOCK.get());
         BlockPos jobBlock = helper.absolutePos(block);
@@ -149,11 +149,11 @@ public final class NetherminerGameTests {
         return settler;
     }
 
-    private static JobStatus status(GameTestHelper helper, Settler settler, BlockPos block) {
+    static JobStatus status(GameTestHelper helper, Settler settler, BlockPos block) {
         return settler.getWork().status(helper.absolutePos(block));
     }
 
-    private static int buffered(GameTestHelper helper, Settler settler) {
+    static int buffered(GameTestHelper helper, Settler settler) {
         return settler.getWork().buffer(helper.absolutePos(FIRST_BLOCK)).count();
     }
 
@@ -162,7 +162,7 @@ public final class NetherminerGameTests {
                 "Behind the portal with finds: status " + status(helper, settler, FIRST_BLOCK) + ", " + buffered(helper, settler) + " item(s)");
     }
 
-    private static void finish(GameTestHelper helper, List<long[]> forced, Settler... settlers) {
+    static void finish(GameTestHelper helper, List<long[]> forced, Settler... settlers) {
         for (Settler settler : settlers) {
             settler.discard();
         }
