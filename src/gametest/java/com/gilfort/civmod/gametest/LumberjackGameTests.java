@@ -117,7 +117,7 @@ public final class LumberjackGameTests {
 
     /** 90 % logs, distributed by wood type with ×2 for the work place of the day. */
     private static void outputDistribution(GameTestHelper helper) {
-        WoodScan.Result scan = new WoodScan.Result(Map.of(OAK_LOG, 60, BIRCH_LOG, 40), Map.of(OAK_LEAVES, 30, BIRCH_LEAVES, 30));
+        WoodScan.Result scan = new WoodScan.Result(Map.of(OAK_LOG, 60, BIRCH_LOG, 40), Map.of(OAK_LEAVES, 30, BIRCH_LEAVES, 30), Map.of());
         Map<LumberjackOutput.Kind, Integer> kinds = new EnumMap<>(LumberjackOutput.Kind.class);
         Map<Item, Integer> items = sample(scan, BIRCH_LOG, false, false, kinds);
         double logShare = kinds.getOrDefault(LumberjackOutput.Kind.LOG, 0) / (double) SAMPLES;
@@ -130,7 +130,7 @@ public final class LumberjackGameTests {
 
     /** Rare split: apples only with oak leaves, leaves with toggle, Silk Touch → only leaves. */
     private static void rareVariants(GameTestHelper helper) {
-        WoodScan.Result oak = new WoodScan.Result(Map.of(OAK_LOG, 40), Map.of(OAK_LEAVES, 40));
+        WoodScan.Result oak = new WoodScan.Result(Map.of(OAK_LOG, 40), Map.of(OAK_LEAVES, 40), Map.of());
         Map<LumberjackOutput.Kind, Integer> kinds = new EnumMap<>(LumberjackOutput.Kind.class);
         Map<Item, Integer> items = sample(oak, OAK_LOG, false, false, kinds);
         int rare = SAMPLES - kinds.get(LumberjackOutput.Kind.LOG);
@@ -138,7 +138,7 @@ public final class LumberjackGameTests {
         helper.assertTrue(near(kinds.getOrDefault(LumberjackOutput.Kind.APPLE, 0) / (double) rare, 0.10, 0.03), "Apples ~10 % of rare");
         helper.assertTrue(items.getOrDefault(Items.OAK_SAPLING, 0) > 0, "Oak saplings from oak leaves");
 
-        WoodScan.Result birch = new WoodScan.Result(Map.of(BIRCH_LOG, 40), Map.of(BIRCH_LEAVES, 40));
+        WoodScan.Result birch = new WoodScan.Result(Map.of(BIRCH_LOG, 40), Map.of(BIRCH_LEAVES, 40), Map.of());
         kinds.clear();
         items = sample(birch, BIRCH_LOG, true, false, kinds);
         helper.assertTrue(kinds.getOrDefault(LumberjackOutput.Kind.APPLE, 0) == 0, "No apples without oak leaves");
@@ -419,7 +419,7 @@ public final class LumberjackGameTests {
      * the log rolls are empty and the rare drops keep their share.
      */
     private static void excludedLogs(GameTestHelper helper) {
-        WoodScan.Result scan = new WoodScan.Result(Map.of(OAK_LOG, 60, BIRCH_LOG, 40), Map.of(OAK_LEAVES, 30, BIRCH_LEAVES, 30));
+        WoodScan.Result scan = new WoodScan.Result(Map.of(OAK_LOG, 60, BIRCH_LOG, 40), Map.of(OAK_LEAVES, 30, BIRCH_LEAVES, 30), Map.of());
         Map<LumberjackOutput.Kind, Integer> kinds = new EnumMap<>(LumberjackOutput.Kind.class);
         Map<Item, Integer> items = sample(scan, BIRCH_LOG, false, false, Set.of(OAK_LOG), kinds);
         helper.assertTrue(items.getOrDefault(Items.OAK_LOG, 0) == 0, "Excluded oak is never produced");
@@ -495,8 +495,8 @@ public final class LumberjackGameTests {
             helper.assertTrue(near(LumberjackOutput.productivity(2), 0.25, 1e-9), "2 of 8 logs → 25 %");
             helper.assertTrue(near(LumberjackOutput.productivity(8), 1.0, 1e-9), "8 of 8 logs → 100 %");
             helper.assertTrue(LumberjackOutput.productivity(1) == 0.0, "Below the minimum of 2 → no production");
-            helper.assertTrue(profile.hasResources(new WoodScan.Result(Map.of(OAK_LOG, 2), Map.of())), "2 logs reach the minimum of 2");
-            helper.assertFalse(profile.hasResources(new WoodScan.Result(Map.of(OAK_LOG, 1), Map.of())), "1 log is below the minimum of 2");
+            helper.assertTrue(profile.hasResources(new WoodScan.Result(Map.of(OAK_LOG, 2), Map.of(), Map.of())), "2 logs reach the minimum of 2");
+            helper.assertFalse(profile.hasResources(new WoodScan.Result(Map.of(OAK_LOG, 1), Map.of(), Map.of())), "1 log is below the minimum of 2");
         } finally {
             CivModConfig.LUMBERJACK_MINIMUM_LOGS.set(minimum);
             CivModConfig.LUMBERJACK_FULL_LOGS.set(full);

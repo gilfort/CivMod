@@ -258,7 +258,7 @@
   "civmod.scroll.point.outside": "Outside the settlement",
   "civmod.scroll.point.too_many": "At most %s work places per JobBlock",
   "civmod.scroll.point.invalid": "Not a valid work place for %s (needs %s) and not a container",
-  "civmod.scroll.work_place.lumberjack": "a log",
+  "civmod.scroll.work_place.lumberjack": "a log or mushroom stem",
   "civmod.scroll.work_place.miner": "stone or ore",
   "civmod.scroll.work_place.netherminer": "active nether portal",
   "civmod.scroll.work_place.fisherman": "a water source",

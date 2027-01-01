@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -17,7 +18,8 @@ import net.minecraft.world.item.Items;
 /**
  * Output rules of the Lumberjack (vault {@code Jobs/Lumberjack.md}): 90 % logs by wood type, 10 % rare drops. Excluded
  * wood types leave the log weights; with every type excluded a log roll is empty (vault
- * {@code Systems/Resource Collection Jobs.md}).
+ * {@code Systems/Resource Collection Jobs.md}). Huge mushrooms count as trees: their logs are the mushrooms, huge fungi
+ * give stems, and what a wart block stands for takes the place of a sapling.
  */
 public final class LumberjackOutput {
 
@@ -26,6 +28,13 @@ public final class LumberjackOutput {
 
     private static final Identifier OAK_LEAVES = Identifier.withDefaultNamespace("oak_leaves");
     private static final Identifier DARK_OAK_LEAVES = Identifier.withDefaultNamespace("dark_oak_leaves");
+    private static final Identifier MUSHROOM_STEM = Identifier.withDefaultNamespace("mushroom_stem");
+    private static final Set<Identifier> MUSHROOMS = Set.of(Identifier.withDefaultNamespace("brown_mushroom"),
+            Identifier.withDefaultNamespace("red_mushroom"));
+    /** What a huge fungus, known by its wart block, gives where a tree gives a sapling. */
+    private static final Map<Identifier, List<Item>> FUNGUS_OFFSPRING = Map.of(
+            Identifier.withDefaultNamespace("nether_wart_block"), List.of(Items.CRIMSON_FUNGUS, Items.NETHER_WART_BLOCK, Items.SHROOMLIGHT),
+            Identifier.withDefaultNamespace("warped_wart_block"), List.of(Items.WARPED_FUNGUS, Items.WARPED_WART_BLOCK, Items.SHROOMLIGHT));
 
     private LumberjackOutput() {
     }
@@ -67,11 +76,11 @@ public final class LumberjackOutput {
         LOG,
         /** Sticks (rare). */
         STICK,
-        /** A sapling (rare). */
+        /** A sapling; of a huge fungus a fungus, wart block or shroomlight (rare). */
         SAPLING,
         /** An apple (rare). */
         APPLE,
-        /** A leaf block (rare). */
+        /** A leaf block; with Silk Touch also a cap block of a huge mushroom or fungus (rare). */
         LEAVES
     }
 
@@ -79,7 +88,8 @@ public final class LumberjackOutput {
      * Chooses the next resource and its item.
      *
      * @param scan       the scan result
-     * @param poiLog     block id of the work place of the day (×2 weight), may be {@code null}
+     * @param poiLog     block id of the work place of the day (×2 weight; a mushroom stem doubles both mushrooms), may be
+     *                   {@code null}
      * @param leaves     whether leaves are enabled and shears are available
      * @param silkTouch  whether the axe has Silk Touch
      * @param excluded   the wood types excluded at the JobBlock
@@ -98,7 +108,8 @@ public final class LumberjackOutput {
                 return Optional.of(new Produced(Kind.LOG, ItemStack.EMPTY));
             }
             if (poiLog != null) {
-                weights.computeIfPresent(poiLog, (id, weight) -> weight * 2);
+                Set<Identifier> boosted = poiLog.equals(MUSHROOM_STEM) ? MUSHROOMS : Set.of(poiLog);
+                weights.replaceAll((id, weight) -> boosted.contains(id) ? weight * 2 : weight);
             }
             return item(pick(weights, random)).map(item -> new Produced(Kind.LOG, new ItemStack(item)));
         }
@@ -106,13 +117,40 @@ public final class LumberjackOutput {
         return switch (kind) {
             case STICK -> Optional.of(new Produced(kind, new ItemStack(Items.STICK)));
             case APPLE -> Optional.of(new Produced(kind, new ItemStack(Items.APPLE)));
-            case SAPLING -> scan.leaves().isEmpty() ? Optional.of(new Produced(Kind.STICK, new ItemStack(Items.STICK)))
-                    : sapling(pick(scan.leaves(), random)).map(item -> new Produced(kind, new ItemStack(item)))
-                            .or(() -> Optional.of(new Produced(Kind.STICK, new ItemStack(Items.STICK))));
-            case LEAVES -> scan.leaves().isEmpty() ? Optional.of(new Produced(Kind.STICK, new ItemStack(Items.STICK)))
-                    : item(pick(scan.leaves(), random)).map(item -> new Produced(kind, new ItemStack(item)));
+            case SAPLING -> Optional.of(orStick(kind, offspring(scan, random)));
+            case LEAVES -> Optional.of(orStick(kind, foliage(scan, silkTouch, random)));
             case LOG -> Optional.empty();
         };
+    }
+
+    private static Produced orStick(Kind kind, Optional<Item> item) {
+        return item.map(found -> new Produced(kind, new ItemStack(found)))
+                .orElseGet(() -> new Produced(Kind.STICK, new ItemStack(Items.STICK)));
+    }
+
+    /** A sapling of a leaf type found, or what a huge fungus found gives instead; weighted by leaf and wart block count. */
+    private static Optional<Item> offspring(WoodScan.Result scan, RandomSource random) {
+        Map<Identifier, Integer> parents = new LinkedHashMap<>(scan.leaves());
+        scan.caps().forEach((cap, count) -> {
+            if (FUNGUS_OFFSPRING.containsKey(cap)) {
+                parents.put(cap, count);
+            }
+        });
+        if (parents.isEmpty()) {
+            return Optional.empty();
+        }
+        Identifier parent = pick(parents, random);
+        List<Item> fungus = FUNGUS_OFFSPRING.get(parent);
+        return fungus == null ? sapling(parent) : Optional.of(fungus.get(random.nextInt(fungus.size())));
+    }
+
+    /** A leaf block found; Silk Touch also takes the cap blocks, which shears do not. */
+    private static Optional<Item> foliage(WoodScan.Result scan, boolean silkTouch, RandomSource random) {
+        Map<Identifier, Integer> blocks = new LinkedHashMap<>(scan.leaves());
+        if (silkTouch) {
+            blocks.putAll(scan.caps());
+        }
+        return blocks.isEmpty() ? Optional.empty() : item(pick(blocks, random));
     }
 
     /**
