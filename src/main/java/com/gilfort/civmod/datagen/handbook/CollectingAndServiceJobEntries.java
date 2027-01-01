@@ -114,8 +114,9 @@ final class CollectingAndServiceJobEntries {
     }
 
     private static void addServices(JobsChapter jobs, BookEntryModel core) {
-        jobs.node("adventurer", "Adventurer", ModItems.MISSION_BOARD.get(), adventurer())
+        BookEntryModel adventurer = jobs.node("adventurer", "Adventurer", ModItems.MISSION_BOARD.get(), adventurer())
                 .withLocation(3, -2).withParent(branch(core));
+        MissionJobEntries.add(jobs, adventurer);
         jobs.node("bard", "Bard", ModItems.STAGE_BLOCK.get(), bard()).withLocation(5, -3).withParent(branch(core));
         jobs.node("doctor", "Doctor", ModItems.INFIRMARY.get(), doctor()).withLocation(3, -4).withParent(branch(core));
         jobs.node("undertaker", "Undertaker", ModItems.MORTUARY.get(), undertaker())
@@ -488,10 +489,10 @@ final class CollectingAndServiceJobEntries {
 
     private static HandbookPage offerPage() {
         Job adventurer = ModJobs.ADVENTURER.get();
-        // A board of level 1 has one Station Types slot, and no Specialization fills it.
+        // A board of level 1 has one Station Types slot; the page states the offer with that slot still empty.
         Map<Job, Integer> offer = MissionRules.quotas(List.of(adventurer), 1, 1);
         return new HandbookPage.Text("offer", "The offer", HandbookChapter.text("""
-                The Missions tab offers %d missions per block level, new ones every day.
+                Without Specializations the Missions tab offers %d missions per block level, new ones every day.
 
                 Click one to mark it. Settlers only take marked missions, and a marked one stays on the board. "Auto"
                 chooses missions that get marked on their own.
