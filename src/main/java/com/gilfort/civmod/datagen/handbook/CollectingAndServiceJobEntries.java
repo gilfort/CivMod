@@ -179,6 +179,8 @@ final class CollectingAndServiceJobEntries {
 
                         It surveys all heights within %d blocks per block level, around the first marked block or else its
                         JobBlock. It looks again only when that area changes.
+
+                        Netherrack, blackstone, basalt, glowstone, soul sand, soul soil and magma count as stone there.
                         """,
                         MinerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.MINER))),
                 new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""

@@ -407,7 +407,7 @@
   "book.civmod.handbook.jobs.miner.job.text": "Works at stone or ore and brings in both without digging anything away.\n\nCraft the Miner Block from 4 planks, a barrel and a stone pickaxe. The settler needs a pickaxe.\n",
   "book.civmod.handbook.jobs.miner.job.title": "Miner",
   "book.civmod.handbook.jobs.miner.name": "Miner",
-  "book.civmod.handbook.jobs.miner.survey.text": "Without a marked block it takes open stone or ore within 20 blocks.\n\nIt surveys all heights within 10 blocks per block level, around the first marked block or else its\nJobBlock. It looks again only when that area changes.\n",
+  "book.civmod.handbook.jobs.miner.survey.text": "Without a marked block it takes open stone or ore within 20 blocks.\n\nIt surveys all heights within 10 blocks per block level, around the first marked block or else its\nJobBlock. It looks again only when that area changes.\n\nNetherrack, blackstone, basalt, glowstone, soul sand, soul soil and magma count as stone there.\n",
   "book.civmod.handbook.jobs.miner.survey.title": "The survey",
   "book.civmod.handbook.jobs.name": "Jobs",
   "book.civmod.handbook.jobs.netherminer.armor.text": "Armor or cloth, both meet its clothing need. With Auto supply the Clerk orders armor if the\nsettlement has it or can make it, else cloth.\n\nWith an Administrator, chat tells you when it comes back severely injured.\n",
