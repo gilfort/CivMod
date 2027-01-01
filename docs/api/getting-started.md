@@ -117,7 +117,7 @@ Mission Jobs have no JobBlock: they are Specializations of `CivModJobs.ADVENTURE
 }
 ```
 
-Optional fields: `weight` (draw weight in the daily offer, default 1), `max_per_offer` (default 1) and `upgrade` (a board upgrade id).
+Optional fields: `weight` (draw weight in the daily offer, default 1), `max_per_offer` (default 1), `rolls_max` (at least `rolls`; each success then draws the number of loot rolls from `rolls` to `rolls_max`) and `upgrade` (a board upgrade id).
 
 A board upgrade keeps missions back until a Mission Board got it. CivMod ships `civmod:nether` and `civmod:end`. To add your own, write `data/<namespace>/civmod/board_upgrade/<name>.json`, here for an item of the addon:
 
