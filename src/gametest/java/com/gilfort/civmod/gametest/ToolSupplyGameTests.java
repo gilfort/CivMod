@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.SettlerSkills;
@@ -216,6 +217,9 @@ public final class ToolSupplyGameTests {
         ClothingNeedGameTests.dressInHighest(settler);
         // Luxury neither: with all it could want, the settler asks for none.
         LuxuryGameTests.satisfy(settler);
+        // A Mission Specialization is unlocked by its item in a Station Types slot.
+        job.parent().filter(base -> job.category() == JobCategory.MISSION).flatMap(base -> job.unlockItem())
+                .ifPresent(item -> TestAssignments.setStationType(data, jobBlock, 1, item));
         helper.assertTrue(TestAssignments.assign(data, jobBlock, settler.getUUID(), "Worker", settlement.id(), List.of(), job) == JobAssignments.AssignResult.OK,
                 "Worker assigned");
         settler.addJob(new SettlerJob(job, jobBlock));

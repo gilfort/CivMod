@@ -115,6 +115,8 @@ final class MissionPicks {
                 .filter(settler -> !MissionLoop.tooHurt(settler))
                 .flatMap(settler -> MissionLoop.missionJob(settler.getWorkingJobs(), board)
                         .map(job -> new Candidate(settler, job, settler.getWork().effectiveLevel(job))).stream())
+                // Its next decision sees to the missing brush.
+                .filter(candidate -> !MissionBrush.lacks(candidate.settler(), candidate.job()))
                 .toList();
         for (Candidate candidate : MissionRules.order(candidates, Candidate::skill, level.getRandom())) {
             List<MissionOffer.Entry> offer = site.get().block().missionOffer().entries();

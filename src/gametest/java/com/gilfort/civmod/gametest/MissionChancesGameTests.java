@@ -103,7 +103,7 @@ public final class MissionChancesGameTests {
 
         OutcomeRules rules = new OutcomeRules(0.5, 0.01, 0.1, 0.9, 0.05, 0.02, 0.02, 0.5, 3.0, 1.0);
         MissionsTabData tab = new MissionsTabData(List.of(marked("lv5")), List.of(),
-                List.of(new MissionsTabData.MissionSettler(ALICE, "Alice", ModJobs.ADVENTURER.get(), 7, true, new MissionOdds(0.25, 0.01, 0.0))), rules,
+                List.of(new MissionsTabData.MissionSettler(ALICE, "Alice", ModJobs.ADVENTURER.get(), 7, true, new MissionOdds(0.25, 0.01, 0.0), true)), rules,
                 List.of(CivMod.id("lv5"), CivMod.id("lv6")), List.of(CivMod.id("lv5")), 0.1);
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         MissionsTabData.STREAM_CODEC.encode(buffer, tab);

@@ -97,7 +97,12 @@ final class MissionRows {
     static Component details(Mission mission) {
         return mission.villagers().map(villagers -> Component.translatable("civmod.gui.mission.details.villagers", mission.recommendedLevel(),
                 mission.days(), villagers.count()))
-                .orElseGet(() -> Component.translatable("civmod.gui.mission.details", mission.recommendedLevel(), mission.days(), mission.rolls()));
+                .orElseGet(() -> Component.translatable("civmod.gui.mission.details", mission.recommendedLevel(), mission.days(), rolls(mission)));
+    }
+
+    /** The base loot rolls, "3-5" for a mission that draws them. */
+    private static String rolls(Mission mission) {
+        return mission.rolls() == mission.maxRolls() ? String.valueOf(mission.rolls()) : mission.rolls() + "-" + mission.maxRolls();
     }
 
     /** Title, description, recommended level, duration and rolls of a mission, as tooltip lines. */
@@ -112,7 +117,7 @@ final class MissionRows {
             lines.add(Component.translatable("civmod.gui.mission.recommended_level", found.recommendedLevel()).getVisualOrderText());
             lines.add(Component.translatable("civmod.gui.mission.duration", found.days()).getVisualOrderText());
             lines.add(found.villagers().map(villagers -> Component.translatable("civmod.gui.mission.villagers", villagers.count()))
-                    .orElseGet(() -> Component.translatable("civmod.gui.mission.rolls", found.rolls())).getVisualOrderText());
+                    .orElseGet(() -> Component.translatable("civmod.gui.mission.rolls", rolls(found))).getVisualOrderText());
         });
         return lines;
     }

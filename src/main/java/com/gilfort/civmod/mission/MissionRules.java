@@ -306,8 +306,14 @@ public final class MissionRules {
      * @param id    the settler UUID
      * @param job   its Mission Job
      * @param skill its effective Mission Job skill
+     * @param equipped whether it has the tool its Job's missions need
      */
-    public record Picker(UUID id, Job job, int skill) {
+    public record Picker(UUID id, Job job, int skill, boolean equipped) {
+
+        /** A settler that lacks nothing. */
+        public Picker(UUID id, Job job, int skill) {
+            this(id, job, skill, true);
+        }
     }
 
     /**
@@ -337,7 +343,7 @@ public final class MissionRules {
             for (int i : order) {
                 Picker settler = settlers.get(i);
                 OptionalInt pick = pick(left, pool, settler.job(), settler.skill(), settler.id(), random);
-                if (pick.isEmpty()) {
+                if (pick.isEmpty() || !settler.equipped()) {
                     continue;
                 }
                 if (pick.getAsInt() == index) {
@@ -369,10 +375,13 @@ public final class MissionRules {
     /**
      * @param mission the mission
      * @param skill   the settler's (effective) Mission Job skill
-     * @return the loot rolls: base rolls plus one per full 20 levels above the recommendation
+     * @param random  the random source
+     * @return the loot rolls: base rolls (drawn between {@code rolls} and {@code maxRolls}) plus one per full 20 levels
+     *         above the recommendation
      */
-    public static int rolls(Mission mission, int skill) {
-        return mission.rolls() + Math.max(0, skill - mission.recommendedLevel()) / LEVELS_PER_EXTRA_ROLL;
+    public static int rolls(Mission mission, int skill, RandomSource random) {
+        int base = mission.rolls() + random.nextInt(mission.maxRolls() - mission.rolls() + 1);
+        return base + Math.max(0, skill - mission.recommendedLevel()) / LEVELS_PER_EXTRA_ROLL;
     }
 
     /**

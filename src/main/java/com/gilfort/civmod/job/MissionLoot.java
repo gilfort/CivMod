@@ -13,6 +13,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 /** The loot of a successful mission (vault {@code Systems/Mission Jobs.md}). */
 final class MissionLoot {
@@ -20,16 +21,28 @@ final class MissionLoot {
     private MissionLoot() {
     }
 
-    /** Rolls the loot: each roll uses one of the mission's loot tables at random. */
-    static List<ItemStack> roll(ServerLevel level, Settler settler, Mission mission, int rolls) {
-        LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, settler.position())
+    /**
+     * Rolls the loot: each roll uses one of the mission's loot tables at random. An archaeology table gets the context of
+     * a brushed block, with the settler's brush.
+     *
+     * @param tool the tool of the settler's Job, empty if it has none
+     */
+    static List<ItemStack> roll(ServerLevel level, Settler settler, Mission mission, int rolls, ItemStack tool) {
+        Vec3 origin = settler.position();
+        LootParams chest = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, origin)
                 .withOptionalParameter(LootContextParams.THIS_ENTITY, settler)
                 .create(LootContextParamSets.CHEST);
+        LootParams dig = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, origin)
+                .withParameter(LootContextParams.THIS_ENTITY, settler)
+                .withParameter(LootContextParams.TOOL, tool)
+                .create(LootContextParamSets.ARCHAEOLOGY);
         List<ItemStack> loot = new ArrayList<>();
         for (int i = 0; i < rolls; i++) {
-            ResourceKey<LootTable> table = mission.lootTables().get(level.getRandom().nextInt(mission.lootTables().size()));
-            loot.addAll(level.getServer().reloadableRegistries().getLootTable(table).getRandomItems(params));
+            ResourceKey<LootTable> key = mission.lootTables().get(level.getRandom().nextInt(mission.lootTables().size()));
+            LootTable table = level.getServer().reloadableRegistries().getLootTable(key);
+            loot.addAll(table.getRandomItems(table.getParamSet() == LootContextParamSets.ARCHAEOLOGY ? dig : chest));
         }
         return loot;
     }
