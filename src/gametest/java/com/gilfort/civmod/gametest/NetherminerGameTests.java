@@ -304,8 +304,9 @@ public final class NetherminerGameTests {
                     settler.removeJob(helper.absolutePos(FIRST_BLOCK));
                     helper.assertTrue(!settler.getWork().isAway() && !settler.isInvisible() && settler.position().distanceTo(exit) < 0.5,
                             "Back at once where it vanished");
-                    helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(settler.blockPosition()).inflate(3.0))
-                            .forEach(ItemEntity::discard);
+                    List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(settler.blockPosition()).inflate(3.0));
+                    helper.assertFalse(dropped.isEmpty(), "The finds drop where it came back");
+                    dropped.forEach(ItemEntity::discard);
                     finish(helper, forced, settler);
                 })
                 .thenSucceed();
