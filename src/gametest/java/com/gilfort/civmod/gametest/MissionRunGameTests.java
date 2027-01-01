@@ -228,17 +228,17 @@ public final class MissionRunGameTests {
 
     // ---------------------------------------------------------------- a settler on a mission
 
-    /** A level-2 Mission Board with an Adventurer of skill {@value #SKILL}; the first offered mission is marked. */
+    /** A level-2 Mission Board with an Adventurer of skill {@value #SKILL}; the first offered one-day mission within its skill is marked. */
     static Settler adventurer(GameTestHelper helper) {
         return missionSettler(helper, ModJobs.ADVENTURER.get(), "Adventurer");
     }
 
     /**
-     * A settler holding a Mission Job on a level-2 board in a fresh settlement; the first offered mission the Job may take
-     * is marked.
+     * A settler holding a Mission Job on a level-2 board in a fresh settlement; the first offered one-day mission the Job may
+     * take within the settler's skill is marked.
      */
     static Settler missionSettler(GameTestHelper helper, Job missionJob, String name) {
-        return missionSettler(helper, missionJob, name, mission -> true);
+        return missionSettler(helper, missionJob, name, mission -> mission.recommendedLevel() <= SKILL && mission.days() == 1);
     }
 
     /**

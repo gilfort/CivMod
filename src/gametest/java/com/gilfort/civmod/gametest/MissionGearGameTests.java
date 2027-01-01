@@ -122,6 +122,8 @@ public final class MissionGearGameTests {
 
     /** A settler fetches an allowed sword from its collect inventory and still leaves on its mission. */
     private static void fetchesSword(GameTestHelper helper) {
+        // Without forced chunks the settler may stand in one that does not tick.
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
         BlockPos chest = new BlockPos(6, 1, 1);
         helper.setBlock(chest, Blocks.CHEST);
@@ -132,6 +134,8 @@ public final class MissionGearGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(settler.getInventory().getItem(Settler.BELT_START).is(Items.IRON_SWORD), "The sword is on the belt");
             helper.assertTrue(settler.getWork().missionTrip().filter(trip -> trip.departed()).isPresent(), "It left");
+            settler.discard();
+            forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
     }
 

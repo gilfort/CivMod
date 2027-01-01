@@ -186,6 +186,8 @@
   "book.civmod.handbook.jobs.adventurer.gear.title": "Armor and weapon",
   "book.civmod.handbook.jobs.adventurer.job.text": "Goes on missions and brings back loot or villagers. There is no work place, only the board.\n\nCraft the Mission Board from 4 planks, a barrel and leather boots.\n",
   "book.civmod.handbook.jobs.adventurer.job.title": "Adventurer",
+  "book.civmod.handbook.jobs.adventurer.loot.text": "Loot comes from villages, dungeons and mineshafts. Higher levels reach shipwrecks, desert\npyramids, jungle temples and Pillager outposts.\n\nA success brings what the chests there would hold.\n",
+  "book.civmod.handbook.jobs.adventurer.loot.title": "Where it goes",
   "book.civmod.handbook.jobs.adventurer.name": "Adventurer",
   "book.civmod.handbook.jobs.adventurer.offer.text": "The Missions tab offers 2 missions per block level, new ones every day.\n\nClick one to mark it. Settlers only take marked missions, and a marked one stays on the board. \"Auto\"\nchooses missions that get marked on their own.\n",
   "book.civmod.handbook.jobs.adventurer.offer.title": "The offer",

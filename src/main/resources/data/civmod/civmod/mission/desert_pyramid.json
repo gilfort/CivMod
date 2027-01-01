@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.desert_pyramid" },
+  "description": { "translate": "mission.civmod.desert_pyramid.description" },
+  "icon": "minecraft:chiseled_sandstone",
+  "loot_tables": ["minecraft:chests/desert_pyramid"],
+  "days": 2,
+  "recommended_level": 25,
+  "rolls": 2,
+  "jobs": ["civmod:adventurer"],
+  "weight": 10,
+  "max_per_offer": 4
+}

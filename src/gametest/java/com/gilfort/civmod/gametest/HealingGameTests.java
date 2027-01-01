@@ -286,8 +286,9 @@ public final class HealingGameTests {
             index++;
         }
         Identifier mission = offer.get(index).mission();
+        long offered = onBoard(helper, mission);
         helper.assertTrue(MissionOffers.take(data, board, index, mission), "The mission is taken off the board for the reservation");
-        helper.assertFalse(onBoard(helper, mission), "It is off the board");
+        helper.assertValueEqual(onBoard(helper, mission), offered - 1, "It is off the board");
         Optional<Settler> doctor = withDoctor ? Optional.of(doctor(helper, settler)) : Optional.empty();
         settler.getFood().setLevel(20);
         settler.getFood().setMorningDay(DayClock.day(level));
@@ -299,7 +300,7 @@ public final class HealingGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(settler.getWork().missionTrip().isEmpty(), "The reservation is dropped: " + settler.getWork().missionTrip());
                     helper.assertFalse(settler.isAway(), "The settler did not leave");
-                    helper.assertTrue(onBoard(helper, mission), "The mission is on the board again");
+                    helper.assertValueEqual(onBoard(helper, mission), offered, "The mission is on the board again");
                     helper.assertValueEqual(TestDoctor.visits(settler), withDoctor, "Then it goes to the Doctor, if there is one");
                     settler.discard();
                     doctor.ifPresent(Settler::discard);
@@ -322,7 +323,8 @@ public final class HealingGameTests {
         return doctor;
     }
 
-    private static boolean onBoard(GameTestHelper helper, Identifier mission) {
-        return MissionRunGameTests.offer(helper).stream().anyMatch(entry -> entry.mission().equals(mission));
+    /** How often the mission is on the board: an offer may hold it more than once. */
+    private static long onBoard(GameTestHelper helper, Identifier mission) {
+        return MissionRunGameTests.offer(helper).stream().filter(entry -> entry.mission().equals(mission)).count();
     }
 }

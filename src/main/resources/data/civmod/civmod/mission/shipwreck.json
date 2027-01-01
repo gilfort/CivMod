@@ -1,0 +1,16 @@
+{
+  "title": { "translate": "mission.civmod.shipwreck" },
+  "description": { "translate": "mission.civmod.shipwreck.description" },
+  "icon": "minecraft:oak_boat",
+  "loot_tables": [
+    "minecraft:chests/shipwreck_supply",
+    "minecraft:chests/shipwreck_treasure",
+    "minecraft:chests/shipwreck_map"
+  ],
+  "days": 1,
+  "recommended_level": 15,
+  "rolls": 2,
+  "jobs": ["civmod:adventurer"],
+  "weight": 10,
+  "max_per_offer": 4
+}

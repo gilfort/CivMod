@@ -151,35 +151,40 @@ public final class MissionAssignmentGameTests {
         Map<Identifier, Mission> pool = Missions.all(level.registryAccess());
         Settler alice = MissionRunGameTests.adventurer(helper);
         Settler bob = join(helper, "Bob");
-        Identifier marked = entry(helper, 0).mission();
-        Identifier unmarked = entry(helper, 1).mission();
+        int at = 0;
+        while (!entry(helper, at).marked()) {
+            at++;
+        }
+        int other = at == 0 ? 1 : 0;
+        Identifier marked = entry(helper, at).mission();
+        Identifier unmarked = entry(helper, other).mission();
         Job adventurer = ModJobs.ADVENTURER.get();
 
-        helper.assertFalse(MissionOffers.assign(data, board, 1, unmarked, alice.getUUID(), adventurer, pool), "An unmarked mission cannot be assigned");
-        helper.assertFalse(MissionOffers.assign(data, board, 0, CivMod.id("stale"), alice.getUUID(), adventurer, pool),
+        helper.assertFalse(MissionOffers.assign(data, board, other, unmarked, alice.getUUID(), adventurer, pool), "An unmarked mission cannot be assigned");
+        helper.assertFalse(MissionOffers.assign(data, board, at, CivMod.id("stale"), alice.getUUID(), adventurer, pool),
                 "A stale mission id changes nothing");
-        helper.assertFalse(MissionOffers.assign(data, board, 0, marked, UUID.randomUUID(), adventurer, pool), "Only settlers of the board");
-        helper.assertFalse(MissionOffers.assign(data, board, 0, marked, alice.getUUID(), ModJobs.MINER.get(), pool),
+        helper.assertFalse(MissionOffers.assign(data, board, at, marked, UUID.randomUUID(), adventurer, pool), "Only settlers of the board");
+        helper.assertFalse(MissionOffers.assign(data, board, at, marked, alice.getUUID(), ModJobs.MINER.get(), pool),
                 "Only settlers whose Mission Job the mission allows");
-        helper.assertTrue(entry(helper, 0).assignee().isEmpty() && !entry(helper, 0).locked(), "Nothing assigned yet: " + entry(helper, 0));
+        helper.assertTrue(entry(helper, at).assignee().isEmpty() && !entry(helper, at).locked(), "Nothing assigned yet: " + entry(helper, at));
 
-        helper.assertTrue(MissionOffers.assign(data, board, 0, marked, alice.getUUID(), adventurer, pool), "Assigned to Alice");
-        helper.assertTrue(entry(helper, 0).assignee().equals(Optional.of(alice.getUUID())) && entry(helper, 0).locked(), "Locked: " + entry(helper, 0));
-        helper.assertTrue(MissionOffers.assign(data, board, 0, marked, bob.getUUID(), adventurer, pool), "Reassigned to Bob");
-        helper.assertTrue(entry(helper, 0).assignee().equals(Optional.of(bob.getUUID())), "Assigned to Bob now: " + entry(helper, 0));
+        helper.assertTrue(MissionOffers.assign(data, board, at, marked, alice.getUUID(), adventurer, pool), "Assigned to Alice");
+        helper.assertTrue(entry(helper, at).assignee().equals(Optional.of(alice.getUUID())) && entry(helper, at).locked(), "Locked: " + entry(helper, at));
+        helper.assertTrue(MissionOffers.assign(data, board, at, marked, bob.getUUID(), adventurer, pool), "Reassigned to Bob");
+        helper.assertTrue(entry(helper, at).assignee().equals(Optional.of(bob.getUUID())), "Assigned to Bob now: " + entry(helper, at));
 
         helper.assertTrue(TestAssignments.unassign(data, board, bob.getUUID()), "Bob leaves the board");
-        helper.assertTrue(entry(helper, 0).assignee().isEmpty() && entry(helper, 0).locked() && entry(helper, 0).marked(),
-                "Assignment removed, the mission stays marked and locked: " + entry(helper, 0));
-        helper.assertTrue(MissionOffers.unlock(data, board, 0, marked), "The player unlocks it");
-        helper.assertFalse(entry(helper, 0).locked(), "Unlocked: " + entry(helper, 0));
+        helper.assertTrue(entry(helper, at).assignee().isEmpty() && entry(helper, at).locked() && entry(helper, at).marked(),
+                "Assignment removed, the mission stays marked and locked: " + entry(helper, at));
+        helper.assertTrue(MissionOffers.unlock(data, board, at, marked), "The player unlocks it");
+        helper.assertFalse(entry(helper, at).locked(), "Unlocked: " + entry(helper, at));
 
-        helper.assertTrue(MissionOffers.assign(data, board, 0, marked, alice.getUUID(), adventurer, pool), "Assigned to Alice again");
+        helper.assertTrue(MissionOffers.assign(data, board, at, marked, alice.getUUID(), adventurer, pool), "Assigned to Alice again");
         alice.perish(level);
-        helper.assertTrue(entry(helper, 0).assignee().isEmpty() && entry(helper, 0).locked() && entry(helper, 0).marked(),
-                "Alice died: assignment removed, still marked and locked: " + entry(helper, 0));
-        helper.assertTrue(MissionOffers.setMarked(data, board, 0, marked, false), "Unmarked");
-        helper.assertFalse(entry(helper, 0).locked() || entry(helper, 0).marked(), "An unmarked mission is not locked: " + entry(helper, 0));
+        helper.assertTrue(entry(helper, at).assignee().isEmpty() && entry(helper, at).locked() && entry(helper, at).marked(),
+                "Alice died: assignment removed, still marked and locked: " + entry(helper, at));
+        helper.assertTrue(MissionOffers.setMarked(data, board, at, marked, false), "Unmarked");
+        helper.assertFalse(entry(helper, at).locked() || entry(helper, at).marked(), "An unmarked mission is not locked: " + entry(helper, at));
         bob.discard();
         helper.succeed();
     }

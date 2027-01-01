@@ -418,6 +418,12 @@ final class CollectingAndServiceJobEntries {
                         Craft the Mission Board from 4 planks, a barrel and leather boots.
                         """),
                 offerPage(),
+                new HandbookPage.Text("loot", "Where it goes", """
+                        Loot comes from villages, dungeons and mineshafts. Higher levels reach shipwrecks, desert
+                        pyramids, jungle temples and Pillager outposts.
+
+                        A success brings what the chests there would hold.
+                        """),
                 new HandbookPage.Text("gear", "Armor and weapon", """
                         Armor counts as clothing here, cloth too. The Home Clerk orders armor, and a sword if the
                         settler carries no weapon.
