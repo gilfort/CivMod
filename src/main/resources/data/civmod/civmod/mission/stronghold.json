@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.stronghold" },
+  "description": { "translate": "mission.civmod.stronghold.description" },
+  "icon": "minecraft:cracked_stone_bricks",
+  "loot_tables": ["minecraft:chests/stronghold_corridor", "minecraft:chests/stronghold_crossing", "minecraft:chests/stronghold_library"],
+  "days": 3,
+  "recommended_level": 60,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3
+}

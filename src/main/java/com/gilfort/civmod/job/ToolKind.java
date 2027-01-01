@@ -18,7 +18,8 @@ import net.minecraft.world.item.ItemStack;
  * What the tool of a Job is, as the tool supply sees it ({@link ToolOrders}, {@link WorkRules#missingTool},
  * {@link SettlerWork#tool}): which items count, the item the "tool missing" bubble shows, what a skill allows and requires
  * of it, and which one of several on the belt is the best. A Resource Collection Job's tool is declared by its profile; a
- * Guard Job's tool is its weapon ({@link GuardSpecializationProfile#weapon}, {@link GuardWeapons} for the Guard).
+ * Guard Job's tool is its weapon ({@link GuardSpecializationProfile#weapon}, {@link GuardWeapons} for the Guard), an
+ * Archaeologian's its brush ({@link MissionBrush}).
  *
  * @param isTool    whether an item stack is a tool of the Job
  * @param icon      the item of the "tool missing" bubble (asked only when it shows)
@@ -72,9 +73,12 @@ record ToolKind(Predicate<ItemStack> isTool, Supplier<Item> icon, IntFunction<To
     /**
      * @param job a Job of a settler
      * @return the kind of its tool, empty for a Job without one (every Resource Collection Job has one, bare-handed ones
-     *         find none of their items, and a Guard Job has its weapon)
+     *         find none of their items, a Guard Job has its weapon and an Archaeologian its brush)
      */
     static Optional<ToolKind> of(SettlerJob job) {
+        if (MissionBrush.needs(job.jobType())) {
+            return Optional.of(MissionBrush.KIND);
+        }
         Optional<ResourceCollectionProfile> collecting = job.jobType().profile(ResourceCollectionProfile.class);
         if (collecting.isPresent()) {
             return collecting.map(ToolKind::of);

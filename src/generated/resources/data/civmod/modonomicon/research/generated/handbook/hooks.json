@@ -96,6 +96,12 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_adventurer",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_adventurer_hook",
+    "trigger_target": "civmod:jobs/adventurer",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson_hook",
     "trigger_target": "civmod:jobs/craftsperson",

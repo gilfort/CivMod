@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.bastion" },
+  "description": { "translate": "mission.civmod.bastion.description" },
+  "icon": "minecraft:gilded_blackstone",
+  "loot_tables": ["minecraft:chests/bastion_bridge", "minecraft:chests/bastion_hoglin_stable", "minecraft:chests/bastion_other", "minecraft:chests/bastion_treasure"],
+  "days": 4,
+  "recommended_level": 80,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3,
+  "upgrade": "civmod:nether"
+}

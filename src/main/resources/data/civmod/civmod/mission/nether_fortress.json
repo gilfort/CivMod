@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.nether_fortress" },
+  "description": { "translate": "mission.civmod.nether_fortress.description" },
+  "icon": "minecraft:nether_bricks",
+  "loot_tables": ["minecraft:chests/nether_bridge"],
+  "days": 4,
+  "recommended_level": 70,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3,
+  "upgrade": "civmod:nether"
+}

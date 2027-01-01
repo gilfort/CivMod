@@ -360,7 +360,8 @@ public final class SettlementBlock implements BorderBlock {
      */
     private record PlaceFields(List<Job> autoAssign, List<Identifier> legacyExcluded, Optional<SavedScan> legacyScan, List<Item> stationTypes,
             List<SavedFound> found, Optional<Identifier> centerRace, Optional<BlockPos> soundCenter, boolean treasure,
-            GuardPost.Saved guard, InfirmaryState infirmary, List<Apprentice> apprentices, List<Item> studyOff) {
+            GuardPost.Saved guard, InfirmaryState infirmary, List<Apprentice> apprentices, List<Item> studyOff,
+            List<Identifier> boardUpgrades) {
 
         static final MapCodec<PlaceFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Job.CODEC.listOf().optionalFieldOf("auto_assign", List.of()).forGetter(PlaceFields::autoAssign),
@@ -374,11 +375,12 @@ public final class SettlementBlock implements BorderBlock {
                 GuardPost.Saved.CODEC.optionalFieldOf("guard", GuardPost.Saved.NONE).forGetter(PlaceFields::guard),
                 InfirmaryState.CODEC.optionalFieldOf("infirmary", InfirmaryState.NONE).forGetter(PlaceFields::infirmary),
                 Apprentice.CODEC.listOf().lenientOptionalFieldOf("apprentices", List.of()).forGetter(PlaceFields::apprentices),
-                BuiltInRegistries.ITEM.byNameCodec().listOf().lenientOptionalFieldOf("study_off", List.of()).forGetter(PlaceFields::studyOff)
+                BuiltInRegistries.ITEM.byNameCodec().listOf().lenientOptionalFieldOf("study_off", List.of()).forGetter(PlaceFields::studyOff),
+                Identifier.CODEC.listOf().optionalFieldOf("board_upgrades", List.of()).forGetter(PlaceFields::boardUpgrades)
         ).apply(instance, PlaceFields::new));
 
         static final PlaceFields NONE = new PlaceFields(List.of(), List.of(), Optional.empty(), List.of(), List.of(), Optional.empty(), Optional.empty(), true,
-                GuardPost.Saved.NONE, InfirmaryState.NONE, List.of(), List.of());
+                GuardPost.Saved.NONE, InfirmaryState.NONE, List.of(), List.of(), List.of());
     }
 
     /**
@@ -438,6 +440,7 @@ public final class SettlementBlock implements BorderBlock {
     /** What an Infirmary keeps (vault {@code Jobs/Doctor.md}); {@link InfirmaryState#NONE} for every other JobBlock. */
     private InfirmaryState infirmary;
     private MissionOffer missionOffer;
+    private Set<Identifier> boardUpgrades;
     private final List<BlockPos> storage = new ArrayList<>();
     private final List<WorkPoint> standSpots = new ArrayList<>();
     private SpotOfDay spotOfDay;
@@ -525,6 +528,7 @@ public final class SettlementBlock implements BorderBlock {
         this.infirmary = place.infirmary();
         this.apprentices.addAll(place.apprentices());
         this.studyOff.addAll(place.studyOff());
+        this.boardUpgrades = Set.copyOf(place.boardUpgrades());
         place.found().forEach(saved -> {
             FoundState state = foundState(saved.job());
             state.excluded.addAll(saved.excluded());
@@ -545,7 +549,8 @@ public final class SettlementBlock implements BorderBlock {
         List<SavedFound> saved = found.entrySet().stream()
                 .map(entry -> new SavedFound(entry.getKey(), entry.getValue().excluded.stream().sorted().toList(), entry.getValue().scan)).toList();
         return new PlaceFields(List.copyOf(autoAssign), List.of(), Optional.empty(), List.copyOf(stationTypes), saved, centerRace, soundCenter, treasure,
-                guard.saved(), infirmary, List.copyOf(apprentices), List.copyOf(studyOff));
+                guard.saved(), infirmary, List.copyOf(apprentices), List.copyOf(studyOff),
+                boardUpgrades.stream().sorted().toList());
     }
 
     /**
@@ -817,6 +822,17 @@ public final class SettlementBlock implements BorderBlock {
 
     void setToolPreference(ToolPreference toolPreference) {
         this.toolPreference = toolPreference;
+    }
+
+    /**
+     * @return the upgrades installed on this Mission Board (empty for any other JobBlock)
+     */
+    public Set<Identifier> boardUpgrades() {
+        return boardUpgrades;
+    }
+
+    void setBoardUpgrades(Set<Identifier> upgrades) {
+        this.boardUpgrades = Set.copyOf(upgrades);
     }
 
     void setLedgers(int ledgers) {

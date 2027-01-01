@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.ancient_city" },
+  "description": { "translate": "mission.civmod.ancient_city.description" },
+  "icon": "minecraft:sculk_catalyst",
+  "loot_tables": ["minecraft:chests/ancient_city"],
+  "days": 3,
+  "recommended_level": 80,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3
+}

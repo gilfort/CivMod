@@ -419,6 +419,21 @@ public final class SettlementManager {
     }
 
     /**
+     * Sets the upgrades of a registered Mission Board (vault {@code Systems/Mission Jobs.md}).
+     *
+     * @param data     the dimension settlement data
+     * @param pos      the JobBlock position
+     * @param upgrades the upgrades on the board
+     */
+    static void setBoardUpgrades(SettlementData data, BlockPos pos, Set<Identifier> upgrades) {
+        data.unsettledAt(pos).or(() -> JobBlockSite.at(data, pos).map(JobBlockSite::block))
+                .filter(block -> !block.boardUpgrades().equals(upgrades)).ifPresent(block -> {
+                    block.setBoardUpgrades(upgrades);
+                    data.changed();
+                });
+    }
+
+    /**
      * Unregisters a removed JobBlock and rechecks the connection from the center. A settlement left without a Center
      * Block gets its Center grace: it stays for {@value SettlementRules#CENTERLESS_DAYS} days and dissolves on the morning
      * after them ({@link #morning}).
@@ -471,7 +486,11 @@ public final class SettlementManager {
     private static void dissolve(SettlementData data, Settlement settlement, Listener listener) {
         for (SettlementBlock block : List.copyOf(settlement.blocks())) {
             unregister(data, block.pos(), listener);
-            data.addUnsettled(new SettlementBlock(block.pos(), block.jobType(), block.level(), false));
+            SettlementBlock left = new SettlementBlock(block.pos(), block.jobType(), block.level(), false);
+            // What was used on the block stays on it.
+            left.setLedgers(block.ledgers());
+            left.setBoardUpgrades(block.boardUpgrades());
+            data.addUnsettled(left);
             listener.blockChanged(block.pos(), Settlement.NO_SETTLEMENT, false);
         }
         for (ExtensionBlock extension : List.copyOf(settlement.extensions())) {

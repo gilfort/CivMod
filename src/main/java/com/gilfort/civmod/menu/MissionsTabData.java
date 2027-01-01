@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.job.MissionBrush;
 import com.gilfort.civmod.job.MissionEquipment;
 import com.gilfort.civmod.job.MissionTotem;
 import com.gilfort.civmod.mission.EquipmentRules;
@@ -45,12 +46,13 @@ import net.minecraft.server.level.ServerLevel;
  * @param available the missions the board's unlocked Mission Jobs may take, which the Auto view lists
  * @param auto     the missions ticked for auto-enable
  * @param provisionBonus what full provisions add to success; the shown chances leave them out
+ * @param upgrades the upgrades installed on the board, named in the header tooltip
  */
 public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission> taken, List<MissionSettler> settlers, OutcomeRules rules,
-        List<Identifier> available, List<Identifier> auto, double provisionBonus) {
+        List<Identifier> available, List<Identifier> auto, double provisionBonus, List<Identifier> upgrades) {
 
     /** No missions (any other JobBlock, or before the first sync). */
-    public static final MissionsTabData EMPTY = new MissionsTabData(List.of(), List.of(), List.of(), OutcomeRules.FALLBACK, List.of(), List.of(), 0.0);
+    public static final MissionsTabData EMPTY = new MissionsTabData(List.of(), List.of(), List.of(), OutcomeRules.FALLBACK, List.of(), List.of(), 0.0, List.of());
 
     /** Network codec. */
     public static final StreamCodec<RegistryFriendlyByteBuf, MissionsTabData> STREAM_CODEC = StreamCodec.composite(
@@ -61,6 +63,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), MissionsTabData::available,
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), MissionsTabData::auto,
             ByteBufCodecs.DOUBLE, MissionsTabData::provisionBonus,
+            Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), MissionsTabData::upgrades,
             MissionsTabData::new);
 
     /**
@@ -71,6 +74,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
      * @param available the missions the board's unlocked Mission Jobs may take (the Auto view lists them)
      * @param auto     the missions ticked for auto-enable
      * @param provisionBonus what full provisions add to success
+     * @param upgrades the upgrades installed on the board
      */
     public MissionsTabData {
         offer = List.copyOf(offer);
@@ -78,6 +82,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
         settlers = List.copyOf(settlers);
         available = List.copyOf(available);
         auto = List.copyOf(auto);
+        upgrades = List.copyOf(upgrades);
     }
 
     /**
@@ -89,8 +94,9 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
      * @param skill its effective Mission Job skill (capped by the board level)
      * @param totem whether it carries a Totem that would save it on a mission
      * @param odds  what its equipment changes about its chances
+     * @param equipped whether it has the tool its Job's missions need (an Archaeologian its brush)
      */
-    public record MissionSettler(UUID id, String name, Job job, int skill, boolean totem, MissionOdds odds) {
+    public record MissionSettler(UUID id, String name, Job job, int skill, boolean totem, MissionOdds odds, boolean equipped) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, MissionSettler> STREAM_CODEC = StreamCodec.composite(
@@ -100,6 +106,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
                 ByteBufCodecs.VAR_INT, MissionSettler::skill,
                 ByteBufCodecs.BOOL, MissionSettler::totem,
                 MissionOdds.STREAM_CODEC, MissionSettler::odds,
+                ByteBufCodecs.BOOL, MissionSettler::equipped,
                 MissionSettler::new);
     }
 
@@ -132,7 +139,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
      * @return the settlers as the pick rule sees them (same order as {@link #settlers()})
      */
     public List<MissionRules.Picker> pickers() {
-        return settlers.stream().map(settler -> new MissionRules.Picker(settler.id(), settler.job(), settler.skill())).toList();
+        return settlers.stream().map(settler -> new MissionRules.Picker(settler.id(), settler.job(), settler.skill(), settler.equipped())).toList();
     }
 
     /**
@@ -151,15 +158,18 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
             settler.getWork().missionTrip().ifPresent(trip -> taken.add(new TakenMission(assignee.name(), trip.mission(), trip.departed())));
             settler.getWorkingJobs().stream().filter(job -> job.jobBlock().equals(pos) && job.jobType().category() == JobCategory.MISSION).findFirst()
                     .ifPresent(job -> settlers.add(new MissionSettler(assignee.id(), assignee.name(), job.jobType(),
-                            settler.getWork().effectiveLevel(job), MissionTotem.carries(settler), MissionEquipment.odds(settler, job))));
+                            settler.getWork().effectiveLevel(job), MissionTotem.carries(settler), MissionEquipment.odds(settler, job),
+                            !MissionBrush.lacks(settler, job))));
         }
         List<MissionOffer.Entry> offer = SettlementWorld.missionOffer(level, pos);
         SettlementData data = SettlementData.get(level);
         List<Identifier> available = MissionOffers.available(data, pos, Missions.all(level.registryAccess()));
         List<Identifier> auto = JobBlockSite.blockAt(level, pos).map(block -> block.missionOffer().auto().stream()
                 .sorted(Comparator.comparing(Identifier::toString)).toList()).orElse(List.of());
+        List<Identifier> upgrades = JobBlockSite.blockAt(level, pos).map(block -> block.boardUpgrades().stream().sorted().toList())
+                .orElse(List.of());
         return new MissionsTabData(offer, taken, settlers, OutcomeRules.get(), available, auto,
-                EquipmentRules.get().offeredProvisionBonus());
+                EquipmentRules.get().offeredProvisionBonus(), upgrades);
     }
 
     /**

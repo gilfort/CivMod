@@ -117,7 +117,15 @@ Mission Jobs have no JobBlock: they are Specializations of `CivModJobs.ADVENTURE
 }
 ```
 
-Optional fields: `weight` (draw weight in the daily offer, default 1) and `max_per_offer` (default 1).
+Optional fields: `weight` (draw weight in the daily offer, default 1), `max_per_offer` (default 1), `rolls_max` (at least `rolls`; each success then draws the number of loot rolls from `rolls` to `rolls_max`) and `upgrade` (a board upgrade id).
+
+A board upgrade keeps missions back until a Mission Board got it. CivMod ships `civmod:nether` and `civmod:end`. To add your own, write `data/<namespace>/civmod/board_upgrade/<name>.json`, here for an item of the addon:
+
+```json
+{ "item": "examplemod:twilight_upgrade" }
+```
+
+A right click with that item on a Mission Board installs it for good, and the block keeps it when it is moved. Missions with `"upgrade": "examplemod:twilight"` (for `board_upgrade/twilight.json`) are offered by such a board from the next day on. A mission naming an unknown upgrade stops the datapack from loading. The upgrade needs no Java code beyond registering the item, and any existing item works too.
 
 `MissionProfile` hooks are neutral by default. `successChance` and `deathChance` receive the chance of CivMod's outcome formula, the mission's recommended level and the settler's skill; the results are clamped to 0..1, and death never exceeds 1 − success:
 

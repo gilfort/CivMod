@@ -96,6 +96,12 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_adventurer",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_adventurer"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_craftsperson",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_craftsperson"

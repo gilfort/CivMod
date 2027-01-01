@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.end_city" },
+  "description": { "translate": "mission.civmod.end_city.description" },
+  "icon": "minecraft:purpur_block",
+  "loot_tables": ["minecraft:chests/end_city_treasure"],
+  "days": 4,
+  "recommended_level": 90,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3,
+  "upgrade": "civmod:end"
+}

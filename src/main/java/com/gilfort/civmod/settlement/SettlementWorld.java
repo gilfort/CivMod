@@ -470,6 +470,17 @@ public final class SettlementWorld {
     }
 
     /**
+     * Applies the upgrades of a Mission Board to its settlement entry.
+     *
+     * @param level    the dimension
+     * @param pos      the JobBlock position
+     * @param upgrades the upgrades on the board
+     */
+    public static void setBoardUpgrades(ServerLevel level, BlockPos pos, Set<Identifier> upgrades) {
+        SettlementManager.setBoardUpgrades(SettlementData.get(level), pos, upgrades);
+    }
+
+    /**
      * The current mission offer of a Mission Board, refilled on the first access of a settler day (the day starts at
      * 06:00 overworld time, like the settler schedule).
      *

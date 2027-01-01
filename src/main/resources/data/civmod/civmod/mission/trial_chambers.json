@@ -1,0 +1,12 @@
+{
+  "title": { "translate": "mission.civmod.trial_chambers" },
+  "description": { "translate": "mission.civmod.trial_chambers.description" },
+  "icon": "minecraft:trial_key",
+  "loot_tables": ["minecraft:chests/trial_chambers/reward"],
+  "days": 3,
+  "recommended_level": 60,
+  "rolls": 3,
+  "jobs": ["civmod:treasure_hunter"],
+  "weight": 10,
+  "max_per_offer": 3
+}

@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.warm_ocean_ruin" },
+  "description": { "translate": "mission.civmod.warm_ocean_ruin.description" },
+  "icon": "minecraft:sandstone",
+  "loot_tables": ["minecraft:archaeology/ocean_ruin_warm"],
+  "days": 1,
+  "recommended_level": 20,
+  "rolls": 3,
+  "rolls_max": 5,
+  "jobs": ["civmod:archaeologian"],
+  "weight": 10,
+  "max_per_offer": 3
+}
