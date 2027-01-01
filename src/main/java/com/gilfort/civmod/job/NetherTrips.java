@@ -30,10 +30,10 @@ import net.minecraft.world.phys.Vec3;
  * Behind the portal it can be hurt ({@link NetherHazard}); severely injured it comes back at once. It leaves only while it
  * is not hungry and has half its health.
  */
-final class NetherTrips {
+public final class NetherTrips {
 
     /** A settler leaves only with at least this share of its health, in percent. */
-    private static final int LEAVE_HEALTH_PERCENT = 50;
+    public static final int LEAVE_HEALTH_PERCENT = 50;
 
     /** How near the portal a settler behind it is put after missed time, if it is farther away. */
     private static final double AT_PORTAL = 3.0;

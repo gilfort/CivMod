@@ -23,10 +23,10 @@ import net.minecraft.world.item.alchemy.PotionContents;
  * Undertaker's Gravestones ({@link ConsumableOrders}), while the Clerk's switch "Auto supply" is on. It never waits for
  * them.
  */
-final class NetherminerSupply {
+public final class NetherminerSupply {
 
     /** How many potions a settler carries at most. */
-    static final int CARRIED = 3;
+    public static final int CARRIED = 3;
 
     private NetherminerSupply() {
     }

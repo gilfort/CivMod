@@ -24,11 +24,14 @@ import com.gilfort.civmod.job.AnimalFarmerProfile;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.BeekeeperProfile;
 import com.gilfort.civmod.job.DoctorNumbers;
+import com.gilfort.civmod.job.FireWard;
 import com.gilfort.civmod.job.FishermanProfile;
 import com.gilfort.civmod.job.LumberjackOutput;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.job.MinerProfile;
 import com.gilfort.civmod.job.MinerWeights;
+import com.gilfort.civmod.job.NetherTrips;
+import com.gilfort.civmod.job.NetherminerSupply;
 import com.gilfort.civmod.job.ServiceRound;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.job.UndertakerNumbers;
@@ -221,17 +224,19 @@ final class CollectingAndServiceJobEntries {
                         Each hour there it has a %d %% chance to take %d to %d damage (default). Armor lowers it and
                         wears. It never dies there.
 
-                        It leaves with half health or more and not hungry. Below %d %% health it returns at once.
+                        It leaves with %d %% health or more and not hungry. Below %d %% health it returns at once.
                         """,
                         CivModConfig.NETHERMINER_HIT_CHANCE_PERCENT.getDefault(), CivModConfig.NETHERMINER_DAMAGE_MIN.getDefault(),
-                        CivModConfig.NETHERMINER_DAMAGE_MAX.getDefault(), ThreatRules.SEVERE_BELOW_PERCENT)),
-                new HandbookPage.Text("potions", "Fire Resistance", """
-                        It takes up to three potions from its collect inventory. A potion halves 3 hits, a long one 8, and
-                        Fire Resistance II cancels 3. It drinks the next one when a hit finds none left. What is left
+                        CivModConfig.NETHERMINER_DAMAGE_MAX.getDefault(), NetherTrips.LEAVE_HEALTH_PERCENT,
+                        ThreatRules.SEVERE_BELOW_PERCENT)),
+                new HandbookPage.Text("potions", "Fire Resistance", HandbookChapter.text("""
+                        It takes up to %d potions from its collect inventory. A potion halves %d hits, a long one %d, and
+                        Fire Resistance II cancels %d. It drinks the next one when a hit finds none left. What is left
                         expires that night.
 
                         With none there, Auto supply orders them. It leaves anyway.
-                        """),
+                        """,
+                        NetherminerSupply.CARRIED, FireWard.HITS, FireWard.LONG_HITS, FireWard.LEVEL_II_HITS)),
                 new HandbookPage.Text("armor", "Armor", """
                         Armor or cloth, both meet its clothing need. With Auto supply the Clerk orders armor if the
                         settlement has it or can make it, else cloth.
@@ -244,16 +249,16 @@ final class CollectingAndServiceJobEntries {
                         The rest is blackstone, basalt, soul sand and soil, magma, glowstone and nether gold. Ancient debris
                         needs a diamond pickaxe.
                         """,
-                        HandbookChapter.percent(share(weights, "netherrack", true) * stones),
-                        HandbookChapter.percent(share(weights, "nether_quartz_ore", false) * (1 - stones)),
-                        HandbookChapter.percentWithDecimal(share(weights, "ancient_debris", false) * (1 - stones))))
+                        HandbookChapter.percent(share(weights.stones(), "netherrack") * stones),
+                        HandbookChapter.percent(share(weights.ores(), "nether_quartz_ore") * (1 - stones)),
+                        HandbookChapter.percentWithDecimal(share(weights.ores(), "ancient_debris") * (1 - stones))))
         };
     }
 
     /** The share of a type within its group of a weight table. */
-    private static double share(MinerWeights weights, String block, boolean stone) {
-        double total = (stone ? weights.stones() : weights.ores()).values().stream().mapToDouble(Double::doubleValue).sum();
-        return weights.weight(Identifier.withDefaultNamespace(block), stone) / total;
+    private static double share(Map<Identifier, Double> group, String block) {
+        double total = group.values().stream().mapToDouble(Double::doubleValue).sum();
+        return group.get(Identifier.withDefaultNamespace(block)) / total;
     }
 
     private static HandbookPage[] fisherman() {
