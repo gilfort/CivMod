@@ -412,7 +412,7 @@
   "book.civmod.handbook.jobs.name": "Jobs",
   "book.civmod.handbook.jobs.netherminer.armor.text": "Armor or cloth, both meet its clothing need. With Auto supply the Clerk orders armor if the\nsettlement has it or can make it, else cloth.\n\nWith an Administrator, chat tells you when it comes back severely injured.\n",
   "book.civmod.handbook.jobs.netherminer.armor.title": "Armor",
-  "book.civmod.handbook.jobs.netherminer.away.text": "It gets hungry and eats from its pockets. Starving, it brings nothing.\n\nLose the portal, the block or the job and it is back at once with what it has. It leaves only once\na day.\n",
+  "book.civmod.handbook.jobs.netherminer.away.text": "It gets hungry and eats from its pockets. Starving, it brings nothing.\n\nLose the portal, the block or the job and it is back at once with what it has. It leaves only once\na day. Days you miss count the same.\n",
   "book.civmod.handbook.jobs.netherminer.away.title": "Behind the portal",
   "book.civmod.handbook.jobs.netherminer.danger.text": "Each hour there it has a 15 %% chance to take 2 to 4 damage (default). Armor lowers it and\nwears. It never dies there.\n\nIt leaves with half health or more and not hungry. Below 30 %% health it returns at once.\n",
   "book.civmod.handbook.jobs.netherminer.danger.title": "Danger",

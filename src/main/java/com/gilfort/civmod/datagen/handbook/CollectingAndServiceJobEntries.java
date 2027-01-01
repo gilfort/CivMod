@@ -215,7 +215,7 @@ final class CollectingAndServiceJobEntries {
                         It gets hungry and eats from its pockets. Starving, it brings nothing.
 
                         Lose the portal, the block or the job and it is back at once with what it has. It leaves only once
-                        a day.
+                        a day. Days you miss count the same.
                         """),
                 new HandbookPage.Text("danger", "Danger", HandbookChapter.text("""
                         Each hour there it has a %d %% chance to take %d to %d damage (default). Armor lowers it and
