@@ -1,0 +1,13 @@
+{
+  "title": { "translate": "mission.civmod.desert_pyramid_dig" },
+  "description": { "translate": "mission.civmod.desert_pyramid_dig.description" },
+  "icon": "minecraft:suspicious_sand",
+  "loot_tables": ["minecraft:archaeology/desert_pyramid"],
+  "days": 2,
+  "recommended_level": 35,
+  "rolls": 3,
+  "rolls_max": 5,
+  "jobs": ["civmod:archaeologian"],
+  "weight": 10,
+  "max_per_offer": 3
+}

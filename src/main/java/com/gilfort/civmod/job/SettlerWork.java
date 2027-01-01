@@ -1776,6 +1776,7 @@ public final class SettlerWork {
         }
         workplaces.existing(jobBlock).ifPresent(Workplace::forgetWaits);
         needs.tools().forgetSearch(jobBlock);
+        loops.missions().forgetSearch();
         loops.doctors().forgetShortage(jobBlock);
         return true;
     }
