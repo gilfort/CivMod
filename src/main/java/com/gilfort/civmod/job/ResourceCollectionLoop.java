@@ -42,7 +42,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
     private static final int SWING_INTERVAL = 10;
 
     /** The step of the loop the settler is in. */
-    private enum Step { FETCH_TOOL, WORK }
+    private enum Step { FETCH_TOOL, FETCH_POTIONS, WORK }
 
     private final SettlerWork shell;
     private final Settler settler;
@@ -146,6 +146,14 @@ final class ResourceCollectionLoop implements CategoryLoop {
         if (input.isPresent()) {
             return fetchTool(level, site, new WorkRules.MissingTool(input.get(), true), dayTime, JobStatus.FETCHING_INPUTS);
         }
+        if (profile instanceof NetherminerProfile) {
+            NetherminerSupply.order(new ConsumableOrders.Worker(level, settler, job, site));
+            // Read again: the order may have moved potions in.
+            if (NetherminerSupply.canTake(settler, ClerkStorage.stock(level, site.collect(), dayTime,
+                    !shell.counters().counterUnreachable(level, site.collect())))) {
+                return walkToCollect(level, site, Step.FETCH_POTIONS, dayTime, JobStatus.FETCHING_INPUTS);
+            }
+        }
         step = Step.WORK;
         jobEnded = false;
         showTool(job, profile);
@@ -197,10 +205,15 @@ final class ResourceCollectionLoop implements CategoryLoop {
         if (!tool.inCollect()) {
             return JobStep.blocked(JobStatus.NO_TOOL);
         }
+        return walkToCollect(level, site, Step.FETCH_TOOL, dayTime, status);
+    }
+
+    /** Walks to the collect inventory to take something there: the next step. */
+    private JobStep walkToCollect(ServerLevel level, JobBlockSite site, Step next, long dayTime, JobStatus status) {
         ClerkStorage.Visit visit = shell.counters().reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
         // Walking on to the same place keeps how it is reached.
-        if (step != Step.FETCH_TOOL || toolVisit == null || !toolVisit.target().equals(visit.target())) {
-            step = Step.FETCH_TOOL;
+        if (step != next || toolVisit == null || !toolVisit.target().equals(visit.target())) {
+            step = next;
             toolVisit = visit;
         }
         return JobStep.walk(toolVisit.target(), toolVisit.reach(), status);
@@ -226,6 +239,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
     public JobStep tickAtTarget(ServerLevel level, SettlerJob job, BlockPos target) {
         return switch (step) {
             case FETCH_TOOL -> fetchToolAt(level, job);
+            case FETCH_POTIONS -> fetchPotionsAt(level, job);
             case WORK -> job.jobType().profile(ResourceCollectionProfile.class)
                     .map(profile -> profile instanceof NetherminerProfile ? trips.leave(level, job, target) : workAt(level, job, profile, target))
                     .orElse(JobStep.DONE);
@@ -282,12 +296,11 @@ final class ResourceCollectionLoop implements CategoryLoop {
         Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
         if (profile.isPresent() && site.isPresent()) {
             BlockPos collect = site.get().collect();
-            boolean counter = toolVisit != null && toolVisit.counter();
-            if (counter && !shell.counters().waitAtCounter(level, collect)) {
-                // Waiting for the Clerk.
+            Optional<Stock> reached = stockAt(level, collect);
+            if (reached.isEmpty()) {
                 return JobStep.STAY;
             }
-            Stock stock = ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter);
+            Stock stock = reached.get();
             boolean taken = WorkRules.refill(settler, job, profile.get(), site.get(), stock);
             if (!taken) {
                 // Nothing better after all: the next search waits an hour.
@@ -304,6 +317,31 @@ final class ResourceCollectionLoop implements CategoryLoop {
         }
         toolVisit = null;
         return JobStep.DONE;
+    }
+
+    private JobStep fetchPotionsAt(ServerLevel level, SettlerJob job) {
+        Optional<JobBlockSite> site = JobBlockSite.at(level, job.jobBlock());
+        if (site.isPresent()) {
+            BlockPos collect = site.get().collect();
+            Optional<Stock> stock = stockAt(level, collect);
+            if (stock.isEmpty()) {
+                return JobStep.STAY;
+            }
+            if (NetherminerSupply.take(settler, stock.get()) && stock.get().counter()) {
+                ClerkCounter.handOut(level, collect, true);
+            }
+        }
+        toolVisit = null;
+        return JobStep.DONE;
+    }
+
+    /** What the settler standing at the collect inventory reaches there; empty while it waits at the counter for the Clerk. */
+    private Optional<Stock> stockAt(ServerLevel level, BlockPos collect) {
+        boolean counter = toolVisit != null && toolVisit.counter();
+        if (counter && !shell.counters().waitAtCounter(level, collect)) {
+            return Optional.empty();
+        }
+        return Optional.of(ClerkStorage.stock(level, collect, DayClock.dayTime(level), counter));
     }
 
     /** Shows the best tool of the job in the hand. */

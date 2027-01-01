@@ -1,16 +1,24 @@
 package com.gilfort.civmod.job;
 
+import java.util.Optional;
+
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerDamage;
 
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * The danger behind the portal (vault {@code Jobs/Netherminer.md}): one roll for each full hour away. A hit is ordinary
- * damage of its own type, so armor lowers it and wears; it never kills ({@link SettlerDamage}). Live trips and catch-up
- * take an hour the same way ({@link #hour}).
+ * damage of its own type, so armor lowers it and wears; it never kills ({@link SettlerDamage}). Fire Resistance potions
+ * from the settler's pockets hold hits off ({@link FireWard}). Live trips and catch-up take an hour the same way
+ * ({@link #hour}).
  */
 public final class NetherHazard {
 
@@ -18,6 +26,8 @@ public final class NetherHazard {
 
     /** The damage of every hour instead of a roll, 0 for a miss; null to roll (for tests). */
     private Integer forced;
+    /** What the potion drunk last still holds off; null before the first. */
+    private @Nullable FireWard ward;
 
     /**
      * One roll.
@@ -49,17 +59,51 @@ public final class NetherHazard {
     }
 
     /**
-     * One full hour behind the portal: rolls with the server config and hurts on a hit.
+     * One full hour behind the portal: rolls with the server config and hurts on a hit. The first hit of a day drinks a
+     * Fire Resistance potion from the pockets, if there is one; the empty bottle goes to the finds.
      *
      * @param level   the level
      * @param settler the settler
+     * @param day     the day of the trip
+     * @param finds   what the settler brings back
      */
-    void hour(ServerLevel level, Settler settler) {
+    void hour(ServerLevel level, Settler settler, long day, JobBuffer finds) {
         int damage = forced != null ? forced : damage(settler.getRandom(), CivModConfig.NETHERMINER_HIT_CHANCE_PERCENT.get(),
                 CivModConfig.NETHERMINER_DAMAGE_MIN.get(), CivModConfig.NETHERMINER_DAMAGE_MAX.get());
-        if (damage > 0) {
-            hit(level, settler, damage);
+        if (damage <= 0) {
+            return;
         }
+        float taken = heldOff(settler, day, damage, finds);
+        if (taken > 0) {
+            hit(level, settler, taken);
+        }
+    }
+
+    /** @return what of a hit gets through the potion of the day */
+    private float heldOff(Settler settler, long day, float damage, JobBuffer finds) {
+        if (ward == null || ward.day() != day) {
+            drink(settler, day, finds).ifPresent(drunk -> ward = drunk);
+        }
+        if (ward == null || ward.day() != day || ward.hits() == 0) {
+            return damage;
+        }
+        float taken = damage * ward.damageTaken();
+        ward = ward.afterHit();
+        return taken;
+    }
+
+    /** @return what the first Fire Resistance potion of the pockets holds off, once drunk */
+    private static Optional<FireWard> drink(Settler settler, long day, JobBuffer finds) {
+        Container inventory = settler.getInventory();
+        for (int slot = Settler.POCKETS_START; slot < Settler.POCKETS_START + Settler.POCKETS_SIZE; slot++) {
+            Optional<FireWard> drunk = FireWard.of(inventory.getItem(slot), day);
+            if (drunk.isPresent()) {
+                inventory.removeItem(slot, 1);
+                finds.add(new ItemStack(Items.GLASS_BOTTLE));
+                return drunk;
+            }
+        }
+        return Optional.empty();
     }
 
     /** @param damage the damage of every following hour instead of a roll, 0 for no hit */

@@ -1,0 +1,54 @@
+package com.gilfort.civmod.job;
+
+import java.util.Optional;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+
+/**
+ * What a Fire Resistance potion a Netherminer drank still holds off (vault {@code Jobs/Netherminer.md}): the next
+ * {@code hits} hits of the day, of each of which the share {@code damageTaken} still hurts. What is left at the end of the
+ * day is lost.
+ *
+ * @param day         the day the potion was drunk
+ * @param hits        the hits still covered
+ * @param damageTaken the share of a covered hit that gets through
+ */
+record FireWard(long day, int hits, float damageTaken) {
+
+    private static final int HITS = 3;
+    private static final int LONG_HITS = 8;
+    private static final float HALVED = 0.5F;
+    private static final float CANCELLED = 0.0F;
+    /** The duration of vanilla's plain potion in ticks: a longer one is a long potion. */
+    private static final int PLAIN_DURATION = 3600;
+
+    /**
+     * @param stack a thing
+     * @param day   the day it is drunk
+     * @return what it holds off from then on; empty unless it is a potion to drink with Fire Resistance
+     */
+    static Optional<FireWard> of(ItemStack stack, long day) {
+        if (!stack.is(Items.POTION)) {
+            return Optional.empty();
+        }
+        for (MobEffectInstance effect : stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects()) {
+            if (effect.is(MobEffects.FIRE_RESISTANCE)) {
+                if (effect.getAmplifier() > 0) {
+                    return Optional.of(new FireWard(day, HITS, CANCELLED));
+                }
+                return Optional.of(new FireWard(day, effect.getDuration() > PLAIN_DURATION ? LONG_HITS : HITS, HALVED));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** @return the ward after one more hit */
+    FireWard afterHit() {
+        return new FireWard(day, Math.max(0, hits - 1), damageTaken);
+    }
+}

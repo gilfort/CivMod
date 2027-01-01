@@ -168,7 +168,7 @@ final class NetherTrips {
         trip = new Trip(current.jobBlock(), current.portal(), current.day(), gameTime, awayTicks);
         work(level, job, current.jobBlock(), current.portal(), elapsed);
         if (awayTicks / DayClock.HOUR_TICKS > current.awayTicks() / DayClock.HOUR_TICKS) {
-            hazard.hour(level, settler);
+            hazard.hour(level, settler, current.day(), shell.workplace(current.jobBlock()).buffer());
         }
     }
 

@@ -5,7 +5,7 @@
   },
   "id": "armor",
   "show_title_separator": true,
-  "sort_number": 4,
+  "sort_number": 5,
   "text": "book.civmod.handbook.jobs.netherminer.armor.text",
   "title": "book.civmod.handbook.jobs.netherminer.armor.title"
 }
