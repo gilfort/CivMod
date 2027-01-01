@@ -1,10 +1,15 @@
 package com.gilfort.civmod.clothing;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.job.ArmorOrCloth;
 import com.gilfort.civmod.job.ClothingOrders;
 import com.gilfort.civmod.job.GuardArmor;
 import com.gilfort.civmod.job.GuardDuty;
@@ -32,11 +37,11 @@ import net.minecraft.world.level.storage.ValueOutput;
  * What a settler wears (vault {@code Systems/Needs.md}, decisions of 2026-11-21): the four armour slots of its inventory read as
  * clothing, putting pieces on, the daily wear and the questions the clothing need and the supply ask ({@link #pieces},
  * {@link #wants}). The pieces sit in the settler's inventory ({@link Settler#ARMOR_START}), so a piece that wears out or goes back
- * to the collect inventory is changed in one place. What counts as clothing is the settler's {@link Outfit}: cloth, or armor while it
- * holds a Guard job.
+ * to the collect inventory is changed in one place. What counts as clothing is the settler's {@link Outfit}: cloth, armor while it
+ * holds a Guard job, or either of the two while it holds the Netherminer job.
  * <p>
  * Wear is one step per day: {@link #step} applies it at the first check of a day, in live play and in catch-up alike. Armor does
- * not wear in step 1.
+ * not wear by the day.
  */
 public final class SettlerClothing {
 
@@ -66,12 +71,30 @@ public final class SettlerClothing {
     /**
      * A piece the settler wants, to ask for it.
      *
-     * @param slot    the slot
-     * @param minRank the lowest rank the replacement may have: the rank the tier needs, or that of the worn-out piece if higher
-     * @param maxRank the highest rank the settler puts on at its tier ({@link Outfit#maxRank})
-     * @param mark    {@link EnchantMark#NONE} for a plain piece; for a tier that asks for enchanted armor, the mark of the need tier
+     * @param slot      the slot
+     * @param minRank   the lowest rank the replacement may have: the rank the tier needs, or that of the worn-out piece if higher
+     * @param maxRank   the highest rank the settler puts on at its tier ({@link Outfit#maxRank})
+     * @param mark      {@link EnchantMark#NONE} for a plain piece; for a tier that asks for enchanted armor, the mark of the need tier
+     * @param outfit    the outfit the piece and its ranks belong to
+     * @param otherwise empty if the piece is asked for in any case; else it is only asked for while the settlement can supply it
      */
-    public record Want(EquipmentSlot slot, int minRank, int maxRank, EnchantMark mark) {
+    public record Want(EquipmentSlot slot, int minRank, int maxRank, EnchantMark mark, Outfit outfit, Optional<Otherwise> otherwise) {
+
+        private Want of(Outfit other) {
+            return new Want(slot, minRank, maxRank, mark, other, Optional.empty());
+        }
+
+        private Want ifAvailable(@Nullable Want instead) {
+            return new Want(slot, minRank, maxRank, mark, outfit, Optional.of(new Otherwise(Optional.ofNullable(instead))));
+        }
+    }
+
+    /**
+     * What is asked for when the settlement cannot supply a {@link Want}.
+     *
+     * @param want the piece to ask for instead, empty for nothing
+     */
+    public record Otherwise(Optional<Want> want) {
     }
 
     /**
@@ -125,10 +148,14 @@ public final class SettlerClothing {
     }
 
     /**
-     * @return what counts as the settler's clothing: armor while it holds a Guard job, cloth otherwise
+     * @return what counts as the settler's clothing: armor while it holds a Guard job, armor or cloth while it holds the
+     *         Netherminer job, cloth otherwise
      */
     public Outfit outfit() {
-        return GuardDuty.holdsGuardJob(settler) ? GuardArmor.OUTFIT : ClothOutfit.INSTANCE;
+        if (GuardDuty.holdsGuardJob(settler)) {
+            return GuardArmor.OUTFIT;
+        }
+        return ArmorOrCloth.isFor(settler) ? ArmorOrCloth.OUTFIT : ClothOutfit.INSTANCE;
     }
 
     /**
@@ -191,7 +218,10 @@ public final class SettlerClothing {
      * @return the four slots as that tier's need sees them, in the order of {@link ClothingRules#SLOTS}
      */
     public List<Piece> pieces(int tier) {
-        Outfit outfit = outfit();
+        return pieces(outfit(), tier);
+    }
+
+    private List<Piece> pieces(Outfit outfit, int tier) {
         List<Piece> pieces = new ArrayList<>(ClothingRules.SLOTS.size());
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             ItemStack stack = worn(slot);
@@ -211,23 +241,46 @@ public final class SettlerClothing {
 
     /**
      * The pieces to ask for: one per slot that is empty or holds too low a rank, and one per worn-out piece, whose replacement must
-     * be of the same or a higher rank. Nothing at tier 1.
+     * be of the same or a higher rank. Nothing at tier 1. Where armor or cloth will do, armor is wanted over cloth while the
+     * settlement can supply it, and cloth in its place for a slot that holds neither.
      *
      * @param tier a need tier
      * @return what the settler wants for that tier, in the order of {@link ClothingRules#SLOTS}
      */
     public List<Want> wants(int tier) {
         Outfit outfit = outfit();
+        return outfit == ArmorOrCloth.OUTFIT ? armorOrClothWants(tier) : wants(outfit, tier);
+    }
+
+    private List<Want> armorOrClothWants(int tier) {
+        Map<EquipmentSlot, Want> cloth = new LinkedHashMap<>();
+        for (Want want : wants(ArmorOrCloth.OUTFIT, tier)) {
+            if (!GuardArmor.isArmor(worn(want.slot()))) {
+                cloth.put(want.slot(), want.of(ClothOutfit.INSTANCE));
+            }
+        }
+        List<Want> wants = new ArrayList<>();
+        for (Want armor : wants(GuardArmor.OUTFIT, tier)) {
+            Want instead = cloth.remove(armor.slot());
+            // Armor that is worn is replaced by armor, as for a Guard.
+            wants.add(GuardArmor.isArmor(worn(armor.slot())) ? armor : armor.ifAvailable(instead));
+        }
+        wants.addAll(cloth.values());
+        return wants;
+    }
+
+    private List<Want> wants(Outfit outfit, int tier) {
         int required = outfit.requiredRank(tier);
         EnchantMark mark = outfit.enchantMark(tier);
         if (required == Outfit.NO_RANK) {
             return List.of();
         }
         List<Want> wants = new ArrayList<>();
-        for (Piece piece : pieces(tier)) {
+        for (Piece piece : pieces(outfit, tier)) {
             switch (piece.state()) {
-                case MISSING -> wants.add(new Want(piece.slot(), required, outfit.maxRank(tier), mark));
-                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, outfit.rank(piece.stack())), outfit.maxRank(tier), mark));
+                case MISSING -> wants.add(new Want(piece.slot(), required, outfit.maxRank(tier), mark, outfit, Optional.empty()));
+                case WORN_OUT -> wants.add(new Want(piece.slot(), Math.max(required, outfit.rank(piece.stack())), outfit.maxRank(tier), mark,
+                        outfit, Optional.empty()));
                 case MET -> { }
             }
         }
@@ -273,7 +326,7 @@ public final class SettlerClothing {
      */
     public boolean dress(Stock stock, int tier) {
         Outfit outfit = outfit();
-        ToolPreference preference = outfit == GuardArmor.OUTFIT && settler.level() instanceof ServerLevel level
+        ToolPreference preference = outfit != ClothOutfit.INSTANCE && settler.level() instanceof ServerLevel level
                 ? ClothingOrders.preference(level, settler) : ToolPreference.BEST;
         boolean dressed = false;
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
@@ -284,7 +337,9 @@ public final class SettlerClothing {
 
     private boolean dress(Stock stock, EquipmentSlot slot, int tier, Outfit outfit, ToolPreference preference) {
         ItemStack old = worn(slot);
-        if (preference == ToolPreference.SMALLEST && outfit.meets(old, tier) && !ClothingRules.isWornOut(old)) {
+        // Cloth that meets the need still gives way to armor.
+        boolean clothBelowArmor = outfit == ArmorOrCloth.OUTFIT && !GuardArmor.isArmor(old);
+        if (preference == ToolPreference.SMALLEST && !clothBelowArmor && outfit.meets(old, tier) && !ClothingRules.isWornOut(old)) {
             return false;
         }
         List<ItemStack> contents = stock.contents();
@@ -312,8 +367,12 @@ public final class SettlerClothing {
         return true;
     }
 
-    /** The higher rank first (the lower one with "smallest"), then the one with more durability left. */
+    /** Armor before cloth, then the higher rank (the lower one with "smallest"), then the one with more durability left. */
     private static boolean better(Outfit outfit, ToolPreference preference, ItemStack candidate, ItemStack other) {
+        int byKind = Boolean.compare(GuardArmor.isArmor(candidate), GuardArmor.isArmor(other));
+        if (byKind != 0) {
+            return byKind > 0;
+        }
         int byRank = Integer.compare(outfit.rank(candidate), outfit.rank(other)) * (preference == ToolPreference.SMALLEST ? -1 : 1);
         return byRank != 0 ? byRank > 0 : ClothingRules.durability(candidate) > ClothingRules.durability(other);
     }
@@ -378,17 +437,16 @@ public final class SettlerClothing {
         }
         long passed = day - days.checkedDay();
         long missionDays = days.missionDaysIn(days.checkedDay(), day - 1);
-        if (outfit().wearsOut()) {
-            wear(passed - missionDays, missionDays);
-        }
+        wear(passed - missionDays, missionDays);
         days = days.checkedOn(day);
     }
 
     private void wear(long ordinaryDays, long missionDays) {
         boolean damaged = false;
+        Outfit outfit = outfit();
         for (EquipmentSlot slot : ClothingRules.SLOTS) {
             ItemStack piece = worn(slot);
-            if (piece.isEmpty() || !piece.isDamageableItem()) {
+            if (piece.isEmpty() || !piece.isDamageableItem() || !outfit.wearsOut(piece)) {
                 continue;
             }
             long damage = ordinaryDays * damagePerDay(piece, CivModConfig.CLOTHING_WEAR_PERCENT.get())

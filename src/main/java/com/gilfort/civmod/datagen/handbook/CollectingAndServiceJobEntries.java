@@ -42,6 +42,7 @@ import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.ChildRules;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
@@ -213,6 +214,20 @@ final class CollectingAndServiceJobEntries {
 
                         Lose the portal, the block or the job and it is back at once with what it has. It leaves only once
                         a day.
+                        """),
+                new HandbookPage.Text("danger", "Danger", HandbookChapter.text("""
+                        Each hour there it has a %d %% chance to take %d to %d damage (default). Armor lowers it and
+                        wears. It never dies there.
+
+                        It leaves with half health or more and not hungry. Below %d %% health it returns at once.
+                        """,
+                        CivModConfig.NETHERMINER_HIT_CHANCE_PERCENT.getDefault(), CivModConfig.NETHERMINER_DAMAGE_MIN.getDefault(),
+                        CivModConfig.NETHERMINER_DAMAGE_MAX.getDefault(), ThreatRules.SEVERE_BELOW_PERCENT)),
+                new HandbookPage.Text("armor", "Armor", """
+                        Armor or cloth, both meet its clothing need. With Auto supply the Clerk orders armor if the
+                        settlement has it or can make it, else cloth.
+
+                        With an Administrator, chat tells you when it comes back severely injured.
                         """),
                 new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
                         Netherrack is %d %% of the finds, quartz %d %%, ancient debris %s %% (default).

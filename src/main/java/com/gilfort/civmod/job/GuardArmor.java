@@ -74,7 +74,7 @@ public final class GuardArmor implements Outfit {
 
     /** Armor has no daily wear; it wears only by hits ({@link com.gilfort.civmod.clothing.ArmorWear}). */
     @Override
-    public boolean wearsOut() {
+    public boolean wearsOut(ItemStack piece) {
         return false;
     }
 
