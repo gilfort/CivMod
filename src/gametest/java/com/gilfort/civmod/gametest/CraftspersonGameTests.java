@@ -81,6 +81,7 @@ public final class CraftspersonGameTests {
             register(helper, "craftsperson_checkmark_limit", CraftspersonGameTests::checkmarkLimit);
             register(helper, "craftsperson_chain_resolution", CraftspersonGameTests::chainResolution);
             register(helper, "craftsperson_catch_up_crafting", CraftspersonGameTests::catchUpCrafting);
+            register(helper, "craftsperson_catch_up_fetching_round", CraftspersonGameTests::catchUpFetchingRound);
             register(helper, "craftsperson_fallback", CraftspersonGameTests::fallback);
             register(helper, "craftsperson_missing_request_amount", CraftspersonGameTests::missingRequestAmount);
             register(helper, "craftsperson_claim_split", CraftspersonGameTests::claimSplit);
@@ -646,6 +647,39 @@ public final class CraftspersonGameTests {
         settler.getWork().decideNow(level);
         helper.assertTrue(settler.getWork().status(craft) == JobStatus.FETCHING_INPUTS, "The counter is still reachable: "
                 + settler.getWork().status(craft) + ", request " + Requests.get(settlement, request));
+        TestAssignments.unassign(data, clerk);
+        settler.discard();
+        helper.succeed();
+    }
+
+    /**
+     * A catch-up that meets a live round still fetching its inputs takes them at once and finishes the round.
+     */
+    private static void catchUpFetchingRound(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = StockRuleGameTests.workingClerk(helper);
+        SettlementData data = SettlementData.get(level);
+        Settlement settlement = data.settlementAt(clerk).orElseThrow();
+        Container chest = (Container) level.getBlockEntity(helper.absolutePos(new BlockPos(4, 1, 1)));
+        chest.setItem(0, new ItemStack(Items.OAK_LOG, 1));
+        chest.setItem(1, new ItemStack(Items.COBBLESTONE, 3));
+        helper.assertTrue(StockRules.setRule(data, clerk, StockRule.minimum(0, ItemKey.of(Items.STONE_PICKAXE), 1, 0)), "Rule set");
+        StockRules.check(level, clerk, ClerkGameTests.MORNING);
+
+        BlockPos craft = craftsperson(helper, new BlockPos(1, 1, 5));
+        placeTable(helper, new BlockPos(3, 1, 5));
+        define(helper, craft, 0, Items.STONE_PICKAXE);
+        define(helper, craft, 1, Items.STICK);
+        define(helper, craft, 2, Items.OAK_PLANKS);
+        Settler settler = craftsperson(helper, craft, new BlockPos(2, 1, 7), "Cora");
+        settler.getWork().decideNow(level);
+        helper.assertTrue(settler.getWork().status(craft) == JobStatus.FETCHING_INPUTS, "Fetching: " + settler.getWork().status(craft));
+        helper.assertTrue(settler.getWork().buffer(craft).count() == 0, "Nothing fetched yet");
+
+        catchUp(level, settler, 4000L);
+
+        helper.assertTrue(ClerkStorage.stock(level, clerk, true).count(stack -> stack.is(Items.STONE_PICKAXE)) == 1, "Pickaxe delivered");
+        helper.assertTrue(Requests.byPriority(settlement).isEmpty(), "Request done: " + Requests.byPriority(settlement));
         TestAssignments.unassign(data, clerk);
         settler.discard();
         helper.succeed();

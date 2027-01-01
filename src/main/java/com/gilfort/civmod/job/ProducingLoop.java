@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.google.common.base.Suppliers;
 
+import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.BlockingReason;
 import com.gilfort.civmod.api.JobCraftingRecipe;
 import com.gilfort.civmod.api.OwnStep;
@@ -1904,7 +1905,17 @@ public final class ProducingLoop implements CategoryLoop {
         Workplace workplace = shell.workplace(jobBlock);
         double ticks = workTicks;
         int operations = 0;
+        Progress last = null;
         while (ticks > 0.0) {
+            Progress progress = Progress.of(workplace, ticks);
+            if (progress.equals(last)) {
+                // A step that changed nothing would repeat forever: the next job takes the rest of the time.
+                Round stuck = progress.round();
+                CivMod.LOGGER.warn("Catch-up of {} at {} makes no progress, stopped: phase {}, item {}, {} ticks left", settler.getUUID(), jobBlock,
+                        progress.phase(), stuck == null ? null : stuck.item, ticks);
+                return new SimulatedWork(operations, ticks);
+            }
+            last = progress;
             if (workplace.round() == null) {
                 if (workplace.dropOffPending() || (workplace.buffer().shouldDeliver() && shell.delivery().deliverable(job))) {
                     workplace.setDropOffPending(false);
@@ -1930,12 +1941,14 @@ public final class ProducingLoop implements CategoryLoop {
                     clock += SettlerWork.DECISION_INTERVAL;
                     continue;
                 }
-                Round round = pick.round().get();
-                workplace.setRound(round);
-                if (round.phase != Round.Phase.WAIT) {
-                    for (BlockPos source : List.copyOf(round.sources)) {
-                        fetch(level, job, site, round, source, ClerkStorage.stock(level, source, DayClock.dayTime((long) clock), true), Moment.simulated(clock, span));
-                    }
+                workplace.setRound(pick.round().get());
+                continue;
+            }
+            Round round = workplace.round();
+            if (round.phase == Round.Phase.FETCH) {
+                // Also a live round the catch-up found on its way to the inputs: it takes the rest at once.
+                for (BlockPos source : List.copyOf(round.sources)) {
+                    fetch(level, job, site, round, source, ClerkStorage.stock(level, source, DayClock.dayTime((long) clock), true), Moment.simulated(clock, span));
                 }
                 if (round.always() && workplace.round() == null) {
                     // Failed at once: the next decision goes on, so a pattern that keeps failing cannot spin here.
@@ -1944,7 +1957,6 @@ public final class ProducingLoop implements CategoryLoop {
                 }
                 continue;
             }
-            Round round = workplace.round();
             if (round.phase == Round.Phase.WAIT) {
                 long now = (long) clock;
                 if (round.always() && requested(level, job, site, needs(level, job, site, Patterns.usable(level, site.block(), job.jobType()), now,
@@ -2007,6 +2019,15 @@ public final class ProducingLoop implements CategoryLoop {
             }
         }
         return new SimulatedWork(operations, 0.0);
+    }
+
+    /** Where a catch-up step stands; two equal ones in a row mean the step changed nothing. */
+    private record Progress(@Nullable Round round, Round.@Nullable Phase phase, double ticks) {
+
+        static Progress of(Workplace workplace, double ticks) {
+            Round round = workplace.round();
+            return new Progress(round, round == null ? null : round.phase, ticks);
+        }
     }
 
     /**
