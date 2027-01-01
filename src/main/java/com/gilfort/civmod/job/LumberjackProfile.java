@@ -18,7 +18,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,12 +58,12 @@ public final class LumberjackProfile implements SecondaryToolProfile, RoamingPro
 
     @Override
     public boolean isWorkPlace(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).is(BlockTags.LOGS);
+        return level.isLoaded(pos) && WoodScan.isStem(level.getBlockState(pos));
     }
 
     @Override
     public boolean isAssignableWorkPlace(Level level, BlockPos pos) {
-        return level.getBlockState(pos).is(BlockTags.LOGS);
+        return WoodScan.isStem(level.getBlockState(pos));
     }
 
     @Override

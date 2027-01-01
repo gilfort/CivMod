@@ -150,7 +150,15 @@ final class CollectingAndServiceJobEntries {
                         The Workers tab can add leaves, which need shears. With a Silk Touch axe the rest is leaves only.
                         The Found tab switches woods off.
                         """,
-                        HandbookChapter.percent(LumberjackOutput.COMMON_SHARE)))
+                        HandbookChapter.percent(LumberjackOutput.COMMON_SHARE))),
+                new HandbookPage.Text("mushrooms", "Huge mushrooms", """
+                        Mushroom stems count as logs. Brown and red huge mushrooms give mushrooms, crimson and warped
+                        fungi give stems.
+
+                        Instead of a sapling, a huge fungus gives a fungus, a wart block or shroomlight. No shears needed.
+
+                        Mushroom blocks need a Silk Touch axe.
+                        """)
         };
     }
 
