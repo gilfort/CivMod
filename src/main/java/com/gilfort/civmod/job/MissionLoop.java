@@ -1,7 +1,6 @@
 package com.gilfort.civmod.job;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -32,14 +31,9 @@ import com.gilfort.civmod.settlement.SettlementData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 /**
  * Work loop of the Mission Job Category (vault {@code Systems/Mission Jobs.md}). A settler whose Mission Job gets its
@@ -396,7 +390,7 @@ final class MissionLoop implements CategoryLoop {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
-            List<ItemStack> loot = loot(level, mission, MissionRules.rolls(mission, skill));
+            List<ItemStack> loot = MissionLoot.roll(level, settler, mission, MissionRules.rolls(mission, skill));
             if (catchUp) {
                 shell.catchUp().deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
             } else {
@@ -495,20 +489,6 @@ final class MissionLoop implements CategoryLoop {
                 action.accept(villager);
             }
         }
-    }
-
-    /** Rolls the loot: each roll uses one of the mission's loot tables at random. */
-    private List<ItemStack> loot(ServerLevel level, Mission mission, int rolls) {
-        LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, settler.position())
-                .withOptionalParameter(LootContextParams.THIS_ENTITY, settler)
-                .create(LootContextParamSets.CHEST);
-        List<ItemStack> loot = new ArrayList<>();
-        for (int i = 0; i < rolls; i++) {
-            ResourceKey<LootTable> table = mission.lootTables().get(level.getRandom().nextInt(mission.lootTables().size()));
-            loot.addAll(level.getServer().reloadableRegistries().getLootTable(table).getRandomItems(params));
-        }
-        return loot;
     }
 
     /**
