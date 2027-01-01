@@ -431,6 +431,12 @@ final class CollectingAndServiceJobEntries {
                         """,
                         HandbookChapter.clock(MissionRules.DEPARTURE_END))),
                 riskPage(),
+                new HandbookPage.Text("totem", "A second chance", """
+                        Put a Totem of Undying into the offhand or a pocket of a settler. If the mission would end in
+                        its death, the Totem is used up and the outcome is rolled once more.
+
+                        A second death stands. The board shows who carries a Totem.
+                        """),
                 new HandbookPage.Text("rewards", "Rewards", HandbookChapter.text("""
                         A success pays one extra loot roll per %d skill levels above the mission's level.
 

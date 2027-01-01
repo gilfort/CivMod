@@ -475,9 +475,9 @@ public final class SettlerWork {
         return loops.missions().returnIfDue(level, clock);
     }
 
-    /** Fixes the outcome of every following mission instead of rolling it (for tests). */
-    public void forceMissionOutcome(com.gilfort.civmod.mission.MissionRules.Outcome outcome) {
-        loops.missions().forceOutcome(outcome);
+    /** Fixes the outcomes of the following mission rolls, in order and the last one repeating (for tests). */
+    public void forceMissionOutcome(com.gilfort.civmod.mission.MissionRules.Outcome... outcomes) {
+        loops.missions().forceOutcome(outcomes);
     }
 
     /**

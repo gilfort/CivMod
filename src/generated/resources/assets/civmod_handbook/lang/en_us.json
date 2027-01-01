@@ -191,6 +191,8 @@
   "book.civmod.handbook.jobs.adventurer.rewards.title": "Rewards",
   "book.civmod.handbook.jobs.adventurer.risk.text": "At the mission's level: 75 %% success, 3 %% death, the rest fails and brings no loot (default). More\nskill helps, less hurts.\n\nA settler who dies out there is gone for good, with all it carried.\n",
   "book.civmod.handbook.jobs.adventurer.risk.title": "Risk",
+  "book.civmod.handbook.jobs.adventurer.totem.text": "Put a Totem of Undying into the offhand or a pocket of a settler. If the mission would end in\nits death, the Totem is used up and the outcome is rolled once more.\n\nA second death stands. The board shows who carries a Totem.\n",
+  "book.civmod.handbook.jobs.adventurer.totem.title": "A second chance",
   "book.civmod.handbook.jobs.adventurer.trip.text": "Settlers set out in the morning, before 10:00, and return in the evening of the last day. The board\nshows how many days a mission takes.\n\nLoot goes to the drop-off.\n",
   "book.civmod.handbook.jobs.adventurer.trip.title": "The trip",
   "book.civmod.handbook.jobs.adventurer.who.text": "A free settler takes the hardest marked mission its skill reaches.\n\nRight-click a marked mission to give it to one settler, whatever the skill. A hurt settler stays\nhome.\n",
