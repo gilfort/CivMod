@@ -9,7 +9,9 @@ import java.util.UUID;
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.job.MissionEquipment;
 import com.gilfort.civmod.job.MissionTotem;
+import com.gilfort.civmod.mission.MissionOdds;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.Missions;
@@ -82,8 +84,9 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
      * @param job   its Mission Job
      * @param skill its effective Mission Job skill (capped by the board level)
      * @param totem whether it carries a Totem that would save it on a mission
+     * @param odds  what its equipment changes about its chances
      */
-    public record MissionSettler(UUID id, String name, Job job, int skill, boolean totem) {
+    public record MissionSettler(UUID id, String name, Job job, int skill, boolean totem, MissionOdds odds) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, MissionSettler> STREAM_CODEC = StreamCodec.composite(
@@ -92,6 +95,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
                 Job.STREAM_CODEC, MissionSettler::job,
                 ByteBufCodecs.VAR_INT, MissionSettler::skill,
                 ByteBufCodecs.BOOL, MissionSettler::totem,
+                MissionOdds.STREAM_CODEC, MissionSettler::odds,
                 MissionSettler::new);
     }
 
@@ -143,7 +147,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
             settler.getWork().missionTrip().ifPresent(trip -> taken.add(new TakenMission(assignee.name(), trip.mission(), trip.departed())));
             settler.getWorkingJobs().stream().filter(job -> job.jobBlock().equals(pos) && job.jobType().category() == JobCategory.MISSION).findFirst()
                     .ifPresent(job -> settlers.add(new MissionSettler(assignee.id(), assignee.name(), job.jobType(),
-                            settler.getWork().effectiveLevel(job), MissionTotem.carries(settler))));
+                            settler.getWork().effectiveLevel(job), MissionTotem.carries(settler), MissionEquipment.odds(settler, job))));
         }
         List<MissionOffer.Entry> offer = SettlementWorld.missionOffer(level, pos);
         SettlementData data = SettlementData.get(level);

@@ -50,6 +50,11 @@ final class MissionGear {
         this.settler = shell.settler();
     }
 
+    /** @return whether it is a weapon that counts on a mission, whatever its tier */
+    static boolean isWeapon(ItemStack stack) {
+        return stack.is(WEAPONS);
+    }
+
     /** The tiers of the tool staircase a skill allows, with nothing required and so nothing enchanted. */
     private static ToolStaircase.Rule rule(int skill) {
         return new ToolStaircase.Rule(ToolStaircase.forSkill(skill).allowed(), ToolStaircase.NO_TIER, false);

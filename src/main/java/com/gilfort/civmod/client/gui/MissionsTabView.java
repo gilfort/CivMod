@@ -285,7 +285,7 @@ final class MissionsTabView implements JobBlockTabView {
 
     /** The chances of a settler of the board on a mission, from the outcome constants the server sent. */
     private MissionRules.Chances chances(Mission mission, MissionsTabData.MissionSettler settler) {
-        return MissionRules.chances(board().rules(), mission.recommendedLevel(), settler.skill(), settler.job());
+        return MissionRules.chances(board().rules(), mission.recommendedLevel(), settler.skill(), settler.job(), settler.odds());
     }
 
     /** "Success: 75%", "Failed: 22%", "Death: 3%" on one line each, the death chance in red when it is high. */

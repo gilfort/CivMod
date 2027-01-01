@@ -52,7 +52,7 @@ public final class MissionTotemGameTests {
     }
 
     /** Runs {@code whileAway} once the settler has vanished on its mission. */
-    private static void onceAway(GameTestHelper helper, Settler settler, Consumer<MissionTrip> whileAway) {
+    static void onceAway(GameTestHelper helper, Settler settler, Consumer<MissionTrip> whileAway) {
         ServerLevel level = helper.getLevel();
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         boolean[] done = new boolean[1];

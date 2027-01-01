@@ -375,7 +375,8 @@ final class MissionLoop implements CategoryLoop {
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
-        MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType());
+        MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType(),
+                MissionEquipment.odds(settler, job));
         MissionRules.Outcome outcome = roll(level, chances);
         if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
             // A Totem saves only once: whatever the second roll says stands.
@@ -384,6 +385,7 @@ final class MissionLoop implements CategoryLoop {
         if (outcome == MissionRules.Outcome.DEATH) {
             return outcome;
         }
+        MissionEquipment.wear(settler, job, mission.days());
         Component message = Component.translatable("civmod.settler.mission.returned." + outcome.name().toLowerCase(Locale.ROOT),
                 settler.getName(), mission.title());
         if (outcome == MissionRules.Outcome.SUCCESS && mission.villagers().isPresent()) {

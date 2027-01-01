@@ -5,7 +5,7 @@
   },
   "id": "risk",
   "show_title_separator": true,
-  "sort_number": 5,
+  "sort_number": 6,
   "text": "book.civmod.handbook.jobs.adventurer.risk.text",
   "title": "book.civmod.handbook.jobs.adventurer.risk.title"
 }

@@ -43,6 +43,7 @@ import com.gilfort.civmod.job.ToolTiers;
 import com.gilfort.civmod.job.VeggyFarmerProfile;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
+import com.gilfort.civmod.mission.EquipmentRules;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.ChildRules;
 import com.gilfort.civmod.npc.ThreatRules;
@@ -423,6 +424,7 @@ final class CollectingAndServiceJobEntries {
 
                         You can hand it any sword, axe, spear, bow, crossbow or trident. It also leaves without one.
                         """),
+                protectionPage(),
                 new HandbookPage.Text("who", "Who goes", """
                         A free settler takes the hardest marked mission its skill reaches.
 
@@ -451,6 +453,18 @@ final class CollectingAndServiceJobEntries {
                         """,
                         MissionRules.LEVELS_PER_EXTRA_ROLL))
         };
+    }
+
+    private static HandbookPage protectionPage() {
+        EquipmentRules rules = EquipmentRules.FALLBACK;
+        return new HandbookPage.Text("protection", "Gear and death", HandbookChapter.text("""
+                Armor takes away up to %d %% of the death chance per piece, the weapon up to %d %%, by material.
+                Netherite counts in full. Protection and damage enchantments add %d %% per level.
+
+                Below %d %% there is no death. Each mission day costs %d durability per piece (default).
+                """,
+                HandbookChapter.percent(rules.armorPerPiece()), HandbookChapter.percent(rules.weaponShare()),
+                HandbookChapter.percent(rules.enchantmentPerLevel()), HandbookChapter.percent(rules.deathFloor()), rules.wearPerDay()));
     }
 
     private static HandbookPage offerPage() {
