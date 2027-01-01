@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.mission.EquipmentRules;
@@ -14,6 +15,7 @@ import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.TestSettlements;
+import com.google.gson.JsonParser;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -42,6 +44,8 @@ public final class MissionProvisionsGameTests {
             TestFunctions.register(helper, "mission_provisions_full", MissionProvisionsGameTests::fullRation);
             TestFunctions.register(helper, "mission_provisions_partial", MissionProvisionsGameTests::partialRation);
             TestFunctions.register(helper, "mission_provisions_success", MissionProvisionsGameTests::success);
+            TestFunctions.register(helper, "mission_provisions_catch_up", MissionProvisionsGameTests::catchUp);
+            TestFunctions.register(helper, "mission_provisions_no_food", MissionProvisionsGameTests::noFood);
             TestFunctions.register(helper, "mission_provisions_board", MissionProvisionsGameTests::board);
         });
     }
@@ -118,6 +122,32 @@ public final class MissionProvisionsGameTests {
                     && (settler.getSkills().get(ModJobs.ADVENTURER.get()).exp() != expBefore
                             || settler.getSkills().get(ModJobs.ADVENTURER.get()).level() != levelBefore), "EXP gained");
         });
+    }
+
+    /** A return caught up later rolls with the bonus taken at departure. */
+    private static void catchUp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Settler settler = MissionRunGameTests.adventurer(helper);
+        settler.getInventory().setItem(Settler.POCKETS_START, new ItemStack(Items.COOKED_BEEF));
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(MissionRunGameTests.near(trip.successBonus(), 0.10), "Taken at departure: " + trip.successBonus());
+            // A bonus of 100 points leaves no other outcome than success.
+            settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
+                    Optional.of(trip.withSuccessBonus(1.0))));
+            settler.getWork().setCatchUp(level.getOverworldClockTime(), trip.returnTime() + 1000);
+            CatchUp.runNow(level, List.of(settler));
+            helper.assertFalse(settler.isRemoved() || settler.getWork().isAway(), "Back");
+            Container board = (Container) level.getBlockEntity(helper.absolutePos(MissionRunGameTests.BOARD));
+            helper.assertFalse(board.isEmpty() && settler.getWork().buffer(trip.board()).isEmpty(), "A success with loot");
+        });
+    }
+
+    /** With no food to take, there is no bonus to show. */
+    private static void noFood(GameTestHelper helper) {
+        EquipmentRules none = EquipmentRules.merge(List.of(JsonParser.parseString("{\"food_per_day\": 0}")));
+        helper.assertTrue(none.offeredProvisionBonus() == 0.0, "No food, no bonus: " + none);
+        helper.assertTrue(MissionRunGameTests.near(EquipmentRules.FALLBACK.offeredProvisionBonus(), 0.10), "With food: +10");
+        helper.succeed();
     }
 
     /** The Missions tab tells the client what full provisions add; the chances it shows leave them out. */

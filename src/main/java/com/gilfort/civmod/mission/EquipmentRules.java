@@ -84,6 +84,13 @@ public record EquipmentRules(double armorPerPiece, double weaponShare, List<Doub
     }
 
     /**
+     * @return what full provisions add to the success chance; 0 if no food is taken
+     */
+    public double offeredProvisionBonus() {
+        return foodPerDay > 0 ? provisionBonus : 0.0;
+    }
+
+    /**
      * Merges JSON files in order (later values override).
      *
      * @param files parsed JSON files

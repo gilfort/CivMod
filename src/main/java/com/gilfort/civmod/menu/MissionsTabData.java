@@ -159,7 +159,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
         List<Identifier> auto = JobBlockSite.blockAt(level, pos).map(block -> block.missionOffer().auto().stream()
                 .sorted(Comparator.comparing(Identifier::toString)).toList()).orElse(List.of());
         return new MissionsTabData(offer, taken, settlers, OutcomeRules.get(), available, auto,
-                EquipmentRules.get().provisionBonus());
+                EquipmentRules.get().offeredProvisionBonus());
     }
 
     /**
