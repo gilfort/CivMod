@@ -125,7 +125,10 @@ public final class ClothingOrders {
         return instead;
     }
 
-    /** Whether such a piece is held for the settler, on its way to it, in the Home Clerk's store or made by a producer. */
+    /**
+     * Whether such a piece is held for the settler, on its way to it, in the Home Clerk's store or made by a producer; an
+     * enchanted one a producer makes also needs somebody who can enchant it.
+     */
     private static boolean available(ServerLevel level, Settler settler, Place place, Want want) {
         Settlement settlement = place.site().settlement();
         ReservedFor me = ReservedFor.settler(settler.getUUID());
@@ -136,8 +139,11 @@ public final class ClothingOrders {
             return true;
         }
         boolean stepsUp = ToolOrders.preference(place.site()) == ToolPreference.SMALLEST && !want.mark().isMarked();
-        return stepsUp ? producibleFrom(level, settlement, want, want.outfit(), want.minRank()).isPresent()
-                : producible(level, settlement, ofRank(want, want.outfit(), want.minRank())).isPresent();
+        if (stepsUp) {
+            return producibleFrom(level, settlement, want, want.outfit(), want.minRank()).isPresent();
+        }
+        Optional<Item> made = producible(level, settlement, ofRank(want, want.outfit(), want.minRank()));
+        return made.filter(item -> !want.mark().isMarked() || Producers.canEnchant(level, settlement, ItemKey.of(item), want.mark())).isPresent();
     }
 
     /** What the supply holds for the settler for a want. */

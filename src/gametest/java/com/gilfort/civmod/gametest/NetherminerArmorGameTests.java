@@ -47,6 +47,7 @@ public final class NetherminerArmorGameTests {
 
     /** Skill 30 is need tier 2: armor of T1 (copper, chainmail) or better, allowed up to T2. */
     private static final int TIER_2_SKILL = 30;
+    private static final int TIER_4_SKILL = 70;
     private static final int TOP_LEVEL = 5;
 
     private NetherminerArmorGameTests() {
@@ -58,6 +59,7 @@ public final class NetherminerArmorGameTests {
             TestFunctions.register(helper, "netherminer_armor_or_cloth", NetherminerArmorGameTests::armorOrCloth);
             TestFunctions.register(helper, "netherminer_armor_supply", NetherminerArmorGameTests::supply);
             TestFunctions.register(helper, "netherminer_armor_ordered", NetherminerArmorGameTests::ordered);
+            TestFunctions.register(helper, "netherminer_armor_enchanted", NetherminerArmorGameTests::enchanted);
             TestFunctions.register(helper, "netherminer_armor_wear", NetherminerArmorGameTests::dailyWear);
         });
     }
@@ -155,6 +157,34 @@ public final class NetherminerArmorGameTests {
         List<Request> asked = requests(settlement, settler);
         helper.assertTrue(asked.size() == 1 && asked.getFirst().item().item() == helmet, "Only what can be made, over cloth: " + asked);
         TestAssignments.unassign(SettlementData.get(level), shop);
+        ToolSupplyGameTests.finish(helper, settler);
+    }
+
+    /**
+     * At need tier 4 armor is ordered enchanted: without someone who can enchant, an empty slot gets cloth although
+     * somebody makes the plain piece.
+     */
+    private static void enchanted(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos clerk = ToolSupplyGameTests.clerkWith(helper, List.of());
+        Settlement settlement = ToolSupplyGameTests.settlement(helper, clerk);
+        Settler settler = netherminer(helper);
+        settler.getSkills().set(ModJobs.NETHERMINER.get(), new SettlerSkills.Skill(TIER_4_SKILL, 0));
+        BlockPos shop = CraftspersonGameTests.craftsperson(helper, new BlockPos(1, 1, 5));
+        Item helmet = GuardArmor.OUTFIT.itemsFor(GuardArmor.OUTFIT.requiredRank(4), EquipmentSlot.HEAD).getFirst();
+        helper.assertTrue(Patterns.setOutput(level, shop, ModJobs.CRAFTSPERSON.get(), 0, ItemKey.of(helmet)).orElseThrow().checked(), "Pattern");
+        TestAssignments.assign(SettlementData.get(level), shop, UUID.randomUUID(), "Cora", settlement.id(), List.of());
+        check(helper, settler, today(level));
+        List<Request> asked = requests(settlement, settler);
+        helper.assertTrue(asked.size() == 4 && asked.stream().allMatch(request -> ClothingRules.isClothing(request.item().toStack())),
+                "Cloth while nobody enchants: " + asked);
+        BlockPos table = EnchanterGameTests.workshop(helper, new BlockPos(1, 1, 7), false);
+        TestAssignments.assign(SettlementData.get(level), table, UUID.randomUUID(), "Ench", settlement.id(), List.of(), ModJobs.ENCHANTER.get());
+        check(helper, settler, today(level) + 1);
+        helper.assertTrue(requests(settlement, settler).stream().anyMatch(request -> request.item().item() == helmet && request.marked()),
+                "Enchanted armor once somebody enchants: " + requests(settlement, settler));
+        TestAssignments.unassign(SettlementData.get(level), shop);
+        TestAssignments.unassign(SettlementData.get(level), table);
         ToolSupplyGameTests.finish(helper, settler);
     }
 

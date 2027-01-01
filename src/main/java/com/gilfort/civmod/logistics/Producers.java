@@ -1,5 +1,9 @@
 package com.gilfort.civmod.logistics;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
 import com.gilfort.civmod.settlement.Patterns;
 import com.gilfort.civmod.settlement.Settlement;
 
@@ -28,6 +32,18 @@ public final class Producers {
         }
         return settlement.blocks().stream().flatMap(block -> block.assignees().stream().filter(assignee -> Patterns.hasLibrary(block, assignee.job())))
                 .anyMatch(assignee -> Patterns.profile(assignee.job()).ownStep().filter(step -> step.claims(level, request)).isPresent());
+    }
+
+    /**
+     * @param level      the level
+     * @param settlement the settlement
+     * @param item       a plain thing
+     * @param mark       the mark of an enchanted piece
+     * @return whether somebody of the settlement could serve a request for the thing with that mark, before one is posted
+     */
+    public static boolean canEnchant(ServerLevel level, Settlement settlement, ItemKey item, EnchantMark mark) {
+        return canServe(level, settlement, new Request(UUID.randomUUID(), item, 1, 0, Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
+                List.of(), Optional.empty(), false, mark));
     }
 
     /**
