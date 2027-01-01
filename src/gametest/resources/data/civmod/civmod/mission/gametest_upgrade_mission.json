@@ -1,0 +1,8 @@
+{
+  "title": "Behind an addon upgrade",
+  "loot_tables": ["minecraft:chests/simple_dungeon"],
+  "days": 1,
+  "recommended_level": 1,
+  "jobs": ["civmod:adventurer"],
+  "upgrade": "civmod:gametest_upgrade"
+}

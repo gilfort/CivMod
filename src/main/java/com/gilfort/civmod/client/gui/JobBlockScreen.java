@@ -27,6 +27,7 @@ import com.gilfort.civmod.menu.MissionsTab;
 import com.gilfort.civmod.menu.MissionsTabData;
 import com.gilfort.civmod.menu.PatternsTabData;
 import com.gilfort.civmod.menu.PatternsTab;
+import com.gilfort.civmod.mission.BoardUpgrades;
 import com.gilfort.civmod.menu.StationTypesTabData;
 import com.gilfort.civmod.menu.StationTypesTab;
 import com.gilfort.civmod.menu.StockTab;
@@ -180,12 +181,19 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
         int x = leftPos + titleLabelX;
         int y = topPos + titleLabelY;
         if (mouseX >= x && mouseX < x + font.width(header) && mouseY >= y && mouseY < y + font.lineHeight) {
-            graphics.setComponentTooltipForNextFrame(font, headerLines(info, menu.workers()), mouseX, mouseY);
+            graphics.setComponentTooltipForNextFrame(font, headerLines(info, menu.workers(), boardUpgradeLines()), mouseX, mouseY);
         }
     }
 
+    /** One header tooltip line per upgrade installed on a Mission Board, none for other JobBlocks. */
+    private List<Component> boardUpgradeLines() {
+        return menu.tab(MissionsTab.class).map(tab -> tab.data().get().upgrades()).orElse(List.of()).stream()
+                .flatMap(id -> BoardUpgrades.item(minecraft.level.registryAccess(), id).stream())
+                .<Component>map(item -> Component.translatable("civmod.tooltip.board_upgrade.installed", item.getHoverName())).toList();
+    }
+
     /** The tooltip lines of the header. */
-    private static List<Component> headerLines(JobBlockInfo info, WorkersTabData workers) {
+    private static List<Component> headerLines(JobBlockInfo info, WorkersTabData workers, List<Component> upgrades) {
         List<Component> levels = List.of(Component.translatable("civmod.tooltip.job_level", info.level(), SettlementRules.MAX_LEVEL),
                 Component.translatable("civmod.gui.job_block.skill_cap", SettlementRules.skillCap(info.level())));
         if (info.patternsOnly()) {
@@ -203,6 +211,7 @@ public class JobBlockScreen extends CivContainerScreen<JobBlockMenu> implements 
         }
         List<Component> lines = new ArrayList<>(List.of(settlement));
         lines.addAll(levels);
+        lines.addAll(upgrades);
         if (workers.storageUnlinked()) {
             lines.add(Component.translatable("civmod.gui.job_block.link_storage").withStyle(ChatFormatting.RED));
         }

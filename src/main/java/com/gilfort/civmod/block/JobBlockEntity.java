@@ -1,6 +1,8 @@
 package com.gilfort.civmod.block;
 
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -86,6 +88,8 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     private int jobLevel = SettlementRules.MIN_LEVEL;
     /** Ledgers used on a Clerk JobBlock (vault {@code Jobs/Clerk.md}); the settlement entry keeps a copy. */
     private int ledgers;
+    /** The upgrades installed on a Mission Board. */
+    private Set<Identifier> boardUpgrades = Set.of();
     private final EnumSet<ClerkUpgrade> upgrades = EnumSet.noneOf(ClerkUpgrade.class);
     private final CraftingGrid craftingGrid = new CraftingGrid(this::setChanged);
     private int settlementId = Settlement.NO_SETTLEMENT;
@@ -244,6 +248,30 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     }
 
     /**
+     * @return the upgrades installed on this Mission Board (empty for any other JobBlock)
+     */
+    Set<Identifier> getBoardUpgrades() {
+        return boardUpgrades;
+    }
+
+    /**
+     * Installs an upgrade on this Mission Board (the settlement entry is updated separately).
+     *
+     * @param upgrade the upgrade id
+     * @return false if the board has it already
+     */
+    boolean addBoardUpgrade(Identifier upgrade) {
+        if (boardUpgrades.contains(upgrade)) {
+            return false;
+        }
+        Set<Identifier> added = new HashSet<>(boardUpgrades);
+        added.add(upgrade);
+        boardUpgrades = Set.copyOf(added);
+        setChanged();
+        return true;
+    }
+
+    /**
      * @param upgrade an upgrade
      * @return whether it was used on this Clerk JobBlock
      */
@@ -361,6 +389,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         output.putInt("job_level", jobLevel);
         output.putInt("ledgers", ledgers);
         output.store("clerk_upgrades", ClerkUpgrade.SET_CODEC, getUpgrades());
+        output.store("board_upgrades", Identifier.CODEC.listOf(), boardUpgrades.stream().sorted().toList());
         ContainerHelper.saveAllItems(output.child("crafting_grid"), craftingGrid.getItems());
         output.putInt("settlement", settlementId);
         output.putBoolean("connected", connected);
@@ -375,6 +404,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         ContainerHelper.loadAllItems(input, items);
         ledgers = Math.clamp(input.getIntOr("ledgers", 0), 0, SettlementRules.MAX_LEDGERS);
         loadUpgrades(input.read("clerk_upgrades", ClerkUpgrade.SET_CODEC).orElse(Set.of()));
+        boardUpgrades = Set.copyOf(input.read("board_upgrades", Identifier.CODEC.listOf()).orElse(List.of()));
         craftingGrid.getItems().clear();
         input.child("crafting_grid").ifPresent(grid -> ContainerHelper.loadAllItems(grid, craftingGrid.getItems()));
         settlementId = input.getIntOr("settlement", Settlement.NO_SETTLEMENT);
@@ -413,6 +443,7 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         growSlots();
         ledgers = Math.clamp(components.getOrDefault(ModDataComponents.LEDGERS.get(), 0), 0, SettlementRules.MAX_LEDGERS);
         loadUpgrades(components.getOrDefault(ModDataComponents.CLERK_UPGRADES.get(), Set.of()));
+        boardUpgrades = components.getOrDefault(ModDataComponents.BOARD_UPGRADES.get(), Set.of());
         // A new JobBlock item puts its starter tool into the inventory; it is never collected back, so it is used up.
         Holder<Item> starterTool = components.get(ModDataComponents.STARTER_TOOL.get());
         if (starterTool != null) {
@@ -441,6 +472,9 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         if (!upgrades.isEmpty()) {
             components.set(ModDataComponents.CLERK_UPGRADES.get(), getUpgrades());
         }
+        if (!boardUpgrades.isEmpty()) {
+            components.set(ModDataComponents.BOARD_UPGRADES.get(), boardUpgrades);
+        }
     }
 
     @Override
@@ -463,8 +497,8 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
     }
 
     /**
-     * Placement registers with the default level and no Ledgers before the block entity exists; this syncs the real
-     * ones. Deferred: onLoad may run during chunk loading, where other blocks must not be touched.
+     * Placement registers with the default level, no Ledgers and no board upgrades before the block entity exists; this
+     * syncs the real ones. Deferred: onLoad may run during chunk loading, where other blocks must not be touched.
      */
     private void syncRegistered(ServerLevel serverLevel, SettlementBlock registered) {
         if (registered.level() != jobLevel) {
@@ -474,6 +508,10 @@ public class JobBlockEntity extends BaseContainerBlockEntity implements WorldlyC
         if (registered.ledgers() != ledgers) {
             int target = ledgers;
             serverLevel.getServer().execute(() -> SettlementWorld.setLedgers(serverLevel, worldPosition, target));
+        }
+        if (!registered.boardUpgrades().equals(boardUpgrades)) {
+            Set<Identifier> target = boardUpgrades;
+            serverLevel.getServer().execute(() -> SettlementWorld.setBoardUpgrades(serverLevel, worldPosition, target));
         }
     }
 

@@ -20,6 +20,7 @@ import com.gilfort.civmod.logistics.DeliverySlip;
 import com.gilfort.civmod.luxury.LuxuryTooltip;
 import com.gilfort.civmod.menu.ClerkTabData;
 import com.gilfort.civmod.menu.StationTypesTabData;
+import com.gilfort.civmod.mission.BoardUpgrades;
 import com.gilfort.civmod.npc.VillagerConversion;
 import com.gilfort.civmod.registry.ModBlockEntityTypes;
 import com.gilfort.civmod.registry.ModDataComponents;
@@ -33,7 +34,9 @@ import com.gilfort.civmod.settlement.SettlementRules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -204,6 +207,7 @@ public final class CivModClient {
                 event.getToolTip().add(2, new ItemStack(upgrade.item()).getHoverName().copy().withStyle(ChatFormatting.GRAY));
             }
         }
+        boardUpgradeTooltip(event);
         ClerkUpgrade.of(event.getItemStack()).ifPresent(upgrade -> event.getToolTip().add(1,
                 Component.translatable("civmod.tooltip.clerk_upgrade." + upgrade.getSerializedName()).withStyle(ChatFormatting.GRAY)));
         if (event.getItemStack().is(ModItems.DELIVERY_SLIP.get())) {
@@ -214,6 +218,21 @@ public final class CivModClient {
         }
         LuxuryTooltip.daysLeftLine(event.getItemStack())
                 .ifPresent(line -> event.getToolTip().add(1, line.copy().withStyle(ChatFormatting.GRAY)));
+    }
+
+    /** A board upgrade says what it is for; a Mission Board item names the upgrades it holds. */
+    private static void boardUpgradeTooltip(ItemTooltipEvent event) {
+        HolderLookup.Provider registries = event.getContext().registries();
+        if (registries == null) {
+            return;
+        }
+        if (BoardUpgrades.of(registries, event.getItemStack()).isPresent()) {
+            event.getToolTip().add(1, Component.translatable("civmod.tooltip.board_upgrade").withStyle(ChatFormatting.GRAY));
+        }
+        for (Identifier upgrade : event.getItemStack().getOrDefault(ModDataComponents.BOARD_UPGRADES.get(), Set.<Identifier>of())) {
+            BoardUpgrades.item(registries, upgrade).ifPresent(item -> event.getToolTip().add(2,
+                    Component.translatable("civmod.tooltip.board_upgrade.installed", item.getHoverName()).withStyle(ChatFormatting.GRAY)));
+        }
     }
 
     /** What a Delivery Slip says: its source, targets, filter and variant; a missing container in red on top. */

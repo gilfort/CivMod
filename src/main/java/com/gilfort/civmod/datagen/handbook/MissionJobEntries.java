@@ -1,5 +1,6 @@
 package com.gilfort.civmod.datagen.handbook;
 
+import com.gilfort.civmod.CivMod;
 import com.google.gson.JsonObject;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
 
@@ -27,6 +28,9 @@ final class MissionJobEntries {
         MissionNumbers stronghold = mission("stronghold");
         MissionNumbers trialChambers = mission("trial_chambers");
         MissionNumbers ancientCity = mission("ancient_city");
+        MissionNumbers fortress = mission("nether_fortress");
+        MissionNumbers bastion = mission("bastion");
+        MissionNumbers endCity = mission("end_city");
         return new HandbookPage[] {
                 new HandbookPage.Text("job", "Treasure Hunter", """
                         Raids dangerous places for rare loot. Put a compass into a Station Types slot of a Mission Board.
@@ -43,7 +47,20 @@ final class MissionJobEntries {
                         """,
                         stronghold.level(), stronghold.days(), stronghold.rolls(),
                         trialChambers.level(), trialChambers.days(), trialChambers.rolls(),
-                        ancientCity.level(), ancientCity.days(), ancientCity.rolls()))
+                        ancientCity.level(), ancientCity.days(), ancientCity.rolls())),
+                new HandbookPage.Text("dimensions", "Nether and End", HandbookChapter.text("""
+                        Use a Nether or End Upgrade on a Mission Board. It stays on the block and shows from the next day on.
+
+                        Nether Fortress: skill %d, %d days, %d rolls.
+
+                        Bastion: skill %d, %d days, %d rolls.
+
+                        End City (End Upgrade): skill %d, %d days, %d rolls.
+                        """,
+                        fortress.level(), fortress.days(), fortress.rolls(),
+                        bastion.level(), bastion.days(), bastion.rolls(),
+                        endCity.level(), endCity.days(), endCity.rolls())),
+                new HandbookPage.Recipes("upgrades", CivMod.id("nether_upgrade"), CivMod.id("end_upgrade"))
         };
     }
 

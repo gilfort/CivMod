@@ -118,6 +118,10 @@ public final class ModItems {
     public static final DeferredItem<Item> CRAFTING_UPGRADE = ITEMS.registerSimpleItem("crafting_upgrade");
     /** Unlocks the recipe tab of a Clerk's window ({@link com.gilfort.civmod.block.ClerkUpgrade}). */
     public static final DeferredItem<Item> RECIPE_UPGRADE = ITEMS.registerSimpleItem("recipe_upgrade");
+    /** Opens the Nether missions of a Mission Board ({@code data/civmod/civmod/board_upgrade/nether.json}). */
+    public static final DeferredItem<Item> NETHER_UPGRADE = ITEMS.registerSimpleItem("nether_upgrade");
+    /** Opens the End missions of a Mission Board ({@code data/civmod/civmod/board_upgrade/end.json}). */
+    public static final DeferredItem<Item> END_UPGRADE = ITEMS.registerSimpleItem("end_upgrade");
     /** Mixed from vegetables, for the Animal Farmer's animals (vault {@code Jobs/Animal Farmer.md}); no settler eats it. */
     public static final DeferredItem<Item> ANIMAL_FEED = ITEMS.registerSimpleItem("animal_feed");
 

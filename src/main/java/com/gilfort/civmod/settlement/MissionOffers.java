@@ -1,6 +1,7 @@
 package com.gilfort.civmod.settlement;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,7 @@ public final class MissionOffers {
         }
         SettlementBlock entry = block.get();
         if (entry.missionOffer().day() != day) {
-            List<MissionOffer.Entry> entries = MissionRules.refill(entry.missionOffer().entries(), pool,
+            List<MissionOffer.Entry> entries = MissionRules.refill(entry.missionOffer().entries(), offeredBy(entry, pool),
                     MissionRules.quotas(StationTypes.unlocked(entry), entry.level(), StationTypes.emptySlots(entry)), random);
             MissionOffer old = entry.missionOffer();
             entry.setMissionOffer(new MissionOffer(MissionRules.markedFirst(MissionRules.markAuto(entries, old.auto())), day, old.auto()));
@@ -60,7 +61,7 @@ public final class MissionOffers {
 
     /**
      * The missions the board may take on: those of the pool that one of the Mission Jobs unlocked at this board may take,
-     * in pool order. These are the missions the player can tick for auto-enable.
+     * that the board's upgrades allow, in pool order. These are the missions the player can tick for auto-enable.
      *
      * @param data  the dimension's settlement data
      * @param board the Mission Board position
@@ -73,7 +74,7 @@ public final class MissionOffers {
             return List.of();
         }
         List<Job> unlocked = StationTypes.unlocked(block.get());
-        return pool.entrySet().stream().filter(mission -> mission.getValue().jobs().stream().anyMatch(unlocked::contains))
+        return offeredBy(block.get(), pool).entrySet().stream().filter(mission -> mission.getValue().jobs().stream().anyMatch(unlocked::contains))
                 .map(Map.Entry::getKey).toList();
     }
 
@@ -253,6 +254,13 @@ public final class MissionOffers {
         block.get().setMissionOffer(offer.withEntries(entries));
         data.setDirty();
         return true;
+    }
+
+    /** The missions of the pool the board's upgrades allow, in pool order. */
+    private static Map<Identifier, Mission> offeredBy(SettlementBlock board, Map<Identifier, Mission> pool) {
+        Map<Identifier, Mission> offered = new LinkedHashMap<>(pool);
+        offered.values().removeIf(mission -> !mission.offeredTo(board.boardUpgrades()));
+        return offered;
     }
 
     private static Optional<SettlementBlock> missionBoard(SettlementData data, BlockPos board) {

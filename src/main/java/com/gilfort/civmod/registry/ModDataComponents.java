@@ -19,6 +19,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -42,6 +43,12 @@ public final class ModDataComponents {
     /** The upgrades of a Clerk JobBlock item (vault {@code Jobs/Clerk.md}); kept when the block is broken and re-placed. */
     public static final Supplier<DataComponentType<Set<ClerkUpgrade>>> CLERK_UPGRADES = DATA_COMPONENTS.registerComponentType("clerk_upgrades",
             builder -> builder.persistent(ClerkUpgrade.SET_CODEC).networkSynchronized(ClerkUpgrade.SET_STREAM_CODEC));
+
+    /** The upgrades of a Mission Board item (vault {@code Systems/Mission Jobs.md}); kept when the block is broken and re-placed. */
+    public static final Supplier<DataComponentType<Set<Identifier>>> BOARD_UPGRADES = DATA_COMPONENTS.registerComponentType("board_upgrades",
+            builder -> builder.persistent(Identifier.CODEC.listOf().<Set<Identifier>>xmap(Set::copyOf, upgrades -> upgrades.stream().sorted().toList()))
+                    .networkSynchronized(Identifier.STREAM_CODEC.apply(ByteBufCodecs.list())
+                            .map(Set::copyOf, upgrades -> upgrades.stream().sorted().toList())));
 
     /**
      * Starter tool of a new JobBlock item: put into the block's inventory on its first placement. A broken JobBlock

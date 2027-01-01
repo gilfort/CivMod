@@ -521,6 +521,8 @@
   "book.civmod.handbook.jobs.to_logistics.description": "",
   "book.civmod.handbook.jobs.to_logistics.name": "Logistics",
   "book.civmod.handbook.jobs.treasure_hunter.description": "",
+  "book.civmod.handbook.jobs.treasure_hunter.dimensions.text": "Use a Nether or End Upgrade on a Mission Board. It stays on the block and shows from the next day on.\n\nNether Fortress: skill 70, 4 days, 3 rolls.\n\nBastion: skill 80, 4 days, 3 rolls.\n\nEnd City (End Upgrade): skill 90, 4 days, 3 rolls.\n",
+  "book.civmod.handbook.jobs.treasure_hunter.dimensions.title": "Nether and End",
   "book.civmod.handbook.jobs.treasure_hunter.job.text": "Raids dangerous places for rare loot. Put a compass into a Station Types slot of a Mission Board.\n\nThe board then offers its missions too, as many as the block level. Gear, provisions, Totem and\nrisk work as for the Adventurer.\n",
   "book.civmod.handbook.jobs.treasure_hunter.job.title": "Treasure Hunter",
   "book.civmod.handbook.jobs.treasure_hunter.missions.text": "Stronghold: skill 60, 3 days, 3 loot rolls.\n\nTrial Chambers: skill 60, 3 days, 3 loot rolls, each what a vault there holds.\n\nAncient City: skill 80, 3 days, 3 loot rolls.\n",

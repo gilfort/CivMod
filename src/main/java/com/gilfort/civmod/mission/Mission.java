@@ -2,6 +2,7 @@ package com.gilfort.civmod.mission;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.XpGain;
@@ -13,6 +14,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.codec.RegistryFixedCodec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.Identifier;
@@ -41,10 +43,12 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * @param maxPerOffer      how often the mission may appear in one offer
  * @param xp               the XP a successful settler gains ({@link XpGain#NONE} when the file names none)
  * @param place            a Villager mission: the place its Villagers come from, as the id of the text of their origin (empty: they come from "the village")
+ * @param upgrade          the board upgrade a Mission Board needs to offer the mission (empty: every board offers it); a
+ *                         file naming an unknown one fails to load
  */
 public record Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables,
         Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, List<Job> jobs, int weight, int maxPerOffer, XpGain xp,
-        Optional<Identifier> place) {
+        Optional<Identifier> place, Optional<Holder<BoardUpgrade>> upgrade) {
 
     private static final Codec<Mission> FIELDS = RecordCodecBuilder.create(instance -> instance.group(
             ComponentSerialization.CODEC.fieldOf("title").forGetter(Mission::title),
@@ -59,7 +63,8 @@ public record Mission(Component title, Component description, Optional<Holder<It
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("weight", 1).forGetter(Mission::weight),
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("max_per_offer", 1).forGetter(Mission::maxPerOffer),
             XpGain.CODEC.optionalFieldOf("xp", XpGain.NONE).forGetter(Mission::xp),
-            Identifier.CODEC.optionalFieldOf("place").forGetter(Mission::place)
+            Identifier.CODEC.optionalFieldOf("place").forGetter(Mission::place),
+            RegistryFixedCodec.create(BoardUpgrades.KEY).optionalFieldOf("upgrade").forGetter(Mission::upgrade)
     ).apply(instance, Mission::new));
 
     /** Data and network codec; a mission needs exactly one result, loot tables or Villagers. */
@@ -81,7 +86,15 @@ public record Mission(Component title, Component description, Optional<Holder<It
      */
     public Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables, int days,
             int recommendedLevel, int rolls, List<Job> jobs, int weight, int maxPerOffer) {
-        this(title, description, icon, lootTables, Optional.empty(), days, recommendedLevel, rolls, jobs, weight, maxPerOffer, XpGain.NONE, Optional.empty());
+        this(title, description, icon, lootTables, Optional.empty(), days, recommendedLevel, rolls, jobs, weight, maxPerOffer, XpGain.NONE, Optional.empty(), Optional.empty());
+    }
+
+    /**
+     * @param installed the upgrades of a Mission Board
+     * @return whether that board offers the mission: it needs no upgrade or one of them
+     */
+    public boolean offeredTo(Set<Identifier> installed) {
+        return upgrade.map(needed -> needed.unwrapKey().filter(key -> installed.contains(key.identifier())).isPresent()).orElse(true);
     }
 
     private static DataResult<Mission> checkResult(Mission mission) {

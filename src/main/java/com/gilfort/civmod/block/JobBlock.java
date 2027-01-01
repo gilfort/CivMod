@@ -8,7 +8,9 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.item.JobBlockUpgradeItem;
+import com.gilfort.civmod.mission.BoardUpgrades;
 import com.gilfort.civmod.ownership.JobBlockAccess;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
@@ -125,7 +127,8 @@ public class JobBlock extends BaseEntityBlock {
      * from there on an upgrade ({@link InteractionResult#SUCCESS_SERVER}, the client does not predict a swing) and not on
      * a refusal ({@link InteractionResult#CONSUME}). Sneaking skips this (vanilla), so the item does nothing then. A
      * Ledger on a Clerk JobBlock works the same way ({@link Ledgers}), and so does a
-     * {@link ClerkUpgrade}; other JobBlocks take neither.
+     * {@link ClerkUpgrade}, and a board upgrade on the Mission Board ({@link MissionBoardUpgrades}); other JobBlocks take
+     * none.
      * A stranger of the settlement gets the refusal message of {@link JobBlockAccess} first, and the item is kept.
      */
     @Override
@@ -138,6 +141,11 @@ public class JobBlock extends BaseEntityBlock {
         if (clerkUpgrade.isPresent() && getJobType() == ModJobs.CLERK.get()) {
             return change(level, pos, player,
                     (serverLevel, jobBlock) -> ClerkUpgrades.use(serverLevel, jobBlock, player, stack, clerkUpgrade.get()));
+        }
+        Optional<Identifier> boardUpgrade = BoardUpgrades.of(level.registryAccess(), stack);
+        if (boardUpgrade.isPresent() && getJobType().category() == JobCategory.MISSION) {
+            return change(level, pos, player,
+                    (serverLevel, jobBlock) -> MissionBoardUpgrades.use(serverLevel, jobBlock, player, stack, boardUpgrade.get()));
         }
         if (!(stack.getItem() instanceof JobBlockUpgradeItem upgrade)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
@@ -176,9 +184,9 @@ public class JobBlock extends BaseEntityBlock {
             // For commands / structures the block entity does not exist yet; its level is synced in onLoad.
             int jobLevel = level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock ? jobBlock.getJobLevel() : SettlementRules.MIN_LEVEL;
             SettlementWorld.place(serverLevel, pos, getJobType(), jobLevel, centerRace());
-            // A player's placement may run this after setPlacedBy: the entry gets the item's Ledgers here.
+            // A player's placement may run this after setPlacedBy: the entry gets the item's Ledgers and upgrades here.
             if (level.getBlockEntity(pos) instanceof JobBlockEntity jobBlock) {
-                SettlementWorld.setLedgers(serverLevel, pos, jobBlock.getLedgers());
+                syncInstalled(serverLevel, pos, jobBlock);
             }
         }
     }
@@ -192,8 +200,14 @@ public class JobBlock extends BaseEntityBlock {
             } else {
                 SettlementWorld.setLevel(serverLevel, pos, jobBlock.getJobLevel());
             }
-            SettlementWorld.setLedgers(serverLevel, pos, jobBlock.getLedgers());
+            syncInstalled(serverLevel, pos, jobBlock);
         }
+    }
+
+    /** What was used on the block item goes to its settlement entry. */
+    private static void syncInstalled(ServerLevel level, BlockPos pos, JobBlockEntity jobBlock) {
+        SettlementWorld.setLedgers(level, pos, jobBlock.getLedgers());
+        SettlementWorld.setBoardUpgrades(level, pos, jobBlock.getBoardUpgrades());
     }
 
     @Override
