@@ -54,6 +54,10 @@ public final class ModDiaryEntryTypes {
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> NEAR_DEATH = TYPES.register("near_death",
             () -> DiaryEntryType.of("diary.civmod.near_death"));
 
+    /** A Totem of Undying saved the settler on a mission. */
+    public static final DeferredHolder<DiaryEntryType, DiaryEntryType> TOTEM_SAVED = TYPES.register("totem_saved",
+            () -> DiaryEntryType.of("diary.civmod.totem_saved"));
+
     /** The first level-up in a Job the upbringing favours has confirmed the talent. */
     public static final DeferredHolder<DiaryEntryType, DiaryEntryType> TALENT = TYPES.register("talent",
             () -> new DiaryEntryType(Talent::confirmationText, false, false));

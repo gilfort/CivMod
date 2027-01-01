@@ -1,6 +1,8 @@
 package com.gilfort.civmod.job;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -71,7 +73,7 @@ final class MissionLoop implements CategoryLoop {
      */
     private long returnedAt = -1L;
     /** Outcome used instead of the roll (tests only, not saved). */
-    private MissionRules.@Nullable Outcome forcedOutcome;
+    private final Deque<MissionRules.Outcome> forcedOutcomes = new ArrayDeque<>();
     /**
      * The Villagers an Adventurer back from a Villager mission leads to its board, null when it leads none (not saved: after
      * loading they stay where they are as vanilla Villagers).
@@ -149,10 +151,11 @@ final class MissionLoop implements CategoryLoop {
     }
 
     /**
-     * @param outcome the outcome of every following mission instead of the roll
+     * @param outcomes the outcomes of the following rolls instead of random ones, in order; the last one repeats
      */
-    void forceOutcome(MissionRules.Outcome outcome) {
-        forcedOutcome = outcome;
+    void forceOutcome(MissionRules.Outcome... outcomes) {
+        forcedOutcomes.clear();
+        forcedOutcomes.addAll(List.of(outcomes));
     }
 
     // ---------------------------------------------------------------- persistence
@@ -378,8 +381,12 @@ final class MissionLoop implements CategoryLoop {
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
-        MissionRules.Outcome outcome = forcedOutcome != null ? forcedOutcome
-                : MissionRules.roll(MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType()), level.getRandom());
+        MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType());
+        MissionRules.Outcome outcome = roll(level, chances);
+        if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
+            // A Totem saves only once: whatever the second roll says stands.
+            outcome = roll(level, chances);
+        }
         if (outcome == MissionRules.Outcome.DEATH) {
             return outcome;
         }
@@ -404,6 +411,12 @@ final class MissionLoop implements CategoryLoop {
         shell.announce(level, message, RETURN_RANGE);
         shell.gainExp(level, job, MissionRules.exp(outcome, rules, job.jobType().baseExp(), site.level(), mission.recommendedLevel()), cap);
         return outcome;
+    }
+
+    /** One outcome roll, or the next forced outcome. */
+    private MissionRules.Outcome roll(ServerLevel level, MissionRules.Chances chances) {
+        MissionRules.Outcome forced = forcedOutcomes.size() > 1 ? forcedOutcomes.poll() : forcedOutcomes.peek();
+        return forced != null ? forced : MissionRules.roll(chances, level.getRandom());
     }
 
     /**

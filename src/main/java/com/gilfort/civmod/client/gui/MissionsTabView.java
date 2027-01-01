@@ -29,6 +29,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
@@ -41,6 +42,8 @@ final class MissionsTabView implements JobBlockTabView {
     private static final int MISSION_ROWS = 5;
     /** Settler rows of the assignment view (the buttons take the place of the last row). */
     private static final int ASSIGN_ROWS = 4;
+    /** Width of the Totem symbol and its gap in an assignment row. */
+    private static final int TOTEM_COLUMN = 18;
     /** Panel y of the line above the list (its title or count). */
     static final int TITLE_Y = 22;
     private static final int AUTO_BUTTON_WIDTH = 36;
@@ -267,7 +270,16 @@ final class MissionsTabView implements JobBlockTabView {
         MissionsTabData.MissionSettler settler = board.settlers().get(picker.getAsInt());
         List<FormattedCharSequence> lines = new ArrayList<>();
         lines.add(Component.translatable("civmod.gui.mission.chances.picker", settler.name(), settler.skill()).getVisualOrderText());
-        chancesLines(chances(mission.get(), settler)).forEach(line -> lines.add(line.getVisualOrderText()));
+        settlerLines(mission.get(), settler).forEach(line -> lines.add(line.getVisualOrderText()));
+        return lines;
+    }
+
+    /** What a tooltip says about a settler on a mission: its chances and the Totem it carries. */
+    private List<Component> settlerLines(Mission mission, MissionsTabData.MissionSettler settler) {
+        List<Component> lines = new ArrayList<>(chancesLines(chances(mission, settler)));
+        if (settler.totem()) {
+            lines.add(Component.translatable("civmod.gui.mission.totem"));
+        }
         return lines;
     }
 
@@ -379,12 +391,17 @@ final class MissionsTabView implements JobBlockTabView {
             MissionRows.scrollArrows(graphics, font, arrowX, settlerOffset, ASSIGN_ROWS, eligible.size());
         }
         int box = Checkbox.getBoxSize(font);
+        // One column for the Totem symbol on every row, so the chances stay aligned.
+        int totemColumn = eligible.stream().anyMatch(i -> board.settlers().get(i).totem()) ? TOTEM_COLUMN : 0;
         int hovered = settlerRowAt(mouseX, mouseY);
         for (int row = 0; row < Math.min(ASSIGN_ROWS, eligible.size() - settlerOffset); row++) {
             int index = settlerOffset + row;
             MissionsTabData.MissionSettler settler = board.settlers().get(eligible.get(index));
             int y = MissionRows.LIST_Y + CivGui.INSET_PADDING + row * JobBlockScreen.ROW_HEIGHT;
-            int textWidth = width - box - 2;
+            int textWidth = width - box - 2 - totemColumn;
+            if (settler.totem()) {
+                graphics.item(new ItemStack(Items.TOTEM_OF_UNDYING), left + textWidth + 1, y + 2);
+            }
             int nameWidth = textWidth;
             if (mission.isPresent()) {
                 Component chances = chancesShort(chances(mission.get(), settler));
@@ -401,7 +418,7 @@ final class MissionsTabView implements JobBlockTabView {
             MissionsTabData.MissionSettler settler = board.settlers().get(eligible.get(hovered));
             List<Component> tooltip = new ArrayList<>();
             tooltip.add(Component.literal(settler.name()));
-            tooltip.addAll(chancesLines(chances(mission.get(), settler)));
+            tooltip.addAll(settlerLines(mission.get(), settler));
             graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
         }
     }
