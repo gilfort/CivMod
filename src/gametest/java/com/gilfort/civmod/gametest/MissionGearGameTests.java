@@ -6,9 +6,12 @@ import static com.gilfort.civmod.gametest.GuardArmorGameTests.wear;
 import static com.gilfort.civmod.gametest.GuardArmorGameTests.worn;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.clothing.ClothingRules;
+import com.gilfort.civmod.job.MissionTrip;
+import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModClothing;
@@ -51,6 +54,7 @@ public final class MissionGearGameTests {
             TestFunctions.register(helper, "mission_gear_sword_order", MissionGearGameTests::swordOrder);
             TestFunctions.register(helper, "mission_gear_any_weapon", MissionGearGameTests::anyWeapon);
             TestFunctions.register(helper, "mission_gear_fetches_sword", MissionGearGameTests::fetchesSword);
+            TestFunctions.register(helper, "mission_gear_departs_before_fetching", MissionGearGameTests::departsBeforeFetching);
         });
     }
 
@@ -126,10 +130,7 @@ public final class MissionGearGameTests {
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
         BlockPos chest = new BlockPos(6, 1, 1);
-        helper.setBlock(chest, Blocks.CHEST);
-        JobAssignments.cyclePoint(SettlementData.get(helper.getLevel()), helper.absolutePos(MissionRunGameTests.BOARD), helper.absolutePos(chest),
-                false, true);
-        helper.getBlockEntity(chest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.IRON_SWORD));
+        swordInCollect(helper, chest);
         settler.getWork().decideNow(helper.getLevel());
         helper.succeedWhen(() -> {
             helper.assertTrue(settler.getInventory().getItem(Settler.BELT_START).is(Items.IRON_SWORD), "The sword is on the belt");
@@ -137,6 +138,29 @@ public final class MissionGearGameTests {
             settler.discard();
             forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
+    }
+
+    /** Shortly before the departure window closes, a reserved mission leaves at once instead of fetching a sword first. */
+    private static void departsBeforeFetching(GameTestHelper helper) {
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        Settler settler = MissionRunGameTests.adventurer(helper);
+        swordInCollect(helper, new BlockPos(6, 1, 1));
+        MissionTrip reserved = new MissionTrip(helper.absolutePos(MissionRunGameTests.BOARD), CivMod.id("dungeon_raid"), -1L);
+        settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
+                Optional.of(reserved)));
+        settler.getWork().decideNow(helper.getLevel());
+        helper.assertTrue(settler.getWork().missionTrip().filter(MissionTrip::departed).isPresent(), "It left at once: "
+                + settler.getWork().missionTrip());
+        settler.discard();
+        forced.forEach(chunk -> helper.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false));
+        helper.succeed();
+    }
+
+    private static void swordInCollect(GameTestHelper helper, BlockPos chest) {
+        helper.setBlock(chest, Blocks.CHEST);
+        JobAssignments.cyclePoint(SettlementData.get(helper.getLevel()), helper.absolutePos(MissionRunGameTests.BOARD), helper.absolutePos(chest),
+                false, true);
+        helper.getBlockEntity(chest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.IRON_SWORD));
     }
 
     private static void replan(GameTestHelper helper, Settler settler) {

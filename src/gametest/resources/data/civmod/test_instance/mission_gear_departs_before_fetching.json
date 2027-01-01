@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:mission_departure_late",
+  "function": "civmod:mission_gear_departs_before_fetching",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

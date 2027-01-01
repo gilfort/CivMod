@@ -9,6 +9,7 @@ import com.gilfort.civmod.api.GuardProfile;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.Stock;
+import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.DayClock;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.Items;
  * {@code civmod:mission_weapons} on the belt counts, up to the tier the skill allows; none is required and no mission waits
  * for one. The supply is about swords only: without a counting weapon the settler fetches an allowed sword from its collect
  * inventory as a Guard fetches its weapon, and with none there its Home Clerk is asked for a plain one ({@link ToolOrders}).
+ * Close to the end of the departure window it does neither, so the walk or the queue cannot cost a departure.
  * Armor is part of the clothing ({@link ArmorOrCloth}).
  */
 final class MissionWeaponSupply {
@@ -37,6 +39,9 @@ final class MissionWeaponSupply {
     /** The part of the weapons the supply takes and orders, judged with {@link #rule}. */
     static final ToolKind SWORD = new ToolKind(stack -> stack.is(ItemTags.SWORDS), () -> Items.IRON_SWORD, MissionWeaponSupply::rule,
             ToolKind.Best.BY_RANK);
+
+    /** From this day time to the end of the departure window no sword is fetched: enough is left to leave. */
+    private static final long FETCH_CUTOFF = MissionRules.DEPARTURE_END - 1000L;
 
     private final SettlerWork shell;
     private final Settler settler;
@@ -76,7 +81,8 @@ final class MissionWeaponSupply {
             return Optional.empty();
         }
         long time = level.getGameTime();
-        if (time < searchAfter) {
+        boolean departureClose = dayTime >= FETCH_CUTOFF && dayTime < MissionRules.DEPARTURE_END;
+        if (departureClose || time < searchAfter) {
             return Optional.empty();
         }
         ClerkStorage.Visit way = shell.counters().reachableVisit(level, site.collect(), ClerkStorage.visit(level, site.collect(), dayTime));
