@@ -17,8 +17,10 @@ import net.minecraft.resources.Identifier;
  * @param returnTime the world time of the return, {@code -1} while the mission is only reserved
  * @param exit       where the settler vanished, empty while it is still walking out
  * @param assigned   whether the player assigned the mission to this settler (it goes back to the board locked)
+ * @param successBonus what the provisions taken at departure add to the success chance
  */
-public record MissionTrip(BlockPos board, Identifier mission, long returnTime, Optional<BlockPos> exit, boolean assigned) {
+public record MissionTrip(BlockPos board, Identifier mission, long returnTime, Optional<BlockPos> exit, boolean assigned,
+        double successBonus) {
 
     /** Save codec. */
     public static final Codec<MissionTrip> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -26,7 +28,8 @@ public record MissionTrip(BlockPos board, Identifier mission, long returnTime, O
             Identifier.CODEC.fieldOf("mission").forGetter(MissionTrip::mission),
             Codec.LONG.optionalFieldOf("return_time", -1L).forGetter(MissionTrip::returnTime),
             BlockPos.CODEC.optionalFieldOf("exit").forGetter(MissionTrip::exit),
-            Codec.BOOL.optionalFieldOf("assigned", false).forGetter(MissionTrip::assigned)
+            Codec.BOOL.optionalFieldOf("assigned", false).forGetter(MissionTrip::assigned),
+            Codec.doubleRange(0.0, 1.0).optionalFieldOf("success_bonus", 0.0).forGetter(MissionTrip::successBonus)
     ).apply(instance, MissionTrip::new));
 
     /**
@@ -37,7 +40,7 @@ public record MissionTrip(BlockPos board, Identifier mission, long returnTime, O
      * @param returnTime the world time of the return, {@code -1} while reserved
      */
     public MissionTrip(BlockPos board, Identifier mission, long returnTime) {
-        this(board, mission, returnTime, Optional.empty(), false);
+        this(board, mission, returnTime, Optional.empty(), false, 0.0);
     }
 
     /**
@@ -45,7 +48,7 @@ public record MissionTrip(BlockPos board, Identifier mission, long returnTime, O
      * @return this trip departed, returning at that time
      */
     public MissionTrip departing(long returnTime) {
-        return new MissionTrip(board, mission, returnTime, exit, assigned);
+        return new MissionTrip(board, mission, returnTime, exit, assigned, successBonus);
     }
 
     /**
@@ -67,6 +70,14 @@ public record MissionTrip(BlockPos board, Identifier mission, long returnTime, O
      * @return this trip with that exit
      */
     public MissionTrip withExit(BlockPos spot) {
-        return new MissionTrip(board, mission, returnTime, Optional.of(spot.immutable()), assigned);
+        return new MissionTrip(board, mission, returnTime, Optional.of(spot.immutable()), assigned, successBonus);
+    }
+
+    /**
+     * @param bonus what the provisions add to the success chance
+     * @return this trip with that bonus
+     */
+    public MissionTrip withSuccessBonus(double bonus) {
+        return new MissionTrip(board, mission, returnTime, exit, assigned, bonus);
     }
 }

@@ -50,7 +50,7 @@ public final class MissionEquipment {
             protection += levels(piece, PROTECTION);
         }
         double weapon = weapon(settler, job).map(stack -> share(rules, stack)).orElse(0.0);
-        return new MissionOdds(armor * (1.0 + protection * rules.enchantmentPerLevel()) + weapon, rules.deathFloor());
+        return new MissionOdds(armor * (1.0 + protection * rules.enchantmentPerLevel()) + weapon, rules.deathFloor(), 0.0);
     }
 
     /**

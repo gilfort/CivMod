@@ -274,9 +274,12 @@ final class MissionsTabView implements JobBlockTabView {
         return lines;
     }
 
-    /** What a tooltip says about a settler on a mission: its chances and the Totem it carries. */
+    /** What a tooltip says about a settler on a mission: its chances, what provisions add and the Totem it carries. */
     private List<Component> settlerLines(Mission mission, MissionsTabData.MissionSettler settler) {
         List<Component> lines = new ArrayList<>(chancesLines(chances(mission, settler)));
+        if (board().provisionBonus() > 0.0) {
+            lines.add(Component.translatable("civmod.gui.mission.chance.provisions", percent(board().provisionBonus())));
+        }
         if (settler.totem()) {
             lines.add(Component.translatable("civmod.gui.mission.totem"));
         }

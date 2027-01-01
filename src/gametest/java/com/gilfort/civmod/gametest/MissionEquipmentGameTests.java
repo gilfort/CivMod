@@ -59,9 +59,9 @@ public final class MissionEquipmentGameTests {
 
     /** The death chance is cut by a share of itself; what equipment pushes below 1 % is 0. */
     private static void odds(GameTestHelper helper) {
-        MissionRules.Chances half = new MissionOdds(0.464, 0.01).apply(new MissionRules.Chances(0.35, 0.33));
+        MissionRules.Chances half = new MissionOdds(0.464, 0.01, 0.0).apply(new MissionRules.Chances(0.35, 0.33));
         helper.assertTrue(near(half.death(), 0.33 * 0.536) && near(half.success(), 0.35), "Cut by 46.4 %: " + half);
-        MissionRules.Chances easy = new MissionOdds(0.5, 0.01).apply(new MissionRules.Chances(0.95, 0.01));
+        MissionRules.Chances easy = new MissionOdds(0.5, 0.01, 0.0).apply(new MissionRules.Chances(0.95, 0.01));
         helper.assertTrue(easy.death() == 0.0 && near(easy.failed(), 0.05), "Below 1 % is 0: " + easy);
         MissionRules.Chances bare = MissionOdds.NONE.apply(new MissionRules.Chances(0.95, 0.005));
         helper.assertTrue(near(bare.death(), 0.005), "Without equipment nothing is rounded down: " + bare);

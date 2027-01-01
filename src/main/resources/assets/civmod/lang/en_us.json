@@ -662,6 +662,7 @@
   "civmod.gui.mission.chance.success": "Success: %s",
   "civmod.gui.mission.chance.failed": "Failed: %s",
   "civmod.gui.mission.chance.death": "Death: %s",
+  "civmod.gui.mission.chance.provisions": "Provisions: up to +%s success",
   "civmod.gui.mission.chances.short": "%s / %s / %s",
   "civmod.gui.mission.chances.picker": "Would be taken by %s (Skill %s):",
   "civmod.gui.mission.chances.nobody": "No settler of this board would take it",

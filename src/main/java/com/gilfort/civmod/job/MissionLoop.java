@@ -198,7 +198,7 @@ final class MissionLoop implements CategoryLoop {
      * @param assigned whether the player assigned the mission to this settler
      */
     void reserve(BlockPos board, Identifier mission, boolean assigned) {
-        trip = new MissionTrip(board, mission, -1L, Optional.empty(), assigned);
+        trip = new MissionTrip(board, mission, -1L, Optional.empty(), assigned, 0.0);
         shell.setStatus(board, JobStatus.WAITING_DEPARTURE);
     }
 
@@ -239,7 +239,8 @@ final class MissionLoop implements CategoryLoop {
             noMission(level, reserved.board());
             return JobStep.skip();
         }
-        trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()));
+        trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()))
+                .withSuccessBonus(MissionProvisions.take(level, shell, mission.get().days()));
         settler.getClothing().onMission(day, DayClock.day(trip.returnTime()));
         leaveTarget = null;
         return leave(level);
@@ -354,7 +355,7 @@ final class MissionLoop implements CategoryLoop {
         // What the return brings happened on the day it was due, also when that is only caught up now.
         long returnDay = DayClock.day(ended.returnTime());
         if (mission.isPresent() && shell.onDayResult(returnDay,
-                () -> finish(level, job.get(), site.get(), mission.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
+                () -> finish(level, job.get(), site.get(), mission.get(), ended.successBonus(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
             shell.onDay(returnDay, () -> die(level, board, mission.get()));
             return true;
         }
@@ -367,16 +368,17 @@ final class MissionLoop implements CategoryLoop {
     /**
      * Rolls the outcome; a survivor gets its loot, XP, EXP and a return message.
      *
+     * @param successBonus   what the provisions taken at departure add to the success chance
      * @param catchUpDayTime the day time of a catch-up delivery straight into the drop-off; empty in live play
      */
     private MissionRules.Outcome finish(ServerLevel level, SettlerJob job, JobBlockSite site, Mission mission,
-            OptionalLong catchUpDayTime) {
+            double successBonus, OptionalLong catchUpDayTime) {
         boolean catchUp = catchUpDayTime.isPresent();
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
         MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType(),
-                MissionEquipment.odds(settler, job));
+                MissionEquipment.odds(settler, job).withSuccessBonus(successBonus));
         MissionRules.Outcome outcome = roll(level, chances);
         if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
             // A Totem saves only once: whatever the second roll says stands.

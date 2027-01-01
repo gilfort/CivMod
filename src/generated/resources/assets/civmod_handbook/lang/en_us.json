@@ -191,6 +191,8 @@
   "book.civmod.handbook.jobs.adventurer.offer.title": "The offer",
   "book.civmod.handbook.jobs.adventurer.protection.text": "Armor takes away up to 10 %% of the death chance per piece, the weapon up to 10 %%, by material.\nNetherite counts in full. Protection and damage enchantments add 1 %% per level.\n\nBelow 1 %% there is no death. Each mission day costs 10 durability per piece (default).\n",
   "book.civmod.handbook.jobs.adventurer.protection.title": "Gear and death",
+  "book.civmod.handbook.jobs.adventurer.provisions.text": "A settler leaves with 1 food per mission day, taken from its pockets and then from a Pantry. It is\nused up.\n\nThe full ration adds 10 %% to success, up to 100 %% (default), and then there is no death. Less food\nadds less. It leaves either way.\n",
+  "book.civmod.handbook.jobs.adventurer.provisions.title": "Provisions",
   "book.civmod.handbook.jobs.adventurer.rewards.text": "A success pays one extra loot roll per 20 skill levels above the mission's level.\n\nSome missions bring villagers instead of loot. More skill means fewer nitwits. Harder missions\nand a higher board give more EXP, a failure less.\n",
   "book.civmod.handbook.jobs.adventurer.rewards.title": "Rewards",
   "book.civmod.handbook.jobs.adventurer.risk.text": "At the mission's level: 75 %% success, 3 %% death, the rest fails and brings no loot (default). More\nskill helps, less hurts.\n\nA settler who dies out there is gone for good, with all it carried.\n",

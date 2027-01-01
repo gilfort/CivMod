@@ -202,7 +202,7 @@ public final class MissionAssignmentGameTests {
             helper.assertTrue(trip.filter(t -> t.mission().equals(mineshaft) && t.assigned()).isPresent(),
                     "Skill 1 takes its assigned Lv 20 mission first: " + trip);
             settler.getWork().restore(new WorkSave.BuffersSnapshot(List.of(), List.of(), List.of(), WorkSave.CatchUpState.NONE,
-                    Optional.of(new MissionTrip(board, mineshaft, -1L, Optional.empty(), true))));
+                    Optional.of(new MissionTrip(board, mineshaft, -1L, Optional.empty(), true, 0.0))));
             SettlementWorld.unassign(level, board);
             Optional<MissionOffer.Entry> back = MissionRunGameTests.offer(helper).stream()
                     .filter(entry -> entry.mission().equals(mineshaft)).findFirst();
@@ -241,7 +241,7 @@ public final class MissionAssignmentGameTests {
         helper.assertTrue(restored.get(0).assignee().isEmpty() && restored.get(0).locked(), "Lock without assignee kept: " + restored);
         helper.assertTrue(restored.get(1).assignee().equals(Optional.of(BOB)) && restored.get(1).locked(), "Assignment kept: " + restored);
 
-        MissionTrip trip = new MissionTrip(board, CivMod.id("dungeon_raid"), -1L, Optional.empty(), true);
+        MissionTrip trip = new MissionTrip(board, CivMod.id("dungeon_raid"), -1L, Optional.empty(), true, 0.0);
         MissionTrip read = MissionTrip.CODEC.parse(JsonOps.INSTANCE, MissionTrip.CODEC.encodeStart(JsonOps.INSTANCE, trip).getOrThrow()).getOrThrow();
         helper.assertTrue(read.equals(trip), "Assigned trip kept: " + read);
         helper.succeed();

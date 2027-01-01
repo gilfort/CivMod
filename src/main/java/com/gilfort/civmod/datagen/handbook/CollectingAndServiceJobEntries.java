@@ -439,6 +439,7 @@ final class CollectingAndServiceJobEntries {
                         """,
                         HandbookChapter.clock(MissionRules.DEPARTURE_END))),
                 riskPage(),
+                provisionsPage(),
                 new HandbookPage.Text("totem", "A second chance", """
                         Put a Totem of Undying into the offhand or a pocket of a settler. If the mission would end in
                         its death, the Totem is used up and the outcome is rolled once more.
@@ -465,6 +466,18 @@ final class CollectingAndServiceJobEntries {
                 """,
                 HandbookChapter.percent(rules.armorPerPiece()), HandbookChapter.percent(rules.weaponShare()),
                 HandbookChapter.percent(rules.enchantmentPerLevel()), HandbookChapter.percent(rules.deathFloor()), rules.wearPerDay()));
+    }
+
+    private static HandbookPage provisionsPage() {
+        EquipmentRules rules = EquipmentRules.FALLBACK;
+        return new HandbookPage.Text("provisions", "Provisions", HandbookChapter.text("""
+                A settler leaves with %d food per mission day, taken from its pockets and then from a Pantry. It is
+                used up.
+
+                The full ration adds %d %% to success, up to 100 %% (default), and then there is no death. Less food
+                adds less. It leaves either way.
+                """,
+                rules.foodPerDay(), HandbookChapter.percent(rules.provisionBonus())));
     }
 
     private static HandbookPage offerPage() {

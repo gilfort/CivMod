@@ -11,6 +11,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.job.MissionEquipment;
 import com.gilfort.civmod.job.MissionTotem;
+import com.gilfort.civmod.mission.EquipmentRules;
 import com.gilfort.civmod.mission.MissionOdds;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.MissionRules;
@@ -43,12 +44,13 @@ import net.minecraft.server.level.ServerLevel;
  * @param rules    the outcome constants, so the client shows the chances of the outcome roll
  * @param available the missions the board's unlocked Mission Jobs may take, which the Auto view lists
  * @param auto     the missions ticked for auto-enable
+ * @param provisionBonus what full provisions add to success; the shown chances leave them out
  */
 public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission> taken, List<MissionSettler> settlers, OutcomeRules rules,
-        List<Identifier> available, List<Identifier> auto) {
+        List<Identifier> available, List<Identifier> auto, double provisionBonus) {
 
     /** No missions (any other JobBlock, or before the first sync). */
-    public static final MissionsTabData EMPTY = new MissionsTabData(List.of(), List.of(), List.of(), OutcomeRules.FALLBACK, List.of(), List.of());
+    public static final MissionsTabData EMPTY = new MissionsTabData(List.of(), List.of(), List.of(), OutcomeRules.FALLBACK, List.of(), List.of(), 0.0);
 
     /** Network codec. */
     public static final StreamCodec<RegistryFriendlyByteBuf, MissionsTabData> STREAM_CODEC = StreamCodec.composite(
@@ -58,6 +60,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
             OutcomeRules.STREAM_CODEC, MissionsTabData::rules,
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), MissionsTabData::available,
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), MissionsTabData::auto,
+            ByteBufCodecs.DOUBLE, MissionsTabData::provisionBonus,
             MissionsTabData::new);
 
     /**
@@ -67,6 +70,7 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
      * @param rules    the outcome constants
      * @param available the missions the board's unlocked Mission Jobs may take (the Auto view lists them)
      * @param auto     the missions ticked for auto-enable
+     * @param provisionBonus what full provisions add to success
      */
     public MissionsTabData {
         offer = List.copyOf(offer);
@@ -154,7 +158,8 @@ public record MissionsTabData(List<MissionOffer.Entry> offer, List<TakenMission>
         List<Identifier> available = MissionOffers.available(data, pos, Missions.all(level.registryAccess()));
         List<Identifier> auto = JobBlockSite.blockAt(level, pos).map(block -> block.missionOffer().auto().stream()
                 .sorted(Comparator.comparing(Identifier::toString)).toList()).orElse(List.of());
-        return new MissionsTabData(offer, taken, settlers, OutcomeRules.get(), available, auto);
+        return new MissionsTabData(offer, taken, settlers, OutcomeRules.get(), available, auto,
+                EquipmentRules.get().provisionBonus());
     }
 
     /**
