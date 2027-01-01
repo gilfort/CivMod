@@ -84,6 +84,12 @@
     ]
   },
   {
+    "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_miner",
+    "required_facts": [
+      "civmod:generated/handbook/facts/entry_viewed_once/jobs_miner"
+    ]
+  },
+  {
     "id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_gatherer",
     "required_facts": [
       "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer"

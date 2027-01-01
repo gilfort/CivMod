@@ -9,7 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The outfit of every settler but a Guard: the cloth sets of the Tailor, ranked by their clothing tag ({@link ClothingRules}).
+ * The outfit of every settler but a Guard and a Netherminer: the cloth sets of the Tailor, ranked by their clothing tag ({@link ClothingRules}).
  * Armour without a clothing tag is no clothing.
  */
 public final class ClothOutfit implements Outfit {
@@ -46,7 +46,7 @@ public final class ClothOutfit implements Outfit {
     }
 
     @Override
-    public boolean wearsOut() {
+    public boolean wearsOut(ItemStack piece) {
         return true;
     }
 

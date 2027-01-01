@@ -53,6 +53,8 @@ public final class CivModJobs {
     public static final DeferredHolder<Job, Job> ANIMAL_FARMER = job("animal_farmer");
     /** Resource Collection: collects honeycomb from hives with honey with shears; a Specialization of the Gatherer. */
     public static final DeferredHolder<Job, Job> BEEKEEPER = job("beekeeper");
+    /** Resource Collection: Specialization of the Miner, gone through a nether portal for the day; unlocked by obsidian. */
+    public static final DeferredHolder<Job, Job> NETHERMINER = job("netherminer");
     /** Producing: Specialization of the Craftsperson, crafts bows, arrows and string goods; unlocked by a fletching table. */
     public static final DeferredHolder<Job, Job> FLETCHER = job("fletcher");
     /** Producing: Specialization of the Craftsperson, cuts stone and crafts stone recipes; unlocked by a stonecutter. */

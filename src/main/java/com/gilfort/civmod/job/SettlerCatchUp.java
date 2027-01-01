@@ -224,6 +224,7 @@ final class SettlerCatchUp {
         quiet = false;
         // Live play chooses anew.
         shell.laborer().interrupt(level);
+        shell.netherTrips().afterCatchUp(level);
         shell.workplaces().all().stream().filter(Workplace::catchUpEnded).forEach(workplace -> {
             workplace.setStatus(JobStatus.DROP_OFF_FULL);
             workplace.setCatchUpEnded(false);
@@ -257,6 +258,9 @@ final class SettlerCatchUp {
             // On the mission all hour (no hunger, no work), or died on it.
             return 0;
         }
+        NetherTrips trips = shell.netherTrips();
+        // Unloaded on a trip of an earlier day: home first, then the day as usual.
+        trips.endEarlierTrip(level, day);
         // The same daily offset as in live play; the hourly segments only approximate it (accepted).
         Schedule.DayTimes times = shell.dayTimes(day);
         long workEndDayTime = times.workEnd();
@@ -266,6 +270,9 @@ final class SettlerCatchUp {
         from = Math.max(from, day * DayClock.DAY_TICKS + times.wake());
         if (to <= from) {
             return 0;
+        }
+        if (trips.isAway()) {
+            return netherHour(level, day, from, to, times);
         }
         long dayTime = from - day * DayClock.DAY_TICKS;
         long hourDayTime = dayTime;
@@ -299,7 +306,8 @@ final class SettlerCatchUp {
         long work = Math.max(0, Math.min(to, workEndTick) - from);
 
         double share = Fatigue.expectedWorkShare();
-        double factor = settler.getWorkingJobs().stream().filter(job -> job.openAt(hourDayTime) && !ended(job) && SettlerWork.connected(level, job)).findFirst()
+        double factor = settler.getWorkingJobs().stream()
+                .filter(job -> job.openAt(hourDayTime) && !ended(job) && SettlerWork.connected(level, job) && !trips.over(job, day)).findFirst()
                 .map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
         meals.exhaust(level, awake, abed ? 0.0 : work * share * factor);
 
@@ -313,20 +321,66 @@ final class SettlerCatchUp {
             long jobWork = work - shell.books().catchUp(work, hourDayTime);
             rolls = simulateWork(level, day, jobWork * workShare, span);
         }
-        shell.healing().catchUpHour(level, dayTime);
+        // A settler away heals nothing.
+        if (!trips.isAway()) {
+            shell.healing().catchUpHour(level, dayTime);
+        }
         bedRest.releaseIfFull(level);
-        if (to >= workEndTick) {
+        endWork(level, day, to, workEndDayTime, dayTime);
+        if (!abed) {
+            eveningAtTavern(level, day, to);
+        }
+        return rolls;
+    }
+
+    /**
+     * One simulated hour of a Netherminer that is behind the portal, as live: hunger runs, it eats from its pockets and
+     * nothing else is decided until it is back.
+     *
+     * @return the number of production rolls
+     */
+    private int netherHour(ServerLevel level, long day, long from, long to, Schedule.DayTimes times) {
+        NetherTrips trips = shell.netherTrips();
+        SettlerMeals meals = shell.meals();
+        long workEndTick = day * DayClock.DAY_TICKS + times.workEnd();
+        double share = Fatigue.expectedWorkShare();
+        double factor = trips.job().map(job -> SettlerMeals.hungerFactor(settler, job)).orElse(0.0);
+        meals.exhaust(level, to - from, Math.max(0, Math.min(to, workEndTick) - from) * share * factor);
+        boolean ate = false;
+        while (settler.getFood().level() < SettlerFood.HUNGRY && meals.eatFromPockets(level, day)) {
+            ate = true;
+        }
+        if (ate) {
+            counters = counters.withMeal();
+        }
+        int rolls = trips.catchUpHour(level, day, from, to, share * CivModConfig.CATCH_UP_MULTIPLIER.get());
+        if (!trips.isAway()) {
+            boolean abed = shell.bedRest().keptInBed(level);
+            endWork(level, day, to, times.workEnd(), to - day * DayClock.DAY_TICKS);
+            if (!abed) {
+                eveningAtTavern(level, day, to);
+            }
+        }
+        return rolls;
+    }
+
+    /** The end of work, if the simulated hour reaches it: with its evening meal. */
+    private void endWork(ServerLevel level, long day, long to, long workEndDayTime, long dayTime) {
+        if (to >= day * DayClock.DAY_TICKS + workEndDayTime) {
             shell.endDay(level);
             // Work is over: the evening meal.
             decide(level, day, Math.max(dayTime, workEndDayTime));
         }
-        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler) && !abed) {
+    }
+
+    /** The Tavern evening, if the simulated hour reaches its end; for a settler that is not kept in bed. */
+    private void eveningAtTavern(ServerLevel level, long day, long to) {
+        if (to >= day * DayClock.DAY_TICKS + ClerkStorage.TAVERN_SHIFT_END && !GuardDuty.holdsGuardJob(settler)) {
             // The whole Tavern evening was missed (one that is still going on is lived and counted live).
             Tavern.catchUp(level, settler, day);
             // The Bard's missed day: a flat point, nothing played.
             Stage.catchUp(level, settler, day);
         }
-        return rolls;
     }
 
     /**

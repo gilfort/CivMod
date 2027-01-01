@@ -35,11 +35,11 @@ import net.neoforged.neoforge.common.Tags;
  * Miner (vault {@code Jobs/Miner.md}): pickaxe, exposed stone / ore blocks as work places, palette scan of the
  * stone and ore types around the scan centre, drops from the vanilla loot table with the settler's pickaxe.
  */
-public final class MinerProfile implements ResourceCollectionProfile {
+public class MinerProfile implements ResourceCollectionProfile {
 
     /** How far along x and z the work place search reaches from the JobBlock. */
     public static final int AUTO_SEARCH_HORIZONTAL = 20;
-    private static final int AUTO_SEARCH_VERTICAL = 30;
+    static final int AUTO_SEARCH_VERTICAL = 30;
     /** Below this chance (0.05 %) the Found tab shows the "below minimum" text instead of 0.0. */
     private static final double MIN_SHOWN_CHANCE = 0.0005;
     /** The Found tab rounds a chance to tenths of a percent: a chance of 1.0 is this many tenths. */
@@ -47,6 +47,11 @@ public final class MinerProfile implements ResourceCollectionProfile {
     private static final double TENTHS_PER_PERCENT = 10.0;
     /** Redstone ore is no {@link DropExperienceBlock}; its range is fixed in vanilla. */
     private static final XpGain REDSTONE_ORE_XP = XpGain.of(1, 5);
+
+    /** The weight table of the rolls. */
+    MinerWeights weights() {
+        return MinerWeights.get();
+    }
 
     @Override
     public Item toolIcon() {
@@ -128,7 +133,7 @@ public final class MinerProfile implements ResourceCollectionProfile {
             return found;
         }
         Map<Identifier, Double> chances = MinerOutput.chances(mined, type -> worker.map(working -> canObtain(working.tool(), type)).orElse(true),
-                worker.map(Worker::skillLevel).orElse(1), MinerWeights.get());
+                worker.map(Worker::skillLevel).orElse(1), weights());
         return found.stream().map(entry -> {
             Double chance = chances.get(entry.type());
             if (chance == null) {
@@ -163,7 +168,7 @@ public final class MinerProfile implements ResourceCollectionProfile {
         Identifier poi = BuiltInRegistries.BLOCK.getKey(level.getBlockState(context.poi()).getBlock());
         Set<Identifier> leftOut = leftOut(context, scan.foundBlocks());
         MinerOutput.Roll roll = MinerOutput.roll(scan, poi, type -> canObtain(context.tool(), type), leftOut, context.skillLevel(),
-                MinerWeights.get(), context.rareChanceFactor(), level.getRandom());
+                weights(), context.rareChanceFactor(), level.getRandom());
         if (roll.emptyRoll()) {
             return Optional.of(new Produced(List.of(), context.tool()));
         }

@@ -1,0 +1,37 @@
+{
+  "type": "modonomicon:content",
+  "background": {
+    "height": 26,
+    "sprite": "modonomicon:modonomicon/themes/default/node/entry_backgrounds/square_gray",
+    "width": 26
+  },
+  "category": "civmod:jobs",
+  "condition": {
+    "type": "modonomicon:research_node_unlocked",
+    "node_id": "civmod:generated/handbook/nodes/entry_viewed_once/required/jobs_miner",
+    "tooltip": {
+      "translate": "tooltip.modonomicon.condition.entry_unlocked",
+      "with": [
+        {
+          "translate": "book.civmod.handbook.jobs.miner.name"
+        }
+      ]
+    }
+  },
+  "icon": {
+    "id": "minecraft:obsidian"
+  },
+  "id": "civmod:jobs/netherminer",
+  "marker_condition": {
+    "type": "modonomicon:none"
+  },
+  "name": "book.civmod.handbook.jobs.netherminer.name",
+  "parents": [
+    {
+      "entry": "civmod:jobs/miner"
+    }
+  ],
+  "sort_number": 5,
+  "x": -7,
+  "y": -3
+}

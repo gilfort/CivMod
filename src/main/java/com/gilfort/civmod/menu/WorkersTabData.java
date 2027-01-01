@@ -260,7 +260,7 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      * @param loaded   whether the settler entity is loaded (only then its window opens and its level is known)
      * @param level    its skill level in that Job, 0 while unloaded
      * @param skin     its skin index ({@code Settler#getSkin}), -1 while unloaded
-     * @param away     the mission it is away on, empty at home (also while it only reserved one)
+     * @param away     where it is while away (a mission, or the Nether), empty at home (also while it only reserved a mission)
      * @param auto     for a Deliveryman: its "Auto" switch (whether it also takes the automatic tasks); true for the others
      */
     public record Worker(SettlementBlock.Assignee assignee, boolean loaded, int level, int skin, Optional<Away> away, boolean auto) {
@@ -276,16 +276,19 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
                 Worker::new);
 
         /**
-         * A mission a worker is away on.
+         * A mission a worker is away on, or its time in the Nether.
          *
-         * @param mission    the mission id
-         * @param returnTime the overworld clock value of the return; the client counts the days down ({@link #daysLeft})
+         * @param mission    the mission id, empty for a Netherminer in the Nether
+         * @param returnTime the overworld clock value of a mission's return; the client counts the days down ({@link #daysLeft})
          */
-        public record Away(Identifier mission, long returnTime) {
+        public record Away(Optional<Identifier> mission, long returnTime) {
+
+            /** A Netherminer behind the portal. */
+            static final Away IN_THE_NETHER = new Away(Optional.empty(), 0L);
 
             /** Network codec. */
             public static final StreamCodec<RegistryFriendlyByteBuf, Away> STREAM_CODEC = StreamCodec.composite(
-                    Identifier.STREAM_CODEC, Away::mission,
+                    Identifier.STREAM_CODEC.apply(ByteBufCodecs::optional), Away::mission,
                     ByteBufCodecs.VAR_LONG, Away::returnTime,
                     Away::new);
         }
@@ -299,8 +302,9 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
             if (!(level.getEntity(assignee.id()) instanceof Settler settler)) {
                 return new Worker(assignee, false, 0, -1, Optional.empty(), true);
             }
-            Optional<Away> away = settler.getWork().missionTrip().filter(MissionTrip::departed)
-                    .map(trip -> new Away(trip.mission(), trip.returnTime()));
+            Optional<Away> away = settler.getWork().isInNether() ? Optional.of(Away.IN_THE_NETHER)
+                    : settler.getWork().missionTrip().filter(MissionTrip::departed)
+                            .map(trip -> new Away(Optional.of(trip.mission()), trip.returnTime()));
             boolean auto = settler.getJobs().stream().filter(job -> job.jobBlock().equals(jobBlock)).findFirst().map(SettlerJob::auto).orElse(true);
             return new Worker(assignee, true, settler.getSkills().get(assignee.job()).level(), settler.getSkin(), away, auto);
         }

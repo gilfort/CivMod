@@ -11,7 +11,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * What a settler's four armour slots hold as its clothing (vault {@code Systems/Needs.md}, "Clothing"; {@code Jobs/Guard.md},
  * "For Guards, armor replaces clothing"): cloth for most settlers ({@link ClothOutfit}), armor for a Guard
- * ({@link com.gilfort.civmod.job.GuardArmor}). Both rank a piece by a number, ask a minimum rank by need tier and are put on, worn
+ * ({@link com.gilfort.civmod.job.GuardArmor}) and either of the two for a Netherminer ({@link com.gilfort.civmod.job.ArmorOrCloth}).
+ * All rank a piece by a number, ask a minimum rank by need tier and are put on, worn
  * and ordered the same way, so {@link SettlerClothing} and the clothing supply work with whichever outfit a settler has; the
  * outfit only decides what counts, how a piece ranks and what to order.
  */
@@ -66,9 +67,10 @@ public interface Outfit {
     boolean replaces(ItemStack candidate, ItemStack worn, int tier);
 
     /**
-     * @return whether the worn pieces lose durability by the day
+     * @param piece a worn piece
+     * @return whether it loses durability by the day
      */
-    boolean wearsOut();
+    boolean wearsOut(ItemStack piece);
 
     /**
      * @param tier a need tier

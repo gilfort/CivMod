@@ -35,8 +35,9 @@ public record SavedScan(BlockPos jobBlock, BlockPos center, int radius, long day
 
     private static final Codec<WoodScan.Result> WOOD = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(Identifier.CODEC, Codec.INT).fieldOf("logs").forGetter(WoodScan.Result::logs),
-            Codec.unboundedMap(Identifier.CODEC, Codec.INT).fieldOf("leaves").forGetter(WoodScan.Result::leaves)
-    ).apply(instance, (logs, leaves) -> new WoodScan.Result(Map.copyOf(logs), Map.copyOf(leaves))));
+            Codec.unboundedMap(Identifier.CODEC, Codec.INT).fieldOf("leaves").forGetter(WoodScan.Result::leaves),
+            Codec.unboundedMap(Identifier.CODEC, Codec.INT).optionalFieldOf("caps", Map.of()).forGetter(WoodScan.Result::caps)
+    ).apply(instance, (logs, leaves, caps) -> new WoodScan.Result(Map.copyOf(logs), Map.copyOf(leaves), Map.copyOf(caps))));
 
     /** Block counts of a Miner scan; a negative count would make the roll weight (square root of the count) NaN. */
     private static final Codec<Map<Identifier, Integer>> NON_NEGATIVE_COUNTS = Codec.unboundedMap(Identifier.CODEC, Codec.intRange(0, Integer.MAX_VALUE));

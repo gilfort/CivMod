@@ -96,7 +96,7 @@ public final class StoryShare {
      * @param settler the settler
      * @param moment  its day and day time now
      * @param times   its waking, work end and bed times on that day
-     * @param away    whether it is away on a mission
+     * @param away    whether it is away on a mission or in the Nether
      * @return whether it shows the story bubble and tells an aspect when talked to
      */
     static boolean shares(Settler settler, Schedule.Moment moment, Schedule.DayTimes times, boolean away) {

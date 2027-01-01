@@ -24,11 +24,14 @@ import com.gilfort.civmod.job.AnimalFarmerProfile;
 import com.gilfort.civmod.job.BardProfile;
 import com.gilfort.civmod.job.BeekeeperProfile;
 import com.gilfort.civmod.job.DoctorNumbers;
+import com.gilfort.civmod.job.FireWard;
 import com.gilfort.civmod.job.FishermanProfile;
 import com.gilfort.civmod.job.LumberjackOutput;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.job.MinerProfile;
 import com.gilfort.civmod.job.MinerWeights;
+import com.gilfort.civmod.job.NetherTrips;
+import com.gilfort.civmod.job.NetherminerSupply;
 import com.gilfort.civmod.job.ServiceRound;
 import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.job.UndertakerNumbers;
@@ -42,6 +45,7 @@ import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.menu.ChronicleTabData;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.npc.ChildRules;
+import com.gilfort.civmod.npc.ThreatRules;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
@@ -58,6 +62,7 @@ import com.klikli_dev.modonomicon.api.datagen.book.BookEntryParentModel;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
@@ -86,8 +91,10 @@ final class CollectingAndServiceJobEntries {
     private static void addCollecting(JobsChapter jobs, BookEntryModel core) {
         jobs.node("lumberjack", "Lumberjack", ModItems.LUMBERJACK_BLOCK.get(), lumberjack())
                 .withLocation(-3, -2).withParent(branch(core));
-        jobs.node("miner", "Miner", ModItems.MINER_BLOCK.get(), miner())
+        BookEntryModel miner = jobs.node("miner", "Miner", ModItems.MINER_BLOCK.get(), miner())
                 .withLocation(-5, -3).withParent(branch(core));
+        jobs.node("netherminer", "Netherminer", Items.OBSIDIAN, netherminer())
+                .withLocation(-7, -3).withParent(miner);
         jobs.node("fisherman", "Fisherman", ModItems.FISHERMAN_BLOCK.get(), fisherman())
                 .withLocation(-3, -4).withParent(branch(core));
     }
@@ -150,7 +157,15 @@ final class CollectingAndServiceJobEntries {
                         The Workers tab can add leaves, which need shears. With a Silk Touch axe the rest is leaves only.
                         The Found tab switches woods off.
                         """,
-                        HandbookChapter.percent(LumberjackOutput.COMMON_SHARE)))
+                        HandbookChapter.percent(LumberjackOutput.COMMON_SHARE))),
+                new HandbookPage.Text("mushrooms", "Huge mushrooms", """
+                        Mushroom stems count as logs. Brown and red huge mushrooms give mushrooms, crimson and warped
+                        fungi give stems.
+
+                        Instead of a sapling, a huge fungus gives a fungus, a wart block or shroomlight. No shears needed.
+
+                        Mushroom blocks need a Silk Touch axe.
+                        """)
         };
     }
 
@@ -167,6 +182,8 @@ final class CollectingAndServiceJobEntries {
 
                         It surveys all heights within %d blocks per block level, around the first marked block or else its
                         JobBlock. It looks again only when that area changes.
+
+                        Netherrack, blackstone, basalt, glowstone, soul sand, soul soil and magma count as stone there.
                         """,
                         MinerProfile.AUTO_SEARCH_HORIZONTAL, reach(ModJobs.MINER))),
                 new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
@@ -179,6 +196,69 @@ final class CollectingAndServiceJobEntries {
                         HandbookChapter.percent(1 - weights.stoneShare(SkillRules.MAX_LEVEL)),
                         SkillRules.MAX_LEVEL))
         };
+    }
+
+    private static HandbookPage[] netherminer() {
+        MinerWeights weights = MinerWeights.merge(List.of(HandbookChapter.shippedData("civmod_miner/netherminer.json")));
+        double stones = weights.stoneShare(1);
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Netherminer", """
+                        A Specialization of the Miner: put obsidian into a Station Types slot of a Miner Block.
+
+                        The settler needs a pickaxe and shares the block's place with the Miner.
+                        """),
+                new HandbookPage.Text("portal", "The portal", HandbookChapter.text("""
+                        It takes the nearest lit nether portal within %d blocks, or one marked with the Scroll of Assignment.
+                        Several settlers may use one.
+
+                        It is gone for the working day and comes back with what a Miner would have made in that time.
+                        """,
+                        MinerProfile.AUTO_SEARCH_HORIZONTAL)),
+                new HandbookPage.Text("away", "Behind the portal", """
+                        It gets hungry and eats from its pockets. Starving, it brings nothing.
+
+                        Lose the portal, the block or the job and it is back at once with what it has. It leaves only once
+                        a day. Days you miss count the same.
+                        """),
+                new HandbookPage.Text("danger", "Danger", HandbookChapter.text("""
+                        Each hour there it has a %d %% chance to take %d to %d damage (default). Armor lowers it and
+                        wears. It never dies there.
+
+                        It leaves with %d %% health or more and not hungry. Below %d %% health it returns at once.
+                        """,
+                        CivModConfig.NETHERMINER_HIT_CHANCE_PERCENT.getDefault(), CivModConfig.NETHERMINER_DAMAGE_MIN.getDefault(),
+                        CivModConfig.NETHERMINER_DAMAGE_MAX.getDefault(), NetherTrips.LEAVE_HEALTH_PERCENT,
+                        ThreatRules.SEVERE_BELOW_PERCENT)),
+                new HandbookPage.Text("potions", "Fire Resistance", HandbookChapter.text("""
+                        It takes up to %d potions from its collect inventory. A potion halves %d hits, a long one %d, and
+                        Fire Resistance II cancels %d. It drinks the next one when a hit finds none left. What is left
+                        expires that night.
+
+                        With none there, Auto supply orders them. It leaves anyway.
+                        """,
+                        NetherminerSupply.CARRIED, FireWard.HITS, FireWard.LONG_HITS, FireWard.LEVEL_II_HITS)),
+                new HandbookPage.Text("armor", "Armor", """
+                        Armor or cloth, both meet its clothing need. With Auto supply the Clerk orders armor if the
+                        settlement has it or can make it, else cloth.
+
+                        With an Administrator, chat tells you when it comes back severely injured.
+                        """),
+                new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
+                        Netherrack is %d %% of the finds, quartz %d %%, ancient debris %s %% (default).
+
+                        The rest is blackstone, basalt, soul sand and soil, magma, glowstone and nether gold. Ancient debris
+                        needs a diamond pickaxe.
+                        """,
+                        HandbookChapter.percent(share(weights.stones(), "netherrack") * stones),
+                        HandbookChapter.percent(share(weights.ores(), "nether_quartz_ore") * (1 - stones)),
+                        HandbookChapter.percentWithDecimal(share(weights.ores(), "ancient_debris") * (1 - stones))))
+        };
+    }
+
+    /** The share of a type within its group of a weight table. */
+    private static double share(Map<Identifier, Double> group, String block) {
+        double total = group.values().stream().mapToDouble(Double::doubleValue).sum();
+        return group.get(Identifier.withDefaultNamespace(block)) / total;
     }
 
     private static HandbookPage[] fisherman() {

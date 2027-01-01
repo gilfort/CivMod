@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:mine_weights_command_nether",
+  "function": "civmod:mine_weights_command_nether",
+  "max_ticks": 100,
+  "structure": "minecraft:empty",
+  "padding": 24
+}

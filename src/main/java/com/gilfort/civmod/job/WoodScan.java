@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import com.gilfort.civmod.api.ScanResult;
 import com.gilfort.civmod.api.SectionScan;
@@ -12,6 +13,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -19,7 +22,8 @@ import net.neoforged.neoforge.common.Tags;
 
 /**
  * Lumberjack scan (vault {@code Jobs/Lumberjack.md}): counts logs per block type ({@link #isLog}: stripped logs and wood
- * are left out) and leaves per block type in a cylinder around the primary work place.
+ * are left out), leaves per block type and the cap blocks of huge mushrooms and huge fungi in a cylinder around the
+ * primary work place. Mushroom stems are counted as logs of the brown or red mushroom, split by the caps found.
  * <p>
  * Processes one chunk section per {@link #step} call, skips sections without logs or leaves (palette pre-filter)
  * and unloaded chunks, and samples every 4th block (2×2 grid in x/z), extrapolating ×4. A sparse area is counted again
@@ -33,17 +37,23 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
     private static final int SAMPLE_FACTOR = 4;
     /** Distance between the sampled columns. */
     private static final int SAMPLE_GRID = 2;
+    /** The cap blocks of huge mushrooms and huge fungi. */
+    private static final Set<Block> CAPS = Set.of(Blocks.BROWN_MUSHROOM_BLOCK, Blocks.RED_MUSHROOM_BLOCK, Blocks.NETHER_WART_BLOCK,
+            Blocks.WARPED_WART_BLOCK, Blocks.SHROOMLIGHT);
+    private static final Identifier MUSHROOM_STEM = BuiltInRegistries.BLOCK.getKey(Blocks.MUSHROOM_STEM);
 
     /**
      * Result of a scan.
      *
-     * @param logs   estimated log count per block id
+     * @param logs   estimated log count per block id; mushroom stems count under the brown and the red mushroom
      * @param leaves estimated leaf count per block id
+     * @param caps   estimated cap block count per block id (mushroom blocks, wart blocks, shroomlight)
      */
-    public record Result(Map<Identifier, Integer> logs, Map<Identifier, Integer> leaves) implements ScanResult {
+    public record Result(Map<Identifier, Integer> logs, Map<Identifier, Integer> leaves, Map<Identifier, Integer> caps)
+            implements ScanResult {
 
         /** Empty result. */
-        public static final Result EMPTY = new Result(Map.of(), Map.of());
+        public static final Result EMPTY = new Result(Map.of(), Map.of(), Map.of());
 
         /**
          * @return the estimated total number of logs
@@ -74,6 +84,7 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
     private boolean exact;
     private final Map<Identifier, Integer> logs = new HashMap<>();
     private final Map<Identifier, Integer> leaves = new HashMap<>();
+    private final Map<Identifier, Integer> caps = new HashMap<>();
 
     /**
      * @param center the primary work place
@@ -100,7 +111,29 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
 
     @Override
     public Result result() {
-        return new Result(Map.copyOf(logs), Map.copyOf(leaves));
+        Map<Identifier, Integer> woods = new HashMap<>(logs);
+        Integer stems = woods.remove(MUSHROOM_STEM);
+        if (stems != null) {
+            splitByCaps(stems, woods);
+        }
+        return new Result(Map.copyOf(woods), Map.copyOf(leaves), Map.copyOf(caps));
+    }
+
+    /**
+     * Brown and red huge mushrooms share their stem: the stems are split in the ratio of their cap blocks, as saplings
+     * are taken from leaves. Without any cap they are half and half.
+     */
+    private void splitByCaps(int stems, Map<Identifier, Integer> woods) {
+        int brownCaps = caps.getOrDefault(BuiltInRegistries.BLOCK.getKey(Blocks.BROWN_MUSHROOM_BLOCK), 0);
+        int redCaps = caps.getOrDefault(BuiltInRegistries.BLOCK.getKey(Blocks.RED_MUSHROOM_BLOCK), 0);
+        double brownShare = brownCaps + redCaps == 0 ? 0.5 : brownCaps / (double) (brownCaps + redCaps);
+        int brown = (int) Math.round(stems * brownShare);
+        if (brown > 0) {
+            woods.put(BuiltInRegistries.BLOCK.getKey(Blocks.BROWN_MUSHROOM), brown);
+        }
+        if (stems > brown) {
+            woods.put(BuiltInRegistries.BLOCK.getKey(Blocks.RED_MUSHROOM), stems - brown);
+        }
     }
 
     @Override
@@ -133,6 +166,7 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
         exact = true;
         logs.clear();
         leaves.clear();
+        caps.clear();
         sectionX = minSectionX;
     }
 
@@ -173,6 +207,8 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
                         logs.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), factor, Integer::sum);
                     } else if (state.is(BlockTags.LEAVES)) {
                         leaves.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), factor, Integer::sum);
+                    } else if (CAPS.contains(state.getBlock())) {
+                        caps.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), factor, Integer::sum);
                     }
                 }
             }
@@ -180,7 +216,7 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
     }
 
     private static boolean isRelevant(BlockState state) {
-        return isLog(state) || state.is(BlockTags.LEAVES);
+        return isLog(state) || state.is(BlockTags.LEAVES) || CAPS.contains(state.getBlock());
     }
 
     /**
@@ -188,10 +224,18 @@ public final class WoodScan implements SectionScan<WoodScan.Result> {
      * {@code Jobs/Lumberjack.md}).
      *
      * @param state a block state
-     * @return whether it counts as a log of a tree: {@code #minecraft:logs} without {@code #c:stripped_logs} and
+     * @return whether it counts as a log of a tree: a {@link #isStem stem or log} without {@code #c:stripped_logs} and
      *         {@code #c:stripped_woods}
      */
     static boolean isLog(BlockState state) {
-        return state.is(BlockTags.LOGS) && !state.is(Tags.Blocks.STRIPPED_LOGS) && !state.is(Tags.Blocks.STRIPPED_WOODS);
+        return isStem(state) && !state.is(Tags.Blocks.STRIPPED_LOGS) && !state.is(Tags.Blocks.STRIPPED_WOODS);
+    }
+
+    /**
+     * @param state a block state
+     * @return whether it may be a work place: {@code #minecraft:logs} (with the Nether stems) or a mushroom stem
+     */
+    static boolean isStem(BlockState state) {
+        return state.is(BlockTags.LOGS) || state.is(Blocks.MUSHROOM_STEM);
     }
 }

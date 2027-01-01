@@ -53,6 +53,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -910,6 +911,12 @@ public class Settler extends PathfinderMob {
         ArmorWear.wear(this, source, damage);
     }
 
+    /** An injury behind the portal is not heard: the settler is out of sight. */
+    @Override
+    protected @Nullable SoundEvent getHurtSound(DamageSource source) {
+        return SettlerDamage.isNetherInjury(source) ? null : super.getHurtSound(source);
+    }
+
     /**
      * Any damage stands a sitting settler up; a hit of a mob ends a conversation and makes a civilian flee
      * ({@link SettlerFlight#hurtBy}).
@@ -928,15 +935,24 @@ public class Settler extends PathfinderMob {
     }
 
     /**
-     * @return whether the settler is away (foraging out of sight or on a mission): invisible and not interactable
+     * @return whether the settler is away (foraging out of sight, on a mission or in the Nether): invisible and not interactable
      */
     public boolean isAway() {
         return food.isAway() || work.isAway();
     }
 
+    /**
+     * Settlers never change the dimension: they would leave their settlement. A Netherminer walks into the portal and is
+     * only hidden ({@code NetherTrips}).
+     */
+    @Override
+    public boolean canUsePortal(boolean ignorePassenger) {
+        return false;
+    }
+
     @Override
     protected boolean isImmobile() {
-        // On a mission the AI is skipped entirely; the work behaviour still checks the return (see tick()).
+        // On a mission or in the Nether the AI is skipped entirely; the work behaviour still runs (see tick()).
         return super.isImmobile() || work.isAway();
     }
 
@@ -993,7 +1009,7 @@ public class Settler extends PathfinderMob {
         long profile = level().isClientSide() ? 0L : com.gilfort.civmod.debug.CivProfiler.start();
         super.tick();
         if (level() instanceof ServerLevel level && work.isAway()) {
-            // The AI step is skipped while away on a mission; only the work behaviour runs (return, catch-up).
+            // The AI step is skipped while away; only the work behaviour runs (return, work in the Nether, catch-up).
             work.aiStep(level);
         }
         com.gilfort.civmod.debug.CivProfiler.stop(com.gilfort.civmod.debug.CivProfiler.Section.SETTLERS, profile);
@@ -1092,7 +1108,7 @@ public class Settler extends PathfinderMob {
             return Component.translatable("civmod.settler.status.homeless");
         }
         if (work.isAway()) {
-            return work.missionStatus().orElse(Component.translatable("civmod.job.status.on_mission"));
+            return work.awayStatus().orElse(Component.translatable("civmod.job.status.on_mission"));
         }
         Optional<Component> patientStatus = work.patientStatus();
         if (patientStatus.isPresent()) {

@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.gilfort.civmod.api.JobCategory;
 import com.gilfort.civmod.client.SettlerLook;
 import com.gilfort.civmod.job.FishermanProfile;
+import com.gilfort.civmod.job.JobStatus;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.menu.WorkersTabData;
 import com.gilfort.civmod.menu.JobBlockMenu;
@@ -27,6 +28,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -364,7 +366,7 @@ final class WorkersTabView implements JobBlockTabView {
         }
     }
 
-    /** A settler row: head, name and "Lv 23" (a settler away: greyed, "Away", the mission on hover). */
+    /** A settler row: head, name and "Lv 23" (a settler away: greyed, "Away" with the mission on hover, or "In the Nether"). */
     private void workerRow(Canvas canvas, WorkersTabData.Worker worker, int y, int right) {
         GuiGraphicsExtractor graphics = canvas.graphics();
         Font font = canvas.font();
@@ -378,7 +380,8 @@ final class WorkersTabView implements JobBlockTabView {
         int textY = y + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
         boolean deliveryman = isDeliveryman(worker);
         int levelRight = right - ICON - 4 - (deliveryman ? ICON + 2 : 0);
-        Component level = worker.away().isPresent() ? Component.translatable("civmod.gui.job_block.worker.away")
+        Component level = worker.away().isPresent() ? worker.away().get().mission().isPresent()
+                        ? Component.translatable("civmod.gui.job_block.worker.away") : JobStatus.IN_THE_NETHER.displayName()
                 : worker.loaded() ? Component.translatable("civmod.gui.settler.level_short", worker.level()) : Component.empty();
         int levelX = levelRight - font.width(level);
         graphics.text(font, level, levelX, textY, worker.away().isPresent() ? CivGui.HINT_COLOR : color, false);
@@ -398,8 +401,9 @@ final class WorkersTabView implements JobBlockTabView {
             }
         }
         worker.away().ifPresent(away -> {
-            if (over(x, y, levelRight - x, ROW_HEIGHT, mouseX, mouseY)) {
-                Component mission = MissionRows.title(away.mission(), MissionRows.mission(away.mission()));
+            if (away.mission().isPresent() && over(x, y, levelRight - x, ROW_HEIGHT, mouseX, mouseY)) {
+                Identifier id = away.mission().get();
+                Component mission = MissionRows.title(id, MissionRows.mission(id));
                 graphics.setComponentTooltipForNextFrame(font, List.of(Component.translatable("civmod.gui.job_block.worker.away_tooltip", mission,
                         WorkersTabData.Worker.daysLeft(clockNow(), away.returnTime()))), mouseX, mouseY);
             }

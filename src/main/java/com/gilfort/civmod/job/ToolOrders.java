@@ -385,6 +385,9 @@ public final class ToolOrders {
         if (job.jobType() == ModJobs.UNDERTAKER.get()) {
             cancel(level, settler.getUUID(), UndertakerSupply::isGravestone);
         }
+        if (job.jobType() == ModJobs.NETHERMINER.get()) {
+            cancel(level, settler.getUUID(), NetherminerSupply::isPotion);
+        }
         if (job.jobType() == ModJobs.RESEARCHER.get()) {
             cancel(level, settler.getUUID(), ResearcherSupply::isSupply);
         }

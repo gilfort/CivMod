@@ -175,6 +175,22 @@ public final class CivModConfig {
             .comment("Lumberjack: logs needed in the scan area to work at all; below this the job is blocked.")
             .defineInRange("lumberjackMinimumLogs", 4, 1, 4096);
 
+    /** Chance of a hit for each hour a Netherminer is behind the portal. */
+    public static final ModConfigSpec.IntValue NETHERMINER_HIT_CHANCE_PERCENT = BUILDER
+            .comment("Netherminer: chance in percent to be hurt for each full hour behind the portal.")
+            .defineInRange("netherminerHitChancePercent", 15, 0, 100);
+
+    /** Least damage of a Netherminer's hit. */
+    public static final ModConfigSpec.IntValue NETHERMINER_DAMAGE_MIN = BUILDER
+            .comment("Netherminer: least damage of a hit behind the portal, in half hearts, before armor. It never kills.")
+            .defineInRange("netherminerDamageMin", 2, 1, 20);
+
+    /** Most damage of a Netherminer's hit. */
+    public static final ModConfigSpec.IntValue NETHERMINER_DAMAGE_MAX = BUILDER
+            .comment("Netherminer: most damage of a hit behind the portal, in half hearts, before armor.",
+                    "A value below netherminerDamageMin counts as netherminerDamageMin.")
+            .defineInRange("netherminerDamageMax", 4, 1, 20);
+
     /** Logs a Lumberjack needs in its scan area for full speed. */
     public static final ModConfigSpec.IntValue LUMBERJACK_FULL_LOGS = BUILDER
             .comment("Lumberjack: logs in the scan area for full speed; below this the speed is found logs / this value.")

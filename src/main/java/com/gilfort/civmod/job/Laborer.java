@@ -15,6 +15,7 @@ import com.gilfort.civmod.block.JobBlockSettlers;
 import com.gilfort.civmod.npc.Participation;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Laborers;
 import com.gilfort.civmod.settlement.Settlement;
@@ -325,7 +326,9 @@ public final class Laborer {
 
     /** The Job a Laborer helps at a block: the one its employee does, else the Base Job. */
     private static Job helped(SettlementBlock block) {
-        return block.assignees().stream().findFirst().map(SettlementBlock.Assignee::job).orElse(block.jobType());
+        // Nobody follows a Netherminer through the portal: the helper does the Base Job's work.
+        return block.assignees().stream().findFirst().map(SettlementBlock.Assignee::job)
+                .filter(job -> job != ModJobs.NETHERMINER.get()).orElse(block.jobType());
     }
 
     private static SettlerJob job(JobBlockSite site) {

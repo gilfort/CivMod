@@ -100,7 +100,7 @@ final class SettlerDisplay {
      */
     boolean sharesStory(ServerLevel level) {
         Schedule.Moment moment = shell.moment(level.getOverworldClockTime());
-        return StoryShare.shares(settler, moment, shell.dayTimes(moment.day()), shell.missions().isAway());
+        return StoryShare.shares(settler, moment, shell.dayTimes(moment.day()), shell.isAway());
     }
 
     /** The bubbles that stay on while they last: the problems now (one per kind; the first job with it gives the icon) and the story bubble. */

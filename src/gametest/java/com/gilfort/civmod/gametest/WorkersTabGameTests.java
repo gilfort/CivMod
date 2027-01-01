@@ -400,7 +400,7 @@ public final class WorkersTabGameTests {
         JobBlockMenu menu = menu(helper, player(helper));
         WorkersTabData first = sees(menu);
         WorkersTabData.Worker worker = first.workers().get(index(first, alice));
-        helper.assertTrue(worker.away().equals(Optional.of(new WorkersTabData.Worker.Away(mission, returnTime))), "Away until the return time: " + worker);
+        helper.assertTrue(worker.away().equals(Optional.of(new WorkersTabData.Worker.Away(Optional.of(mission), returnTime))), "Away until the return time: " + worker);
         helper.assertFalse(worker.opensWindow(), "A settler on a mission does not open its window");
         helper.runAfterDelay(40, () -> {
             helper.assertTrue(sees(menu).equals(first), "The data does not change while the mission runs");

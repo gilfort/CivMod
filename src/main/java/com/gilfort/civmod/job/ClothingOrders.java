@@ -10,12 +10,14 @@ import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.clothing.Outfit;
 import com.gilfort.civmod.clothing.SettlerClothing;
 import com.gilfort.civmod.clothing.SettlerClothing.Want;
+import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
 import com.gilfort.civmod.logistics.Producers;
 import com.gilfort.civmod.logistics.Request;
 import com.gilfort.civmod.logistics.ReservedFor;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.Holds;
 import com.gilfort.civmod.settlement.JobBlockSite;
 import com.gilfort.civmod.settlement.Requests;
 import com.gilfort.civmod.settlement.Settlement;
@@ -35,7 +37,9 @@ import net.minecraft.world.item.ItemStack;
  * cloth is missing. A fitting piece in the Clerk's store is held for the settler first; otherwise the request goes to the Clerk and
  * the Tailor makes it through the sub-requests ({@code Systems/Sub-Requests.md}). The finished piece waits in the Clerk for the settler
  * and {@link HeldSupply} carries it into the collect inventory, where the settler puts it on ({@link SettlerClothing#dress}); the worn
- * piece it replaces goes back into the collect inventory. A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
+ * piece it replaces goes back into the collect inventory. A Netherminer ({@link ArmorOrCloth}) asks for armor while the
+ * settlement can supply it (held, on its way, in the store or made by a producer) and else for cloth where it wears neither.
+ * A Guard orders armor on the same path ({@link GuardArmor}): the piece of the
  * tier its need asks, one a producer can make first. At need tier 4 and 5 each missing piece is ordered enchanted ({@link Want#mark}): the
  * request names the plain piece, the Enchanter enchants it, and only an enchanted piece in the store or on its way counts.
  * <p>
@@ -77,7 +81,10 @@ public final class ClothingOrders {
         }
         boolean arrived = false;
         for (Want want : wants) {
-            arrived |= supply(level, settler, place.get(), want);
+            Optional<Want> ordered = ordered(level, settler, place.get(), want);
+            if (ordered.isPresent()) {
+                arrived |= supply(level, settler, place.get(), ordered.get());
+            }
         }
         return arrived;
     }
@@ -103,23 +110,64 @@ public final class ClothingOrders {
         return place(level, settler).map(place -> ToolOrders.preference(place.site())).orElse(ToolPreference.BEST);
     }
 
+    /**
+     * What is asked for a want: itself, unless it is only asked for while the settlement can supply it and it cannot. Then
+     * the piece named instead, or nothing, and an older request for the piece ends.
+     */
+    private static Optional<Want> ordered(ServerLevel level, Settler settler, Place place, Want want) {
+        if (want.otherwise().isEmpty() || available(level, settler, place, want)) {
+            return Optional.of(want);
+        }
+        Optional<Want> instead = want.otherwise().get().want();
+        if (instead.isEmpty()) {
+            ToolOrders.cancel(level, settler.getUUID(), byStack(stack -> GuardArmor.isArmor(stack) && isPieceFor(stack, want.slot())));
+        }
+        return instead;
+    }
+
+    /**
+     * Whether such a piece is held for the settler, on its way to it, in the Home Clerk's store or made by a producer; an
+     * enchanted one a producer makes also needs somebody who can enchant it.
+     */
+    private static boolean available(ServerLevel level, Settler settler, Place place, Want want) {
+        Settlement settlement = place.site().settlement();
+        ReservedFor me = ReservedFor.settler(settler.getUUID());
+        Predicate<ItemKey> fitting = key -> fits(key.toStack(), want, want.outfit()) && hasMark(key.toStack(), want);
+        if (Holds.heldFor(settlement, me).values().stream().anyMatch(held -> held.keySet().stream().anyMatch(fitting))
+                || HeldSupply.onItsWay(held(level, place, me, want))
+                || ClerkStorage.stock(level, place.home(), true).counts().keySet().stream().anyMatch(fitting)) {
+            return true;
+        }
+        boolean stepsUp = ToolOrders.preference(place.site()) == ToolPreference.SMALLEST && !want.mark().isMarked();
+        if (stepsUp) {
+            return producibleFrom(level, settlement, want, want.outfit(), want.minRank()).isPresent();
+        }
+        Optional<Item> made = producible(level, settlement, ofRank(want, want.outfit(), want.minRank()));
+        return made.filter(item -> !want.mark().isMarked() || Producers.canEnchant(level, settlement, ItemKey.of(item), want.mark())).isPresent();
+    }
+
+    /** What the supply holds for the settler for a want. */
+    private static HeldSupply.Want held(ServerLevel level, Place place, ReservedFor me, Want want) {
+        return new HeldSupply.Want(level, place.site().settlement(), place.site(), place.job(), me, byStack(stack -> fits(stack, want, want.outfit())),
+                stack -> !ClothingRules.isWornOut(stack) && hasMark(stack, want));
+    }
+
     /** @return whether the piece reached the collect inventory */
     private static boolean supply(ServerLevel level, Settler settler, Place place, Want want) {
         Settlement settlement = place.site().settlement();
         ReservedFor me = ReservedFor.settler(settler.getUUID());
-        Outfit outfit = settler.getClothing().outfit();
+        Outfit outfit = want.outfit();
         // A request or a held piece of an older, lower want (or of the outfit the settler had before) does not fit any more: it ends here.
         // A request names the plain piece and carries the mark, a held piece is the enchanted one.
         ToolOrders.cancel(level, settler.getUUID(),
                 request -> isPieceFor(request.item().toStack(), want.slot()) && (!fits(request.item().toStack(), want, outfit) || request.mark() != want.mark()),
                 key -> isPieceFor(key.toStack(), want.slot()) && (!fits(key.toStack(), want, outfit) || !hasMark(key.toStack(), want)));
-        HeldSupply.Want held = new HeldSupply.Want(level, settlement, place.site(), place.job(), me, byStack(stack -> fits(stack, want, outfit)),
-                stack -> !ClothingRules.isWornOut(stack) && hasMark(stack, want));
+        HeldSupply.Want held = held(level, place, me, want);
         HeldSupply.Held state = HeldSupply.handOver(held);
         if (state != HeldSupply.Held.NOTHING) {
             return state == HeldSupply.Held.IN_COLLECT;
         }
-        // The toggle counts for the armor of a Guard only; cloth is always ordered the same way.
+        // The toggle counts for armor only; cloth is always ordered the same way.
         ToolPreference preference = outfit == GuardArmor.OUTFIT ? ToolOrders.preference(place.site()) : ToolPreference.BEST;
         if (HeldSupply.onItsWay(held)) {
             return false;
