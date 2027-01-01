@@ -3,7 +3,6 @@ package com.gilfort.civmod.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.menu.JobBlockMenu;

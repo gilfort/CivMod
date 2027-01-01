@@ -3,7 +3,6 @@ package com.gilfort.civmod.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
@@ -50,14 +49,10 @@ public final class TreasureHunterGameTests {
     @SubscribeEvent
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
-            register(helper, "treasure_hunter_unlock", TreasureHunterGameTests::unlock);
-            register(helper, "treasure_hunter_missions", TreasureHunterGameTests::missions);
-            register(helper, "treasure_hunter_expedition", TreasureHunterGameTests::expedition);
+            TestFunctions.register(helper, "treasure_hunter_unlock", TreasureHunterGameTests::unlock);
+            TestFunctions.register(helper, "treasure_hunter_missions", TreasureHunterGameTests::missions);
+            TestFunctions.register(helper, "treasure_hunter_run", TreasureHunterGameTests::run);
         });
-    }
-
-    private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
-        helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
     }
 
     private static Job treasureHunter() {
@@ -121,7 +116,7 @@ public final class TreasureHunterGameTests {
     }
 
     /** A Treasure Hunter of level 60 leaves on a level-60 mission and returns three days later with its chest loot. */
-    private static void expedition(GameTestHelper helper) {
+    private static void run(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Job hunter = treasureHunter();
         Settler settler = MissionRunGameTests.missionSettler(helper, hunter, "Hunter", mission -> mission.recommendedLevel() == 60);
