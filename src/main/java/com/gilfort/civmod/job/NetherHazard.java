@@ -106,6 +106,16 @@ public final class NetherHazard {
         return Optional.empty();
     }
 
+    /** @return what the potion drunk last still holds off, to save */
+    Optional<FireWard> ward() {
+        return Optional.ofNullable(ward);
+    }
+
+    /** @param saved the saved ward */
+    void restore(Optional<FireWard> saved) {
+        ward = saved.orElse(null);
+    }
+
     /** @param damage the damage of every following hour instead of a roll, 0 for no hit */
     void force(int damage) {
         forced = damage;

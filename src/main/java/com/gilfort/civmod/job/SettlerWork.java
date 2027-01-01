@@ -380,7 +380,8 @@ public final class SettlerWork {
         List<SavedScan> saved = new ArrayList<>();
         workplaces.save(buffers, workPlaces, saved);
         long clock = settler.level() instanceof ServerLevel level ? level.getOverworldClockTime() : -1L;
-        return new WorkSave.BuffersSnapshot(buffers, workPlaces, saved, catchUp.save(clock), loops.missions().trip(), loops.undertakers().carried());
+        return new WorkSave.BuffersSnapshot(buffers, workPlaces, saved, catchUp.save(clock), loops.missions().trip(), loops.undertakers().carried(),
+                loops.netherTrips().save());
     }
 
     /**
@@ -432,6 +433,11 @@ public final class SettlerWork {
      */
     public boolean isAway() {
         return loops.missions().isAway() || loops.netherTrips().isAway();
+    }
+
+    /** @return a Netherminer's time behind the portal */
+    NetherTrips netherTrips() {
+        return loops.netherTrips();
     }
 
     /** @return whether the settler is a Netherminer behind the portal now */
@@ -632,8 +638,8 @@ public final class SettlerWork {
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
         books.observe(activity);
-        if (isInNether() && loops.netherTrips().step(level)) {
-            // Behind the portal: nothing else to decide until the return.
+        if (isInNether() && (catchUp.pending() || loops.netherTrips().step(level))) {
+            // Behind the portal: nothing else to decide until the return (missed time is caught up first).
             return;
         }
         if (loops.missions().departed() && (catchUp.pending() || !loops.missions().returnIfDue(level, clock))) {
@@ -1460,7 +1466,7 @@ public final class SettlerWork {
         return SettlerRest.REST_RADIUS;
     }
 
-    private void stop() {
+    void stop() {
         // A job step ended outside a decision (job removed, JobBlock broken): up at once.
         endBreak();
         activity = Activity.IDLE;

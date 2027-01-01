@@ -2,6 +2,9 @@ package com.gilfort.civmod.job;
 
 import java.util.Optional;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -18,7 +21,14 @@ import net.minecraft.world.item.alchemy.PotionContents;
  * @param hits        the hits still covered
  * @param damageTaken the share of a covered hit that gets through
  */
-record FireWard(long day, int hits, float damageTaken) {
+public record FireWard(long day, int hits, float damageTaken) {
+
+    /** Save codec. */
+    public static final Codec<FireWard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.LONG.fieldOf("day").forGetter(FireWard::day),
+            Codec.INT.fieldOf("hits").forGetter(FireWard::hits),
+            Codec.FLOAT.fieldOf("damage_taken").forGetter(FireWard::damageTaken)
+    ).apply(instance, FireWard::new));
 
     private static final int HITS = 3;
     private static final int LONG_HITS = 8;

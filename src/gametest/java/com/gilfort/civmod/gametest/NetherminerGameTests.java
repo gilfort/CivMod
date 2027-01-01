@@ -59,9 +59,9 @@ public final class NetherminerGameTests {
     static final BlockPos FIRST_BLOCK = new BlockPos(1, 1, 1);
     static final BlockPos SECOND_BLOCK = new BlockPos(1, 1, 7);
     /** The lower west block of the portal's 2 x 3 inside. */
-    private static final BlockPos PORTAL = new BlockPos(6, 1, 5);
+    static final BlockPos PORTAL = new BlockPos(6, 1, 5);
     /** What the default table of the spec can bring in, as items (stone drops as such, ores as vanilla loot). */
-    private static final Set<Item> NETHER_ITEMS = Set.of(Items.NETHERRACK, Items.BLACKSTONE, Items.BASALT, Items.SOUL_SAND, Items.SOUL_SOIL,
+    static final Set<Item> NETHER_ITEMS = Set.of(Items.NETHERRACK, Items.BLACKSTONE, Items.BASALT, Items.SOUL_SAND, Items.SOUL_SOIL,
             Items.MAGMA_BLOCK, Items.GLOWSTONE_DUST, Items.QUARTZ, Items.GOLD_NUGGET, Items.ANCIENT_DEBRIS);
 
     private NetherminerGameTests() {

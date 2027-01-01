@@ -13,7 +13,7 @@ import net.minecraft.world.level.biome.Biome;
 
 /**
  * The saved work state of a settler's Settler Shell ({@link SettlerWork#snapshot}, {@link SettlerWork#restore}): buffers, the
- * work places of the day, scans, catch-up and the reserved or current mission. The settler stores it under {@code buffers}.
+ * work places of the day, scans, catch-up, the reserved or current mission and a Netherminer's trips. The settler stores it under {@code buffers}.
  */
 public final class WorkSave {
 
@@ -92,9 +92,23 @@ public final class WorkSave {
      * @param catchUp    the catch-up bookkeeping
      * @param trip       the reserved or current mission
      * @param carried    the dead settler an Undertaker carries
+     * @param nether     a Netherminer's trips
      */
     public record BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
-            Optional<MissionTrip> trip, Optional<CarriedDead> carried) {
+            Optional<MissionTrip> trip, Optional<CarriedDead> carried, Optional<NetherState> nether) {
+
+        /**
+         * @param entries    the buffers
+         * @param workPlaces the work places of the day
+         * @param scans      the scans
+         * @param catchUp    the catch-up bookkeeping
+         * @param trip       the reserved or current mission
+         * @param carried    the dead settler an Undertaker carries
+         */
+        public BuffersSnapshot(List<BufferEntry> entries, List<WorkPlaceEntry> workPlaces, List<SavedScan> scans, CatchUpState catchUp,
+                Optional<MissionTrip> trip, Optional<CarriedDead> carried) {
+            this(entries, workPlaces, scans, catchUp, trip, carried, Optional.empty());
+        }
 
         /**
          * @param entries    the buffers
@@ -132,7 +146,8 @@ public final class WorkSave {
                 SavedScan.CODEC.listOf().optionalFieldOf("scans", List.of()).forGetter(BuffersSnapshot::scans),
                 CatchUpState.CODEC.optionalFieldOf("catch_up", CatchUpState.NONE).forGetter(BuffersSnapshot::catchUp),
                 MissionTrip.CODEC.optionalFieldOf("mission").forGetter(BuffersSnapshot::trip),
-                CarriedDead.CODEC.optionalFieldOf("carried").forGetter(BuffersSnapshot::carried)
+                CarriedDead.CODEC.optionalFieldOf("carried").forGetter(BuffersSnapshot::carried),
+                NetherState.CODEC.optionalFieldOf("nether").forGetter(BuffersSnapshot::nether)
         ).apply(instance, BuffersSnapshot::new));
 
         /** Save codec; also reads the earlier format (a plain list of buffers). */
