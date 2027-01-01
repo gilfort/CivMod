@@ -226,9 +226,9 @@ final class CollectingAndServiceJobEntries {
                         CivModConfig.NETHERMINER_HIT_CHANCE_PERCENT.getDefault(), CivModConfig.NETHERMINER_DAMAGE_MIN.getDefault(),
                         CivModConfig.NETHERMINER_DAMAGE_MAX.getDefault(), ThreatRules.SEVERE_BELOW_PERCENT)),
                 new HandbookPage.Text("potions", "Fire Resistance", """
-                        It takes up to three potions from its collect inventory and drinks one at the first hit of a day: the
-                        next 3 hits are halved, 8 with a long one. Fire Resistance II cancels 3. What is left expires that
-                        night.
+                        It takes up to three potions from its collect inventory. A potion halves 3 hits, a long one 8, and
+                        Fire Resistance II cancels 3. It drinks the next one when a hit finds none left. What is left
+                        expires that night.
 
                         With none there, Auto supply orders them. It leaves anyway.
                         """),

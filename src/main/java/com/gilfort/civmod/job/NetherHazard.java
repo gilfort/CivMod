@@ -59,8 +59,8 @@ public final class NetherHazard {
     }
 
     /**
-     * One full hour behind the portal: rolls with the server config and hurts on a hit. The first hit of a day drinks a
-     * Fire Resistance potion from the pockets, if there is one; the empty bottle goes to the finds.
+     * One full hour behind the portal: rolls with the server config and hurts on a hit. A hit that no potion covers any
+     * more drinks a Fire Resistance potion from the pockets, if there is one; the empty bottle goes to the finds.
      *
      * @param level   the level
      * @param settler the settler
@@ -79,12 +79,12 @@ public final class NetherHazard {
         }
     }
 
-    /** @return what of a hit gets through the potion of the day */
+    /** @return what of a hit gets through the potion drunk */
     private float heldOff(Settler settler, long day, float damage, JobBuffer finds) {
-        if (ward == null || ward.day() != day) {
+        if (ward == null || !ward.covers(day)) {
             drink(settler, day, finds).ifPresent(drunk -> ward = drunk);
         }
-        if (ward == null || ward.day() != day || ward.hits() == 0) {
+        if (ward == null || !ward.covers(day)) {
             return damage;
         }
         float taken = damage * ward.damageTaken();

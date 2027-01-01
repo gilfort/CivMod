@@ -47,8 +47,13 @@ record FireWard(long day, int hits, float damageTaken) {
         return Optional.empty();
     }
 
+    /** @return whether it still holds off a hit on that day */
+    boolean covers(long onDay) {
+        return day == onDay && hits > 0;
+    }
+
     /** @return the ward after one more hit */
     FireWard afterHit() {
-        return new FireWard(day, Math.max(0, hits - 1), damageTaken);
+        return new FireWard(day, hits - 1, damageTaken);
     }
 }

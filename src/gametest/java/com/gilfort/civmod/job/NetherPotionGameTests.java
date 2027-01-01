@@ -91,21 +91,28 @@ public final class NetherPotionGameTests {
         return PotionContents.createItemStack(Items.POTION, Potions.FIRE_RESISTANCE);
     }
 
-    /** Drunk at the first hit, not at a miss: it halves three hits, and no second potion follows that day. */
+    /** Drunk at a hit, not at a miss: it halves three hits, and the fourth opens the next potion. */
     private static void normal(GameTestHelper helper) {
         Miner miner = miner(helper, potion(), potion());
         miner.assertLosses(DAY, 0, 0);
         helper.assertTrue(miner.carried() == 2, "A miss costs no potion");
-        miner.assertLosses(DAY, 4, 2, 2, 2, 4);
-        helper.assertTrue(miner.carried() == 1, "One potion a day: " + miner.carried());
-        helper.assertTrue(miner.buffer().count(Items.GLASS_BOTTLE) == 1, "The empty bottle goes with the finds");
+        miner.assertLosses(DAY, 4, 2, 2, 2);
+        helper.assertTrue(miner.carried() == 1, "One potion for three hits: " + miner.carried());
+        miner.assertLosses(DAY, 4, 2);
+        helper.assertTrue(miner.carried() == 0, "The fourth hit opens the next one: " + miner.carried());
+        miner.assertLosses(DAY, 4, 2, 2, 4);
+        helper.assertTrue(miner.buffer().count(Items.GLASS_BOTTLE) == 2, "The empty bottles go with the finds");
         miner.finish();
     }
 
-    /** The long potion halves eight hits. */
+    /** The long potion halves eight hits; the ninth opens the next potion. */
     private static void longer(GameTestHelper helper) {
-        Miner miner = miner(helper, PotionContents.createItemStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
-        miner.assertLosses(DAY, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2);
+        ItemStack strong = PotionContents.createItemStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE);
+        Miner miner = miner(helper, strong.copy(), strong.copy());
+        miner.assertLosses(DAY, 2, 1, 1, 1, 1, 1, 1, 1, 1);
+        helper.assertTrue(miner.carried() == 1, "One potion for eight hits: " + miner.carried());
+        miner.assertLosses(DAY, 2, 1);
+        helper.assertTrue(miner.carried() == 0, "The ninth hit opens the next one: " + miner.carried());
         miner.finish();
     }
 
