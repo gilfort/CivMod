@@ -486,7 +486,11 @@ public final class SettlementManager {
     private static void dissolve(SettlementData data, Settlement settlement, Listener listener) {
         for (SettlementBlock block : List.copyOf(settlement.blocks())) {
             unregister(data, block.pos(), listener);
-            data.addUnsettled(new SettlementBlock(block.pos(), block.jobType(), block.level(), false));
+            SettlementBlock left = new SettlementBlock(block.pos(), block.jobType(), block.level(), false);
+            // What was used on the block stays on it.
+            left.setLedgers(block.ledgers());
+            left.setBoardUpgrades(block.boardUpgrades());
+            data.addUnsettled(left);
             listener.blockChanged(block.pos(), Settlement.NO_SETTLEMENT, false);
         }
         for (ExtensionBlock extension : List.copyOf(settlement.extensions())) {

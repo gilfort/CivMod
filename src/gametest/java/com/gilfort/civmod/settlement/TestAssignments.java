@@ -2,11 +2,13 @@ package com.gilfort.civmod.settlement;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.gilfort.civmod.api.Job;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 /**
@@ -38,6 +40,16 @@ public final class TestAssignments {
     /** Fills a Station Types slot directly, without the GUI ({@link StationTypes#put} needs a JobBlock in the world). */
     public static void setStationType(SettlementData data, BlockPos jobBlock, int slot, Item item) {
         JobBlockSite.blockAt(data, jobBlock).orElseThrow().setStationType(slot, item);
+    }
+
+    /** {@link SettlementManager#setBoardUpgrades} */
+    public static void setBoardUpgrades(SettlementData data, BlockPos board, Set<Identifier> upgrades) {
+        SettlementManager.setBoardUpgrades(data, board, upgrades);
+    }
+
+    /** {@link SettlementManager#setLedgers} */
+    public static void setLedgers(SettlementData data, BlockPos clerk, int ledgers) {
+        SettlementManager.setLedgers(data, clerk, ledgers);
     }
 
     /** {@link JobAssignments#unassign(SettlementData, BlockPos)} */
