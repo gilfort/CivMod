@@ -2,19 +2,23 @@ package com.gilfort.civmod.gametest;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.Set;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.menu.JobBlockMenu;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionOffer;
 import com.gilfort.civmod.mission.Missions;
+import com.gilfort.civmod.npc.Races;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModDataComponents;
 import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.MissionOffers;
+import com.gilfort.civmod.settlement.SettlementBlock;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.SettlementManager;
+import com.gilfort.civmod.settlement.SettlementRules;
 import com.gilfort.civmod.settlement.TestAssignments;
 import com.gilfort.civmod.settlement.TestSettlements;
 import com.google.gson.JsonObject;
@@ -60,15 +64,12 @@ public final class BoardUpgradeGameTests {
     @SubscribeEvent
     static void onRegister(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, helper -> {
-            register(helper, "board_upgrade_offer", BoardUpgradeGameTests::offer);
-            register(helper, "board_upgrade_use", BoardUpgradeGameTests::use);
-            register(helper, "board_upgrade_break_and_place", BoardUpgradeGameTests::breakAndPlace);
-            register(helper, "board_upgrade_recipe", BoardUpgradeGameTests::recipe);
+            TestFunctions.register(helper, "board_upgrade_offer", BoardUpgradeGameTests::offer);
+            TestFunctions.register(helper, "board_upgrade_use", BoardUpgradeGameTests::use);
+            TestFunctions.register(helper, "board_upgrade_break_and_place", BoardUpgradeGameTests::breakAndPlace);
+            TestFunctions.register(helper, "board_upgrade_dissolve", BoardUpgradeGameTests::dissolve);
+            TestFunctions.register(helper, "board_upgrade_recipe", BoardUpgradeGameTests::recipe);
         });
-    }
-
-    private static void register(RegisterEvent.RegisterHelper<Consumer<GameTestHelper>> helper, String name, Consumer<GameTestHelper> test) {
-        helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id(name)), test);
     }
 
     /**
@@ -155,6 +156,34 @@ public final class BoardUpgradeGameTests {
         TestAssignments.setStationType(SettlementData.get(level), board, 0, Items.COMPASS);
         List<Identifier> available = available(SettlementData.get(level), board, missions);
         helper.assertTrue(available.contains(CivMod.id("end_city")), "The placed board has it again: " + available);
+        helper.succeed();
+    }
+
+    /**
+     * A Mission Board and a Clerk JobBlock whose settlement dissolves keep their upgrades and Ledgers when a new Center
+     * Block takes them in.
+     */
+    private static void dissolve(GameTestHelper helper) {
+        SettlementData data = new SettlementData();
+        BlockPos board = new BlockPos(0, 64, 0);
+        BlockPos clerk = board.east(4);
+        TestSettlements.place(data, board, ModJobs.ADVENTURER.get(), 1);
+        TestSettlements.place(data, clerk, ModJobs.CLERK.get(), 1);
+        TestAssignments.setBoardUpgrades(data, board, Set.of(CivMod.id("nether")));
+        TestAssignments.setLedgers(data, clerk, 2);
+        BlockPos center = data.settlementAt(board).orElseThrow().blocks().stream()
+                .filter(SettlementBlock::isCenter).findFirst().orElseThrow().pos();
+
+        SettlementManager.remove(data, center, 0L, SettlementManager.Listener.NONE);
+        SettlementManager.morning(data, SettlementRules.CENTERLESS_DAYS + 1, SettlementManager.Listener.NONE);
+        helper.assertTrue(data.settlements().isEmpty(), "Dissolved");
+        SettlementManager.placeCenter(data, center, ModJobs.ADMINISTRATOR.get(), 1, Races.HUMAN, 0L, RandomSource.create(0L),
+                SettlementManager.Listener.NONE);
+
+        SettlementBlock adoptedBoard = data.settlementAt(board).flatMap(settlement -> settlement.block(board)).orElseThrow();
+        helper.assertTrue(adoptedBoard.boardUpgrades().equals(Set.of(CivMod.id("nether"))), "The upgrade stays: " + adoptedBoard.boardUpgrades());
+        SettlementBlock adoptedClerk = data.settlementAt(clerk).flatMap(settlement -> settlement.block(clerk)).orElseThrow();
+        helper.assertTrue(adoptedClerk.ledgers() == 2, "The Ledgers stay: " + adoptedClerk.ledgers());
         helper.succeed();
     }
 
