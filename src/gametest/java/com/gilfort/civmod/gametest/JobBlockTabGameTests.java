@@ -133,17 +133,20 @@ public final class JobBlockTabGameTests {
     }
 
     /**
-     * Lumberjack, Miner and Fisherman: Workers, Storage, Found; the Gatherer (a Base Job with Specializations) adds
+     * Lumberjack and Fisherman: Workers, Storage, Found; a Base Job with Specializations (Miner, Gatherer) adds
      * Station Types.
      */
     private static void resourceCollection(GameTestHelper helper) {
-        for (Job job : List.of(ModJobs.LUMBERJACK.get(), ModJobs.MINER.get(), ModJobs.FISHERMAN.get())) {
+        for (Job job : List.of(ModJobs.LUMBERJACK.get(), ModJobs.FISHERMAN.get())) {
             assertTabs(helper, job, List.of(WORKERS, STORAGE, FOUND), List.of(Items.NAME_TAG, Items.CHEST, Items.SPYGLASS), false, List.of(1));
         }
-        JobBlockMenu gatherer = menu(helper, ModJobs.GATHERER.get());
-        assertOpensOnWorkers(helper, gatherer, "Gatherer");
-        helper.assertValueEqual(keys(gatherer.tabs()), List.of(WORKERS, STORAGE, FOUND, STATION_TYPES), "Gatherer tab labels");
-        helper.assertTrue(below(gatherer).isEmpty(), "Gatherer: no tab below the panel");
+        for (Job job : List.of(ModJobs.MINER.get(), ModJobs.GATHERER.get())) {
+            JobBlockMenu menu = menu(helper, job);
+            String name = job.displayName().getString();
+            assertOpensOnWorkers(helper, menu, name);
+            helper.assertValueEqual(keys(menu.tabs()), List.of(WORKERS, STORAGE, FOUND, STATION_TYPES), name + " tab labels");
+            helper.assertTrue(below(menu).isEmpty(), name + ": no tab below the panel");
+        }
         helper.succeed();
     }
 

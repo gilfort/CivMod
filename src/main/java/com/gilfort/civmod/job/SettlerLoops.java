@@ -23,6 +23,7 @@ final class SettlerLoops {
     /** The work loop of each implemented Job Category. */
     private final Map<JobCategory, CategoryLoop> byCategory = new EnumMap<>(JobCategory.class);
     private final MissionLoop missions;
+    private final NetherTrips netherTrips;
     private final ClerkLoop clerks;
     private final ProducingLoop producing;
     /** The Deliveryman's loop: a second Logistics loop beside the Clerk's. */
@@ -40,7 +41,8 @@ final class SettlerLoops {
      * @param shell the Settler Shell the loops work for
      */
     SettlerLoops(SettlerWork shell) {
-        byCategory.put(JobCategory.RESOURCE_COLLECTION, new ResourceCollectionLoop(shell));
+        netherTrips = new NetherTrips(shell);
+        byCategory.put(JobCategory.RESOURCE_COLLECTION, new ResourceCollectionLoop(shell, netherTrips));
         missions = new MissionLoop(shell);
         byCategory.put(JobCategory.MISSION, missions);
         clerks = new ClerkLoop(shell);
@@ -117,6 +119,11 @@ final class SettlerLoops {
     /** @return the Mission loop (reserved or current mission) */
     MissionLoop missions() {
         return missions;
+    }
+
+    /** @return the Netherminer's time behind the portal */
+    NetherTrips netherTrips() {
+        return netherTrips;
     }
 
     /** @return the Clerk loop, which also holds the Tavern Host's counter */

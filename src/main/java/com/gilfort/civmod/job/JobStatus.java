@@ -112,7 +112,9 @@ public enum JobStatus {
     /** The job's time window is closed: the next job of the list works meanwhile. */
     OUTSIDE_HOURS("outside_hours"),
     /** An Administrator on duty at its Center Block. */
-    ADMINISTERING("administering");
+    ADMINISTERING("administering"),
+    /** A Netherminer behind the portal. */
+    IN_THE_NETHER("in_the_nether");
 
     /** Network codec. */
     public static final StreamCodec<ByteBuf, JobStatus> STREAM_CODEC = ByteBufCodecs.idMapper(i -> values()[i], JobStatus::ordinal);

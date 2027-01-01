@@ -426,9 +426,22 @@ public final class SettlerWork {
         return workplaces.existing(jobBlock).map(Workplace::buffer).orElseGet(JobBuffer::new);
     }
 
-    /** @return whether the settler is away on a mission (invisible, no AI, no hunger) */
+    /**
+     * @return whether the settler is away on a mission (invisible, no AI, no hunger) or in the Nether (invisible, no AI;
+     *         hunger runs)
+     */
     public boolean isAway() {
-        return loops.missions().isAway();
+        return loops.missions().isAway() || loops.netherTrips().isAway();
+    }
+
+    /** @return whether the settler is a Netherminer behind the portal now */
+    public boolean isInNether() {
+        return loops.netherTrips().isAway();
+    }
+
+    /** @return what the settler window says while the settler is away */
+    public Optional<Component> awayStatus() {
+        return isInNether() ? Optional.of(JobStatus.IN_THE_NETHER.displayName()) : missionStatus();
     }
 
     /** @return whether the settler is on a job step, walking to its work or working (the Bard's round looks for such settlers) */
@@ -614,6 +627,10 @@ public final class SettlerWork {
         healing.step(level, clock, dayTime);
         school.observe(level, day, dayTime, activity);
         books.observe(activity);
+        if (isInNether() && loops.netherTrips().step(level)) {
+            // Behind the portal: nothing else to decide until the return.
+            return;
+        }
         if (loops.missions().departed() && (catchUp.pending() || !loops.missions().returnIfDue(level, clock))) {
             if (loops.missions().isAway()) {
                 // Away: nothing to decide until the return (missed time is caught up first).

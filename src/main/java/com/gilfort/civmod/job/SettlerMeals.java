@@ -131,7 +131,17 @@ final class SettlerMeals {
      * @param job the job
      */
     void countWorkTick(SettlerJob job) {
-        weightedWorkTicks += hungerFactor(settler, job);
+        countWorkTicks(job, 1.0);
+    }
+
+    /**
+     * Counts a stretch of work of a job for hunger (a Netherminer's time away).
+     *
+     * @param job   the job
+     * @param ticks the work ticks
+     */
+    void countWorkTicks(SettlerJob job, double ticks) {
+        weightedWorkTicks += ticks * hungerFactor(settler, job);
     }
 
     /** @return how hungry a work tick of the job makes, less with its Hearty Worker */

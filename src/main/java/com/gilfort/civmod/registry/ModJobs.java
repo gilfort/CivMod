@@ -25,6 +25,7 @@ import com.gilfort.civmod.job.KnightProfile;
 import com.gilfort.civmod.job.LumberjackProfile;
 import com.gilfort.civmod.job.MechanicProfile;
 import com.gilfort.civmod.job.MinerProfile;
+import com.gilfort.civmod.job.NetherminerProfile;
 import com.gilfort.civmod.job.SmelterProfile;
 import com.gilfort.civmod.job.SmithProfile;
 import com.gilfort.civmod.job.TailorProfile;
@@ -210,6 +211,10 @@ public final class ModJobs {
     public static final DeferredHolder<Job, Job> BEEKEEPER = JOBS.register("beekeeper", () -> Job.builder(JobCategory.RESOURCE_COLLECTION)
             .parent(GATHERER).icon(() -> Items.BEEHIVE).bubbleIcon(() -> Items.HONEYCOMB).hungerFactor(1.0).baseExp(1)
             .unlockItem(() -> Items.BEEHIVE).farmCurve(FarmingProfiles.HIVE_CURVE).profile(BeekeeperProfile::new).build());
+    /** See vault {@code Jobs/Netherminer.md}; a Specialization of the Miner, unlocked by obsidian; gone through a nether portal for the day. */
+    public static final DeferredHolder<Job, Job> NETHERMINER = JOBS.register("netherminer", () -> Job.builder(JobCategory.RESOURCE_COLLECTION)
+            .parent(MINER).icon(() -> Items.OBSIDIAN).bubbleIcon(() -> Items.NETHERRACK).hungerFactor(1.0).baseExp(1).unlockItem(() -> Items.OBSIDIAN)
+            .profile(NetherminerProfile::new).build());
     /** See vault {@code Jobs/Cook.md}; cooks food at smokers, several in parallel, burning fuel; a Specialization of the Smelter. */
     public static final DeferredHolder<Job, Job> COOK = JOBS.register("cook", () -> Job.builder(JobCategory.PRODUCING)
             .parent(SMELTER).icon(() -> Items.SMOKER).bubbleIcon(() -> Items.COOKED_BEEF).displayItem(() -> Items.COOKED_BEEF).hungerFactor(0.5)

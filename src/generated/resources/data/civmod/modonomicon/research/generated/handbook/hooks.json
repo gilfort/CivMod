@@ -84,6 +84,12 @@
     "trigger_type": "modonomicon:entry_viewed_once"
   },
   {
+    "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_miner",
+    "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_miner_hook",
+    "trigger_target": "civmod:jobs/miner",
+    "trigger_type": "modonomicon:entry_viewed_once"
+  },
+  {
     "fact_id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer",
     "id": "civmod:generated/handbook/facts/entry_viewed_once/jobs_gatherer_hook",
     "trigger_target": "civmod:jobs/gatherer",

@@ -58,6 +58,7 @@ import com.klikli_dev.modonomicon.api.datagen.book.BookEntryParentModel;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
@@ -86,8 +87,10 @@ final class CollectingAndServiceJobEntries {
     private static void addCollecting(JobsChapter jobs, BookEntryModel core) {
         jobs.node("lumberjack", "Lumberjack", ModItems.LUMBERJACK_BLOCK.get(), lumberjack())
                 .withLocation(-3, -2).withParent(branch(core));
-        jobs.node("miner", "Miner", ModItems.MINER_BLOCK.get(), miner())
+        BookEntryModel miner = jobs.node("miner", "Miner", ModItems.MINER_BLOCK.get(), miner())
                 .withLocation(-5, -3).withParent(branch(core));
+        jobs.node("netherminer", "Netherminer", Items.OBSIDIAN, netherminer())
+                .withLocation(-7, -3).withParent(miner);
         jobs.node("fisherman", "Fisherman", ModItems.FISHERMAN_BLOCK.get(), fisherman())
                 .withLocation(-3, -4).withParent(branch(core));
     }
@@ -179,6 +182,46 @@ final class CollectingAndServiceJobEntries {
                         HandbookChapter.percent(1 - weights.stoneShare(SkillRules.MAX_LEVEL)),
                         SkillRules.MAX_LEVEL))
         };
+    }
+
+    private static HandbookPage[] netherminer() {
+        MinerWeights weights = MinerWeights.merge(List.of(HandbookChapter.shippedData("civmod_miner/netherminer.json")));
+        double stones = weights.stoneShare(1);
+        return new HandbookPage[] {
+                new HandbookPage.Text("job", "Netherminer", """
+                        A Specialization of the Miner: put obsidian into a Station Types slot of a Miner Block.
+
+                        The settler needs a pickaxe and shares the block's place with the Miner.
+                        """),
+                new HandbookPage.Text("portal", "The portal", HandbookChapter.text("""
+                        It takes the nearest lit nether portal within %d blocks, or one marked with the Scroll of Assignment.
+                        Several settlers may use one.
+
+                        It is gone for the working day and comes back with what a Miner would have made in that time.
+                        """,
+                        MinerProfile.AUTO_SEARCH_HORIZONTAL)),
+                new HandbookPage.Text("away", "Behind the portal", """
+                        It gets hungry and eats from its pockets. Starving, it brings nothing.
+
+                        Lose the portal, the block or the job and it is back at once with what it has. It leaves only once
+                        a day.
+                        """),
+                new HandbookPage.Text("finds", "What it brings", HandbookChapter.text("""
+                        Netherrack is %d %% of the finds, quartz %d %%, ancient debris %s %% (default).
+
+                        The rest is blackstone, basalt, soul sand and soil, magma, glowstone and nether gold. Ancient debris
+                        needs a diamond pickaxe.
+                        """,
+                        HandbookChapter.percent(share(weights, "netherrack", true) * stones),
+                        HandbookChapter.percent(share(weights, "nether_quartz_ore", false) * (1 - stones)),
+                        HandbookChapter.percentWithDecimal(share(weights, "ancient_debris", false) * (1 - stones))))
+        };
+    }
+
+    /** The share of a type within its group of a weight table. */
+    private static double share(MinerWeights weights, String block, boolean stone) {
+        double total = (stone ? weights.stones() : weights.ores()).values().stream().mapToDouble(Double::doubleValue).sum();
+        return weights.weight(Identifier.withDefaultNamespace(block), stone) / total;
     }
 
     private static HandbookPage[] fisherman() {

@@ -43,6 +43,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -551,6 +552,26 @@ final class Workplace {
     }
 
     /**
+     * The work place of the day that any number of settlers share (a Netherminer's portal): nothing is occupied. Kept
+     * for the day while it is still a work place, else one of the JobBlock's work points, else the job's own search.
+     *
+     * @param level   the level
+     * @param profile the job's profile
+     * @param site    the JobBlock site
+     * @param day     the day
+     * @return the work place, null if there is none
+     */
+    @Nullable BlockPos sharedPlaceOfDay(ServerLevel level, ResourceCollectionProfile profile, JobBlockSite site, long day) {
+        BlockPos current = workPlaceOfDay;
+        if (current == null || workPlaceDay != day || !profile.isWorkPlace(level, current)) {
+            List<BlockPos> points = site.block().workPositions().stream().filter(pos -> profile.isWorkPlace(level, pos)).toList();
+            current = points.isEmpty() ? profile.autoSearch(level, site.pos()) : points.get(level.getRandom().nextInt(points.size()));
+        }
+        adoptWorkPlace(current, day);
+        return current;
+    }
+
+    /**
      * Occupies a further place of the job for the day (a Producing Job's station of another recipe type).
      *
      * @param settlement the settlement of the JobBlock
@@ -706,7 +727,10 @@ final class Workplace {
      * @param dayTime the time of day
      */
     void ensureScan(ServerLevel level, Job job, ResourceCollectionProfile profile, JobBlockSite site, BlockPos poi, long day, long dayTime) {
-        ScanKey key = new ScanKey(profile.scanCenter(site.pos(), site.block().workPositions(), poi), profile.scanRadius(site.level()),
+        // A portal marked for a Netherminer is no centre of another Job's scan.
+        List<BlockPos> points = site.block().workPositions().stream()
+                .filter(pos -> !level.isLoaded(pos) || !level.getBlockState(pos).is(Blocks.NETHER_PORTAL)).toList();
+        ScanKey key = new ScanKey(profile.scanCenter(site.pos(), points, poi), profile.scanRadius(site.level()),
                 profile.rescanDaily() ? day : -1L);
         if (key.equals(scanKey) || scanning != null) {
             return;

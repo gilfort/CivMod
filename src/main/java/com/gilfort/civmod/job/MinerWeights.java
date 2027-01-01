@@ -24,8 +24,8 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 
 /**
  * Miner weights (vault {@code Jobs/Miner.md}): stone share per skill level and relative weights of stone and ore
- * types, from {@code data/<namespace>/civmod_miner/weights.json}. Files of all packs are merged; later entries
- * override earlier ones.
+ * types, from {@code data/<namespace>/civmod_miner/weights.json}; the Netherminer's table has the same format and comes from
+ * {@code netherminer.json} next to it. Files of all packs are merged; later entries override earlier ones.
  *
  * @param stoneShareLevel1 stone share in percent at skill level 1
  * @param stoneSharePerLevel change of the stone share per level (percent points)
@@ -44,7 +44,11 @@ public record MinerWeights(double stoneShareLevel1, double stoneSharePerLevel, M
     public static final MinerWeights FALLBACK = new MinerWeights(99.7, -0.34, Map.of(), Map.of(), 10.0, 10.0);
 
     private static final FileToIdConverter FILES = FileToIdConverter.json("civmod_miner");
-    private static MinerWeights current = FALLBACK;
+    private static Tables current = new Tables(FALLBACK, FALLBACK);
+
+    /** The loaded tables: the Miner's and the Netherminer's. */
+    private record Tables(MinerWeights miner, MinerWeights nether) {
+    }
 
     /** One file; every field is optional and overrides what earlier files set. */
     private record Part(Optional<StoneShare> stoneShare, Map<Identifier, Double> stones, Map<Identifier, Double> ores,
@@ -66,10 +70,17 @@ public record MinerWeights(double stoneShareLevel1, double stoneSharePerLevel, M
     }
 
     /**
-     * @return the loaded weights
+     * @return the loaded weights of the Miner
      */
     public static MinerWeights get() {
-        return current;
+        return current.miner();
+    }
+
+    /**
+     * @return the loaded weights of the Netherminer
+     */
+    public static MinerWeights nether() {
+        return current.nether();
     }
 
     /**
@@ -134,13 +145,18 @@ public record MinerWeights(double stoneShareLevel1, double stoneSharePerLevel, M
         event.addListener(ID, new Loader());
     }
 
-    private static final class Loader extends SimplePreparableReloadListener<MinerWeights> {
+    private static final class Loader extends SimplePreparableReloadListener<Tables> {
 
         @Override
-        protected MinerWeights prepare(ResourceManager manager, ProfilerFiller profiler) {
+        protected Tables prepare(ResourceManager manager, ProfilerFiller profiler) {
+            return new Tables(table(manager, "weights"), table(manager, "netherminer"));
+        }
+
+        /** The merged files of one table; the fallback values if one of them is invalid. */
+        private static MinerWeights table(ResourceManager manager, String name) {
             List<com.google.gson.JsonElement> files = new java.util.ArrayList<>();
             FILES.listMatchingResourceStacks(manager).entrySet().stream()
-                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals("weights"))
+                    .filter(entry -> FILES.fileToId(entry.getKey()).getPath().equals(name))
                     .sorted(Map.Entry.comparingByKey())
                     .forEach(entry -> {
                         for (Resource resource : entry.getValue()) {
@@ -154,15 +170,17 @@ public record MinerWeights(double stoneShareLevel1, double stoneSharePerLevel, M
             try {
                 return merge(files);
             } catch (Exception e) {
-                CivMod.LOGGER.error("Invalid miner weights, using fallback values", e);
+                CivMod.LOGGER.error("Invalid miner weights {}, using fallback values", name, e);
                 return FALLBACK;
             }
         }
 
         @Override
-        protected void apply(MinerWeights prepared, ResourceManager manager, ProfilerFiller profiler) {
+        protected void apply(Tables prepared, ResourceManager manager, ProfilerFiller profiler) {
             current = prepared;
-            CivMod.LOGGER.info("Loaded miner weights for {} stone and {} ore type(s)", prepared.stones().size(), prepared.ores().size());
+            CivMod.LOGGER.info("Loaded miner weights for {} stone and {} ore type(s), netherminer weights for {} and {}",
+                    prepared.miner().stones().size(), prepared.miner().ores().size(), prepared.nether().stones().size(),
+                    prepared.nether().ores().size());
         }
     }
 }

@@ -46,6 +46,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
 
     private final SettlerWork shell;
     private final Settler settler;
+    private final NetherTrips trips;
     private final Fatigue fatigue = new Fatigue();
     private final WorkBatch batch = new WorkBatch();
 
@@ -77,9 +78,11 @@ final class ResourceCollectionLoop implements CategoryLoop {
 
     /**
      * @param shell the Settler Shell driving this loop
+     * @param trips the Netherminer's time behind the portal
      */
-    ResourceCollectionLoop(SettlerWork shell) {
+    ResourceCollectionLoop(SettlerWork shell, NetherTrips trips) {
         this.shell = shell;
+        this.trips = trips;
         this.settler = shell.settler();
     }
 
@@ -97,6 +100,10 @@ final class ResourceCollectionLoop implements CategoryLoop {
             return JobStep.skip();
         }
         ResourceCollectionProfile profile = found.get();
+        if (profile instanceof NetherminerProfile && trips.departedOn(day)) {
+            // One trip a day: what it brought is delivered, the next job gets the rest of the day.
+            return shell.delivery().deliverable(job) ? JobStep.DELIVER : JobStep.skip();
+        }
         Stock collect = ClerkStorage.stock(level, site.collect(), dayTime, !shell.counters().counterUnreachable(level, site.collect()));
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, profile, site, collect);
         if (missing.isPresent() && SettlerTools.takeFromBuffer(settler, workplace.buffer(), missing.get().kind(), settler.getWork().toolRule(job, ToolKind.of(profile)))) {
@@ -179,6 +186,9 @@ final class ResourceCollectionLoop implements CategoryLoop {
      * its employee (or the first Laborer) chose ({@link Laborer#place}).
      */
     private @Nullable BlockPos placeOfDay(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Workplace workplace, long day) {
+        if (profile instanceof NetherminerProfile) {
+            return workplace.sharedPlaceOfDay(level, profile, site, day);
+        }
         return shell.laborer().isHelper(job) ? shell.laborer().place(level, job, profile, site, workplace, day)
                 : workplace.workPlaceOfDay(level, settler, profile, site, day);
     }
@@ -217,7 +227,8 @@ final class ResourceCollectionLoop implements CategoryLoop {
         return switch (step) {
             case FETCH_TOOL -> fetchToolAt(level, job);
             case WORK -> job.jobType().profile(ResourceCollectionProfile.class)
-                    .map(profile -> workAt(level, job, profile, target)).orElse(JobStep.DONE);
+                    .map(profile -> profile instanceof NetherminerProfile ? trips.leave(level, job, target) : workAt(level, job, profile, target))
+                    .orElse(JobStep.DONE);
         };
     }
 
@@ -339,6 +350,11 @@ final class ResourceCollectionLoop implements CategoryLoop {
         // A job that ended (no tool, buffer full, no resources) is re-planned at the next decision.
         jobEnded = result.end() != WorkRules.End.NONE;
         showTool(job, profile);
+    }
+
+    @Override
+    public void forget(BlockPos jobBlock) {
+        trips.forget(jobBlock);
     }
 
     // ---------------------------------------------------------------- catch-up

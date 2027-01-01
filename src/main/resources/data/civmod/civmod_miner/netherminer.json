@@ -1,0 +1,20 @@
+{
+  "stone_share": {
+    "level_1": 88,
+    "per_level": 0
+  },
+  "stones": {
+    "minecraft:netherrack": 50,
+    "minecraft:blackstone": 8,
+    "minecraft:basalt": 8,
+    "minecraft:soul_sand": 8,
+    "minecraft:soul_soil": 5,
+    "minecraft:magma_block": 4,
+    "minecraft:glowstone": 5
+  },
+  "ores": {
+    "minecraft:nether_quartz_ore": 9,
+    "minecraft:nether_gold_ore": 2.7,
+    "minecraft:ancient_debris": 0.3
+  }
+}

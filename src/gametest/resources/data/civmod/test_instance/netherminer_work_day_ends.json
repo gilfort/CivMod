@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:netherminer_day_end",
+  "function": "civmod:netherminer_work_day_ends",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}
