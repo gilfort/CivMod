@@ -1,4 +1,8 @@
 {
   "type": "minecraft:all_of",
-  "definitions": []
+  "definitions": [
+    {
+      "type": "civmod:fresh_settlements"
+    }
+  ]
 }
