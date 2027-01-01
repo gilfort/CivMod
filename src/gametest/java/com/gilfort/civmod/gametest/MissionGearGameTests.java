@@ -122,7 +122,7 @@ public final class MissionGearGameTests {
 
     /** A settler fetches an allowed sword from its collect inventory and still leaves on its mission. */
     private static void fetchesSword(GameTestHelper helper) {
-        // Without forced chunks the settler may stand in one that does not tick.
+        // The settler walks, and the floor can reach past the chunks the test structure keeps ticking.
         List<long[]> forced = LumberjackGameTests.forceChunks(helper);
         Settler settler = MissionRunGameTests.adventurer(helper);
         BlockPos chest = new BlockPos(6, 1, 1);
