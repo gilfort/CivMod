@@ -440,7 +440,7 @@ final class ResourceCollectionLoop implements CategoryLoop {
         Optional<ResourceCollectionProfile> profile = job.jobType().profile(ResourceCollectionProfile.class);
         Workplace workplace = shell.workplace(job.jobBlock());
         if (found.isPresent() && profile.isPresent() && profile.get() instanceof NetherminerProfile) {
-            return simulateDeparture(level, job, profile.get(), found.get(), day, workTicks, span);
+            return simulateDeparture(new JobContext(level, job, profile.get(), found.get(), workplace), day, workTicks, span);
         }
         if (found.isPresent() && profile.isPresent() && workplace.scan() == null && shell.laborer().isHelper(job)) {
             // A Laborer takes the scan its JobBlock kept for the Job, along with the shared work place.
@@ -467,23 +467,28 @@ final class ResourceCollectionLoop implements CategoryLoop {
         return new SimulatedWork(result.rolls(), result.ticksLeft() / speed);
     }
 
+    /** One job of the settler with what its JobBlock gives it. */
+    private record JobContext(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Workplace workplace) {
+    }
+
     /**
      * A Netherminer in missed time leaves as live: once a day, fit, with its tool, something to bring and its potions. The
      * time left is then spent behind the portal.
      */
-    private SimulatedWork simulateDeparture(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site,
-            long day, double workTicks, SimulatedSpan span) {
+    private SimulatedWork simulateDeparture(JobContext context, long day, double workTicks, SimulatedSpan span) {
+        ServerLevel level = context.level();
+        SettlerJob job = context.job();
+        JobBlockSite site = context.site();
+        Workplace workplace = context.workplace();
         SimulatedWork stays = new SimulatedWork(0, workTicks);
         if (trips.departedOn(day) || !trips.fitToLeave()) {
             return stays;
         }
-        Workplace workplace = shell.workplace(job.jobBlock());
-        BlockPos portal = workplace.scan() == null ? null : placeOfDay(level, job, profile, site, workplace, day);
+        BlockPos portal = workplace.scan() == null ? null : placeOfDay(level, job, context.profile(), site, workplace, day);
         if (portal != null && workplace.buffer().shouldDeliver()) {
             shell.catchUp().deliverDirect(level, site, workplace.buffer().takeAll(stack -> true), span.dayTime());
         }
-        if (portal == null || workplace.buffer().shouldDeliver() || !readyTool(level, job, profile, site, workplace, span)
-                || pausedAtBlock(level, job, profile, site, workplace)) {
+        if (portal == null || workplace.buffer().shouldDeliver() || !readyTool(context, span) || pausedAtBlock(context)) {
             shell.catchUp().endJob(job.jobBlock());
             return stays;
         }
@@ -492,16 +497,19 @@ final class ResourceCollectionLoop implements CategoryLoop {
         if (NetherminerSupply.take(settler, collect) && collect.counter()) {
             ClerkCounter.handOut(level, site.collect(), false);
         }
-        return trips.catchUpLeave(level, job, portal, day, span, workTicks);
+        return trips.catchUpLeave(level, job, new NetherTrips.Departure(portal, day, span, workTicks));
     }
 
     /** Takes a missing tool from the buffer or the collect inventory; whether the settler holds one then. */
-    private boolean readyTool(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Workplace workplace,
-            SimulatedSpan span) {
+    private boolean readyTool(JobContext context, SimulatedSpan span) {
+        ServerLevel level = context.level();
+        SettlerJob job = context.job();
+        ResourceCollectionProfile profile = context.profile();
+        JobBlockSite site = context.site();
         Stock collect = ClerkStorage.stock(level, site.collect(), span.dayTime(), true);
         Optional<WorkRules.MissingTool> missing = WorkRules.missingTool(level, settler, job, profile, site, collect);
         if (missing.isPresent()
-                && !SettlerTools.takeFromBuffer(settler, workplace.buffer(), missing.get().kind(), shell.toolRule(job, ToolKind.of(profile)))
+                && !SettlerTools.takeFromBuffer(settler, context.workplace().buffer(), missing.get().kind(), shell.toolRule(job, ToolKind.of(profile)))
                 && WorkRules.refill(settler, job, profile, site, collect) && collect.counter()) {
             ClerkCounter.handOut(level, site.collect(), false);
         }
@@ -509,7 +517,12 @@ final class ResourceCollectionLoop implements CategoryLoop {
     }
 
     /** Whether the job pauses for what is excluded or at its Max. */
-    private boolean pausedAtBlock(ServerLevel level, SettlerJob job, ResourceCollectionProfile profile, JobBlockSite site, Workplace workplace) {
+    private boolean pausedAtBlock(JobContext context) {
+        ServerLevel level = context.level();
+        SettlerJob job = context.job();
+        ResourceCollectionProfile profile = context.profile();
+        JobBlockSite site = context.site();
+        Workplace workplace = context.workplace();
         ItemStack tool = shell.tool(job, ToolKind.of(profile)).orElse(ItemStack.EMPTY);
         return WorkRules.pause(level, job.jobType(), profile, workplace, site, tool, StockRules.atMax(level, site),
                 CollectionRecipes.offered(level, job.jobType(), profile, workplace.scan())) != WorkRules.End.NONE;

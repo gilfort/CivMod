@@ -1,6 +1,7 @@
 package com.gilfort.civmod.job;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.npc.Settler;
@@ -95,15 +96,14 @@ public final class NetherHazard {
     /** @return what the first Fire Resistance potion of the pockets holds off, once drunk */
     private static Optional<FireWard> drink(Settler settler, long day, JobBuffer finds) {
         Container inventory = settler.getInventory();
-        for (int slot = Settler.POCKETS_START; slot < Settler.POCKETS_START + Settler.POCKETS_SIZE; slot++) {
-            Optional<FireWard> drunk = FireWard.of(inventory.getItem(slot), day);
-            if (drunk.isPresent()) {
-                inventory.removeItem(slot, 1);
-                finds.add(new ItemStack(Items.GLASS_BOTTLE));
-                return drunk;
-            }
+        OptionalInt slot = NetherminerSupply.pocketSlots().filter(pocket -> FireWard.of(inventory.getItem(pocket), day).isPresent()).findFirst();
+        if (slot.isEmpty()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        Optional<FireWard> drunk = FireWard.of(inventory.getItem(slot.getAsInt()), day);
+        inventory.removeItem(slot.getAsInt(), 1);
+        finds.add(new ItemStack(Items.GLASS_BOTTLE));
+        return drunk;
     }
 
     /** @return what the potion drunk last still holds off, to save */

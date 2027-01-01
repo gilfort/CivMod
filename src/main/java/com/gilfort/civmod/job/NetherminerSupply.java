@@ -2,6 +2,7 @@ package com.gilfort.civmod.job;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import com.gilfort.civmod.logistics.ClerkStorage;
 import com.gilfort.civmod.logistics.ItemKey;
@@ -103,21 +104,16 @@ final class NetherminerSupply {
 
     private static int carried(Settler settler) {
         Container inventory = settler.getInventory();
-        int carried = 0;
-        for (int slot = Settler.POCKETS_START; slot < Settler.POCKETS_START + Settler.POCKETS_SIZE; slot++) {
-            if (FireWard.of(inventory.getItem(slot), 0L).isPresent()) {
-                carried += inventory.getItem(slot).getCount();
-            }
-        }
-        return carried;
+        return pocketSlots().mapToObj(inventory::getItem).filter(stack -> FireWard.of(stack, 0L).isPresent())
+                .mapToInt(ItemStack::getCount).sum();
     }
 
     private static Optional<Integer> emptyPocket(Settler settler) {
-        for (int slot = Settler.POCKETS_START; slot < Settler.POCKETS_START + Settler.POCKETS_SIZE; slot++) {
-            if (settler.getInventory().getItem(slot).isEmpty()) {
-                return Optional.of(slot);
-            }
-        }
-        return Optional.empty();
+        return pocketSlots().filter(slot -> settler.getInventory().getItem(slot).isEmpty()).boxed().findFirst();
+    }
+
+    /** @return the inventory slots of a settler's pockets */
+    static IntStream pocketSlots() {
+        return IntStream.range(Settler.POCKETS_START, Settler.POCKETS_START + Settler.POCKETS_SIZE);
     }
 }

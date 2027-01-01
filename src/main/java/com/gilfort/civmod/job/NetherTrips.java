@@ -128,19 +128,29 @@ final class NetherTrips {
     }
 
     /**
-     * A departure in missed time: the rest of the simulated hour is spent behind the portal.
+     * A departure in missed time.
      *
-     * @param level     the level
-     * @param job       the Netherminer job
      * @param portal    the portal block
      * @param day       the simulated day
      * @param span      the work of the simulated hour
      * @param workTicks the work ticks of the settler in that span
+     */
+    record Departure(BlockPos portal, long day, SimulatedSpan span, double workTicks) {
+    }
+
+    /**
+     * A departure in missed time: the rest of the simulated hour is spent behind the portal.
+     *
+     * @param level     the level
+     * @param job       the Netherminer job
+     * @param departure where and when it leaves
      * @return the rolls made; no time is left for another job
      */
-    CategoryLoop.SimulatedWork catchUpLeave(ServerLevel level, SettlerJob job, BlockPos portal, long day, SimulatedSpan span, double workTicks) {
-        vanish(level, job.jobBlock(), portal, day);
-        int rolls = spend(level, job, span.workTo() - span.workFrom(), workTicks, span).map(WorkRules.Result::rolls).orElse(0);
+    CategoryLoop.SimulatedWork catchUpLeave(ServerLevel level, SettlerJob job, Departure departure) {
+        long day = departure.day();
+        SimulatedSpan span = departure.span();
+        vanish(level, job.jobBlock(), departure.portal(), day);
+        int rolls = spend(level, job, span.workTo() - span.workFrom(), departure.workTicks(), span).map(WorkRules.Result::rolls).orElse(0);
         returnIfOver(level, job, day, span.workTo(), span.dayTime());
         return new CategoryLoop.SimulatedWork(rolls, 0.0);
     }
