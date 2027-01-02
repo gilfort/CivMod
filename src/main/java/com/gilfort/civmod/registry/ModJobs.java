@@ -94,6 +94,10 @@ public final class ModJobs {
     public static final DeferredHolder<Job, Job> ARCHAEOLOGIAN = JOBS.register("archaeologian", () -> Job.builder(JobCategory.MISSION)
             .parent(ADVENTURER).icon(() -> Items.BRUSH).bubbleIcon(() -> Items.BRUSH).hungerFactor(1.0).baseExp(10).unlockItem(() -> Items.BRUSH)
             .build());
+    /** See vault {@code Jobs/Cartographer.md}; a Specialization of the Adventurer, unlocked by a cartography table. */
+    public static final DeferredHolder<Job, Job> CARTOGRAPHER = JOBS.register("cartographer", () -> Job.builder(JobCategory.MISSION)
+            .parent(ADVENTURER).icon(() -> Items.CARTOGRAPHY_TABLE).bubbleIcon(() -> Items.FILLED_MAP).hungerFactor(1.0).baseExp(10)
+            .unlockItem(() -> Items.CARTOGRAPHY_TABLE).build());
     /** See vault {@code Jobs/Bard.md}; a Service Job on the Stage: it plays for the settlement's Entertainment. */
     public static final DeferredHolder<Job, Job> BARD = JOBS.register("bard", () -> Job.builder(JobCategory.SERVICE)
             .icon(ModItems.STAGE_BLOCK).bubbleIcon(() -> Items.NOTE_BLOCK).displayItem(() -> Items.GOAT_HORN).hungerFactor(0.5).baseExp(10)

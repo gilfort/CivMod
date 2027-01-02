@@ -41,6 +41,11 @@ public record OutcomeRules(double successBase, double successPerLevel, double su
 
     /** Reload listener id. */
     public static final Identifier ID = CivMod.id("mission_outcome");
+    /** @return these rules with no success chance at all, for a mission without a success roll. */
+    OutcomeRules withoutSuccess() {
+        return new OutcomeRules(0.0, 0.0, 0.0, 0.0, deathBase, deathPerLevel, deathMin, deathMax, successExp, failedExp);
+    }
+
     /** Values used when no file is loaded. */
     public static final OutcomeRules FALLBACK = new OutcomeRules(0.75, 0.02, 0.05, 0.95, 0.03, 0.015, 0.01, 0.60, 2.0, 0.8);
 

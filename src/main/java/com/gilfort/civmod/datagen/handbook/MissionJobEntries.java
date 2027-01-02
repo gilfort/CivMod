@@ -1,6 +1,8 @@
 package com.gilfort.civmod.datagen.handbook;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.mission.MapSearches;
 import com.gilfort.civmod.mission.MissionRules;
 import com.google.gson.JsonObject;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
@@ -25,6 +27,8 @@ final class MissionJobEntries {
                 .withLocation(7, -2).withParent(adventurer);
         jobs.node("archaeologian", "Archaeologian", Items.BRUSH, archaeologian())
                 .withLocation(7, -1).withParent(adventurer);
+        jobs.node("cartographer", "Cartographer", Items.CARTOGRAPHY_TABLE, cartographer())
+                .withLocation(7, 0).withParent(adventurer);
     }
 
     private static HandbookPage[] treasureHunter() {
@@ -102,6 +106,46 @@ final class MissionJobEntries {
                         """,
                         MissionRules.LEVELS_PER_EXTRA_ROLL))
         };
+    }
+
+    private static HandbookPage[] cartographer() {
+        return new HandbookPage[] {
+                new HandbookPage.Text("about", "Cartographer", """
+                        Searches for a place and brings back a map to it. Put a cartography table into a Station Types slot
+                        of a Mission Board.
+
+                        Gear, provisions and Totem work as for the Adventurer. Provisions are used up, though they add
+                        nothing to a search.
+                        """),
+                new HandbookPage.Text("targets", "What it searches", HandbookChapter.text("""
+                        - Desert: %s
+                        - Jungle: %s
+                        - Badlands: %s
+                        - Cherry Grove: %s
+                        - Mushroom Fields: %s
+                        """,
+                        mapTarget("map_desert"), mapTarget("map_jungle"), mapTarget("map_badlands"), mapTarget("map_cherry_grove"),
+                        mapTarget("map_mushroom_fields"))),
+                new HandbookPage.Text("search", "The search", HandbookChapter.text("""
+                        It samples the land every %d blocks, ring by ring from the Mission Board. A mission day is worth %d
+                        samples, up to twice as many at level 100 (default).
+
+                        The server searches a little each tick, one search at a time. A long one brings the settler home late.
+                        """,
+                        MapSearches.SAMPLE_SPACING_BLOCKS, CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault())),
+                new HandbookPage.Text("map", "The map", """
+                        There is no success roll: a found place means success, nothing found means failure. It can still die.
+
+                        The map carries the target's name and marks the spot. The Cartographer has only found hints and
+                        never went there.
+                        """)
+        };
+    }
+
+    private static String mapTarget(String name) {
+        JsonObject file = HandbookChapter.shippedData("civmod/mission/" + name + ".json").getAsJsonObject();
+        int days = file.get("days").getAsInt();
+        return HandbookChapter.text("skill %d, %d %s", file.get("recommended_level").getAsInt(), days, days == 1 ? "day" : "days");
     }
 
     /** The numbers of a shipped mission file that the book states; {@code maxRolls} is {@code rolls} without a range. */

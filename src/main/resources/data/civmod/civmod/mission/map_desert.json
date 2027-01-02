@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_desert" },
+  "description": { "translate": "mission.civmod.map_desert.description" },
+  "icon": "minecraft:sand",
+  "map": { "biomes": "minecraft:desert" },
+  "days": 1,
+  "recommended_level": 15,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

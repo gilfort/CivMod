@@ -239,6 +239,18 @@ public final class CivModConfig {
                     "Needs the Modonomicon mod. With false, a book and the Scroll of Assignment still craft it.")
             .define("freeHandbook", true);
 
+    /** Time the map search of the Cartographer takes per tick. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BUDGET_MILLIS = BUILDER
+            .comment("Cartographer: milliseconds per server tick the map search may take. One search runs at a time on the server.",
+                    "A longer budget brings the settlers home sooner and costs more tick time.")
+            .defineInRange("mapSearchBudgetMillis", 2, 1, 50);
+
+    /** Biome samples one mission day of a map search is worth. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BIOME_SAMPLES_PER_DAY = BUILDER
+            .comment("Cartographer: biome samples one mission day is worth, one every 64 blocks ring by ring from the Mission Board.",
+                    "A skilled Cartographer gets more, twice as many at level 100.")
+            .defineInRange("mapSearchBiomeSamplesPerDay", 10_000, 100, 1_000_000);
+
     /** The built config spec, registered in the mod constructor. */
     public static final ModConfigSpec SPEC = BUILDER.build();
 

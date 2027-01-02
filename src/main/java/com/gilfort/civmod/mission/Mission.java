@@ -27,14 +27,15 @@ import net.minecraft.world.level.storage.loot.LootTable;
 /**
  * A datapack-defined task a Mission Job settler leaves the settlement for (vault {@code Systems/Mission Jobs.md}),
  * loaded from {@code data/<namespace>/civmod/mission/<name>.json} into the {@code civmod:mission} registry
- * ({@link Missions}). Its result is either loot ({@code loot_tables} and {@code rolls}) or vanilla Villagers
- * ({@code villagers}), never both.
+ * ({@link Missions}). Its result is exactly one of loot ({@code loot_tables} and {@code rolls}), vanilla Villagers
+ * ({@code villagers}) or a map to a place the settler searches for ({@code map}).
  *
  * @param title            the title shown on the board
  * @param description      the description shown in the tooltip
  * @param icon             the icon shown on the board (default: the icon of the first allowed Mission Job)
- * @param lootTables       the loot tables a successful settler rolls (any namespace), empty for a Villager mission
- * @param villagers        the Villagers a successful settler brings, empty for a loot mission
+ * @param lootTables       the loot tables a successful settler rolls (any namespace), empty for any other result
+ * @param villagers        the Villagers a successful settler brings, empty for any other result
+ * @param map              what a map mission searches for, empty for any other result
  * @param days             the duration in game days
  * @param recommendedLevel the recommended skill level
  * @param rolls            the base number of loot rolls, the fewest of a range
@@ -48,7 +49,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
  *                         file naming an unknown one fails to load
  */
 public record Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables,
-        Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, int maxRolls, List<Job> jobs, int weight, int maxPerOffer, XpGain xp,
+        Optional<Villagers> villagers, Optional<MapTarget> map, int days, int recommendedLevel, int rolls, int maxRolls, List<Job> jobs, int weight, int maxPerOffer, XpGain xp,
         Optional<Identifier> place, Optional<Holder<BoardUpgrade>> upgrade) {
 
     private static final Codec<Mission> FIELDS = RecordCodecBuilder.create(instance -> instance.group(
@@ -57,6 +58,7 @@ public record Mission(Component title, Component description, Optional<Holder<It
             Item.CODEC.optionalFieldOf("icon").forGetter(Mission::icon),
             ResourceKey.codec(Registries.LOOT_TABLE).listOf().optionalFieldOf("loot_tables", List.of()).forGetter(Mission::lootTables),
             Villagers.CODEC.optionalFieldOf("villagers").forGetter(Mission::villagers),
+            MapTarget.CODEC.optionalFieldOf("map").forGetter(Mission::map),
             Codec.intRange(1, Integer.MAX_VALUE).fieldOf("days").forGetter(Mission::days),
             Codec.intRange(1, SkillRules.MAX_LEVEL).fieldOf("recommended_level").forGetter(Mission::recommendedLevel),
             Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("rolls", 1).forGetter(Mission::rolls),
@@ -88,15 +90,15 @@ public record Mission(Component title, Component description, Optional<Holder<It
      */
     public Mission(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables, int days,
             int recommendedLevel, int rolls, List<Job> jobs, int weight, int maxPerOffer) {
-        this(title, description, icon, lootTables, Optional.empty(), days, recommendedLevel, rolls, rolls, jobs, weight, maxPerOffer, XpGain.NONE,
+        this(title, description, icon, lootTables, Optional.empty(), Optional.empty(), days, recommendedLevel, rolls, rolls, jobs, weight, maxPerOffer, XpGain.NONE,
                 Optional.empty(), Optional.empty());
     }
 
     /** The codec's constructor: a file without {@code rolls_max} has no range. */
     private static Mission decoded(Component title, Component description, Optional<Holder<Item>> icon, List<ResourceKey<LootTable>> lootTables,
-            Optional<Villagers> villagers, int days, int recommendedLevel, int rolls, Optional<Integer> rollsMax, List<Job> jobs, int weight,
+            Optional<Villagers> villagers, Optional<MapTarget> map, int days, int recommendedLevel, int rolls, Optional<Integer> rollsMax, List<Job> jobs, int weight,
             int maxPerOffer, XpGain xp, Optional<Identifier> place, Optional<Holder<BoardUpgrade>> upgrade) {
-        return new Mission(title, description, icon, lootTables, villagers, days, recommendedLevel, rolls, rollsMax.orElse(rolls), jobs, weight,
+        return new Mission(title, description, icon, lootTables, villagers, map, days, recommendedLevel, rolls, rollsMax.orElse(rolls), jobs, weight,
                 maxPerOffer, xp, place, upgrade);
     }
 
@@ -116,12 +118,12 @@ public record Mission(Component title, Component description, Optional<Holder<It
         if (mission.maxRolls < mission.rolls) {
             return DataResult.error(() -> "rolls_max " + mission.maxRolls + " is below rolls " + mission.rolls);
         }
-        boolean loot = !mission.lootTables.isEmpty();
-        if (loot && mission.villagers.isPresent()) {
-            return DataResult.error(() -> "A mission has loot_tables or villagers, not both");
+        int results = (mission.lootTables.isEmpty() ? 0 : 1) + (mission.villagers.isPresent() ? 1 : 0) + (mission.map.isPresent() ? 1 : 0);
+        if (results == 0) {
+            return DataResult.error(() -> "A mission needs loot_tables or villagers or a map");
         }
-        if (!loot && mission.villagers.isEmpty()) {
-            return DataResult.error(() -> "A mission needs loot_tables or villagers");
+        if (results > 1) {
+            return DataResult.error(() -> "A mission has loot_tables, villagers or a map, not both");
         }
         return DataResult.success(mission);
     }

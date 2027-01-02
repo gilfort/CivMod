@@ -1,0 +1,248 @@
+package com.gilfort.civmod.gametest;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.api.Job;
+import com.gilfort.civmod.job.CatchUp;
+import com.gilfort.civmod.job.MissionTrip;
+import com.gilfort.civmod.mission.MapSearches;
+import com.gilfort.civmod.mission.Mission;
+import com.gilfort.civmod.mission.MissionOdds;
+import com.gilfort.civmod.mission.MissionRules;
+import com.gilfort.civmod.mission.Missions;
+import com.gilfort.civmod.mission.OutcomeRules;
+import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModJobs;
+import com.mojang.serialization.Codec;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.MapDecorations;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/**
+ * GameTests for the Cartographer (vault {@code Jobs/Cartographer.md}): its unlock, its biome missions and the map search
+ * behind them, with a scripted biome sampler because the GameTest world is not controlled.
+ */
+@EventBusSubscriber(modid = CivMod.MOD_ID)
+public final class CartographerGameTests {
+
+    private CartographerGameTests() {
+    }
+
+    @SubscribeEvent
+    static void onRegister(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, helper -> {
+            TestFunctions.register(helper, "cartographer_missions", CartographerGameTests::missions);
+            TestFunctions.register(helper, "cartographer_death_only", CartographerGameTests::deathOnly);
+            TestFunctions.register(helper, "cartographer_finds_map", CartographerGameTests::findsMap);
+            TestFunctions.register(helper, "cartographer_finds_nothing", CartographerGameTests::findsNothing);
+            TestFunctions.register(helper, "cartographer_search_survives_restart", CartographerGameTests::searchSurvivesRestart);
+            TestFunctions.register(helper, "cartographer_catch_up", CartographerGameTests::catchUp);
+            TestFunctions.register(helper, "cartographer_death", CartographerGameTests::death);
+        });
+    }
+
+    /** What a biome mission is expected to be. */
+    private record Target(String name, int level, int days) {
+    }
+
+    /** Unlocked by a cartography table; five biome targets with the days and levels of the spec. */
+    private static void missions(GameTestHelper helper) {
+        helper.assertTrue(ModJobs.CARTOGRAPHER.get().parent().filter(ModJobs.ADVENTURER.get()::equals).isPresent(),
+                "A Specialization of the Adventurer");
+        helper.assertTrue(ModJobs.CARTOGRAPHER.get().unlockItem().filter(Items.CARTOGRAPHY_TABLE::equals).isPresent(),
+                "Unlocked by a cartography table");
+        Map<Identifier, Mission> missions = Missions.all(helper.getLevel().registryAccess());
+        for (Target target : List.of(new Target("map_desert", 15, 1), new Target("map_jungle", 20, 1), new Target("map_badlands", 46, 2),
+                new Target("map_cherry_grove", 50, 2), new Target("map_mushroom_fields", 69, 3))) {
+            Mission mission = missions.get(CivMod.id(target.name()));
+            helper.assertTrue(mission != null, "Mission " + target.name() + " missing: " + missions.keySet());
+            helper.assertTrue(mission.jobs().equals(List.of(ModJobs.CARTOGRAPHER.get())), target.name() + ": Cartographer only");
+            helper.assertTrue(mission.recommendedLevel() == target.level() && mission.days() == target.days(),
+                    target.name() + ": level " + mission.recommendedLevel() + ", days " + mission.days());
+            helper.assertTrue(mission.map().isPresent() && mission.maxPerOffer() == 1, target.name() + ": one map target per offer");
+        }
+        helper.succeed();
+    }
+
+    /** No success roll: only the death chance is rolled, whatever the provisions add. */
+    private static void deathOnly(GameTestHelper helper) {
+        Map<Identifier, Mission> missions = Missions.all(helper.getLevel().registryAccess());
+        Job job = ModJobs.CARTOGRAPHER.get();
+        MissionOdds fed = MissionOdds.NONE.withSuccessBonus(0.1);
+        MissionRules.Chances easy = MissionRules.missionChances(OutcomeRules.FALLBACK, missions.get(CivMod.id("map_desert")), 25, job, fed);
+        MissionRules.Chances hard = MissionRules.missionChances(OutcomeRules.FALLBACK, missions.get(CivMod.id("map_mushroom_fields")), 25, job, fed);
+        helper.assertTrue(easy.success() == 0.0 && MissionRunGameTests.near(easy.death(), 0.01), "Above the level: " + easy);
+        helper.assertTrue(hard.success() == 0.0 && MissionRunGameTests.near(hard.death(), 0.60), "44 levels below: " + hard);
+        helper.succeed();
+    }
+
+    /** A found place comes home as a map named after the target, marked at that spot. */
+    private static void findsMap(GameTestHelper helper) {
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        BlockPos place = new BlockPos(board.getX() + 128, 0, board.getZ() - 64);
+        MapSearches.script(new MapSearches.Script((target, pos) -> pos.getX() == place.getX() && pos.getZ() == place.getZ(), 100_000));
+        Settler settler = cartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
+            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
+            ItemStack map = brought.get(0);
+            Mission mission = Missions.get(helper.getLevel().registryAccess(), trip.mission()).orElseThrow();
+            helper.assertTrue(map.get(DataComponents.ITEM_NAME).equals(Component.translatable("civmod.mission.map.name", mission.title())),
+                    "Named after the target: " + map.get(DataComponents.ITEM_NAME));
+            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "The search is over");
+            MapSearches.script(null);
+        });
+    }
+
+    /**
+     * Ring by ring on a 64-block grid from the board, 10000 samples for a one-day mission and a quarter more at skill 25; without
+     * a hit the mission fails and brings nothing.
+     */
+    private static void findsNothing(GameTestHelper helper) {
+        List<BlockPos> sampled = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            sampled.add(pos);
+            return false;
+        }, 100_000));
+        Settler settler = cartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.SUCCESS);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(sampled.size() == 12_500, "Samples: " + sampled.size());
+            BlockPos board = trip.board();
+            helper.assertTrue(sampled.get(0).getX() == board.getX() && sampled.get(0).getZ() == board.getZ(), "Starts at the board");
+            int ring = 0;
+            for (BlockPos pos : sampled) {
+                int dx = pos.getX() - board.getX();
+                int dz = pos.getZ() - board.getZ();
+                int next = Math.max(Math.abs(dx), Math.abs(dz)) / 64;
+                helper.assertTrue(dx % 64 == 0 && dz % 64 == 0 && (next == ring || next == ring + 1), "Ring by ring: " + pos);
+                ring = next;
+            }
+            helper.assertTrue(new HashSet<>(sampled).size() == sampled.size(), "No place twice");
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            helper.assertTrue(settler.getWork().buffer(board).stacks().isEmpty(), "No map: " + settler.getWork().buffer(board).stacks());
+            MapSearches.script(null);
+        });
+    }
+
+    /**
+     * A search that is not done at the return time keeps the settler away; saved and loaded, it goes on where it was and brings
+     * the map later.
+     */
+    private static void searchSurvivesRestart(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        List<BlockPos> sampled = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            sampled.add(pos);
+            return sampled.size() == 12_000;
+        }, 500));
+        Settler settler = cartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        boolean[] reloaded = new boolean[1];
+        helper.succeedWhen(() -> {
+            MissionTrip trip = settler.getWork().missionTrip().orElse(null);
+            if (!reloaded[0]) {
+                helper.assertTrue(searches(helper).search(settler.getUUID()).isPresent(), "No search yet");
+                MapSearches.Search search = searches(helper).search(settler.getUUID()).orElseThrow();
+                helper.assertTrue(search.tried() > 0 && !search.finished(), "Under way: " + search);
+                helper.assertFalse(settler.getWork().returnFromMission(level, trip.returnTime()), "Not back while searching");
+                reload(level);
+                helper.assertTrue(searches(helper).search(settler.getUUID()).equals(Optional.of(search)), "Saved: " + search);
+                reloaded[0] = true;
+            }
+            helper.assertTrue(settler.getWork().isAway() && searches(helper).search(settler.getUUID()).orElseThrow().finished(),
+                    "Still searching");
+            helper.assertTrue(sampled.size() == 12_000 && new HashSet<>(sampled).size() == 12_000, "Went on: " + sampled.size());
+            helper.assertTrue(settler.getWork().returnFromMission(level, trip.returnTime() + 100), "Back, a little late");
+            helper.assertTrue(settler.getWork().buffer(trip.board()).stacks().size() == 1, "With the map");
+            MapSearches.script(null);
+            settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
+    }
+
+    /** Catch-up past the return time does not finish the search at once; it brings the map once the search is done. */
+    private static void catchUp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<long[]> forced = LumberjackGameTests.forceChunks(helper);
+        MapSearches.script(new MapSearches.Script((target, pos) -> false, 1));
+        Settler settler = cartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        boolean[] searching = new boolean[1];
+        helper.succeedWhen(() -> {
+            helper.assertTrue(settler.getWork().isAway(), "Not away yet");
+            MissionTrip trip = settler.getWork().missionTrip().orElseThrow();
+            if (!searching[0]) {
+                settler.getWork().setCatchUp(level.getOverworldClockTime(), trip.returnTime() + 1000);
+                CatchUp.runNow(level, List.of(settler));
+                helper.assertTrue(settler.getWork().isAway(), "Still away: the search is not done");
+                MapSearches.script(new MapSearches.Script((target, pos) -> true, 1));
+                searching[0] = true;
+            }
+            helper.assertTrue(searches(helper).search(settler.getUUID()).orElseThrow().finished(), "Still searching");
+            settler.getWork().setCatchUp(trip.returnTime() - 1, trip.returnTime() + 1000);
+            CatchUp.runNow(level, List.of(settler));
+            helper.assertFalse(settler.getWork().isAway(), "Returned during catch-up");
+            Container container = (Container) level.getBlockEntity(board);
+            helper.assertTrue(container.hasAnyMatching(stack -> stack.is(Items.FILLED_MAP))
+                    || settler.getWork().buffer(board).stacks().stream().anyMatch(stack -> stack.is(Items.FILLED_MAP)), "Map brought");
+            MapSearches.script(null);
+            settler.discard();
+            forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
+        });
+    }
+
+    /** Death stays possible without a success roll, even with the place found; the search goes with the settler. */
+    private static void death(GameTestHelper helper) {
+        MapSearches.script(new MapSearches.Script((target, pos) -> true, 1));
+        Settler settler = cartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.DEATH);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "The mission ends");
+            helper.assertTrue(settler.isRemoved(), "Died despite the find");
+            helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "No search left");
+            MapSearches.script(null);
+        });
+    }
+
+    /** A Cartographer on a level-2 board with a one-day biome target marked. */
+    private static Settler cartographer(GameTestHelper helper) {
+        return MissionRunGameTests.missionSettler(helper, ModJobs.CARTOGRAPHER.get(), "Cartographer");
+    }
+
+    private static MapSearches searches(GameTestHelper helper) {
+        return MapSearches.of(helper.getLevel().getServer());
+    }
+
+    /** What a restart does to the searches: they are written out and read back. */
+    private static void reload(ServerLevel level) {
+        var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        Codec<MapSearches> codec = MapSearches.CODEC;
+        MapSearches loaded = codec.parse(ops, codec.encodeStart(ops, MapSearches.of(level.getServer())).getOrThrow()).getOrThrow();
+        level.getServer().overworld().getDataStorage().set(MapSearches.TYPE, loaded);
+    }
+}

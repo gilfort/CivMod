@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_cherry_grove" },
+  "description": { "translate": "mission.civmod.map_cherry_grove.description" },
+  "icon": "minecraft:cherry_sapling",
+  "map": { "biomes": "minecraft:cherry_grove" },
+  "days": 2,
+  "recommended_level": 50,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}
