@@ -472,6 +472,9 @@ final class SettlerCatchUp {
             }
             CategoryLoop.SimulatedWork simulated = loop.simulateWork(level, job, day, remaining, span);
             rolls += simulated.rolls();
+            if (simulated.remaining() < remaining) {
+                settler.showJob(job);
+            }
             remaining = simulated.remaining();
             if (remaining <= 0.0) {
                 busyJob = job;

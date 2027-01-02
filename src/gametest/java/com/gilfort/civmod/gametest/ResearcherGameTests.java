@@ -100,6 +100,7 @@ public final class ResearcherGameTests {
                 "Nothing studied yet: " + skill(settler)));
         helper.succeedWhen(() -> {
             helper.assertTrue(skill(settler).exp() == 15, "Researcher EXP: " + skill(settler));
+            ShownJobGameTests.assertShows(helper, settler, ModJobs.RESEARCHER.get());
             helper.assertTrue(held(helper, Items.PAPER) == 1 && held(helper, Items.BOOK) == 1, "Only the best material is studied");
             done(helper, settler, forced);
         });

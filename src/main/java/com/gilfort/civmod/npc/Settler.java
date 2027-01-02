@@ -141,6 +141,8 @@ public class Settler extends PathfinderMob {
             EntityDataSerializers.BOOLEAN);
     /** Whether the settler takes a sip of its drink now. Synched so the clients raise the arm to the mouth. */
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
+    /** The id of the Job whose clothing the settler wears, empty for none. Synched so the clients draw it. */
+    private static final EntityDataAccessor<String> SHOWN_JOB = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Whether the settler is a child. Synched for the clients; the server takes it from {@code Births}. */
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
@@ -177,6 +179,8 @@ public class Settler extends PathfinderMob {
     /** The settlement whose inn the settler visits, {@code -1} for a settler that is no visitor (vault {@code Systems/NPC Population.md}). */
     private int visitedSettlementId = -1;
     private List<SettlerJob> jobs = List.of();
+    /** The value of {@link #SHOWN_JOB}, kept as an id so a work tick compares without building a string. */
+    private @Nullable Identifier shownJob;
     private final SettlerWork work = new SettlerWork(this);
     private final SettlerFlight flight = new SettlerFlight(this);
     private final SettlerFood food = new SettlerFood();
@@ -246,6 +250,7 @@ public class Settler extends PathfinderMob {
         builder.define(VISITOR_MARKER, false);
         builder.define(SIPPING, false);
         builder.define(SHOWS_CLOTHES, true);
+        builder.define(SHOWN_JOB, "");
         builder.define(CHILD, false);
     }
 
@@ -607,8 +612,37 @@ public class Settler extends PathfinderMob {
         work.forget(jobBlock);
     }
 
+    /**
+     * @return the id of the Job the settler worked last, whose clothing it wears; empty if it never worked a Job of its own or
+     *         lost that Job since
+     */
+    public Optional<Identifier> shownJob() {
+        String id = entityData.get(SHOWN_JOB);
+        return id.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(id));
+    }
+
+    /**
+     * The settler works at a job: it wears the clothing of that Job from now on. Helping as a Laborer and an apprenticeship
+     * are no Job of its own and change nothing. Cheap enough for every work tick.
+     *
+     * @param worked the job it works at
+     */
+    public void showJob(SettlerJob worked) {
+        if (!worked.jobType().id().equals(shownJob)) {
+            jobAt(worked.jobBlock()).filter(held -> !held.apprentice()).ifPresent(held -> setShownJob(held.jobType().id()));
+        }
+    }
+
+    private void setShownJob(@Nullable Identifier job) {
+        shownJob = job;
+        entityData.set(SHOWN_JOB, job == null ? "" : job.toString());
+    }
+
     /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
     private void jobsChanged() {
+        if (shownJob != null && getWorkingJobs().stream().noneMatch(job -> job.jobType().id().equals(shownJob))) {
+            setShownJob(null);
+        }
         GuardStride.apply(this);
         BriskStride.apply(this);
         BiomeStride.apply(this);
@@ -1266,6 +1300,7 @@ public class Settler extends PathfinderMob {
         output.putInt("settlement", settlementId);
         output.putInt("visiting", visitedSettlementId);
         output.store("jobs", SettlerJob.CODEC.listOf(), jobs);
+        output.storeNullable("shown_job", Identifier.CODEC, shownJob);
         ContainerHelper.saveAllItems(output, inventory.getItems());
         food.save(output);
         clothing.save(output);
@@ -1293,6 +1328,7 @@ public class Settler extends PathfinderMob {
         settlementId = input.getIntOr("settlement", -1);
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());
+        setShownJob(input.read("shown_job", Identifier.CODEC).orElse(null));
         GuardStride.apply(this);
         input.read("buffers", WorkSave.BuffersSnapshot.CODEC).ifPresent(work::restore);
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);

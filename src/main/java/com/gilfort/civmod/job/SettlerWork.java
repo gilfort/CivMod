@@ -1250,6 +1250,8 @@ public final class SettlerWork {
             }
             case JobStep.Deliver deliver -> startDelivery(level, job);
             case JobStep.Wait wait -> {
+                // Busy without a target: a mission waits for its departure or is under way.
+                settler.showJob(job);
                 stop();
                 activeJob = job;
                 setStatus(jobBlock, wait.status());
@@ -1269,6 +1271,7 @@ public final class SettlerWork {
                 yield true;
             }
             case JobStep.Hold hold -> {
+                settler.showJob(job);
                 setStatus(jobBlock, hold.status(), hold.subject());
                 yield true;
             }
@@ -2054,6 +2057,7 @@ public final class SettlerWork {
             SettlerJob job = activeJob;
             CategoryLoop loop = loop(job);
             if (loop != null) {
+                settler.showJob(job);
                 // At the target of a job step the loop works there; the step says whether the settler stands still.
                 apply(level, job, loop.tickAtTarget(level, job, target));
             }

@@ -353,6 +353,8 @@ final class SettlersChapter extends HandbookChapter {
                         It also orders what it lacks from a Clerk that serves its JobBlock.
 
                         Cloth is worn but not shown on a settler. Armor is.
+
+                        A settler is dressed like a Villager for the Job it worked last. A helmet hides the hat.
                         """),
                 new HandbookPage.Text("wear", "Wear and tear", text("""
                         Cloth loses %s %% of its durability a day, and %s %% a day on a mission (default).

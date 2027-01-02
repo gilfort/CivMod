@@ -41,7 +41,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 /**
- * Renders settlers with their villager-humanoid model ({@link SettlerModel}) and skin. The worn pieces are drawn as armour
+ * Renders settlers with their villager-humanoid model ({@link SettlerModel}), skin and job clothing ({@link JobClothingLayer}). The worn pieces are drawn as armour
  * on vanilla's zombie villager armour meshes; cloth is left out ({@link SettlerLook}).
  * <p>
  * The name tag is shown within {@value #NAME_DISTANCE} blocks and only with line of sight. Sleeping settlers lie on their
@@ -71,6 +71,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
     /** How much faster a child swings its short legs, as vanilla's babies do. */
     private static final float CHILD_STRIDE_RATE = 3.0F;
     private static final ModelLayerLocation ADULT = new ModelLayerLocation(CivMod.id("settler"), "main");
+    private static final ModelLayerLocation BARE_HEADED = new ModelLayerLocation(CivMod.id("settler"), "no_hat");
     private static final ModelLayerLocation CHILD = new ModelLayerLocation(CivMod.id("child_settler"), "main");
     /** The item model of a rod with the line out (an item definition of this mod that points at vanilla's cast model). */
     private static final Identifier CAST_ROD_MODEL = CivMod.id("fishing_rod_cast");
@@ -88,6 +89,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
         super(context, new SettlerModel(context.bakeLayer(ADULT)), 0.5F);
         adultModel = model;
         childModel = new SettlerModel(context.bakeLayer(CHILD));
+        addLayer(new JobClothingLayer(this, new SettlerModel(context.bakeLayer(BARE_HEADED))));
         addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache(), VillagerRenderer.CUSTOM_HEAD_TRANSFORMS));
         addLayer(new WingsLayer<>(this, context.getModelSet(), context.getEquipmentRenderer()));
         addLayer(new ItemInHandLayer<>(this));
@@ -97,6 +99,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
 
     static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(ADULT, SettlerModel::createBodyLayer);
+        event.registerLayerDefinition(BARE_HEADED, SettlerModel::createNoHatLayer);
         event.registerLayerDefinition(CHILD, () -> SettlerModel.createBodyLayer().apply(HumanoidModel.BABY_TRANSFORMER));
     }
 
@@ -114,6 +117,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
         state.rightArmPose = getArmPose(settler, HumanoidArm.RIGHT);
         state.skin = settler.shownSkin();
         state.child = settler.isChild();
+        state.job = settler.shownJob();
         // Vanilla draws armor on an invisible body, and a settler that is away is hidden with everything it wears. A child
         // wears none: the armour meshes do not fit its proportions.
         if (!settler.showsClothes() || settler.isInvisible() || state.child) {

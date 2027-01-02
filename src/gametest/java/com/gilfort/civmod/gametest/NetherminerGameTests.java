@@ -181,6 +181,7 @@ public final class NetherminerGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> awayWithYield(helper, settler))
                 .thenExecute(() -> {
+                    ShownJobGameTests.assertShows(helper, settler, ModJobs.NETHERMINER.get());
                     helper.assertTrue(settler.isInvisible() && !settler.isPickable() && settler.level() == level, "Hidden, still in this world");
                     helper.assertTrue(status(helper, settler, FIRST_BLOCK) == JobStatus.IN_THE_NETHER, "Status " + status(helper, settler, FIRST_BLOCK));
                     String window = settler.statusText().getString();

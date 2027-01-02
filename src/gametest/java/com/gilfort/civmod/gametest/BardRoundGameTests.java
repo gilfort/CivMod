@@ -234,6 +234,7 @@ public final class BardRoundGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(ServiceGameTests.exp(bard, scene.job()) > 0,
                         "The Bard stops at the worker (status " + status(bard) + ", at " + bard.position() + ")"))
                 .thenExecute(() -> {
+                    ShownJobGameTests.assertShows(helper, bard, ModJobs.BARD.get());
                     helper.assertTrue(bard.distanceTo(worker) < 4.0, "The Bard walked to the worker: " + bard.distanceTo(worker));
                     helper.assertTrue(bard.distanceTo(near) <= 8.0 && bard.distanceTo(far) > 8.0, "Setup: near " + bard.distanceTo(near) + ", far " + bard.distanceTo(far));
                     helper.assertTrue(ServiceGameTests.near(ServiceGameTests.entertainment(worker), 1.1), "The worker hears it: " + ServiceGameTests.entertainment(worker));

@@ -703,7 +703,7 @@
   "book.civmod.handbook.settlers.clothing.cloth.text": "From tier 2 on a settler wants a cloth helmet, chestplate, leggings and boots. Only a Tailor\nmakes them.\n\n- tier 2: Simple Cloth\n- tiers 3 and 4: Medium Cloth\n- tier 5: High Cloth\n\nFiner cloth always counts.\n",
   "book.civmod.handbook.settlers.clothing.cloth.title": "Cloth",
   "book.civmod.handbook.settlers.clothing.description": "",
-  "book.civmod.handbook.settlers.clothing.dressing.text": "A settler takes cloth from the collect inventory of its JobBlock, and you can hand it a piece.\n\nIt also orders what it lacks from a Clerk that serves its JobBlock.\n\nCloth is worn but not shown on a settler. Armor is.\n",
+  "book.civmod.handbook.settlers.clothing.dressing.text": "A settler takes cloth from the collect inventory of its JobBlock, and you can hand it a piece.\n\nIt also orders what it lacks from a Clerk that serves its JobBlock.\n\nCloth is worn but not shown on a settler. Armor is.\n\nA settler is dressed like a Villager for the Job it worked last. A helmet hides the hat.\n",
   "book.civmod.handbook.settlers.clothing.dressing.title": "Getting dressed",
   "book.civmod.handbook.settlers.clothing.name": "Clothing",
   "book.civmod.handbook.settlers.clothing.wear.text": "Cloth loses 2 %% of its durability a day, and 5 %% a day on a mission (default).\n\nBelow 20 %% the settler asks for a new piece. The old one counts until it falls apart.\n",

@@ -256,6 +256,24 @@ The id of the skin is `<namespace>:<name>`, and the name is free. Its texture is
 
 A settler draws its skin once, from the skins of its race that fit its gender, and saves the id. If none fits, it takes another skin and the log says so. A saved id that no pack defines is kept: the settler is drawn with `civmod:plains` until the pack is back.
 
+## Job clothing
+
+A settler wears a vanilla villager profession layer over its skin, for the Job it worked last. Which one is a client asset, one file per Job at `assets/<namespace>/civmod_job_looks/<path>.json`, where `<namespace>:<path>` is the Job id. An add-on ships it for its own Jobs, and a resource pack replaces the file of any Job.
+
+```json
+{
+  "profession": "minecraft:toolsmith",
+  "hat": false
+}
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `profession` | villager profession; the layer is `textures/entity/zombie_villager/profession/<path>.png` of its namespace | required |
+| `hat` | whether the layer is drawn with its hat; a helmet hides the hat either way | `true` |
+
+A Job without a file shows no clothing.
+
 ## Biome bonuses
 
 Biomes give Jobs bonuses, one datapack file per bonus at `data/<namespace>/civmod_biome_bonuses/<name>.json`:

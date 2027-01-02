@@ -323,6 +323,7 @@ public final class DeliverymanGameTests {
             helper.assertTrue(logs(dropOff) == 0 && Deliveries.get(settlement, chestPos).isEmpty(), "The drop-off is empty, its task done");
             helper.assertTrue(dora.getSkills().get(ModJobs.DELIVERYMAN.get()).exp() > 0 || dora.getSkills().get(ModJobs.DELIVERYMAN.get()).level() > 1,
                     "EXP per delivered stack");
+            ShownJobGameTests.assertShows(helper, dora, ModJobs.DELIVERYMAN.get());
             TestAssignments.unassign(data, warehouse);
             dora.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));

@@ -44,6 +44,14 @@ class SettlerModel extends HumanoidModel<SettlerRenderState> {
         });
     }
 
+    /** The settler without the hat and its rim, for job clothing drawn without a hat. */
+    static LayerDefinition createNoHatLayer() {
+        return createBodyLayer().apply(mesh -> {
+            mesh.getRoot().getChild("head").clearChild("hat").clearRecursively();
+            return mesh;
+        });
+    }
+
     /**
      * Replaces a one-piece arm by three cubes, with the faces at the elbow hidden: the upper arm, the forearm and a flat
      * cube for the underside of the hand.

@@ -192,6 +192,7 @@ public final class UndertakerBurialGameTests {
                 .thenExecute(() -> UndertakerFetchGameTests.decide(undertaker))
                 .thenWaitUntil(() -> helper.assertTrue(TestUndertaker.burying(undertaker), "It brought the dead settler to the Mortuary and buries it"))
                 .thenExecute(() -> {
+                    ShownJobGameTests.assertShows(helper, undertaker, ModJobs.UNDERTAKER.get());
                     helper.assertTrue(fixture.entry().filter(entry -> entry.state() == DeadState.CARRIED).isPresent(),
                             "Still carried on the record: " + fixture.entry());
                     helper.assertTrue(TestUndertaker.carriedId(undertaker).equals(Optional.of(fixture.victim().id())), "It still holds the dead settler");

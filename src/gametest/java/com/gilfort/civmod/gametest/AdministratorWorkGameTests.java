@@ -65,6 +65,7 @@ public final class AdministratorWorkGameTests {
         event.register(Registries.TEST_FUNCTION, helper -> {
             register(helper, "administrator_works_at_center", AdministratorWorkGameTests::worksAtCenter);
             register(helper, "administrator_exp_live", AdministratorWorkGameTests::expLive);
+            register(helper, "shown_job_administrator", AdministratorWorkGameTests::wearsItsClothing);
             register(helper, "administrator_exp_window_closed", AdministratorWorkGameTests::expWindowClosed);
             register(helper, "administrator_exp_book", AdministratorWorkGameTests::expNotWhileReading);
             register(helper, "administrator_exp_catch_up", AdministratorWorkGameTests::expCatchUp);
@@ -167,6 +168,17 @@ public final class AdministratorWorkGameTests {
         helper.assertTrue(settler.getWork().administratorOnDuty(), "Still on duty at a meal");
         cleanUp(helper, office);
         helper.succeed();
+    }
+
+    /** The Administrator that works at its Center Block wears its clothing. */
+    private static void wearsItsClothing(GameTestHelper helper) {
+        Office office = office(helper, 1);
+        Settler settler = office.administrator();
+        settler.setNoAi(false);
+        helper.succeedWhen(() -> {
+            ShownJobGameTests.assertShows(helper, settler, ModJobs.ADMINISTRATOR.get());
+            cleanUp(helper, office);
+        });
     }
 
     // ---------------------------------------------------------------- EXP, live

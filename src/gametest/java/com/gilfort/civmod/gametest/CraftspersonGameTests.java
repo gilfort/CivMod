@@ -482,6 +482,7 @@ public final class CraftspersonGameTests {
                     + ", buffer " + settler.getWork().buffer(craft).stacks() + ", request " + Requests.get(settlement, request.id())
                     + ", at " + helper.relativePos(settler.blockPosition()));
             helper.assertTrue(Requests.get(settlement, request.id()).isEmpty(), "Request done");
+            ShownJobGameTests.assertShows(helper, settler, ModJobs.CRAFTSPERSON.get());
             settler.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
