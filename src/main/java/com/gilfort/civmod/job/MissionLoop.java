@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.mission.MapSearches;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.MissionVillagers;
@@ -379,7 +380,7 @@ final class MissionLoop implements CategoryLoop {
         shell.setAway(false);
         BlockPos board = ended.board();
         Optional<JobBlockSite> site = JobBlockSite.at(level, board);
-        Optional<BlockPos> found = MissionMaps.take(level, settler);
+        Optional<MapSearches.Search> found = MissionMaps.take(level, settler);
         if (job.isEmpty() || site.isEmpty()) {
             return true;
         }
@@ -405,9 +406,10 @@ final class MissionLoop implements CategoryLoop {
      * @param site         the Mission Board
      * @param mission      the mission it was on
      * @param successBonus what the provisions taken at departure add to the success chance
-     * @param found        a map mission: the place its search found
+     * @param found        a map mission: its search, if that found a place
      */
-    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus, Optional<BlockPos> found) {
+    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus,
+            Optional<MapSearches.Search> found) {
     }
 
     /**
@@ -446,7 +448,7 @@ final class MissionLoop implements CategoryLoop {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
         } else if (outcome == MissionRules.Outcome.SUCCESS && mission.map().isPresent()) {
-            ItemStack map = MissionMaps.map(level, mission, mission.map().get(), home.found().orElseThrow());
+            ItemStack map = MissionMaps.deliver(level, site.settlement(), mission, home.found().orElseThrow());
             bringItems(level, site, List.of(map), catchUpDayTime);
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
             int finds = MissionRules.rolls(mission, skill, level.getRandom());

@@ -257,6 +257,12 @@ public final class CivModConfig {
                     "A skilled Cartographer gets more, twice as many at level 100.")
             .defineInRange("mapSearchStructureCandidatesPerDay", 200, 1, 1_000_000);
 
+    /** How far a biome on a map has to be from the ones reported before for the same target. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BIOME_REPEAT_DISTANCE = BUILDER
+            .comment("Cartographer: blocks a biome has to be from every place of the same target the settlement already has a map to.",
+                    "Four times as far in a Large Biomes world. Structures only need to be another one.")
+            .defineInRange("mapSearchBiomeRepeatDistance", 500, 0, 100_000);
+
     /** The built config spec, registered in the mod constructor. */
     public static final ModConfigSpec SPEC = BUILDER.build();
 

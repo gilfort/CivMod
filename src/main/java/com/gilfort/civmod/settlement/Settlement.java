@@ -77,14 +77,15 @@ public final class Settlement {
             // One pair field keeps the group under the 16 fields RecordCodecBuilder allows; both still save as top-level keys.
             Codec.mapPair(Shrine.State.CODEC.optionalFieldOf("shrine", Shrine.State.NONE), Bonuses.CODEC.optionalFieldOf("bonuses", Bonuses.NONE))
                     .forGetter(settlement -> Pair.of(settlement.shrine, settlement.bonuses)),
-            // Again pair fields, to stay under the 16 fields; the inn, the dead, the history and the roster save their fields flat
-            // next to "origins".
+            // Again pair fields, to stay under the 16 fields; the inn, the dead, the map memory, the history and the roster save
+            // their fields flat next to "origins".
             Codec.mapPair(Codec.mapPair(SettlementOrigins.CODEC.optionalFieldOf("origins", SettlementOrigins.NONE), InnState.MAP_CODEC),
-                    Codec.mapPair(DeadRecord.MAP_CODEC, Codec.mapPair(SettlementHistory.MAP_CODEC,
+                    Codec.mapPair(Codec.mapPair(DeadRecord.MAP_CODEC, MapMemory.MAP_CODEC), Codec.mapPair(SettlementHistory.MAP_CODEC,
                             Codec.mapPair(Codec.unboundedMap(Identifier.CODEC, JobWeek.CODEC.listOf()).optionalFieldOf("weeks", Map.of()),
                                     Codec.unboundedMap(UUIDUtil.STRING_CODEC, RosterEntry.CODEC).optionalFieldOf("roster", Map.of())))))
                     .forGetter(settlement -> Pair.of(Pair.of(settlement.origins, settlement.inn),
-                            Pair.of(settlement.dead, Pair.of(settlement.history, Pair.of(settlement.weeks, settlement.roster)))))
+                            Pair.of(Pair.of(settlement.dead, settlement.mapMemory),
+                                    Pair.of(settlement.history, Pair.of(settlement.weeks, settlement.roster)))))
     ).apply(instance, Settlement::new));
 
     /**
@@ -151,6 +152,8 @@ public final class Settlement {
     private InnState inn;
     /** The settlers who died as members and whose corpse or grave is still there. */
     private DeadRecord dead;
+    /** The places the settlement has been given maps to. */
+    private MapMemory mapMemory;
     /** What the settlement remembers of its own past. */
     private SettlementHistory history;
     /** Job id → its good and bad weeks, the next one to come last (see {@link JobWeeks}). */
@@ -174,7 +177,8 @@ public final class Settlement {
                 List.of(), Map.of(), List.of(), NO_BORDER, Optional.empty(),
                 Pair.of(Shrine.State.NONE, Bonuses.NONE),
                 Pair.of(Pair.of(SettlementOrigins.NONE, InnState.NONE),
-                        Pair.of(DeadRecord.NONE, Pair.of(SettlementHistory.UNKNOWN, Pair.of(Map.of(), Map.of())))));
+                        Pair.of(Pair.of(DeadRecord.NONE, MapMemory.NONE),
+                                Pair.of(SettlementHistory.UNKNOWN, Pair.of(Map.of(), Map.of())))));
     }
 
     private Settlement(int id, Optional<String> name, long foundedAt, int color, long settlersDue, List<UUID> members,
@@ -182,14 +186,15 @@ public final class Settlement {
             List<Request> requests, List<DeliveryTask> deliveries,
             Map<UUID, BlockPos> bedReservations, List<BlockPos> hearths, int hearthBorderHash, Optional<CenterGrace> centerGrace,
             Pair<Shrine.State, Bonuses> shrineAndBonuses,
-            Pair<Pair<SettlementOrigins, InnState>, Pair<DeadRecord,
+            Pair<Pair<SettlementOrigins, InnState>, Pair<Pair<DeadRecord, MapMemory>,
                     Pair<SettlementHistory, Pair<Map<Identifier, List<JobWeek>>, Map<UUID, RosterEntry>>>>> originsInnDeadAndPast) {
         this.bonuses = shrineAndBonuses.getSecond();
         this.centerGrace = centerGrace;
         this.shrine = shrineAndBonuses.getFirst();
         this.origins = originsInnDeadAndPast.getFirst().getFirst();
         this.inn = originsInnDeadAndPast.getFirst().getSecond();
-        this.dead = originsInnDeadAndPast.getSecond().getFirst();
+        this.dead = originsInnDeadAndPast.getSecond().getFirst().getFirst();
+        this.mapMemory = originsInnDeadAndPast.getSecond().getFirst().getSecond();
         this.history = originsInnDeadAndPast.getSecond().getSecond().getFirst();
         this.weeks = Map.copyOf(originsInnDeadAndPast.getSecond().getSecond().getSecond().getFirst());
         this.roster.putAll(originsInnDeadAndPast.getSecond().getSecond().getSecond().getSecond());
@@ -450,6 +455,17 @@ public final class Settlement {
 
     void setDead(DeadRecord dead) {
         this.dead = dead;
+    }
+
+    /**
+     * @return the places the settlement has been given maps to (see {@link MapMemory})
+     */
+    public MapMemory mapMemory() {
+        return mapMemory;
+    }
+
+    void setMapMemory(MapMemory mapMemory) {
+        this.mapMemory = mapMemory;
     }
 
     /**

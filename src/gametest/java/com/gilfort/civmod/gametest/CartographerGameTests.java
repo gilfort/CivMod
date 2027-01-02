@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
@@ -19,6 +20,8 @@ import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.registry.ModJobs;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
 import com.mojang.serialization.Codec;
 
 import net.minecraft.core.BlockPos;
@@ -33,6 +36,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.MapDecorations;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -62,6 +68,9 @@ public final class CartographerGameTests {
             TestFunctions.register(helper, "cartographer_death", CartographerGameTests::death);
             TestFunctions.register(helper, "cartographer_structure_candidates", CartographerGameTests::structureCandidates);
             TestFunctions.register(helper, "cartographer_structure_map", CartographerGameTests::structureMap);
+            TestFunctions.register(helper, "cartographer_other_biome", CartographerGameTests::otherBiome);
+            TestFunctions.register(helper, "cartographer_other_structure", CartographerGameTests::otherStructure);
+            TestFunctions.register(helper, "cartographer_repeat_distance", CartographerGameTests::repeatDistance);
         });
     }
 
@@ -110,6 +119,7 @@ public final class CartographerGameTests {
         BlockPos place = new BlockPos(board.getX() + 128, 0, board.getZ() - 64);
         MapSearches.script(new MapSearches.Script((target, pos) -> pos.getX() == place.getX() && pos.getZ() == place.getZ(), 100_000));
         Settler settler = cartographer(helper);
+        remember(helper, "map_village", place);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         MissionRunGameTests.onceAway(helper, settler, trip -> {
             helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
@@ -170,6 +180,7 @@ public final class CartographerGameTests {
             return sampled.size() == 12_000;
         }, 500));
         Settler settler = cartographer(helper);
+        rememberBiomes(helper, helper.absolutePos(MissionRunGameTests.BOARD));
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         boolean[] reloaded = new boolean[1];
         helper.succeedWhen(() -> {
@@ -178,6 +189,7 @@ public final class CartographerGameTests {
                 helper.assertTrue(searches(helper).search(settler.getUUID()).isPresent(), "No search yet");
                 MapSearches.Search search = searches(helper).search(settler.getUUID()).orElseThrow();
                 helper.assertTrue(search.tried() > 0 && !search.finished(), "Under way: " + search);
+                helper.assertTrue(search.wanted().reported().size() == 1, "With the reported place: " + search);
                 helper.assertFalse(settler.getWork().returnFromMission(level, trip.returnTime()), "Not back while searching");
                 reload(level);
                 helper.assertTrue(searches(helper).search(settler.getUUID()).equals(Optional.of(search)), "Saved: " + search);
@@ -235,6 +247,7 @@ public final class CartographerGameTests {
             helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "The mission ends");
             helper.assertTrue(settler.isRemoved(), "Died despite the find");
             helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "No search left");
+            helper.assertTrue(settlement(helper).mapMemory().places().isEmpty(), "Nothing reported: " + settlement(helper).mapMemory());
             MapSearches.script(null);
         });
     }
@@ -292,6 +305,91 @@ public final class CartographerGameTests {
             helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
             MapSearches.script(null);
         });
+    }
+
+    /**
+     * A biome search passes samples nearer than 500 blocks to a reported place of its target by, and the delivered map adds its
+     * place to the settlement's memory, which is saved with the settlement.
+     */
+    private static void otherBiome(GameTestHelper helper) {
+        MapSearches.script(new MapSearches.Script((target, pos) -> true, 100_000));
+        Settler settler = cartographer(helper);
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        rememberBiomes(helper, board);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            Identifier mission = trip.mission();
+            helper.assertTrue(settlement(helper).mapMemory().of(mission).size() == 1, "Not remembered before the delivery");
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            List<BlockPos> reported = settlement(helper).mapMemory().of(mission);
+            helper.assertTrue(reported.size() == 2, "Remembered: " + reported);
+            // Rings 1 to 5 stay within 453 blocks; ring 6 starts at its corner.
+            BlockPos place = reported.get(1);
+            helper.assertTrue(place.getX() == board.getX() - 384 && place.getZ() == board.getZ() - 384, "Another place: " + place);
+            ItemStack map = settler.getWork().buffer(trip.board()).stacks().get(0);
+            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+            helper.assertTrue(mark.x() == place.getX() && mark.z() == place.getZ(), "Marked there: " + mark);
+            var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            Settlement loaded = Settlement.CODEC.parse(ops, Settlement.CODEC.encodeStart(ops, settlement(helper)).getOrThrow())
+                    .getOrThrow();
+            helper.assertTrue(loaded.mapMemory().equals(settlement(helper).mapMemory()), "Saved: " + loaded.mapMemory());
+            MapSearches.script(null);
+        });
+    }
+
+    /** A structure search passes a reported place by, and only that one. */
+    private static void otherStructure(GameTestHelper helper) {
+        List<BlockPos> candidates = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            candidates.add(pos);
+            return true;
+        }, 100_000));
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        Identifier village = CivMod.id("map_village");
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        searches(helper).start(first, new MapSearches.Wanted(village, List.of()), origin, 200);
+        helper.succeedWhen(() -> {
+            MapSearches.Search search = searches(helper).search(first).orElseThrow();
+            helper.assertTrue(search.finished(), "Still searching");
+            BlockPos reported = search.hit().orElseThrow();
+            if (searches(helper).search(second).isEmpty()) {
+                searches(helper).start(second, new MapSearches.Wanted(village, List.of(reported)), origin, 200);
+            }
+            MapSearches.Search next = searches(helper).search(second).orElseThrow();
+            helper.assertTrue(next.finished(), "Still searching");
+            helper.assertTrue(candidates.size() == 3 && !candidates.get(2).equals(reported)
+                    && next.hit().equals(Optional.of(candidates.get(2))),
+                    "The next place: " + next.hit() + " of " + candidates);
+            helper.assertTrue(next.tried() == 2, "The reported place counts against the quota: " + next.tried());
+            searches(helper).cancel(first);
+            searches(helper).cancel(second);
+            MapSearches.script(null);
+        });
+    }
+
+    /** 500 blocks between two places of a biome target, four times as many in a Large Biomes world. */
+    private static void repeatDistance(GameTestHelper helper) {
+        ChunkGenerator flat = helper.getLevel().getChunkSource().getGenerator();
+        ChunkGenerator large = new NoiseBasedChunkGenerator(flat.getBiomeSource(), helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.LARGE_BIOMES));
+        helper.assertTrue(MapSearches.biomeRepeatDistance(flat) == 500, "Default: " + MapSearches.biomeRepeatDistance(flat));
+        helper.assertTrue(MapSearches.biomeRepeatDistance(large) == 2000, "Large Biomes: " + MapSearches.biomeRepeatDistance(large));
+        helper.succeed();
+    }
+
+    private static Settlement settlement(GameTestHelper helper) {
+        return SettlementData.get(helper.getLevel()).settlementAt(helper.absolutePos(MissionRunGameTests.BOARD)).orElseThrow();
+    }
+
+    private static void remember(GameTestHelper helper, String mission, BlockPos place) {
+        SettlementData.get(helper.getLevel()).updateMapMemory(settlement(helper), memory -> memory.with(CivMod.id(mission), place));
+    }
+
+    /** A place reported for each of the one-day biome targets, whichever the settler takes. */
+    private static void rememberBiomes(GameTestHelper helper, BlockPos place) {
+        remember(helper, "map_desert", place);
+        remember(helper, "map_jungle", place);
     }
 
     /** A Cartographer on a level-2 board with a one-day biome target marked. */

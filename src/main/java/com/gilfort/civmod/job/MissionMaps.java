@@ -1,5 +1,6 @@
 package com.gilfort.civmod.job;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.gilfort.civmod.config.CivModConfig;
@@ -8,6 +9,8 @@ import com.gilfort.civmod.mission.MapTarget;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
+import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.settlement.SettlementData;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -42,7 +45,11 @@ final class MissionMaps {
                 ? CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.get()
                 : CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.get();
         int quota = MapSearches.quota(perDay, mission.days(), shell.effectiveLevel(job));
-        MapSearches.of(level.getServer()).start(shell.settler().getUUID(), trip.mission(), trip.board(), quota);
+        List<BlockPos> reported = SettlementData.get(level).settlementAt(trip.board())
+                .map(settlement -> settlement.mapMemory().of(trip.mission()))
+                .orElse(List.of());
+        MapSearches.of(level.getServer()).start(shell.settler().getUUID(), new MapSearches.Wanted(trip.mission(), reported),
+                trip.board(), quota);
     }
 
     /**
@@ -66,22 +73,31 @@ final class MissionMaps {
     /**
      * Ends the search of a settler.
      *
-     * @return the place it found
+     * @return the search, if it found a place
      */
-    static Optional<BlockPos> take(ServerLevel level, Settler settler) {
+    static Optional<MapSearches.Search> take(ServerLevel level, Settler settler) {
         MapSearches searches = MapSearches.of(level.getServer());
-        Optional<BlockPos> hit = searches.search(settler.getUUID()).flatMap(MapSearches.Search::hit);
+        Optional<MapSearches.Search> found = searches.search(settler.getUUID()).filter(search -> search.hit().isPresent());
         searches.cancel(settler.getUUID());
-        return hit;
+        return found;
     }
 
     /**
-     * @param mission the map mission
-     * @param target  its target
-     * @param place   the place found in the Overworld
+     * The settlement gets the map of a found place and remembers the place, so that the next search for this target finds
+     * another one.
+     *
+     * @param settlement the settlement of the Mission Board
+     * @param mission    the map mission
+     * @param found      the search that found the place
      * @return an exploration map named after the target, marked at the place
      */
-    static ItemStack map(ServerLevel level, Mission mission, MapTarget target, BlockPos place) {
+    static ItemStack deliver(ServerLevel level, Settlement settlement, Mission mission, MapSearches.Search found) {
+        BlockPos place = found.hit().orElseThrow();
+        SettlementData.get(level).updateMapMemory(settlement, memory -> memory.with(found.wanted().mission(), place));
+        return map(level, mission, mission.map().orElseThrow(), place);
+    }
+
+    private static ItemStack map(ServerLevel level, Mission mission, MapTarget target, BlockPos place) {
         ServerLevel overworld = level.getServer().overworld();
         ItemStack map = MapItem.create(overworld, place.getX(), place.getZ(), MAP_SCALE, true, true);
         MapItem.renderBiomePreviewMap(overworld, map);

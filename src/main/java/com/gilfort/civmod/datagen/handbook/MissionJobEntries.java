@@ -153,6 +153,14 @@ final class MissionJobEntries {
                         """,
                         MapSearches.SAMPLE_SPACING_BLOCKS, CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault(),
                         CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.getDefault())),
+                new HandbookPage.Text("repeat", "Another place", HandbookChapter.text("""
+                        The settlement remembers every place it got a map to. The next map for the same target leads somewhere else.
+
+                        Another structure will do. A biome must be at least %d blocks from the known places, %d in a Large Biomes
+                        world (default).
+                        """,
+                        CivModConfig.MAP_SEARCH_BIOME_REPEAT_DISTANCE.getDefault(),
+                        CivModConfig.MAP_SEARCH_BIOME_REPEAT_DISTANCE.getDefault() * MapSearches.LARGE_BIOMES_FACTOR)),
                 new HandbookPage.Text("map", "The map", """
                         There is no success roll: a found place means success, nothing found means failure. It can still die.
 

@@ -16,6 +16,7 @@ import com.gilfort.civmod.job.SkillRules;
 import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
@@ -35,6 +36,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -48,7 +52,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * after a restart, also while their settlers are not loaded. One search runs at a time, in the order they started, for at most
  * the configured time per tick. It reads only what the Overworld's generator computes from the seed: no chunk is loaded and
  * nothing is read from disk. A search takes candidates ring by ring around the start, samples of a grid for a biome and
- * {@link StructureCandidates} for a structure.
+ * {@link StructureCandidates} for a structure, and passes by the places its settlement was given maps to before.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MapSearches extends SavedData {
@@ -59,6 +63,8 @@ public final class MapSearches extends SavedData {
      * Height of a sample, above the terrain: there the generator names the surface biome, not a cave biome under a mountain.
      */
     private static final int SAMPLE_Y = 256;
+    /** Biomes of a Large Biomes world are this much wider than usual, and so is the distance between two of them. */
+    public static final int LARGE_BIOMES_FACTOR = 4;
     private static final long NANOS_PER_MILLI = 1_000_000L;
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -68,17 +74,17 @@ public final class MapSearches extends SavedData {
      * One search.
      *
      * @param settler the settler it runs for
-     * @param mission the map mission
+     * @param wanted  what it looks for
      * @param origin  where the rings start (x and z)
      * @param quota   the candidates the mission is worth: biome samples or structure places
      * @param tried   the candidates taken so far
      * @param hit     the place found
      */
-    public record Search(UUID settler, Identifier mission, BlockPos origin, int quota, int tried, Optional<BlockPos> hit) {
+    public record Search(UUID settler, Wanted wanted, BlockPos origin, int quota, int tried, Optional<BlockPos> hit) {
 
         private static final Codec<Search> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("settler").forGetter(Search::settler),
-                Identifier.CODEC.fieldOf("mission").forGetter(Search::mission),
+                Wanted.CODEC.forGetter(Search::wanted),
                 BlockPos.CODEC.fieldOf("origin").forGetter(Search::origin),
                 Codec.intRange(0, Integer.MAX_VALUE).fieldOf("quota").forGetter(Search::quota),
                 Codec.intRange(0, Integer.MAX_VALUE).fieldOf("tried").forGetter(Search::tried),
@@ -93,7 +99,29 @@ public final class MapSearches extends SavedData {
         }
 
         private Search progressed(int newTried, Optional<BlockPos> found) {
-            return new Search(settler, mission, origin, quota, newTried, found);
+            return new Search(settler, wanted, origin, quota, newTried, found);
+        }
+    }
+
+    /**
+     * What a search looks for.
+     *
+     * @param mission  the map mission
+     * @param reported the places the settlement was given maps to for it before: the search passes them by
+     */
+    public record Wanted(Identifier mission, List<BlockPos> reported) {
+
+        private static final MapCodec<Wanted> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                Identifier.CODEC.fieldOf("mission").forGetter(Wanted::mission),
+                BlockPos.CODEC.listOf().optionalFieldOf("reported", List.of()).forGetter(Wanted::reported)
+        ).apply(instance, Wanted::new));
+
+        /**
+         * @param mission  the map mission
+         * @param reported the places reported for it
+         */
+        public Wanted {
+            reported = List.copyOf(reported);
         }
     }
 
@@ -168,16 +196,26 @@ public final class MapSearches extends SavedData {
     }
 
     /**
+     * @param generator the generator of the searched dimension
+     * @return the blocks a biome place has to be from every reported one of its target
+     */
+    public static int biomeRepeatDistance(ChunkGenerator generator) {
+        int distance = CivModConfig.MAP_SEARCH_BIOME_REPEAT_DISTANCE.get();
+        boolean largeBiomes = generator instanceof NoiseBasedChunkGenerator noise && noise.stable(NoiseGeneratorSettings.LARGE_BIOMES);
+        return largeBiomes ? distance * LARGE_BIOMES_FACTOR : distance;
+    }
+
+    /**
      * Queues a search, replacing an older one of the settler.
      *
      * @param settler the settler
-     * @param mission the map mission
+     * @param wanted  what it looks for
      * @param origin  where the rings start
      * @param quota   the candidates the search may take
      */
-    public void start(UUID settler, Identifier mission, BlockPos origin, int quota) {
+    public void start(UUID settler, Wanted wanted, BlockPos origin, int quota) {
         cancel(settler);
-        searches.put(settler, new Search(settler, mission, origin.immutable(), quota, 0, Optional.empty()));
+        searches.put(settler, new Search(settler, wanted, origin.immutable(), quota, 0, Optional.empty()));
         setDirty();
     }
 
@@ -243,13 +281,28 @@ public final class MapSearches extends SavedData {
     }
 
     /**
-     * @return what the candidates of a search hit, empty if there is nothing to find
+     * @return what the candidates of a search hit, without the reported places; empty if there is nothing to find
      */
     private static Optional<IntFunction<Optional<BlockPos>>> hits(MinecraftServer server, Search search) {
-        Optional<MapTarget> target = Missions.get(server.registryAccess(), search.mission()).flatMap(Mission::map);
+        Optional<MapTarget> target = Missions.get(server.registryAccess(), search.wanted().mission()).flatMap(Mission::map);
         return target.flatMap(found -> found.biomes().isPresent()
                 ? biomeHits(server, found, found.biomes().get(), search.origin())
-                : structureHits(server, found, search.origin()));
+                : structureHits(server, found, search.origin()))
+                .map(hits -> passingBy(hits, search.wanted().reported(), apart(server, target.get())));
+    }
+
+    /** The blocks a hit has to be from every reported place: for a structure any other position will do. */
+    private static long apart(MinecraftServer server, MapTarget target) {
+        return target.biomes().isPresent() ? Math.max(1, biomeRepeatDistance(server.overworld().getChunkSource().getGenerator())) : 1;
+    }
+
+    /** The same hits without those nearer than {@code apart} blocks to a reported place, horizontally. */
+    private static IntFunction<Optional<BlockPos>> passingBy(IntFunction<Optional<BlockPos>> hits, List<BlockPos> reported, long apart) {
+        return number -> hits.apply(number).filter(place -> reported.stream().noneMatch(spot -> {
+            long dx = place.getX() - spot.getX();
+            long dz = place.getZ() - spot.getZ();
+            return dx * dx + dz * dz < apart * apart;
+        }));
     }
 
     /** The test's answer for a candidate; read at every candidate, so a test can change the script under a running search. */
