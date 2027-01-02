@@ -2,6 +2,7 @@ package com.gilfort.civmod.client;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import com.gilfort.civmod.CivMod;
 
@@ -15,11 +16,18 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 
-/** The {@link JobLook} of every Job that has a file, loaded with the resource packs. */
+/** The {@link JobLook} of every Job that has a file, and whether it has an overlay texture, loaded with the resource packs. */
 @EventBusSubscriber(modid = CivMod.MOD_ID, value = Dist.CLIENT)
 final class JobLooks extends SimpleJsonResourceReloadListener<JobLook> {
 
-    private static Map<Identifier, JobLook> looks = Map.of();
+    /**
+     * @param look    the file of a Job
+     * @param overlay its overlay texture, empty if no pack has one
+     */
+    record Clothing(JobLook look, Optional<Identifier> overlay) {
+    }
+
+    private static Map<Identifier, Clothing> clothing = Map.of();
 
     private JobLooks() {
         super(JobLook.CODEC, FileToIdConverter.json(JobLook.FOLDER));
@@ -32,14 +40,16 @@ final class JobLooks extends SimpleJsonResourceReloadListener<JobLook> {
 
     @Override
     protected void apply(Map<Identifier, JobLook> prepared, ResourceManager manager, ProfilerFiller profiler) {
-        looks = Map.copyOf(prepared);
+        clothing = prepared.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                entry -> new Clothing(entry.getValue(),
+                        Optional.of(JobLook.overlayTexture(entry.getKey())).filter(texture -> manager.getResource(texture).isPresent()))));
     }
 
     /**
      * @param job a Job id
-     * @return its look, empty if no pack has a file for it: such a Job wears no clothing
+     * @return its clothing, empty if no pack has a file for it: such a Job wears none
      */
-    static Optional<JobLook> get(Identifier job) {
-        return Optional.ofNullable(looks.get(job));
+    static Optional<Clothing> get(Identifier job) {
+        return Optional.ofNullable(clothing.get(job));
     }
 }

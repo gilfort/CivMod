@@ -263,7 +263,8 @@ A settler wears a vanilla villager profession layer over its skin, for the Job i
 ```json
 {
   "profession": "minecraft:toolsmith",
-  "hat": false
+  "hat": false,
+  "tint": "#8c94a0"
 }
 ```
 
@@ -271,8 +272,15 @@ A settler wears a vanilla villager profession layer over its skin, for the Job i
 |---|---|---|
 | `profession` | villager profession; the layer is `textures/entity/zombie_villager/profession/<path>.png` of its namespace | required |
 | `hat` | whether the layer is drawn with its hat; a helmet hides the hat either way | `true` |
+| `tint` | colour the profession layer is multiplied with, as `"#rrggbb"`; it can only darken a pixel | none |
 
 A Job without a file shows no clothing.
+
+### Overlay
+
+To tell a Job apart from others with the same profession, put a texture at `assets/<namespace>/textures/entity/settler/profession/<path>.png` for the Job `<namespace>:<path>`. There is nothing to register: the mod looks for the file when the resource packs load. It is drawn over the profession layer, is not tinted, and needs the job look file above.
+
+The texture is 64 x 64 in the layout of the zombie villager, transparent where the layer below should show. The settler's arms are split at the elbow, so the upper half of the arm area (rows 26 to 31) is the upper arm and the lower half (rows 32 to 37) the forearm. Anything worn on the head belongs on the hat areas (the hat cube at `32,0` and its rim at `30,47`), which are left out under a helmet and with `"hat": false`.
 
 ## Biome bonuses
 

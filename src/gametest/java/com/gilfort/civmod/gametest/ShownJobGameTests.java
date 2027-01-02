@@ -1,5 +1,6 @@
 package com.gilfort.civmod.gametest;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -10,6 +11,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+
+import javax.imageio.ImageIO;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
@@ -60,6 +63,12 @@ public final class ShownJobGameTests {
     private static final BlockPos FLOOR_END = new BlockPos(16, 0, 9);
     /** The Jobs with a clothing layer of their own, which no vanilla profession fits. */
     private static final Set<String> OWN_LAYER = Set.of("adventurer", "archaeologian", "bard", "administrator", "deliveryman");
+    /** The variants of the vault table that are a tint of the vanilla layer. */
+    private static final Set<String> TINTED = Set.of("dyer", "composter", "concrete_mixer");
+    /** The variants of the vault table that are a texture over the vanilla layer. */
+    private static final Set<String> OVERLAID = Set.of("florist", "beekeeper", "archer", "treasure_hunter", "enchanter", "clerk",
+            "doctor", "alchemist", "undertaker", "miner", "netherminer", "lumberjack", "guard", "knight", "baker", "brewer",
+            "tavern_host");
     /** The table of the vault: which vanilla profession the built Jobs wear. */
     private static final Map<String, List<String>> PROFESSIONS = Map.ofEntries(
             Map.entry("farmer", List.of("veggy_farmer", "plantation_farmer", "gatherer", "composter", "florist")),
@@ -88,6 +97,7 @@ public final class ShownJobGameTests {
             register(helper, "shown_job_teacher", ShownJobGameTests::teacher);
             register(helper, "shown_job_tavern_host", ShownJobGameTests::tavernHost);
             register(helper, "shown_job_looks", ShownJobGameTests::looks);
+            register(helper, "shown_job_variants", ShownJobGameTests::variants);
         });
     }
 
@@ -295,6 +305,38 @@ public final class ShownJobGameTests {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * The variants of the table: Dyer, Composter and Concrete Mixer are tinted, the others have a texture over the layer in the
+     * skin layout, found by the Job id, also in the assets of an add-on.
+     */
+    private static void variants(GameTestHelper helper) {
+        for (Job job : ModJobs.REGISTRY) {
+            String name = job.id().getPath();
+            if (!job.id().getNamespace().equals(CivMod.MOD_ID) || name.startsWith("gametest_")) {
+                continue;
+            }
+            boolean tinted = look(helper, name).flatMap(JobLook::tint).isPresent();
+            helper.assertTrue(tinted == TINTED.contains(name), name + " is tinted: " + tinted);
+            Optional<BufferedImage> overlay = image(JobLook.overlayTexture(job.id()));
+            helper.assertTrue(overlay.isPresent() == OVERLAID.contains(name), name + " has an overlay: " + overlay.isPresent());
+            overlay.ifPresent(texture -> helper.assertTrue(texture.getWidth() == 64 && texture.getHeight() == 64,
+                    "The overlay of " + name + " keeps the skin layout: " + texture.getWidth() + "x" + texture.getHeight()));
+        }
+        Identifier addon = JobLook.overlayTexture(Identifier.fromNamespaceAndPath("jeweler", "jeweler"));
+        helper.assertTrue(addon.equals(Identifier.fromNamespaceAndPath("jeweler", "textures/entity/settler/profession/jeweler.png")),
+                "An add-on's overlay is in its own assets: " + addon);
+        helper.succeed();
+    }
+
+    private static Optional<BufferedImage> image(Identifier texture) {
+        String path = "/assets/" + texture.getNamespace() + "/" + texture.getPath();
+        try (InputStream file = CivMod.class.getResourceAsStream(path)) {
+            return file == null ? Optional.empty() : Optional.of(ImageIO.read(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(path, e);
+        }
     }
 
     /** The server has no resource manager for assets; the file is read from the class path, where the client's pack takes it from. */
