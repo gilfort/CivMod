@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.IntFunction;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -158,8 +157,18 @@ public final class MapSearches extends SavedData {
     /** The candidates of the running search, kept while it runs (their noise caches). */
     private @Nullable Running running;
 
-    /** {@code hits} gives the place of a candidate if the target is there. */
-    private record Running(UUID settler, IntFunction<Optional<BlockPos>> hits) {
+    /** The candidates of one search, by number. */
+    @FunctionalInterface
+    private interface Hits {
+
+        /**
+         * @param candidate the number of the candidate
+         * @return its place, if the target is there
+         */
+        Optional<BlockPos> at(int candidate);
+    }
+
+    private record Running(UUID settler, Hits hits) {
     }
 
     private MapSearches() {
@@ -258,7 +267,7 @@ public final class MapSearches extends SavedData {
         }
         Search search = next.get();
         if (running == null || !running.settler().equals(search.settler())) {
-            Optional<IntFunction<Optional<BlockPos>>> hits = hits(server, search);
+            Optional<Hits> hits = hits(server, search);
             if (hits.isEmpty()) {
                 // The mission is gone, or the world generates none of its biomes or structures: nothing to find.
                 searches.put(search.settler(), search.progressed(search.quota(), Optional.empty()));
@@ -273,7 +282,7 @@ public final class MapSearches extends SavedData {
         int tried = search.tried();
         Optional<BlockPos> hit;
         do {
-            hit = running.hits().apply(tried);
+            hit = running.hits().at(tried);
             tried++;
         } while (hit.isEmpty() && tried < end && (scripted != null || System.nanoTime() < deadline));
         searches.put(search.settler(), search.progressed(tried, hit));
@@ -283,7 +292,7 @@ public final class MapSearches extends SavedData {
     /**
      * @return what the candidates of a search hit, without the reported places; empty if there is nothing to find
      */
-    private static Optional<IntFunction<Optional<BlockPos>>> hits(MinecraftServer server, Search search) {
+    private static Optional<Hits> hits(MinecraftServer server, Search search) {
         Optional<MapTarget> target = Missions.get(server.registryAccess(), search.wanted().mission()).flatMap(Mission::map);
         return target.flatMap(found -> {
             ServerLevel level = server.getLevel(found.dimension());
@@ -291,21 +300,23 @@ public final class MapSearches extends SavedData {
                 LOGGER.warn("No dimension {} for a map mission", found.dimension().identifier());
                 return Optional.empty();
             }
-            Optional<IntFunction<Optional<BlockPos>>> hits = found.biomes().isPresent()
-                    ? biomeHits(level, found, found.biomes().get(), search.origin())
-                    : structureHits(level, found, search.origin());
+            Optional<Hits> hits = found.match(
+                    biomes -> biomeHits(level, found, biomes, search.origin()),
+                    structures -> structureHits(level, found, structures, search.origin()));
             return hits.map(unreported -> passingBy(unreported, search.wanted().reported(), apart(level, found)));
         });
     }
 
     /** The blocks a hit has to be from every reported place: for a structure any other position will do. */
     private static long apart(ServerLevel level, MapTarget target) {
-        return target.biomes().isPresent() ? Math.max(1, biomeRepeatDistance(level.getChunkSource().getGenerator())) : 1;
+        return target.match(
+                biomes -> Math.max(1, biomeRepeatDistance(level.getChunkSource().getGenerator())),
+                structures -> 1);
     }
 
     /** The same hits without those nearer than {@code apart} blocks to a reported place, horizontally. */
-    private static IntFunction<Optional<BlockPos>> passingBy(IntFunction<Optional<BlockPos>> hits, List<BlockPos> reported, long apart) {
-        return number -> hits.apply(number).filter(place -> reported.stream().noneMatch(spot -> {
+    private static Hits passingBy(Hits hits, List<BlockPos> reported, long apart) {
+        return number -> hits.at(number).filter(place -> reported.stream().noneMatch(spot -> {
             long dx = place.getX() - spot.getX();
             long dz = place.getZ() - spot.getZ();
             return dx * dx + dz * dz < apart * apart;
@@ -317,7 +328,7 @@ public final class MapSearches extends SavedData {
         return Optional.of(pos).filter(place -> script != null && script.sampler().matches(target, place));
     }
 
-    private static Optional<IntFunction<Optional<BlockPos>>> biomeHits(ServerLevel level, MapTarget target, HolderSet<Biome> biomes,
+    private static Optional<Hits> biomeHits(ServerLevel level, MapTarget target, HolderSet<Biome> biomes,
             BlockPos origin) {
         if (script != null) {
             return Optional.of(number -> scripted(target, sample(origin, number)));
@@ -332,11 +343,12 @@ public final class MapSearches extends SavedData {
     }
 
     /** A scripted search takes the candidates of the shipped structure sets: the GameTest world generates no structures. */
-    private static Optional<IntFunction<Optional<BlockPos>>> structureHits(ServerLevel level, MapTarget target, BlockPos origin) {
+    private static Optional<Hits> structureHits(ServerLevel level, MapTarget target,
+            Either<TagKey<Structure>, ResourceKey<Structure>> name, BlockPos origin) {
         MinecraftServer server = level.getServer();
-        Optional<HolderSet<Structure>> structures = target.structures().flatMap(name -> resolve(server.registryAccess(), name));
+        Optional<HolderSet<Structure>> structures = resolve(server.registryAccess(), name);
         if (structures.isEmpty()) {
-            LOGGER.warn("No structure {} for a map mission", target.structures());
+            LOGGER.warn("No structure {} for a map mission", name);
             return Optional.empty();
         }
         StructureCandidates.World world = StructureCandidates.World.of(level);

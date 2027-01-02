@@ -5,6 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
@@ -62,7 +64,7 @@ final class StructureCandidates {
     private final HolderSet<Structure> targets;
     private final ChunkPos origin;
     private final List<Source> sources;
-    private Climate.@org.jspecify.annotations.Nullable Sampler climate;
+    private Climate.@Nullable Sampler climate;
 
     /**
      * @param world   the generator

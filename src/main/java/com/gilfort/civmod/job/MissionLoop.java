@@ -367,7 +367,7 @@ final class MissionLoop implements CategoryLoop {
         }
         Optional<SettlerJob> job = missionJob(shell.jobs(), ended.board());
         Optional<Mission> mission = Missions.get(level.registryAccess(), ended.mission());
-        if (mission.isPresent() && !MissionMaps.searchDone(level, shell, job, ended, mission.get())) {
+        if (mission.isPresent() && !MissionMaps.isSearchOverElseRestartLost(level, shell, job, ended, mission.get())) {
             return false;
         }
         // Catch-up delivers straight into the drop-off, at the day time the settler is back in the simulated hour.
@@ -380,7 +380,7 @@ final class MissionLoop implements CategoryLoop {
         shell.setAway(false);
         BlockPos board = ended.board();
         Optional<JobBlockSite> site = JobBlockSite.at(level, board);
-        Optional<MapSearches.Search> found = MissionMaps.take(level, settler);
+        Optional<MapSearches.Search> found = MissionMaps.takeFound(level, settler);
         if (job.isEmpty() || site.isEmpty()) {
             return true;
         }
@@ -441,9 +441,8 @@ final class MissionLoop implements CategoryLoop {
             outcome = home.found().isPresent() ? MissionRules.Outcome.SUCCESS : MissionRules.Outcome.FAILED;
         }
         MissionEquipment.wear(settler, job, mission.days());
-        String result = mission.map().isPresent() ? "map" + (outcome == MissionRules.Outcome.SUCCESS ? "" : ".failed")
-                : outcome.name().toLowerCase(Locale.ROOT);
-        Component message = Component.translatable("civmod.settler.mission.returned." + result, settler.getName(), mission.title());
+        Component message = Component.translatable("civmod.settler.mission.returned." + resultKey(mission, outcome),
+                settler.getName(), mission.title());
         if (outcome == MissionRules.Outcome.SUCCESS && mission.villagers().isPresent()) {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
@@ -463,6 +462,14 @@ final class MissionLoop implements CategoryLoop {
         shell.announce(level, message, RETURN_RANGE);
         shell.gainExp(level, job, MissionRules.exp(outcome, rules, job.jobType().baseExp(), site.level(), mission.recommendedLevel()), cap);
         return outcome;
+    }
+
+    /** The end of the lang key of the return message. */
+    private static String resultKey(Mission mission, MissionRules.Outcome outcome) {
+        if (mission.map().isEmpty()) {
+            return outcome.name().toLowerCase(Locale.ROOT);
+        }
+        return outcome == MissionRules.Outcome.SUCCESS ? "map" : "map.failed";
     }
 
     /** What comes home goes into the job's buffer, during catch-up straight into the drop-off. */
@@ -646,7 +653,7 @@ final class MissionLoop implements CategoryLoop {
         leaveTarget = null;
         if (current.departed()) {
             if (settler.level() instanceof ServerLevel level) {
-                MissionMaps.take(level, settler);
+                MissionMaps.cancelSearch(level, settler);
             }
             shell.setAway(false);
         } else if (settler.level() instanceof ServerLevel level) {

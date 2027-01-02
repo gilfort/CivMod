@@ -1,6 +1,7 @@
 package com.gilfort.civmod.mission;
 
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
@@ -33,7 +34,7 @@ public record MapTarget(Optional<HolderSet<Biome>> biomes, Optional<Either<TagKe
         Holder<MapDecorationType> decoration, ResourceKey<Level> dimension) {
 
     /** Blocks of the Overworld per block of the Nether. */
-    private static final int NETHER_SCALE = 8;
+    public static final int NETHER_SCALE = 8;
 
     /** Data and network codec. */
     public static final Codec<MapTarget> CODEC = RecordCodecBuilder.<MapTarget>create(instance -> instance.group(
@@ -45,6 +46,15 @@ public record MapTarget(Optional<HolderSet<Biome>> biomes, Optional<Either<TagKe
     ).apply(instance, MapTarget::new)).validate(target -> target.biomes.isPresent() == target.structures.isPresent()
             ? DataResult.error(() -> "A map has either biomes or structures")
             : DataResult.success(target));
+
+    /**
+     * @param ofBiomes     the answer for a biome target
+     * @param ofStructures the answer for a structure target
+     * @return the answer for what this target searches for
+     */
+    public <T> T match(Function<HolderSet<Biome>, T> ofBiomes, Function<Either<TagKey<Structure>, ResourceKey<Structure>>, T> ofStructures) {
+        return biomes.map(ofBiomes).orElseGet(() -> ofStructures.apply(structures.orElseThrow()));
+    }
 
     /**
      * @param board the position of the Mission Board

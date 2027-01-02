@@ -88,7 +88,7 @@ public final class CartographerGameTests {
         });
     }
 
-    /** What a biome mission is expected to be. */
+    /** What an Overworld mission, for a biome or a structure, is expected to be. */
     private record Target(String name, int level, int days) {
     }
 
@@ -154,15 +154,11 @@ public final class CartographerGameTests {
         remember(helper, "map_village", place);
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         MissionRunGameTests.onceAway(helper, settler, trip -> {
-            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
-            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
-            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
-            ItemStack map = brought.get(0);
+            ItemStack map = returnWithMap(helper, settler, trip);
             Mission mission = Missions.get(helper.getLevel().registryAccess(), trip.mission()).orElseThrow();
             helper.assertTrue(map.get(DataComponents.ITEM_NAME).equals(Component.translatable("civmod.mission.map.name", mission.title())),
                     "Named after the target: " + map.get(DataComponents.ITEM_NAME));
-            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
-            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            assertMarked(helper, map, place);
             helper.assertTrue(map.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().isEmpty(), "No coordinates in the Overworld");
             helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "The search is over");
             MapSearches.script(null);
@@ -327,15 +323,10 @@ public final class CartographerGameTests {
         settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
         MissionRunGameTests.onceAway(helper, settler, trip -> {
             helper.assertTrue(candidates.size() == 3, "Stops at the find: " + candidates.size());
-            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
-            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
-            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
-            ItemStack map = brought.get(0);
+            ItemStack map = returnWithMap(helper, settler, trip);
             helper.assertTrue(map.get(DataComponents.ITEM_NAME).equals(Component.translatable("civmod.mission.map.name",
                     Component.translatable("mission.civmod.map_village"))), "Named after the target: " + map.get(DataComponents.ITEM_NAME));
-            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
-            BlockPos place = candidates.get(2);
-            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            assertMarked(helper, map, candidates.get(2));
             MapSearches.script(null);
         });
     }
@@ -360,8 +351,7 @@ public final class CartographerGameTests {
             BlockPos place = reported.get(1);
             helper.assertTrue(place.getX() == board.getX() - 384 && place.getZ() == board.getZ() - 384, "Another place: " + place);
             ItemStack map = settler.getWork().buffer(trip.board()).stacks().get(0);
-            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
-            helper.assertTrue(mark.x() == place.getX() && mark.z() == place.getZ(), "Marked there: " + mark);
+            assertMarked(helper, map, place);
             var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
             Settlement loaded = Settlement.CODEC.parse(ops, Settlement.CODEC.encodeStart(ops, settlement(helper)).getOrThrow())
                     .getOrThrow();
@@ -443,12 +433,8 @@ public final class CartographerGameTests {
             BlockPos place = candidates.get(0);
             helper.assertTrue(cell(place.getX(), spacing) == cell(start.getX(), spacing)
                     && cell(place.getZ(), spacing) == cell(start.getZ(), spacing), "Starts at " + start + ": " + place);
-            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
-            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
-            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
-            ItemStack map = brought.get(0);
-            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
-            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            ItemStack map = returnWithMap(helper, settler, trip);
+            assertMarked(helper, map, place);
             helper.assertTrue(MapItem.getSavedData(map, helper.getLevel()).dimension.equals(dimension), "A map of " + dimension);
             List<String> lore = map.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().stream()
                     .map(line -> line.getString()).toList();
@@ -458,6 +444,19 @@ public final class CartographerGameTests {
                     "Remembered: " + settlement(helper).mapMemory());
             MapSearches.script(null);
         });
+    }
+
+    /** The settler returns at its return time with one map. */
+    private static ItemStack returnWithMap(GameTestHelper helper, Settler settler, MissionTrip trip) {
+        helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+        List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
+        helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
+        return brought.get(0);
+    }
+
+    private static void assertMarked(GameTestHelper helper, ItemStack map, BlockPos place) {
+        MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+        helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
     }
 
     /** The player assigns the marked mission: the settler takes it whatever its level. */

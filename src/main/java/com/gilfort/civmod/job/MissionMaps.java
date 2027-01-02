@@ -45,9 +45,9 @@ final class MissionMaps {
         if (mission.map().isEmpty()) {
             return;
         }
-        int perDay = mission.map().get().structures().isPresent()
-                ? CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.get()
-                : CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.get();
+        int perDay = mission.map().get().match(
+                biomes -> CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.get(),
+                structures -> CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.get());
         int quota = MapSearches.quota(perDay, mission.days(), shell.effectiveLevel(job));
         List<BlockPos> reported = SettlementData.get(level).settlementAt(trip.board())
                 .map(settlement -> settlement.mapMemory().of(trip.mission()))
@@ -57,12 +57,13 @@ final class MissionMaps {
     }
 
     /**
-     * Whether a settler due back may return: not while its search runs. A departed settler without a search (the searches
-     * were lost) starts it again.
+     * Whether a settler due back may return: not while its search runs. Not only a query: a departed settler without a
+     * search (the searches were lost) starts it again.
      *
      * @param job its Mission Job at the board; empty if it no longer has it (it returns with nothing)
      */
-    static boolean searchDone(ServerLevel level, SettlerWork shell, Optional<SettlerJob> job, MissionTrip trip, Mission mission) {
+    static boolean isSearchOverElseRestartLost(ServerLevel level, SettlerWork shell, Optional<SettlerJob> job, MissionTrip trip,
+            Mission mission) {
         if (mission.map().isEmpty() || job.isEmpty()) {
             return true;
         }
@@ -75,15 +76,20 @@ final class MissionMaps {
     }
 
     /**
-     * Ends the search of a settler.
+     * Ends the search of a settler back from its mission.
      *
      * @return the search, if it found a place
      */
-    static Optional<MapSearches.Search> take(ServerLevel level, Settler settler) {
-        MapSearches searches = MapSearches.of(level.getServer());
-        Optional<MapSearches.Search> found = searches.search(settler.getUUID()).filter(search -> search.hit().isPresent());
-        searches.cancel(settler.getUUID());
+    static Optional<MapSearches.Search> takeFound(ServerLevel level, Settler settler) {
+        Optional<MapSearches.Search> found = MapSearches.of(level.getServer()).search(settler.getUUID())
+                .filter(search -> search.hit().isPresent());
+        cancelSearch(level, settler);
         return found;
+    }
+
+    /** Drops the search of a settler, if it has one, with whatever it found. */
+    static void cancelSearch(ServerLevel level, Settler settler) {
+        MapSearches.of(level.getServer()).cancel(settler.getUUID());
     }
 
     /**
