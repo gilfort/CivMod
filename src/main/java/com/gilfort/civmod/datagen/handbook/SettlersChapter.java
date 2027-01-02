@@ -128,6 +128,9 @@ final class SettlersChapter extends HandbookChapter {
                         - tier 3: up to %d
                         - tier 4: up to %d
                         - tier 5: up to %d
+
+                        Job clothing carries the badge of the tier a settler works in: stone, iron, gold, emerald,
+                        diamond.
                         """,
                         NeedState.topLevel(1), NeedState.topLevel(2), NeedState.topLevel(3), NeedState.topLevel(4),
                         NeedState.topLevel(NeedState.MAX_TIER))),
@@ -351,6 +354,10 @@ final class SettlersChapter extends HandbookChapter {
                         A settler takes cloth from the collect inventory of its JobBlock, and you can hand it a piece.
 
                         It also orders what it lacks from a Clerk that serves its JobBlock.
+
+                        Cloth is worn but not shown on a settler. Armor is.
+
+                        A settler is dressed like a Villager for the Job it worked last. A helmet hides the hat.
                         """),
                 new HandbookPage.Text("wear", "Wear and tear", text("""
                         Cloth loses %s %% of its durability a day, and %s %% a day on a mission (default).

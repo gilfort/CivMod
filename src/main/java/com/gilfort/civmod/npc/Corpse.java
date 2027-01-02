@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -49,10 +50,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Corpse extends Entity {
 
-    /** How many blocks one pixel of the player model covers: 16 px a block, drawn at the model's scale of 0.9375. */
+    /** How many blocks one pixel of the settler model covers: 16 px a block, drawn at the model's scale of 0.9375. */
     public static final float BLOCKS_PER_MODEL_PIXEL = 0.9375F / 16.0F;
-    /** The length of the lying body, head to feet: 32 px of the model. */
-    public static final float LENGTH = 32.0F * BLOCKS_PER_MODEL_PIXEL;
+    /** The length of the lying body, head to feet: 34 px of the model. */
+    public static final float LENGTH = 34.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The width of the lying body, arm to arm: 16 px of the model. */
     public static final float WIDTH = 16.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The height of the hitbox: a little above the body, so the corpse is easy to aim at. */
@@ -69,7 +70,7 @@ public final class Corpse extends Entity {
     private static final String NAME_KEY = "civmod.corpse.name_days_left";
     private static final String NAME_LAST_DAY_KEY = "civmod.corpse.name_last_day";
 
-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> SKIN = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<ItemStack> HEAD = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> CHEST = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> LEGS = SynchedEntityData.defineId(Corpse.class, EntityDataSerializers.ITEM_STACK);
@@ -77,6 +78,8 @@ public final class Corpse extends Entity {
 
     /** Server: whom the corpse is of; a client's copy has none. */
     private @Nullable FallenSettler fallen;
+    /** Server: the reload of the skin pool the shown skin was looked up in. */
+    private int skinPoolVersion;
     /** Server: the days left the custom name says now; -1 until the name is written, so a loaded corpse always writes it. */
     private int shownDaysLeft = -1;
 
@@ -108,15 +111,21 @@ public final class Corpse extends Entity {
 
     private void remember(FallenSettler fallen) {
         this.fallen = fallen;
-        entityData.set(SKIN, fallen.look().skin());
+        showSkin(fallen);
         for (int i = 0; i < ClothingRules.SLOTS.size(); i++) {
             entityData.set(accessor(ClothingRules.SLOTS.get(i)), fallen.look().worn(i));
         }
     }
 
+    /** The corpse keeps the settler's skin id and shows the base skin while no pack defines it. */
+    private void showSkin(FallenSettler fallen) {
+        skinPoolVersion = SettlerSkins.version();
+        entityData.set(SKIN, SettlerSkins.shown(fallen.look().skin()).toString());
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(SKIN, 0);
+        builder.define(SKIN, SettlerSkins.BASE.toString());
         builder.define(HEAD, ItemStack.EMPTY);
         builder.define(CHEST, ItemStack.EMPTY);
         builder.define(LEGS, ItemStack.EMPTY);
@@ -141,10 +150,10 @@ public final class Corpse extends Entity {
     }
 
     /**
-     * @return the skin index of the settler (see {@link SettlerSkins})
+     * @return the id of the skin the body is drawn with (see {@link SettlerSkins})
      */
-    public int skin() {
-        return entityData.get(SKIN);
+    public Identifier skin() {
+        return Identifier.parse(entityData.get(SKIN));
     }
 
     /**
@@ -190,6 +199,9 @@ public final class Corpse extends Entity {
      */
     @Override
     public void tick() {
+        if (!level().isClientSide() && skinPoolVersion != SettlerSkins.version()) {
+            fallen().ifPresent(this::showSkin);
+        }
         if (level() instanceof ServerLevel server && (server.getGameTime() + getId()) % EXPIRY_CHECK_TICKS == 0) {
             fallen().ifPresent(dead -> {
                 long endDay = endDay(dead);

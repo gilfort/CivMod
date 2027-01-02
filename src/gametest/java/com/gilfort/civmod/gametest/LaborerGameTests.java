@@ -318,6 +318,7 @@ public final class LaborerGameTests {
             SettlerSkills.Skill skill = settler.getSkills().get(ModJobs.LUMBERJACK.get());
             helper.assertTrue(skill.exp() > 0 || skill.level() > SettlementRules.skillCap(SettlementRules.MIN_LEVEL) - 1, "EXP follows the output");
             helper.assertTrue(settler.getInventory().getItem(Settler.BELT_START).getDamageValue() > 0, "The axe wears");
+            helper.assertTrue(settler.shownJob().isEmpty(), "Helping is no Job of its own: " + settler.shownJob());
             settler.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });
@@ -446,6 +447,8 @@ public final class LaborerGameTests {
                 double ratio = helped[0] / (double) employed;
                 helper.assertTrue(ratio > 0.12 && ratio < 0.45, "Worker's help " + helped[0] + " vs employee " + employed + " (ratio "
                         + String.format(java.util.Locale.ROOT, "%.2f", ratio) + ", expected about 0.25)");
+                helper.assertTrue(worker.shownJob().isEmpty(), "Only helped in catch-up: " + worker.shownJob());
+                ShownJobGameTests.assertShows(helper, boss, ModJobs.LUMBERJACK.get());
                 worker.discard();
                 boss.discard();
                 forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));

@@ -129,7 +129,8 @@ public class Settler extends PathfinderMob {
     /** How tall a child is next to an adult: its model is 18 px high, the adult one 32 px. */
     public static final float CHILD_SCALE = 18.0F / 32.0F;
 
-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
+    /** The skin to show: {@link #skin}, or the base skin while no pack defines it. */
+    private static final EntityDataAccessor<String> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.STRING);
     /** Sleeping without bed: -1 = no, 0–3 = straw bed facing (2D value), 4–7 = bare ground facing. */
     private static final EntityDataAccessor<Integer> STRAW = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     /** The water the Fisherman has its line in; empty while it does not fish. Synched so the clients draw the line. */
@@ -140,11 +141,17 @@ public class Settler extends PathfinderMob {
             EntityDataSerializers.BOOLEAN);
     /** Whether the settler takes a sip of its drink now. Synched so the clients raise the arm to the mouth. */
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
+    /** The id of the Job whose clothing the settler wears, empty for none. Synched so the clients draw it. */
+    private static final EntityDataAccessor<String> SHOWN_JOB = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.STRING);
+    /** The need tier the settler works in, 1 to 5; its job clothing carries the badge of it. */
+    private static final EntityDataAccessor<Integer> SHOWN_TIER = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Whether the settler is a child. Synched for the clients; the server takes it from {@code Births}. */
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Entity event: a fish bites, the client dips the bobber and reels in the line. */
     private static final byte FISH_CAUGHT_EVENT = 100;
+    /** Entity event: the settler greets, the client plays the gesture. */
+    private static final byte GREET_EVENT = 101;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
     private static final int CAST_HOLD_TICKS = 5;
     /** Ticks a line of sight check for the name tag stays valid. */
@@ -152,7 +159,7 @@ public class Settler extends PathfinderMob {
     /** Height of the vanilla straw bed base (4 px). */
     private static final double STRAW_BED_HEIGHT = 4.0 / 16.0;
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
-    private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.3F).withEyeHeight(1.04F);
+    private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.4F).withEyeHeight(1.04F);
 
     /** Every change of the inventory puts what the settler wears and holds off hand on its body ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
@@ -176,6 +183,8 @@ public class Settler extends PathfinderMob {
     /** The settlement whose inn the settler visits, {@code -1} for a settler that is no visitor (vault {@code Systems/NPC Population.md}). */
     private int visitedSettlementId = -1;
     private List<SettlerJob> jobs = List.of();
+    /** The value of {@link #SHOWN_JOB}, kept as an id so a work tick compares without building a string. */
+    private @Nullable Identifier shownJob;
     private final SettlerWork work = new SettlerWork(this);
     private final SettlerFlight flight = new SettlerFlight(this);
     private final SettlerFood food = new SettlerFood();
@@ -193,8 +202,13 @@ public class Settler extends PathfinderMob {
     private final GoalSelector sittingLook = new GoalSelector();
     /** Client: the timeline of the cast line ({@link #castTarget()}). */
     private final FishingCast fishingCast = new FishingCast();
+    private final GreetGesture greetGesture = new GreetGesture();
     /** Server: the tick until which the line stays out. */
     private int castHeldUntil;
+    /** The saved skin id. */
+    private Identifier skin = SettlerSkins.BASE;
+    /** The reload of the skin pool the shown skin was looked up in. */
+    private int skinPoolVersion;
     /** Client: the last line of sight check of {@link #isSeenBy}, and the viewer's tick it was made at. */
     private boolean seen;
     private int sightCheckedAt = -SIGHT_REFRESH_TICKS;
@@ -235,12 +249,14 @@ public class Settler extends PathfinderMob {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(SKIN, 0);
+        builder.define(SKIN, SettlerSkins.BASE.toString());
         builder.define(STRAW, -1);
         builder.define(CAST_TARGET, Optional.empty());
         builder.define(VISITOR_MARKER, false);
         builder.define(SIPPING, false);
         builder.define(SHOWS_CLOTHES, true);
+        builder.define(SHOWN_JOB, "");
+        builder.define(SHOWN_TIER, 1);
         builder.define(CHILD, false);
     }
 
@@ -312,6 +328,26 @@ public class Settler extends PathfinderMob {
         }
     }
 
+    /** Server: the settler greets with its gesture, here and on the clients nearby. */
+    public void greet() {
+        greetGesture.start(tickCount);
+        level().broadcastEntityEvent(this, GREET_EVENT);
+    }
+
+    /**
+     * @return whether the greeting gesture plays now
+     */
+    public boolean isGreeting() {
+        return greetGesture.plays(tickCount);
+    }
+
+    /**
+     * @return client: the greeting gesture to animate
+     */
+    public GreetGesture greetGesture() {
+        return greetGesture;
+    }
+
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
@@ -348,6 +384,8 @@ public class Settler extends PathfinderMob {
     public void handleEntityEvent(byte id) {
         if (id == FISH_CAUGHT_EVENT) {
             fishingCast.caught(level().getGameTime());
+        } else if (id == GREET_EVENT) {
+            greetGesture.start(tickCount);
         } else {
             super.handleEntityEvent(id);
         }
@@ -374,17 +412,30 @@ public class Settler extends PathfinderMob {
     }
 
     /**
-     * @return the skin index (see {@link SettlerSkins})
+     * @return the saved skin id (see {@link SettlerSkins}); server only, a client knows {@link #shownSkin()}
      */
-    public int getSkin() {
-        return entityData.get(SKIN);
+    public Identifier getSkin() {
+        return skin;
     }
 
     /**
-     * @param skin the skin index
+     * @param skin the skin id, kept even while no pack defines it
      */
-    public void setSkin(int skin) {
-        entityData.set(SKIN, Math.floorMod(skin, SettlerSkins.COUNT));
+    public void setSkin(Identifier skin) {
+        this.skin = skin;
+        showSkin();
+    }
+
+    /**
+     * @return the id of the skin the settler is drawn with
+     */
+    public Identifier shownSkin() {
+        return Identifier.parse(entityData.get(SKIN));
+    }
+
+    private void showSkin() {
+        skinPoolVersion = SettlerSkins.version();
+        entityData.set(SKIN, SettlerSkins.shown(skin).toString());
     }
 
     /**
@@ -589,8 +640,48 @@ public class Settler extends PathfinderMob {
         work.forget(jobBlock);
     }
 
+    /**
+     * @return the id of the Job the settler worked last, whose clothing it wears; empty if it never worked a Job of its own or
+     *         lost that Job since
+     */
+    public Optional<Identifier> shownJob() {
+        String id = entityData.get(SHOWN_JOB);
+        return id.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(id));
+    }
+
+    /**
+     * The settler works at a job: it wears the clothing of that Job from now on. Helping as a Laborer and an apprenticeship
+     * are no Job of its own and change nothing. Cheap enough for every work tick.
+     *
+     * @param worked the job it works at
+     */
+    public void showJob(SettlerJob worked) {
+        if (!worked.jobType().id().equals(shownJob)) {
+            jobAt(worked.jobBlock()).filter(held -> !held.apprentice()).ifPresent(held -> setShownJob(held.jobType().id()));
+        }
+    }
+
+    /** @return the need tier the settler works in, 1 to 5, as the clients know it for the badge */
+    public int shownTier() {
+        return entityData.get(SHOWN_TIER);
+    }
+
+    /** Sends the tier the settler works in to the clients; nothing is sent while it stays the same. */
+    public void syncTier() {
+        entityData.set(SHOWN_TIER, work.workingTier());
+    }
+
+    private void setShownJob(@Nullable Identifier job) {
+        shownJob = job;
+        entityData.set(SHOWN_JOB, job == null ? "" : job.toString());
+    }
+
     /** After the job list changed: the stride of a Guard follows it, and the settlement notes the new Jobs. */
     private void jobsChanged() {
+        if (shownJob != null && getWorkingJobs().stream().noneMatch(job -> job.jobType().id().equals(shownJob))) {
+            setShownJob(null);
+        }
+        syncTier();
         GuardStride.apply(this);
         BriskStride.apply(this);
         BiomeStride.apply(this);
@@ -1011,6 +1102,10 @@ public class Settler extends PathfinderMob {
     public void tick() {
         long profile = level().isClientSide() ? 0L : com.gilfort.civmod.debug.CivProfiler.start();
         super.tick();
+        if (!level().isClientSide() && skinPoolVersion != SettlerSkins.version()) {
+            // A data reload may have taken the skin away or brought it back.
+            showSkin();
+        }
         if (level() instanceof ServerLevel level && work.isAway()) {
             // The AI step is skipped while away; only the work behaviour runs (return, work in the Nether, catch-up).
             work.aiStep(level);
@@ -1240,10 +1335,11 @@ public class Settler extends PathfinderMob {
         output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
         work.bookTask().ifPresent(task -> output.store("book_task", com.gilfort.civmod.job.BookTask.CODEC, task));
         output.putString("race", race.toString());
-        output.putInt("skin", getSkin());
+        output.putString("skin", skin.toString());
         output.putInt("settlement", settlementId);
         output.putInt("visiting", visitedSettlementId);
         output.store("jobs", SettlerJob.CODEC.listOf(), jobs);
+        output.storeNullable("shown_job", Identifier.CODEC, shownJob);
         ContainerHelper.saveAllItems(output, inventory.getItems());
         food.save(output);
         clothing.save(output);
@@ -1267,10 +1363,11 @@ public class Settler extends PathfinderMob {
         // Settlers never use the NoGravity flag; older saves wrote it for a settler lying on straw or away.
         setNoGravity(false);
         race = Optional.ofNullable(Identifier.tryParse(input.getStringOr("race", Races.HUMAN.toString()))).orElse(Races.HUMAN);
-        setSkin(input.getIntOr("skin", 0));
+        setSkin(input.read("skin", Identifier.CODEC).orElse(SettlerSkins.BASE));
         settlementId = input.getIntOr("settlement", -1);
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());
+        setShownJob(input.read("shown_job", Identifier.CODEC).orElse(null));
         GuardStride.apply(this);
         input.read("buffers", WorkSave.BuffersSnapshot.CODEC).ifPresent(work::restore);
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -1292,6 +1389,8 @@ public class Settler extends PathfinderMob {
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
         past.load(input);
+        // After the jobs, skills and needs are back.
+        syncTier();
         if (level() instanceof ServerLevel server) {
             setChild(SettlementData.get(server).births().isChild(getUUID()));
         }

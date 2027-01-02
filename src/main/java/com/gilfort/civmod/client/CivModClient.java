@@ -123,7 +123,7 @@ public final class CivModClient {
      */
     @SubscribeEvent
     static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        SettlerRenderer.registerChildLayers(event);
+        SettlerRenderer.registerLayers(event);
     }
 
     /**

@@ -10,7 +10,7 @@ import com.gilfort.civmod.block.JobBlockEntity;
 import com.gilfort.civmod.debug.CivProfiler;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.SettlerSkins;
+import com.gilfort.civmod.npc.SkinDraw;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
@@ -259,7 +259,7 @@ final class GuardBenchmark {
         }
         Vec3 spawn = Vec3.atBottomCenterOf(jobBlock.offset(0, 0, 2));
         settler.snapTo(spawn.x, spawn.y, spawn.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
-        settler.setSkin(level.getRandom().nextInt(SettlerSkins.COUNT));
+        SkinDraw.dress(settler, level.getRandom());
         settler.setCustomName(Component.literal(name + " " + ++named));
         level.addFreshEntity(settler);
         settler.joinSettlement(data, settlement);

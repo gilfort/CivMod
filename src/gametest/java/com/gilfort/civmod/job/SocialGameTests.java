@@ -120,7 +120,7 @@ public final class SocialGameTests {
         }
     }
 
-    /** A greeting works at the full 6 blocks, not at 7: head turn towards the other and one arm swing. */
+    /** A greeting works at the full 6 blocks, not at 7: head turn towards the other and the greeting gesture. */
     private static void greetingRange(GameTestHelper helper) {
         BlockPos pantry = TavernGameTests.pantry(helper);
         Rolls rolls = new Rolls(GREETING);
@@ -130,10 +130,16 @@ public final class SocialGameTests {
         Settler seven = settler(helper, pantry, 9, 12, rolls);
         near.getWork().decideNow(helper.getLevel());
         helper.assertTrue(looksAt(near, six), "Greets the one 6 blocks away");
-        helper.assertTrue(near.isSwinging(), "One arm swing");
+        helper.assertTrue(near.isGreeting() && !near.isSwinging(), "The gesture, not an arm swing");
+        helper.assertFalse(six.isGreeting(), "Only the greeter makes the gesture");
         far.getWork().decideNow(helper.getLevel());
-        helper.assertTrue(far.getWork().social().looking().isEmpty() && !far.isSwinging(), "No greeting 7 blocks away");
+        helper.assertTrue(far.getWork().social().looking().isEmpty() && !far.isGreeting(), "No greeting 7 blocks away");
         helper.assertTrue(rolls.calls == 1, "The one 7 blocks away is not even rolled for: " + rolls.calls);
+        // The gesture lasts 2.2 seconds on the settler's own clock, which stands still in some test chunks.
+        near.tickCount += 40;
+        helper.assertTrue(near.isGreeting(), "Still greeting after 2 seconds");
+        near.tickCount += 6;
+        helper.assertFalse(near.isGreeting(), "The gesture is over");
         end(near, six, far, seven);
         helper.succeed();
     }
@@ -151,7 +157,7 @@ public final class SocialGameTests {
         Settler east = settler(helper, pantry, 6, 4, rolls);
         west.getWork().decideNow(helper.getLevel());
         helper.assertTrue(rolls.calls == 1, "The roll is made: " + rolls.calls);
-        helper.assertTrue(west.getWork().social().looking().isEmpty() && !west.isSwinging(), "No greeting through a wall");
+        helper.assertTrue(west.getWork().social().looking().isEmpty() && !west.isGreeting(), "No greeting through a wall");
         helper.assertFalse(west.getWork().social().onCooldown(east.getUUID(), helper.getLevel().getGameTime(), com.gilfort.civmod.social.SocialRules.get()),
                 "A blocked greeting starts no cooldown");
         for (int y = 1; y <= 3; y++) {
@@ -202,11 +208,11 @@ public final class SocialGameTests {
         Player player = player(helper, GameType.SURVIVAL, 3, 4);
         a.getWork().decideNow(helper.getLevel());
         helper.assertTrue(rolls.calls == 1, "One roll for the player found: " + rolls.calls);
-        helper.assertTrue(a.getWork().social().looking().isEmpty() && !a.isSwinging() && !a.getWork().social().inConversation(),
+        helper.assertTrue(a.getWork().social().looking().isEmpty() && !a.isGreeting() && !a.getWork().social().inConversation(),
                 "The conversation share greets nobody and never talks to a player");
         rolls.value = NOTHING;
         a.getWork().decideNow(helper.getLevel());
-        helper.assertTrue(a.getWork().social().looking().isEmpty() && !a.isSwinging(), "Nothing is nothing");
+        helper.assertTrue(a.getWork().social().looking().isEmpty() && !a.isGreeting(), "Nothing is nothing");
         Settler b = settler(helper, pantry, 5, 4, rolls);
         rolls.value = GREETING;
         a.getWork().decideNow(helper.getLevel());
@@ -239,7 +245,7 @@ public final class SocialGameTests {
         Player player = player(helper, GameType.SURVIVAL, 6, 4);
         settler.getWork().decideNow(level);
         helper.assertTrue(settler.getWork().social().looking().equals(java.util.Optional.of(player.getUUID())), "The player is greeted");
-        helper.assertTrue(settler.isSwinging(), "With an arm swing");
+        helper.assertTrue(settler.isGreeting(), "With the greeting gesture");
         relax(settler);
         int calls = rolls.calls;
         settler.getWork().decideNow(level);

@@ -77,7 +77,7 @@ public final class SettlerSpawnEggGameTests {
         Settler settler = spawn(helper, ModItems.SETTLER_SPAWN_EGG.get().getDefaultInstance(), new BlockPos(1, 1, 1));
         helper.assertTrue(settler.isHomeless(), "The egg Settler is homeless");
         helper.assertTrue(OriginData.races().contains(settler.getRace()), "Race from the race data: " + settler.getRace());
-        helper.assertTrue(settler.getSkin() >= 0 && settler.getSkin() < SettlerSkins.COUNT, "Skin in range: " + settler.getSkin());
+        helper.assertTrue(SettlerSkins.entry(settler.getSkin()).isPresent(), "A skin of the pool: " + settler.getSkin());
         helper.assertTrue(settler.hasCustomName(), "The egg Settler has a name");
         helper.assertTrue(settler.getPast().origin().flatMap(SettlerOrigin::name).isPresent(), "The egg Settler has an origin with a rolled name");
         for (Job job : ModJobs.REGISTRY) {

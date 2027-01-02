@@ -43,6 +43,13 @@ _Avoid_: XP, experience
 Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `data/<namespace>/civmod_improvements/<name>.json` or registered by an add-on (`api.JobImprovement`; a file of the same id replaces it), merged into one map (`Improvement`, loaded by `Improvements`: value per tier, cost and skill minimum per tier, the Job categories and Jobs it is for). What a settler has is its `SettlerImprovements` (tier and progress per improvement, one chosen research, per Job). `Improvements.share` is what an effect asks: it counts only while the settler holds that job at that JobBlock.
 _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 
+**Skin pool**:
+The skins settlers can wear, one datapack file each (`civmod_skins/<name>.json`, `SkinEntry`): skin type, gender, beard, elder, race. Code: `SettlerSkins` (the pool, and the base skin shown for an id without an entry), `SkinDraw` (who draws what on arrival, birth and growing up). A settler saves the id (`Settler.getSkin`) and syncs the one to show (`Settler.shownSkin`).
+_Avoid_: player skin, variant (as the name of a pool entry)
+
+**Shown job**:
+The Job a settler worked last and still holds as its own, whose clothing it wears (`Settler.shownJob`, marked by `Settler.showJob`). How each Job looks is the client asset `JobLook` (`civmod_job_looks/<job id>.json`): the profession, hat and tint; an overlay texture found by the Job id (`JobLook.overlayTexture`) tells it apart from Jobs of the same profession.
+
 **Research**:
 The EXP of a Job going into the chosen Improvement instead of the skill. The EXP of work passes `Talent.gainExp`, which offers it to `Research.absorb` first; the EXP of a studied item passes `Talent.gainStudyExp`, which does not. On top a study action pays the **Study share** (`StudyShare`): 50 % of the material EXP (75 % at level 100) into one Improvement, chosen ones at random, else a drawn one kept for one tier. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
 
@@ -113,7 +120,7 @@ A settler's look for company in its staggered 5 second decision step: other sett
 _Avoid_: Running the check in catch-up; a second place that decides who can be interrupted
 
 **Greeting**:
-The 30 % share of the meeting check: a head turn towards the other (about 1.5 seconds) and one arm swing; the settler keeps walking or working. It needs line of sight and works at the full 6 blocks. The same pair (settler and settler, or settler and player) greets again after 1200 ticks at the earliest; the cooldown is written on both settlers and not saved. A greeting gives no points. Code: `SettlerSocial` (`greet`, `tickLook`, the pair map), `SettlerWork.socialTick`.
+The 30 % share of the meeting check: a head turn towards the other (about 1.5 seconds) and the greeting gesture (`GreetGesture`, 2.2 seconds); the settler keeps walking or working. It needs line of sight and works at the full 6 blocks. The same pair (settler and settler, or settler and player) greets again after 1200 ticks at the earliest; the cooldown is written on both settlers and not saved. A greeting gives no points. Code: `SettlerSocial` (`greet`, `tickLook`, the pair map), `SettlerWork.socialTick`.
 _Avoid_: Saving the pair cooldown; giving Entertainment for a greeting
 
 **Threatened**:
@@ -172,7 +179,7 @@ A man and a woman of one settlement whose own beds stand side by side: long side
 _Avoid_: Marriage; a per-tick scan for neighbouring beds; reading `Settlement.couples()` for the partner (`Couples.partnerOf` checks the blocks)
 
 **Child**:
-A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day; a settlement's births are rolled once per day too (`SettlementData.claimBirthDay`). A parent with a growing child has no further one; a dead child does not hold its parents back. It needs food and a hearth only, when not in class keeps within 5 blocks of its bed by day, never forages and cannot be dressed. It is drawn in vanilla's baby proportions with its own skin, and its hitbox is `Settler.CHILD_SCALE` of an adult's (**Child model**: `SettlerRenderer` swaps it into the vanilla player renderer for one render). Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days` and the school numbers), server config `births`.
+A settler born to a **Couple** that has not grown up: it takes part in the needs only (see **Participation**) and has a childhood of counted mornings (default 7). A morning counts when the child is a loaded member of a settlement at 06:00, never in catch-up and once per day; a settlement's births are rolled once per day too (`SettlementData.claimBirthDay`). A parent with a growing child has no further one; a dead child does not hold its parents back. It needs food and a hearth only, when not in class keeps within 5 blocks of its bed by day, never forages and cannot be dressed. It is drawn in vanilla's baby proportions with its own skin, and its hitbox is `Settler.CHILD_SCALE` of an adult's (**Child model**: `SettlerModel` with vanilla's baby transform, which `SettlerRenderer` puts in for a child). Code: `Settler.isChild` (synced), `Children` (`morning`: ageing, couples, births; `makeChild`), `ChildRules` (`civmod_children/rules.json`: `birth_chance`, `childhood_days` and the school numbers), server config `births`.
 _Avoid_: Baby, vanilla's baby flag (`isBaby`)
 
 **Birth record**:

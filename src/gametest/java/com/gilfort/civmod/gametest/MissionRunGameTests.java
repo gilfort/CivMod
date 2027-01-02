@@ -392,6 +392,7 @@ public final class MissionRunGameTests {
             JobBuffer buffer = settler.getWork().buffer(board);
             helper.assertTrue(buffer.isEmpty(), "The loot is delivered to the board inventory (" + buffer.count() + " left, "
                     + count(container) + " in the board)");
+            ShownJobGameTests.assertShows(helper, settler, ModJobs.ADVENTURER.get());
             settler.discard();
             forced.forEach(chunk -> level.setChunkForced((int) chunk[0], (int) chunk[1], false));
         });

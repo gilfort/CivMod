@@ -371,6 +371,7 @@ public final class PriestGameTests {
         helper.startSequence().thenExecute(() -> priest.getWork().decideNow(level))
                 .thenWaitUntil(() -> helper.assertTrue(totalExp(priest) > 0, "Prayed and rolled: EXP " + totalExp(priest)))
                 .thenExecute(() -> {
+                    ShownJobGameTests.assertShows(helper, priest, ModJobs.PRIEST.get());
                     helper.assertTrue(totalExp(priest) >= Shrine.EXP_PER_LEVEL, "15 EXP for the roll: " + totalExp(priest));
                     helper.assertTrue(settlement.shrine().endedDay() != Shrine.NO_DAY || settlement.shrine().chainUntil() != endlessGlow.chainUntil(),
                             "The roll ended the glow or kept it going: " + settlement.shrine());

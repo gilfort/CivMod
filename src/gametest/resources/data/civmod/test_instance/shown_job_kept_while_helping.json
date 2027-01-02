@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:day",
+  "function": "civmod:shown_job_kept_while_helping",
+  "max_ticks": 3600,
+  "structure": "minecraft:empty",
+  "padding": 120
+}

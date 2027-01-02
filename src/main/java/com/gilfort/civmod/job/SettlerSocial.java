@@ -31,7 +31,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 /**
  * The social life of one settler or visitor (vault {@code Systems/Entertainment.md}, Conversations and greetings): in its decision
  * step it looks for company within the radius and rolls once per settler, visitor or player found. A greeting is a head turn
- * towards the other and one arm swing; the settler keeps walking or working. A conversation stops both settlers: the
+ * towards the other and the greeting gesture ({@link Settler#greet}); the settler keeps walking or working. A conversation stops both settlers: the
  * settler whose roll succeeded walks up to the other, they talk for a few seconds, each gets its points, and both go back
  * to what they did.
  * <p>
@@ -266,7 +266,7 @@ final class SettlerSocial {
             neighbour.getWork().social().greeted.put(settler.getUUID(), now);
         }
         look = new Look(other);
-        swing(settler);
+        settler.greet();
         faceTarget();
     }
 

@@ -124,7 +124,7 @@ public final class OwnershipGameTests {
         CompoundTag saved = new CompoundTag();
         saved.store(Entity.TAG_UUID, UUIDUtil.CODEC, UUID.randomUUID());
         FallenSettler dead = new FallenSettler(saved, settlementId, List.of(), Optional.empty(), 0L,
-                new FallenSettler.Look(0, List.of()), Optional.empty());
+                new FallenSettler.Look(CivMod.id("plains"), List.of()), Optional.empty());
         ((GravestoneBlockEntity) level.getBlockEntity(at)).hold(dead, mortuary);
     }
 

@@ -129,6 +129,7 @@ public final class DoctorGameTests {
                         "The Doctor walks to its Infirmary, status " + doctor.getWork().status(infirmary)))
                 .thenIdle(100)
                 .thenExecute(() -> {
+                    ShownJobGameTests.assertShows(helper, doctor, ModJobs.DOCTOR.get());
                     helper.assertTrue(ServiceGameTests.works(doctor, scene.job()), "Works as Doctor: " + doctor.getWork().activeJob());
                     helper.assertTrue(doctor.getWork().status(infirmary) == JobStatus.SERVING, "Status " + doctor.getWork().status(infirmary));
                     helper.assertTrue(ServiceGameTests.horizontalDistance(helper, doctor, ServiceGameTests.JOB_BLOCK) < AT_BLOCK, "Stays at the block");

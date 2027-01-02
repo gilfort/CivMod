@@ -236,6 +236,56 @@ Packs can override a Job's balancing values per job id in `data/<namespace>/civm
 
 `items` (an item id, a list or a `#tag`, optional) is matched against what the action produced; an entry without `items` counts for every action (a roll or a recipe execution). All matching entries add up, each one once per action. `amount` is `n` or `[min, max]`, `chance` defaults to 1. A mission file takes `"xp": { "amount": n | [min, max], "chance": 0–1 }` too, given only on success.
 
+## Settler skins
+
+The skins a settler can wear are a datapack list, one file per skin at `data/<namespace>/civmod_skins/<name>.json`. A skin needs no code: this file and a texture are all.
+
+```json
+{ "type": "civmod:plains", "gender": "female", "beard": false, "elder": false, "race": "civmod:human" }
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `type` | skin type; a child takes the type of one parent, and a skin type of your own is any new id | required |
+| `gender` | `male`, `female` or `neutral` (fits both) | `neutral` |
+| `beard` | the skin shows a beard; no child draws it | `false` |
+| `elder` | the skin shows grey hair; no child and no boy growing up draws it | `false` |
+| `race` | the race whose settlers draw it | required |
+
+The id of the skin is `<namespace>:<name>`, and the name is free. Its texture is `assets/<namespace>/textures/entity/settler/<name>.png` in a resource pack or the add-on, 64 × 64 in the layout of the vanilla villager. A later pack replaces a file of the same id.
+
+A settler draws its skin once, from the skins of its race that fit its gender, and saves the id. If none fits, it takes another skin and the log says so. A saved id that no pack defines is kept: the settler is drawn with `civmod:plains` until the pack is back.
+
+## Job clothing
+
+A settler wears a villager profession layer over its skin, for the Job it worked last: a vanilla one, or a layer of its own where no vanilla profession fits. Which one is a client asset, one file per Job at `assets/<namespace>/civmod_job_looks/<path>.json`, where `<namespace>:<path>` is the Job id. An add-on ships it for its own Jobs, and a resource pack replaces the file of any Job.
+
+```json
+{
+  "profession": "minecraft:toolsmith",
+  "hat": false,
+  "tint": "#8c94a0"
+}
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `profession` | villager profession; the layer is `textures/entity/zombie_villager/profession/<path>.png` of its namespace, so a name in your own namespace brings your own layer | required |
+| `hat` | whether the layer is drawn with its hat; a helmet hides the hat either way | `true` |
+| `tint` | colour the profession layer is multiplied with, as `"#rrggbb"`; it can only darken a pixel | none |
+
+A Job without a file shows no clothing.
+
+### Own layer
+
+A Job that no vanilla profession fits gets a full layer of its own: name it in the job look file, for example `"profession": "jeweler:jeweler"`, and put the texture at `assets/jeweler/textures/entity/zombie_villager/profession/jeweler.png`. It is 64 x 64 in the layout of the zombie villager, like the overlay below, and there is nothing else to register. The mod does this for the Adventurer, Archaeologian, Bard, Administrator and Deliveryman, so a resource pack restyles those at `assets/civmod/textures/entity/zombie_villager/profession/<path>.png`.
+
+### Overlay
+
+To tell a Job apart from others with the same profession, put a texture at `assets/<namespace>/textures/entity/settler/profession/<path>.png` for the Job `<namespace>:<path>`. There is nothing to register: the mod looks for the file when the resource packs load. It is drawn over the profession layer, is not tinted, and needs the job look file above.
+
+The texture is 64 x 64 in the layout of the zombie villager, transparent where the layer below should show. The settler's arms are split at the elbow, so the upper half of the arm area (rows 26 to 31) is the upper arm and the lower half (rows 32 to 37) the forearm. Anything worn on the head belongs on the hat areas (the hat cube at `32,0` and its rim at `30,47`), which are left out under a helmet and with `"hat": false`.
+
 ## Biome bonuses
 
 Biomes give Jobs bonuses, one datapack file per bonus at `data/<namespace>/civmod_biome_bonuses/<name>.json`:
@@ -284,7 +334,7 @@ The Settler's Handbook (book `civmod:handbook`, chapters `getting_started`, `set
 
 ## Social life
 
-Settlers greet each other and the players near them. In its normal 5 second decision step a settler that can be interrupted (awake and visible; not away on a Mission, leading Villagers, serving a customer at a counter, eating or playing as a Bard) looks for other settlers of its settlement and for players within the radius and rolls once for each: a conversation (20 %, settlers only), a greeting (30 %) or nothing. A greeting is a head turn and one arm swing, needs line of sight and gives no points; the same pair greets again after 60 seconds at the earliest. In a conversation the settler whose roll succeeded walks up to the other, who stops and turns; they talk for 6 seconds with a speech bubble above both and each gets 0.5 Entertainment. A settler talks again after 2000 ticks and at most twice per day, and the walk gives up after 5 seconds without a way. The numbers are datapack values in `data/<namespace>/civmod_social/rules.json`: `conversation_chance`, `greeting_chance`, `radius` (blocks), `greeting_cooldown_ticks`, `conversation_ticks`, `walk_give_up_ticks`, `conversation_cooldown_ticks`, `daily_limit` and `points`. Later packs override earlier ones per value. The server config `socialLife` (default `true`) switches the whole check off.
+Settlers greet each other and the players near them. In its normal 5 second decision step a settler that can be interrupted (awake and visible; not away on a Mission, leading Villagers, serving a customer at a counter, eating or playing as a Bard) looks for other settlers of its settlement and for players within the radius and rolls once for each: a conversation (20 %, settlers only), a greeting (30 %) or nothing. A greeting is a head turn and a gesture of 2.2 seconds (a raised hand with a short wave, during which a held item is hidden), needs line of sight and gives no points; the same pair greets again after 60 seconds at the earliest. In a conversation the settler whose roll succeeded walks up to the other, who stops and turns; they talk for 6 seconds with a speech bubble above both and each gets 0.5 Entertainment. A settler talks again after 2000 ticks and at most twice per day, and the walk gives up after 5 seconds without a way. The numbers are datapack values in `data/<namespace>/civmod_social/rules.json`: `conversation_chance`, `greeting_chance`, `radius` (blocks), `greeting_cooldown_ticks`, `conversation_ticks`, `walk_give_up_ticks`, `conversation_cooldown_ticks`, `daily_limit` and `points`. Later packs override earlier ones per value. The server config `socialLife` (default `true`) switches the whole check off.
 
 ## Diary entries
 

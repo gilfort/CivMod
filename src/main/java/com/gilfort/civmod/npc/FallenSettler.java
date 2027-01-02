@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
@@ -71,13 +72,13 @@ public record FallenSettler(CompoundTag savedSettler, int settlementId, List<Old
     /**
      * What the body shows.
      *
-     * @param skin   the skin index
+     * @param skin   the saved skin id
      * @param pieces the shown pieces in the order head, chest, legs, feet; empty stacks for a race that shows none
      */
-    public record Look(int skin, List<ItemStack> pieces) {
+    public record Look(Identifier skin, List<ItemStack> pieces) {
 
         static final Codec<Look> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.fieldOf("skin").forGetter(Look::skin),
+                Identifier.CODEC.fieldOf("skin").forGetter(Look::skin),
                 // A removed mod's piece is not worth losing the corpse over.
                 ItemStack.OPTIONAL_CODEC.listOf().lenientOptionalFieldOf("pieces", List.of()).forGetter(Look::pieces)
         ).apply(instance, Look::new));

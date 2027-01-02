@@ -428,6 +428,7 @@ public final class GuardGameTests {
                     + ", unreachable " + block(helper).guard().unreachable(point));
             helper.assertTrue(Math.abs(Mth.wrapDegrees(guard.yBodyRot - Direction.EAST.toYRot())) <= 5.0F, "It faces the facing of the point: " + guard.yBodyRot);
             helper.assertTrue(guard.getWork().status(helper.absolutePos(POST)) == JobStatus.GUARDING, "Its status is Guarding: " + guard.getWork().status(helper.absolutePos(POST)));
+            ShownJobGameTests.assertShows(helper, guard, ModJobs.GUARD.get());
             ServiceGameTests.cleanUp(level, scene);
         });
     }
