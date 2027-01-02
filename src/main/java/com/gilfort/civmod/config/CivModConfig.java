@@ -239,6 +239,30 @@ public final class CivModConfig {
                     "Needs the Modonomicon mod. With false, a book and the Scroll of Assignment still craft it.")
             .define("freeHandbook", true);
 
+    /** Time the map search of the Cartographer takes per tick. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BUDGET_MILLIS = BUILDER
+            .comment("Cartographer: milliseconds per server tick the map search may take. One search runs at a time on the server.",
+                    "A longer budget brings the settlers home sooner and costs more tick time.")
+            .defineInRange("mapSearchBudgetMillis", 2, 1, 50);
+
+    /** Biome samples one mission day of a map search is worth. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BIOME_SAMPLES_PER_DAY = BUILDER
+            .comment("Cartographer: biome samples one mission day is worth, one every 64 blocks ring by ring from the Mission Board.",
+                    "A skilled Cartographer gets more, twice as many at level 100.")
+            .defineInRange("mapSearchBiomeSamplesPerDay", 10_000, 100, 1_000_000);
+
+    /** Structure candidates one mission day of a map search is worth. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY = BUILDER
+            .comment("Cartographer: places where a structure could be that one mission day is worth, ring by ring from the Mission Board.",
+                    "A skilled Cartographer gets more, twice as many at level 100.")
+            .defineInRange("mapSearchStructureCandidatesPerDay", 200, 1, 1_000_000);
+
+    /** How far a biome on a map has to be from the ones reported before for the same target. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_BIOME_REPEAT_DISTANCE = BUILDER
+            .comment("Cartographer: blocks a biome has to be from every place of the same target the settlement already has a map to.",
+                    "Four times as far in a Large Biomes world. Structures only need to be another one.")
+            .defineInRange("mapSearchBiomeRepeatDistance", 500, 0, 100_000);
+
     /** The built config spec, registered in the mod constructor. */
     public static final ModConfigSpec SPEC = BUILDER.build();
 

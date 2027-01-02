@@ -93,8 +93,11 @@ final class MissionRows {
         return mission.map(Mission::title).orElseGet(() -> Component.literal(id.toString()));
     }
 
-    /** The details line of a mission: level, days and its result (loot rolls or Villagers). */
+    /** The details line of a mission: level, days and its result (loot rolls, Villagers or a map). */
     static Component details(Mission mission) {
+        if (mission.map().isPresent()) {
+            return Component.translatable("civmod.gui.mission.details.map", mission.recommendedLevel(), mission.days());
+        }
         return mission.villagers().map(villagers -> Component.translatable("civmod.gui.mission.details.villagers", mission.recommendedLevel(),
                 mission.days(), villagers.count()))
                 .orElseGet(() -> Component.translatable("civmod.gui.mission.details", mission.recommendedLevel(), mission.days(), rolls(mission)));
@@ -105,7 +108,16 @@ final class MissionRows {
         return mission.rolls() == mission.maxRolls() ? String.valueOf(mission.rolls()) : mission.rolls() + "-" + mission.maxRolls();
     }
 
-    /** Title, description, recommended level, duration and rolls of a mission, as tooltip lines. */
+    /** What a success brings: Villagers, a map or loot rolls. */
+    private static Component result(Mission mission) {
+        if (mission.map().isPresent()) {
+            return Component.translatable("civmod.gui.mission.map");
+        }
+        return mission.villagers().map(villagers -> Component.translatable("civmod.gui.mission.villagers", villagers.count()))
+                .orElseGet(() -> Component.translatable("civmod.gui.mission.rolls", rolls(mission)));
+    }
+
+    /** Title, description, recommended level, duration and result of a mission, as tooltip lines. */
     static List<FormattedCharSequence> missionLines(Font font, Identifier id) {
         List<FormattedCharSequence> lines = new ArrayList<>();
         Optional<Mission> mission = mission(id);
@@ -116,8 +128,7 @@ final class MissionRows {
             }
             lines.add(Component.translatable("civmod.gui.mission.recommended_level", found.recommendedLevel()).getVisualOrderText());
             lines.add(Component.translatable("civmod.gui.mission.duration", found.days()).getVisualOrderText());
-            lines.add(found.villagers().map(villagers -> Component.translatable("civmod.gui.mission.villagers", villagers.count()))
-                    .orElseGet(() -> Component.translatable("civmod.gui.mission.rolls", rolls(found))).getVisualOrderText());
+            lines.add(result(found).getVisualOrderText());
         });
         return lines;
     }

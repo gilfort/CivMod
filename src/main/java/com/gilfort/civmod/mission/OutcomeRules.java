@@ -105,6 +105,11 @@ public record OutcomeRules(double successBase, double successPerLevel, double su
         return merged;
     }
 
+    /** @return these rules with no success chance at all, for a mission without a success roll. */
+    OutcomeRules withoutSuccess() {
+        return new OutcomeRules(0.0, 0.0, 0.0, 0.0, deathBase, deathPerLevel, deathMin, deathMax, successExp, failedExp);
+    }
+
     @SubscribeEvent
     static void onAddReloadListeners(AddServerReloadListenersEvent event) {
         event.addListener(ID, new RulesLoader<>(FILES, "mission outcome rules", OutcomeRules::merge, FALLBACK, rules -> current = rules)

@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_badlands" },
+  "description": { "translate": "mission.civmod.map_badlands.description" },
+  "icon": "minecraft:terracotta",
+  "map": { "biomes": "#minecraft:is_badlands" },
+  "days": 2,
+  "recommended_level": 46,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

@@ -274,16 +274,22 @@ public final class ArcherPositionGameTests {
         target.setNoAi(true);
         GuardRetreatGameTests.teleport(helper, archer, new BlockPos(6, 1, 2));
         double[] atFirstHit = {0.0};
+        // The test is flaky (a hit from close up), so a failure says who stood where and what did the damage.
+        String[] firstHit = {""};
         helper.onEachTick(() -> {
             if (atFirstHit[0] == 0.0 && target.getHealth() < target.getMaxHealth()) {
                 atFirstHit[0] = archer.distanceTo(target);
+                firstHit[0] = ", archer " + helper.relativeVec(archer.position())
+                        + ", creeper " + helper.relativeVec(target.position())
+                        + ", damage " + target.getLastDamageSource();
             }
         });
 
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(atFirstHit[0] > 0.0, "It shoots"))
                 .thenExecute(() -> {
-                    helper.assertTrue(atFirstHit[0] >= BACKED_OFF_BLOCKS, "From about 10 blocks: " + atFirstHit[0]);
+                    helper.assertTrue(atFirstHit[0] >= BACKED_OFF_BLOCKS,
+                            "From about 10 blocks: " + atFirstHit[0] + firstHit[0]);
                     helper.assertValueEqual(belt(archer, 1).getDamageValue(), 0, "Wear of the sword");
                 })
                 .thenExecuteAfter(QUIET_TICKS, () -> {

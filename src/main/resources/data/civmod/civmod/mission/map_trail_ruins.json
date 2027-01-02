@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_trail_ruins" },
+  "description": { "translate": "mission.civmod.map_trail_ruins.description" },
+  "icon": "minecraft:brush",
+  "map": { "structures": "minecraft:trail_ruins" },
+  "days": 2,
+  "recommended_level": 42,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

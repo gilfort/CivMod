@@ -26,6 +26,7 @@ import com.gilfort.civmod.job.WorkSave;
 import com.gilfort.civmod.luxury.LuxuryPossessions;
 import com.gilfort.civmod.menu.SettlerInfo;
 import com.gilfort.civmod.menu.SettlerMenu;
+import com.gilfort.civmod.mission.MapSearches;
 import com.gilfort.civmod.origin.SettlerPast;
 import com.gilfort.civmod.ownership.SettlerAccess;
 import com.gilfort.civmod.ownership.WindowAccess;
@@ -659,6 +660,8 @@ public class Settler extends PathfinderMob {
             SettlementData.get(server).dues().take(getUUID());
             // Its work places are free for the other settlers again.
             OccupiedPlaces.releaseAll(SettlementData.get(server), getUUID());
+            // Nobody waits for the place it was searching for.
+            MapSearches.of(server.getServer()).cancel(getUUID());
             // It helps nowhere any more.
             com.gilfort.civmod.settlement.Laborers.leave(SettlementData.get(server), getUUID());
             // The dead settler it carries lies down where it stands; the corpse it was on its way to is free for the others.

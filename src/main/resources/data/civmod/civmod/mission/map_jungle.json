@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_jungle" },
+  "description": { "translate": "mission.civmod.map_jungle.description" },
+  "icon": "minecraft:jungle_sapling",
+  "map": { "biomes": "#minecraft:is_jungle" },
+  "days": 1,
+  "recommended_level": 20,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

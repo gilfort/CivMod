@@ -276,7 +276,7 @@ final class MissionsTabView implements JobBlockTabView {
 
     /** What a tooltip says about a settler on a mission: its chances, what provisions add and the Totem it carries. */
     private List<Component> settlerLines(Mission mission, MissionsTabData.MissionSettler settler) {
-        List<Component> lines = new ArrayList<>(chancesLines(chances(mission, settler)));
+        List<Component> lines = new ArrayList<>(chancesLines(mission, chances(mission, settler)));
         if (board().provisionBonus() > 0.0) {
             lines.add(Component.translatable("civmod.gui.mission.chance.provisions", percent(board().provisionBonus())));
         }
@@ -288,18 +288,28 @@ final class MissionsTabView implements JobBlockTabView {
 
     /** The chances of a settler of the board on a mission, from the outcome constants the server sent. */
     private MissionRules.Chances chances(Mission mission, MissionsTabData.MissionSettler settler) {
-        return MissionRules.chances(board().rules(), mission.recommendedLevel(), settler.skill(), settler.job(), settler.odds());
+        return MissionRules.missionChances(board().rules(), mission, settler.skill(), settler.job(), settler.odds());
     }
 
-    /** "Success: 75%", "Failed: 22%", "Death: 3%" on one line each, the death chance in red when it is high. */
-    private static List<Component> chancesLines(MissionRules.Chances chances) {
+    /**
+     * "Success: 75%", "Failed: 22%", "Death: 3%" on one line each, the death chance in red when it is high. A map mission has no
+     * success roll: it says so instead of the first two.
+     */
+    private static List<Component> chancesLines(Mission mission, MissionRules.Chances chances) {
+        if (mission.map().isPresent()) {
+            return List.of(Component.translatable("civmod.gui.mission.chance.search"),
+                    Component.translatable("civmod.gui.mission.chance.death", death(chances)));
+        }
         return List.of(Component.translatable("civmod.gui.mission.chance.success", percent(chances.success())),
                 Component.translatable("civmod.gui.mission.chance.failed", percent(chances.failed())),
                 Component.translatable("civmod.gui.mission.chance.death", death(chances)));
     }
 
-    /** "75% / 22% / 3%" (success / failed / death), the death chance in red when it is high. */
-    private static Component chancesShort(MissionRules.Chances chances) {
+    /** "75% / 22% / 3%" (success / failed / death), for a map mission the death chance alone; in red when it is high. */
+    private static Component chancesShort(Mission mission, MissionRules.Chances chances) {
+        if (mission.map().isPresent()) {
+            return Component.translatable("civmod.gui.mission.chances.short.map", death(chances));
+        }
         return Component.translatable("civmod.gui.mission.chances.short", percent(chances.success()), percent(chances.failed()), death(chances));
     }
 
@@ -407,7 +417,7 @@ final class MissionsTabView implements JobBlockTabView {
             }
             int nameWidth = textWidth;
             if (mission.isPresent()) {
-                Component chances = chancesShort(chances(mission.get(), settler));
+                Component chances = chancesShort(mission.get(), chances(mission.get(), settler));
                 int chancesWidth = font.width(chances);
                 graphics.text(font, chances, left + textWidth - chancesWidth, y + 1, CivGui.LABEL_COLOR, false);
                 nameWidth -= chancesWidth + 4;

@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "repeat",
+  "show_title_separator": true,
+  "sort_number": 6,
+  "text": "book.civmod.handbook.jobs.cartographer.repeat.text",
+  "title": "book.civmod.handbook.jobs.cartographer.repeat.title"
+}

@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_desert_pyramid" },
+  "description": { "translate": "mission.civmod.map_desert_pyramid.description" },
+  "icon": "minecraft:chiseled_sandstone",
+  "map": { "structures": "minecraft:desert_pyramid", "decoration": "minecraft:desert_pyramid" },
+  "days": 2,
+  "recommended_level": 34,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

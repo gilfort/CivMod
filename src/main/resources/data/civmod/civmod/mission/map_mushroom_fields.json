@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_mushroom_fields" },
+  "description": { "translate": "mission.civmod.map_mushroom_fields.description" },
+  "icon": "minecraft:red_mushroom",
+  "map": { "biomes": "minecraft:mushroom_fields" },
+  "days": 3,
+  "recommended_level": 69,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

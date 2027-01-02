@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.api.JobCategory;
+import com.gilfort.civmod.mission.MapSearches;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.MissionVillagers;
@@ -42,8 +43,9 @@ import net.minecraft.world.item.ItemStack;
  * border or after {@value #LEAVE_WALK_TICKS} ticks, is away (invisible, no AI, no hunger) until the mission's return
  * time and reappears where it vanished in the evening, with loot in the job's buffer and EXP – also during catch-up.
  * An Adventurer back from a Villager mission brings vanilla Villagers instead of loot and leads them to the board (during
- * catch-up they appear there). A settler that dies on the mission does not reappear: it is removed with everything it
- * carried.
+ * catch-up they appear there). A map mission searches for a place while the settler is away ({@link MissionMaps}) and brings
+ * a map of it; the settler stays away until the search is done. A settler that dies on the mission does not reappear: it is
+ * removed with everything it carried.
  */
 final class MissionLoop implements CategoryLoop {
 
@@ -197,7 +199,7 @@ final class MissionLoop implements CategoryLoop {
             return JobStep.skip();
         }
         if (dayTime < MissionRules.DEPARTURE_END) {
-            return depart(level, day);
+            return depart(level, job, day);
         }
         return new JobStep.Wait(JobStatus.WAITING_DEPARTURE);
     }
@@ -253,7 +255,7 @@ final class MissionLoop implements CategoryLoop {
         return settler.getHealth() < settler.getMaxHealth();
     }
 
-    private JobStep depart(ServerLevel level, long day) {
+    private JobStep depart(ServerLevel level, SettlerJob job, long day) {
         MissionTrip reserved = trip;
         Optional<Mission> mission = reserved == null ? Optional.empty() : Missions.get(level.registryAccess(), reserved.mission());
         if (reserved == null || mission.isEmpty()) {
@@ -269,6 +271,7 @@ final class MissionLoop implements CategoryLoop {
         }
         trip = reserved.departing(MissionRules.returnTime(day, mission.get().days()))
                 .withSuccessBonus(MissionProvisions.take(level, shell, mission.get().days()));
+        MissionMaps.depart(level, shell, job, trip, mission.get());
         settler.getClothing().onMission(day, DayClock.day(trip.returnTime()));
         leaveTarget = null;
         return leave(level);
@@ -362,6 +365,11 @@ final class MissionLoop implements CategoryLoop {
         if (ended == null || !ended.departed() || to < ended.returnTime()) {
             return false;
         }
+        Optional<SettlerJob> job = missionJob(shell.jobs(), ended.board());
+        Optional<Mission> mission = Missions.get(level.registryAccess(), ended.mission());
+        if (mission.isPresent() && !MissionMaps.isSearchOverElseRestartLost(level, shell, job, ended, mission.get())) {
+            return false;
+        }
         // Catch-up delivers straight into the drop-off, at the day time the settler is back in the simulated hour.
         OptionalLong deliveryDayTime = catchUpFrom.isPresent()
                 ? OptionalLong.of(DayClock.dayTime(Math.max(catchUpFrom.getAsLong(), ended.returnTime())))
@@ -371,16 +379,15 @@ final class MissionLoop implements CategoryLoop {
         returnedAt = ended.returnTime();
         shell.setAway(false);
         BlockPos board = ended.board();
-        Optional<SettlerJob> job = missionJob(shell.jobs(), board);
         Optional<JobBlockSite> site = JobBlockSite.at(level, board);
-        Optional<Mission> mission = Missions.get(level.registryAccess(), ended.mission());
+        Optional<MapSearches.Search> found = MissionMaps.takeFound(level, settler);
         if (job.isEmpty() || site.isEmpty()) {
             return true;
         }
         shell.setStatus(board, JobStatus.IDLE);
         // What the return brings happened on the day it was due, also when that is only caught up now.
         long returnDay = DayClock.day(ended.returnTime());
-        Optional<Homecoming> home = mission.map(found -> new Homecoming(job.get(), site.get(), found, ended.successBonus()));
+        Optional<Homecoming> home = mission.map(taken -> new Homecoming(job.get(), site.get(), taken, ended.successBonus(), found));
         if (home.isPresent() && shell.onDayResult(returnDay,
                 () -> finish(level, home.get(), deliveryDayTime)) == MissionRules.Outcome.DEATH) {
             shell.onDay(returnDay, () -> die(level, board, mission.get()));
@@ -399,8 +406,10 @@ final class MissionLoop implements CategoryLoop {
      * @param site         the Mission Board
      * @param mission      the mission it was on
      * @param successBonus what the provisions taken at departure add to the success chance
+     * @param found        a map mission: its search, if that found a place
      */
-    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus) {
+    private record Homecoming(SettlerJob job, JobBlockSite site, Mission mission, double successBonus,
+            Optional<MapSearches.Search> found) {
     }
 
     /**
@@ -417,7 +426,7 @@ final class MissionLoop implements CategoryLoop {
         OutcomeRules rules = OutcomeRules.get();
         int cap = site.skillCap();
         int skill = shell.effectiveLevel(job);
-        MissionRules.Chances chances = MissionRules.chances(rules, mission.recommendedLevel(), skill, job.jobType(),
+        MissionRules.Chances chances = MissionRules.missionChances(rules, mission, skill, job.jobType(),
                 MissionEquipment.odds(settler, job).withSuccessBonus(home.successBonus()));
         MissionRules.Outcome outcome = roll(level, chances);
         if (outcome == MissionRules.Outcome.DEATH && MissionTotem.use(settler)) {
@@ -427,22 +436,24 @@ final class MissionLoop implements CategoryLoop {
         if (outcome == MissionRules.Outcome.DEATH) {
             return outcome;
         }
+        if (mission.map().isPresent()) {
+            // No success roll: the search decides.
+            outcome = home.found().isPresent() ? MissionRules.Outcome.SUCCESS : MissionRules.Outcome.FAILED;
+        }
         MissionEquipment.wear(settler, job, mission.days());
-        Component message = Component.translatable("civmod.settler.mission.returned." + outcome.name().toLowerCase(Locale.ROOT),
+        Component message = Component.translatable("civmod.settler.mission.returned." + resultKey(mission, outcome),
                 settler.getName(), mission.title());
         if (outcome == MissionRules.Outcome.SUCCESS && mission.villagers().isPresent()) {
             int arrived = bringVillagers(level, site.pos(), mission, skill, catchUp);
             message = Component.translatable("civmod.settler.mission.returned.villagers", settler.getName(), arrived);
+        } else if (outcome == MissionRules.Outcome.SUCCESS && mission.map().isPresent()) {
+            ItemStack map = MissionMaps.deliver(level, site.settlement(), mission, home.found().orElseThrow());
+            bringItems(level, site, List.of(map), catchUpDayTime);
         } else if (outcome == MissionRules.Outcome.SUCCESS) {
             int finds = MissionRules.rolls(mission, skill, level.getRandom());
             List<ItemStack> loot = MissionLoot.roll(level, settler, mission, finds, shell.tool(job).orElse(ItemStack.EMPTY));
             MissionBrush.wear(settler, job, finds);
-            if (catchUp) {
-                shell.catchUp().deliverDirect(level, site, loot, catchUpDayTime.getAsLong());
-            } else {
-                JobBuffer buffer = shell.workplace(site.pos()).buffer();
-                loot.forEach(buffer::add);
-            }
+            bringItems(level, site, loot, catchUpDayTime);
         }
         if (outcome == MissionRules.Outcome.SUCCESS) {
             SettlementAchievements.writeFirst(settler, ModSettlementEntryTypes.FIRST_MISSION.get(), job.jobType());
@@ -451,6 +462,24 @@ final class MissionLoop implements CategoryLoop {
         shell.announce(level, message, RETURN_RANGE);
         shell.gainExp(level, job, MissionRules.exp(outcome, rules, job.jobType().baseExp(), site.level(), mission.recommendedLevel()), cap);
         return outcome;
+    }
+
+    /** The end of the lang key of the return message. */
+    private static String resultKey(Mission mission, MissionRules.Outcome outcome) {
+        if (mission.map().isEmpty()) {
+            return outcome.name().toLowerCase(Locale.ROOT);
+        }
+        return outcome == MissionRules.Outcome.SUCCESS ? "map" : "map.failed";
+    }
+
+    /** What comes home goes into the job's buffer, during catch-up straight into the drop-off. */
+    private void bringItems(ServerLevel level, JobBlockSite site, List<ItemStack> items, OptionalLong catchUpDayTime) {
+        if (catchUpDayTime.isPresent()) {
+            shell.catchUp().deliverDirect(level, site, items, catchUpDayTime.getAsLong());
+        } else {
+            JobBuffer buffer = shell.workplace(site.pos()).buffer();
+            items.forEach(buffer::add);
+        }
     }
 
     /** One outcome roll, or the next forced outcome. */
@@ -623,6 +652,9 @@ final class MissionLoop implements CategoryLoop {
         trip = null;
         leaveTarget = null;
         if (current.departed()) {
+            if (settler.level() instanceof ServerLevel level) {
+                MissionMaps.cancelSearch(level, settler);
+            }
             shell.setAway(false);
         } else if (settler.level() instanceof ServerLevel level) {
             // The settler left the board: an assigned mission stays locked for the others.

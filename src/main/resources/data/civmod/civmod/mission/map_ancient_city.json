@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_ancient_city" },
+  "description": { "translate": "mission.civmod.map_ancient_city.description" },
+  "icon": "minecraft:echo_shard",
+  "map": { "structures": "minecraft:ancient_city", "decoration": "minecraft:ancient_city" },
+  "days": 3,
+  "recommended_level": 75,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

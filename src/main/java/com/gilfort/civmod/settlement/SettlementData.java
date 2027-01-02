@@ -407,6 +407,17 @@ public final class SettlementData extends SavedData {
     }
 
     /**
+     * Changes the places the settlement has been given maps to. As with the origins, only the save is marked.
+     *
+     * @param settlement the settlement
+     * @param change     the new memory from the old one
+     */
+    public void updateMapMemory(Settlement settlement, UnaryOperator<MapMemory> change) {
+        settlement.setMapMemory(change.apply(settlement.mapMemory()));
+        setDirty();
+    }
+
+    /**
      * Changes what the settlement keeps for its inn. Only the save is marked: no client shows it, so the {@link #revision()} stays.
      *
      * @param settlement the settlement

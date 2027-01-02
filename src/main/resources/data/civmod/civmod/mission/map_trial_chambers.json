@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_trial_chambers" },
+  "description": { "translate": "mission.civmod.map_trial_chambers.description" },
+  "icon": "minecraft:trial_key",
+  "map": { "structures": "minecraft:trial_chambers", "decoration": "minecraft:trial_chambers" },
+  "days": 3,
+  "recommended_level": 60,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

@@ -250,6 +250,25 @@ public final class MissionRules {
     }
 
     /**
+     * The chances of a settler on a mission. A map mission has no success roll (it succeeds when its search finds the place):
+     * only death is rolled, and what raises success (provisions) does not lower it.
+     *
+     * @param rules   the outcome constants
+     * @param mission the mission
+     * @param skill   the settler's (effective) Mission Job skill
+     * @param job     the settler's Mission Job
+     * @param odds    what the settler takes with it
+     * @return the chances
+     */
+    public static Chances missionChances(OutcomeRules rules, Mission mission, int skill, Job job, MissionOdds odds) {
+        if (mission.map().isEmpty()) {
+            return chances(rules, mission.recommendedLevel(), skill, job, odds);
+        }
+        Chances deathOnly = chances(rules.withoutSuccess(), mission.recommendedLevel(), skill, job, odds.withSuccessBonus(0.0));
+        return new Chances(0.0, deathOnly.death());
+    }
+
+    /**
      * @param chances the chances
      * @param random  the random source
      * @return the rolled outcome

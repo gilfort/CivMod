@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_village" },
+  "description": { "translate": "mission.civmod.map_village.description" },
+  "icon": "minecraft:bell",
+  "map": { "structures": "#minecraft:village" },
+  "days": 1,
+  "recommended_level": 5,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_stronghold" },
+  "description": { "translate": "mission.civmod.map_stronghold.description" },
+  "icon": "minecraft:ender_eye",
+  "map": { "structures": "minecraft:stronghold" },
+  "days": 3,
+  "recommended_level": 72,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

@@ -119,6 +119,28 @@ Mission Jobs have no JobBlock: they are Specializations of `CivModJobs.ADVENTURE
 
 Optional fields: `weight` (draw weight in the daily offer, default 1), `max_per_offer` (default 1), `rolls_max` (at least `rolls`; each success then draws the number of loot rolls from `rolls` to `rolls_max`) and `upgrade` (a board upgrade id).
 
+A mission has exactly one result: `loot_tables`, `villagers` or `map`. The other two are left out, and `rolls` only counts for loot.
+
+A `villagers` block brings new Villagers home:
+
+```json
+"villagers": { "count": 1, "type": "minecraft:desert" }
+```
+
+`count` is at least 1 and `type` is a Villager type id. The chance that a Villager is a Nitwit is `nitwit_base` (0.25) at the mission's recommended level. Each skill level above it lowers the chance by `nitwit_per_level` (0.01), each level below raises it by the same, and the result stays between `nitwit_min` (0) and `nitwit_max` (0.6). All four fields are optional, and `nitwit_min` must not be above `nitwit_max`.
+
+A `map` block makes the settler search while it is away and bring back a map to the place it found:
+
+```json
+"map": {
+  "structures": "#minecraft:village",
+  "decoration": "minecraft:red_x",
+  "dimension": "minecraft:overworld"
+}
+```
+
+Give either `biomes` or `structures`, each an id or a `#tag`. `decoration` is the map marker (a map decoration type id, default `minecraft:red_x`). `dimension` is the searched dimension (default `minecraft:overworld`). In the Nether the search starts at the board's x and z divided by 8, in the End at 0/0, in any other dimension at the board. A map mission has no success roll: it succeeds if the search found a place. The death chance is rolled as usual.
+
 A board upgrade keeps missions back until a Mission Board got it. CivMod ships `civmod:nether` and `civmod:end`. To add your own, write `data/<namespace>/civmod/board_upgrade/<name>.json`, here for an item of the addon:
 
 ```json

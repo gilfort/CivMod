@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_pillager_outpost" },
+  "description": { "translate": "mission.civmod.map_pillager_outpost.description" },
+  "icon": "minecraft:crossbow",
+  "map": { "structures": "minecraft:pillager_outpost" },
+  "days": 2,
+  "recommended_level": 30,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}
