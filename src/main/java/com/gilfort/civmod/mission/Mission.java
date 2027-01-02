@@ -71,7 +71,7 @@ public record Mission(Component title, Component description, Optional<Holder<It
             RegistryFixedCodec.create(BoardUpgrades.KEY).optionalFieldOf("upgrade").forGetter(Mission::upgrade)
     ).apply(instance, Mission::decoded));
 
-    /** Data and network codec; a mission needs exactly one result, loot tables or Villagers. */
+    /** Data and network codec; a mission needs exactly one result: loot tables, Villagers or a map. */
     public static final Codec<Mission> CODEC = FIELDS.validate(Mission::checkResult);
 
     /**
@@ -123,7 +123,7 @@ public record Mission(Component title, Component description, Optional<Holder<It
             return DataResult.error(() -> "A mission needs loot_tables or villagers or a map");
         }
         if (results > 1) {
-            return DataResult.error(() -> "A mission has loot_tables, villagers or a map, not both");
+            return DataResult.error(() -> "A mission has only one of loot_tables, villagers and map");
         }
         return DataResult.success(mission);
     }

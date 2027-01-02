@@ -93,7 +93,7 @@ public final class MissionVillagerGameTests {
         helper.assertTrue(parse(helper, loot).isSuccess(), "A loot mission still loads");
 
         DataResult<Mission> both = parse(helper, villagers + "," + loot);
-        helper.assertTrue(both.isError() && both.error().orElseThrow().message().contains("not both"), "Both rejected: " + both);
+        helper.assertTrue(both.isError() && both.error().orElseThrow().message().contains("only one of"), "Both rejected: " + both);
         DataResult<Mission> neither = parse(helper, "\"rolls\":1");
         helper.assertTrue(neither.isError() && neither.error().orElseThrow().message().contains("loot_tables or villagers"),
                 "Neither rejected: " + neither);

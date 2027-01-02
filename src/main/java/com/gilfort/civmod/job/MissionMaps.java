@@ -1,21 +1,28 @@
 package com.gilfort.civmod.job;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+
+import org.slf4j.Logger;
 
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.mission.MapSearches;
 import com.gilfort.civmod.mission.MapTarget;
 import com.gilfort.civmod.mission.Mission;
+import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.mojang.logging.LogUtils;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
@@ -31,6 +38,7 @@ final class MissionMaps {
 
     /** The scale of the map: one pixel per 4 blocks, as the vanilla exploration maps. */
     private static final byte MAP_SCALE = 2;
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     private MissionMaps() {
     }
@@ -78,11 +86,11 @@ final class MissionMaps {
     /**
      * Ends the search of a settler back from its mission.
      *
-     * @return the search, if it found a place
+     * @return the search, if it found a place that a map can be made of
      */
     static Optional<MapSearches.Search> takeFound(ServerLevel level, Settler settler) {
         Optional<MapSearches.Search> found = MapSearches.of(level.getServer()).search(settler.getUUID())
-                .filter(search -> search.hit().isPresent());
+                .filter(search -> search.hit().isPresent() && dimensionExists(level.getServer(), search.wanted().mission()));
         cancelSearch(level, settler);
         return found;
     }
@@ -90,6 +98,16 @@ final class MissionMaps {
     /** Drops the search of a settler, if it has one, with whatever it found. */
     static void cancelSearch(ServerLevel level, Settler settler) {
         MapSearches.of(level.getServer()).cancel(settler.getUUID());
+    }
+
+    /** The searched dimension can be gone since the find, after a restart with other datapacks: then there is no map. */
+    private static boolean dimensionExists(MinecraftServer server, Identifier mission) {
+        Optional<MapTarget> target = Missions.get(server.registryAccess(), mission).flatMap(Mission::map);
+        boolean exists = target.filter(wanted -> server.getLevel(wanted.dimension()) != null).isPresent();
+        if (!exists) {
+            LOGGER.warn("No map for mission {}: the mission or its dimension is gone", mission);
+        }
+        return exists;
     }
 
     /**
@@ -108,8 +126,8 @@ final class MissionMaps {
     }
 
     private static ItemStack map(ServerLevel level, Mission mission, MapTarget target, BlockPos place) {
-        // The search found a place there, so the level exists.
-        ServerLevel searched = level.getServer().getLevel(target.dimension());
+        ServerLevel searched = Objects.requireNonNull(level.getServer().getLevel(target.dimension()),
+                () -> "No dimension " + target.dimension().identifier() + " for the map of " + place);
         ItemStack map = MapItem.create(searched, place.getX(), place.getZ(), MAP_SCALE, true, true);
         MapItem.renderBiomePreviewMap(searched, map);
         MapItemSavedData.addTargetDecoration(map, place, "+", target.decoration());

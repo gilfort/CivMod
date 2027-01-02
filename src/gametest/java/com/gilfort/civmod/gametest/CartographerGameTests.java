@@ -40,6 +40,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -78,6 +79,7 @@ public final class CartographerGameTests {
             TestFunctions.register(helper, "cartographer_search_survives_restart", CartographerGameTests::searchSurvivesRestart);
             TestFunctions.register(helper, "cartographer_catch_up", CartographerGameTests::catchUp);
             TestFunctions.register(helper, "cartographer_death", CartographerGameTests::death);
+            TestFunctions.register(helper, "cartographer_discarded", CartographerGameTests::discarded);
             TestFunctions.register(helper, "cartographer_structure_candidates", CartographerGameTests::structureCandidates);
             TestFunctions.register(helper, "cartographer_structure_map", CartographerGameTests::structureMap);
             TestFunctions.register(helper, "cartographer_other_biome", CartographerGameTests::otherBiome);
@@ -277,6 +279,20 @@ public final class CartographerGameTests {
             helper.assertTrue(settler.isRemoved(), "Died despite the find");
             helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "No search left");
             helper.assertTrue(settlement(helper).mapMemory().places().isEmpty(), "Nothing reported: " + settlement(helper).mapMemory());
+            MapSearches.script(null);
+        });
+    }
+
+    /** An unload keeps the search of a settler away; a settler removed for good takes it along. */
+    private static void discarded(GameTestHelper helper) {
+        MapSearches.script(new MapSearches.Script((target, pos) -> false, 1));
+        Settler settler = cartographer(helper);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(searches(helper).search(settler.getUUID()).isPresent(), "Searching");
+            settler.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            helper.assertTrue(searches(helper).search(settler.getUUID()).isPresent(), "Kept on unload");
+            settler.discard();
+            helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "Cancelled with the settler");
             MapSearches.script(null);
         });
     }
