@@ -2,7 +2,9 @@ package com.gilfort.civmod.datagen.handbook;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.config.CivModConfig;
+import com.gilfort.civmod.job.SkillRules;
 import com.gilfort.civmod.mission.MapSearches;
+import com.gilfort.civmod.mission.MapTarget;
 import com.gilfort.civmod.mission.MissionRules;
 import com.google.gson.JsonObject;
 import com.klikli_dev.modonomicon.api.datagen.book.BookEntryModel;
@@ -156,14 +158,15 @@ final class MissionJobEntries {
                         """,
                         mapTarget("map_fortress"), mapTarget("map_bastion"), mapTarget("map_end_city"))),
                 new HandbookPage.Text("search", "The search", HandbookChapter.text("""
-                        It searches ring by ring from the Mission Board (Nether: its X and Z divided by 8; End: 0/0), biomes
+                        It searches ring by ring from the Mission Board (Nether: its X and Z divided by %d; End: 0/0), biomes
                         every %d blocks. A mission day is worth %d biome
-                        samples or %d places where a structure could be, up to twice as many at level 100 (default).
+                        samples or %d places where a structure could be, up to twice as many at level %d (default).
 
                         The server searches a little each tick, one search at a time. A long one brings the settler home late.
                         """,
-                        MapSearches.SAMPLE_SPACING_BLOCKS, CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault(),
-                        CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.getDefault())),
+                        MapTarget.NETHER_SCALE, MapSearches.SAMPLE_SPACING_BLOCKS,
+                        CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault(),
+                        CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.getDefault(), SkillRules.MAX_LEVEL)),
                 new HandbookPage.Text("repeat", "Another place", HandbookChapter.text("""
                         The settlement remembers every place it got a map to. The next map for the same target leads somewhere else.
 
