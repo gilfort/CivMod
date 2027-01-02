@@ -401,9 +401,9 @@ public final class VillagerConversion {
         Vec3 pos = villager.position();
         settler.snapTo(pos.x, pos.y, pos.z, villager.getYRot(), villager.getXRot());
         settler.setRace(Races.HUMAN);
-        settler.setSkin(random.nextInt(SettlerSkins.COUNT));
         settler.countDaysFrom(data, settlement);
         Origins.assignConverted(level, settler, settlement, villager);
+        SkinDraw.dress(settler, random);
         rollSkills(settler.getSkills(), villager, random);
         Education.arrive(settler, random);
         settler.joinSettlement(data, settlement);

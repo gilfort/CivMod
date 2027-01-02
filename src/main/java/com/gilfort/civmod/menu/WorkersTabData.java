@@ -14,6 +14,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.job.BiomeBonuses;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerSkins;
 import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Bonuses;
@@ -259,18 +260,18 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
      * @param assignee the settler and the Job it holds here
      * @param loaded   whether the settler entity is loaded (only then its window opens and its level is known)
      * @param level    its skill level in that Job, 0 while unloaded
-     * @param skin     its skin index ({@code Settler#getSkin}), -1 while unloaded
+     * @param skin     the skin it shows ({@code Settler#shownSkin}), the base skin while unloaded
      * @param away     where it is while away (a mission, or the Nether), empty at home (also while it only reserved a mission)
      * @param auto     for a Deliveryman: its "Auto" switch (whether it also takes the automatic tasks); true for the others
      */
-    public record Worker(SettlementBlock.Assignee assignee, boolean loaded, int level, int skin, Optional<Away> away, boolean auto) {
+    public record Worker(SettlementBlock.Assignee assignee, boolean loaded, int level, Identifier skin, Optional<Away> away, boolean auto) {
 
         /** Network codec. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Worker> STREAM_CODEC = StreamCodec.composite(
                 SettlementBlock.Assignee.STREAM_CODEC, Worker::assignee,
                 ByteBufCodecs.BOOL, Worker::loaded,
                 ByteBufCodecs.VAR_INT, Worker::level,
-                ByteBufCodecs.INT, Worker::skin,
+                Identifier.STREAM_CODEC, Worker::skin,
                 Away.STREAM_CODEC.apply(ByteBufCodecs::optional), Worker::away,
                 ByteBufCodecs.BOOL, Worker::auto,
                 Worker::new);
@@ -300,13 +301,13 @@ public record WorkersTabData(Component settlementName, boolean inSettlement, boo
          */
         static Worker of(ServerLevel level, BlockPos jobBlock, SettlementBlock.Assignee assignee) {
             if (!(level.getEntity(assignee.id()) instanceof Settler settler)) {
-                return new Worker(assignee, false, 0, -1, Optional.empty(), true);
+                return new Worker(assignee, false, 0, SettlerSkins.BASE, Optional.empty(), true);
             }
             Optional<Away> away = settler.getWork().isInNether() ? Optional.of(Away.IN_THE_NETHER)
                     : settler.getWork().missionTrip().filter(MissionTrip::departed)
                             .map(trip -> new Away(Optional.of(trip.mission()), trip.returnTime()));
             boolean auto = settler.getJobs().stream().filter(job -> job.jobBlock().equals(jobBlock)).findFirst().map(SettlerJob::auto).orElse(true);
-            return new Worker(assignee, true, settler.getSkills().get(assignee.job()).level(), settler.getSkin(), away, auto);
+            return new Worker(assignee, true, settler.getSkills().get(assignee.job()).level(), settler.shownSkin(), away, auto);
         }
 
         /**

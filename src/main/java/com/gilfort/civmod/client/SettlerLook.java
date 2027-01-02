@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  * The look of a settler's body: the skin and the worn pieces. Armour is drawn, the cloth sets of the Tailor are not: they
  * would cover the skin and the job clothing (vault {@code Systems/Look.md}, decision of 2027-01-01).
  * <p>
- * It works on a render state and a skin index and never asks for a settler, so the corpse uses it too.
+ * It works on a render state and a skin id and never asks for a settler, so the corpse uses it too.
  */
 public final class SettlerLook {
 
@@ -34,12 +34,12 @@ public final class SettlerLook {
 
     /**
      * @param graphics the graphics of the screen
-     * @param skin     a settler's skin index ({@code Settler#getSkin()})
+     * @param skin     a settler's skin id ({@code Settler#shownSkin()})
      * @param x        left edge of the head
      * @param y        top edge of the head
      * @param color    the tint (white for none)
      */
-    public static void extractFace(GuiGraphicsExtractor graphics, int skin, int x, int y, int color) {
+    public static void extractFace(GuiGraphicsExtractor graphics, Identifier skin, int x, int y, int color) {
         Identifier texture = SettlerSkins.texture(skin);
         // 10 x 12 pixels on screen: the face keeps its shape and is as high as a row's head.
         blit(graphics, texture, x + 1, y, FACE_U, FACE_V, 10, 12, FACE_WIDTH, FACE_HEIGHT, color);

@@ -57,7 +57,7 @@ public final class Children {
     public static void morning(ServerLevel level, Settlement settlement, long day, RandomSource random) {
         SettlementData data = SettlementData.get(level);
         // First: a child that grows up now can pair, and its parents are free again.
-        countChildhood(level, data, settlement, day);
+        countChildhood(level, data, settlement, day, random);
         // Catches what no bed change announces: a broken bed, a partner who was not loaded.
         Couples.update(level, settlement, random);
         if (CivModConfig.BIRTHS.get() && data.claimBirthDay(settlement, day)) {
@@ -131,17 +131,18 @@ public final class Children {
         return Optional.of(Vec3.atBottomCenterOf(settler.getHomePosition()));
     }
 
-    private static void countChildhood(ServerLevel level, SettlementData data, Settlement settlement, long day) {
+    private static void countChildhood(ServerLevel level, SettlementData data, Settlement settlement, long day, RandomSource random) {
         // Members only: a homeless child pauses. Loaded only: nothing counts while the child is away from the world.
         for (UUID member : List.copyOf(settlement.members())) {
             if (level.getEntity(member) instanceof Settler child && child.isAlive() && data.births().countMorning(member, day)) {
-                growUp(level, child, data.births().of(member).orElseThrow());
+                growUp(level, child, data.births().of(member).orElseThrow(), random);
             }
         }
     }
 
-    private static void growUp(ServerLevel level, Settler child, Birth birth) {
+    private static void growUp(ServerLevel level, Settler child, Birth birth, RandomSource random) {
         child.setChild(false);
+        SkinDraw.growUp(child, random);
         SettlementChronicle.writeNamed(child, ModSettlementEntryTypes.GROWN_UP.get());
         Diary.add(child, ModDiaryEntryTypes.GROWN_UP.get(), List.of());
         // A parent that is not loaded gets no entry: a diary is part of the settler.
@@ -195,8 +196,8 @@ public final class Children {
         Vec3 pos = Vec3.upFromBottomCenterOf(cradle.bed(), BED_TOP_BLOCKS);
         child.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         child.setRace(mother.getRace());
-        child.setSkin(random.nextInt(SettlerSkins.COUNT));
         Origins.assignBorn(level, child, settlement, parents, random);
+        SkinDraw.dressChild(child, mother, father, random);
         for (Job job : ModJobs.REGISTRY) {
             child.getSkills().set(job, SettlerSkills.Skill.START);
         }

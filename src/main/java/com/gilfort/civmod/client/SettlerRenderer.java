@@ -112,7 +112,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
         HumanoidMobRenderer.extractHumanoidRenderState(settler, state, partialTicks, itemModelResolver);
         state.leftArmPose = getArmPose(settler, HumanoidArm.LEFT);
         state.rightArmPose = getArmPose(settler, HumanoidArm.RIGHT);
-        state.skin = settler.getSkin();
+        state.skin = settler.shownSkin();
         state.child = settler.isChild();
         // Vanilla draws armor on an invisible body, and a settler that is away is hidden with everything it wears. A child
         // wears none: the armour meshes do not fit its proportions.

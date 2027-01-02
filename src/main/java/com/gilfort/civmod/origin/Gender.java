@@ -5,8 +5,8 @@ import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * The gender of a settler, rolled at spawn (vault {@code Systems/Settler Origin.md}). Only the names use it for now; skins are
- * independent of it.
+ * The gender of a settler, rolled at spawn (vault {@code Systems/Settler Origin.md}). The names and the skin follow it
+ * ({@code npc.SkinDraw}).
  */
 public enum Gender implements StringRepresentable {
     /** Male: may carry a patronymic surname. */

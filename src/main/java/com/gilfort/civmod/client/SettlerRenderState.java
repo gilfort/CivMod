@@ -5,7 +5,10 @@ import java.util.Optional;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
+import com.gilfort.civmod.npc.SettlerSkins;
+
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.resources.Identifier;
 
 /**
  * What {@link SettlerRenderer} draws, for a settler and for a corpse: the humanoid state plus the skin, whether it is a
@@ -13,7 +16,7 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
  * Fisherman's cast line (none while no line is out).
  */
 class SettlerRenderState extends HumanoidRenderState {
-    int skin;
+    Identifier skin = SettlerSkins.BASE;
     boolean child;
     Optional<FishingLineRenderer.Line> line = Optional.empty();
     @Nullable Quaternionf roll;

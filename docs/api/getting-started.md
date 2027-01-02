@@ -236,6 +236,26 @@ Packs can override a Job's balancing values per job id in `data/<namespace>/civm
 
 `items` (an item id, a list or a `#tag`, optional) is matched against what the action produced; an entry without `items` counts for every action (a roll or a recipe execution). All matching entries add up, each one once per action. `amount` is `n` or `[min, max]`, `chance` defaults to 1. A mission file takes `"xp": { "amount": n | [min, max], "chance": 0–1 }` too, given only on success.
 
+## Settler skins
+
+The skins a settler can wear are a datapack list, one file per skin at `data/<namespace>/civmod_skins/<name>.json`. A skin needs no code: this file and a texture are all.
+
+```json
+{ "type": "civmod:plains", "gender": "female", "beard": false, "elder": false, "race": "civmod:human" }
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `type` | skin type; a child takes the type of one parent, and a skin type of your own is any new id | required |
+| `gender` | `male`, `female` or `neutral` (fits both) | `neutral` |
+| `beard` | the skin shows a beard; no child draws it | `false` |
+| `elder` | the skin shows grey hair; no child and no boy growing up draws it | `false` |
+| `race` | the race whose settlers draw it | required |
+
+The id of the skin is `<namespace>:<name>`, and the name is free. Its texture is `assets/<namespace>/textures/entity/settler/<name>.png` in a resource pack or the add-on, 64 × 64 in the layout of the vanilla villager. A later pack replaces a file of the same id.
+
+A settler draws its skin once, from the skins of its race that fit its gender, and saves the id. If none fits, it takes another skin and the log says so. A saved id that no pack defines is kept: the settler is drawn with `civmod:plains` until the pack is back.
+
 ## Biome bonuses
 
 Biomes give Jobs bonuses, one datapack file per bonus at `data/<namespace>/civmod_biome_bonuses/<name>.json`:

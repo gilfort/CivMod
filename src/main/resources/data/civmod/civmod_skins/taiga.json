@@ -1,0 +1,7 @@
+{
+  "type": "civmod:taiga",
+  "gender": "neutral",
+  "beard": false,
+  "elder": false,
+  "race": "civmod:human"
+}

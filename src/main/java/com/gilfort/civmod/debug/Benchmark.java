@@ -12,7 +12,7 @@ import com.gilfort.civmod.settlement.Patterns;
 import com.gilfort.civmod.settlement.StockRules;
 import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.npc.Settler;
-import com.gilfort.civmod.npc.SettlerSkins;
+import com.gilfort.civmod.npc.SkinDraw;
 import com.gilfort.civmod.registry.ModBlocks;
 import com.gilfort.civmod.registry.ModEntityTypes;
 import com.gilfort.civmod.registry.ModJobs;
@@ -224,7 +224,7 @@ public final class Benchmark {
         }
         Vec3 spawn = Vec3.atBottomCenterOf(jobBlock.offset(0, 0, 2));
         settler.snapTo(spawn.x, spawn.y, spawn.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
-        settler.setSkin(level.getRandom().nextInt(SettlerSkins.COUNT));
+        SkinDraw.dress(settler, level.getRandom());
         settler.setCustomName(Component.literal(name));
         level.addFreshEntity(settler);
         settler.joinSettlement(data, settlement);

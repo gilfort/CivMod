@@ -129,7 +129,8 @@ public class Settler extends PathfinderMob {
     /** How tall a child is next to an adult: its model is 18 px high, the adult one 32 px. */
     public static final float CHILD_SCALE = 18.0F / 32.0F;
 
-    private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
+    /** The skin to show: {@link #skin}, or the base skin while no pack defines it. */
+    private static final EntityDataAccessor<String> SKIN = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.STRING);
     /** Sleeping without bed: -1 = no, 0–3 = straw bed facing (2D value), 4–7 = bare ground facing. */
     private static final EntityDataAccessor<Integer> STRAW = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     /** The water the Fisherman has its line in; empty while it does not fish. Synched so the clients draw the line. */
@@ -195,6 +196,10 @@ public class Settler extends PathfinderMob {
     private final FishingCast fishingCast = new FishingCast();
     /** Server: the tick until which the line stays out. */
     private int castHeldUntil;
+    /** The saved skin id. */
+    private Identifier skin = SettlerSkins.BASE;
+    /** The reload of the skin pool the shown skin was looked up in. */
+    private int skinPoolVersion;
     /** Client: the last line of sight check of {@link #isSeenBy}, and the viewer's tick it was made at. */
     private boolean seen;
     private int sightCheckedAt = -SIGHT_REFRESH_TICKS;
@@ -235,7 +240,7 @@ public class Settler extends PathfinderMob {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(SKIN, 0);
+        builder.define(SKIN, SettlerSkins.BASE.toString());
         builder.define(STRAW, -1);
         builder.define(CAST_TARGET, Optional.empty());
         builder.define(VISITOR_MARKER, false);
@@ -374,17 +379,30 @@ public class Settler extends PathfinderMob {
     }
 
     /**
-     * @return the skin index (see {@link SettlerSkins})
+     * @return the saved skin id (see {@link SettlerSkins}); server only, a client knows {@link #shownSkin()}
      */
-    public int getSkin() {
-        return entityData.get(SKIN);
+    public Identifier getSkin() {
+        return skin;
     }
 
     /**
-     * @param skin the skin index
+     * @param skin the skin id, kept even while no pack defines it
      */
-    public void setSkin(int skin) {
-        entityData.set(SKIN, Math.floorMod(skin, SettlerSkins.COUNT));
+    public void setSkin(Identifier skin) {
+        this.skin = skin;
+        showSkin();
+    }
+
+    /**
+     * @return the id of the skin the settler is drawn with
+     */
+    public Identifier shownSkin() {
+        return Identifier.parse(entityData.get(SKIN));
+    }
+
+    private void showSkin() {
+        skinPoolVersion = SettlerSkins.version();
+        entityData.set(SKIN, SettlerSkins.shown(skin).toString());
     }
 
     /**
@@ -1011,6 +1029,10 @@ public class Settler extends PathfinderMob {
     public void tick() {
         long profile = level().isClientSide() ? 0L : com.gilfort.civmod.debug.CivProfiler.start();
         super.tick();
+        if (!level().isClientSide() && skinPoolVersion != SettlerSkins.version()) {
+            // A data reload may have taken the skin away or brought it back.
+            showSkin();
+        }
         if (level() instanceof ServerLevel level && work.isAway()) {
             // The AI step is skipped while away; only the work behaviour runs (return, work in the Nether, catch-up).
             work.aiStep(level);
@@ -1240,7 +1262,7 @@ public class Settler extends PathfinderMob {
         output.store("school", com.gilfort.civmod.job.SchoolRecord.CODEC, work.schoolRecord());
         work.bookTask().ifPresent(task -> output.store("book_task", com.gilfort.civmod.job.BookTask.CODEC, task));
         output.putString("race", race.toString());
-        output.putInt("skin", getSkin());
+        output.putString("skin", skin.toString());
         output.putInt("settlement", settlementId);
         output.putInt("visiting", visitedSettlementId);
         output.store("jobs", SettlerJob.CODEC.listOf(), jobs);
@@ -1267,7 +1289,7 @@ public class Settler extends PathfinderMob {
         // Settlers never use the NoGravity flag; older saves wrote it for a settler lying on straw or away.
         setNoGravity(false);
         race = Optional.ofNullable(Identifier.tryParse(input.getStringOr("race", Races.HUMAN.toString()))).orElse(Races.HUMAN);
-        setSkin(input.getIntOr("skin", 0));
+        setSkin(input.read("skin", Identifier.CODEC).orElse(SettlerSkins.BASE));
         settlementId = input.getIntOr("settlement", -1);
         setVisitedSettlementId(input.getIntOr("visiting", -1));
         jobs = input.read("jobs", SettlerJob.CODEC.listOf()).map(List::copyOf).orElse(List.of());

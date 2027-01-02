@@ -30,6 +30,7 @@ import com.gilfort.civmod.settlement.SettlementData;
 import com.gilfort.civmod.settlement.SettlementWorld;
 import com.gilfort.civmod.settlement.TestSettlements;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -86,8 +87,8 @@ public final class CorpseGameTests {
     private static final BlockPos MID_AIR = new BlockPos(12, 5, 6);
     /** Far above the floor: no ground within 8 blocks. */
     private static final BlockPos HIGH_UP = new BlockPos(6, 30, 4);
-    /** Not the default skin 0, so a lost skin shows. */
-    private static final int SKIN = 1;
+    /** Not the default skin, so a lost skin shows. */
+    private static final Identifier SKIN = CivMod.id("taiga_beard");
     private static final int XP = 42;
     static final int LIBRARY_LIMIT = 3;
     /** Long enough that no effect or fire ends during a test. */
@@ -194,7 +195,7 @@ public final class CorpseGameTests {
                 "The library forgot it");
         helper.assertTrue(scene.settlement().bedOf(id).isEmpty() && !scene.settlement().members().contains(id), "Bed and membership are free");
 
-        helper.assertTrue(corpse.skin() == SKIN && corpse.worn(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
+        helper.assertTrue(corpse.skin().equals(SKIN) && corpse.worn(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
                 && corpse.worn(EquipmentSlot.HEAD).isEmpty(), "The body shows skin and armor");
 
         assertSameAfterReload(helper, corpse);
@@ -238,7 +239,7 @@ public final class CorpseGameTests {
     /** Name, looks, race, XP, skill and diary as {@link #giveAPastAndGear} set them. */
     static void assertPast(GameTestHelper helper, Settler settler, List<DiaryEntry> diary) {
         helper.assertTrue(settler.getName().getString().equals("Berta"), "Name: " + settler.getName());
-        helper.assertTrue(settler.getSkin() == SKIN && settler.getRace().equals(Races.HUMAN), "Looks and race");
+        helper.assertTrue(settler.getSkin().equals(SKIN) && settler.getRace().equals(Races.HUMAN), "Looks and race");
         helper.assertTrue(settler.getXp().points() == XP, "XP: " + settler.getXp().points());
         helper.assertTrue(settler.getSkills().get(ModJobs.GUARD.get()).equals(new SettlerSkills.Skill(7, 3)), "Skills");
         helper.assertTrue(settler.getPast().chronicle().entries().equals(diary), "Diary: " + settler.getPast().chronicle().entries());
@@ -252,7 +253,7 @@ public final class CorpseGameTests {
         helper.assertTrue(after.savedSettler().equals(before.savedSettler()) && after.settlementId() == before.settlementId()
                 && after.jobs().equals(before.jobs()) && after.bed().equals(before.bed()) && after.deathDay() == before.deathDay(),
                 "Reloaded, it remembers the same: " + after);
-        helper.assertTrue(loaded.skin() == SKIN && loaded.worn(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "and looks the same");
+        helper.assertTrue(loaded.skin().equals(SKIN) && loaded.worn(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "and looks the same");
         helper.assertTrue(loaded.position().equals(corpse.position()) && loaded.getBoundingBox().equals(corpse.getBoundingBox())
                 && loaded.getDirection() == corpse.getDirection(), "and lies the same: " + loaded.getBoundingBox());
         helper.assertTrue(same(after.gear(level), before.gear(level)), "and keeps the gear");

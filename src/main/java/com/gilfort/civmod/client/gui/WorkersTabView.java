@@ -374,7 +374,7 @@ final class WorkersTabView implements JobBlockTabView {
         int mouseY = canvas.mouseY();
         int x = CivGui.PADDING + INDENT;
         boolean grey = !worker.opensWindow();
-        SettlerLook.extractFace(graphics, Math.max(0, worker.skin()), x, y + (ROW_HEIGHT - HEAD) / 2,
+        SettlerLook.extractFace(graphics, worker.skin(), x, y + (ROW_HEIGHT - HEAD) / 2,
                 grey ? GREY_HEAD : 0xFFFFFFFF);
         int textY = y + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
         boolean deliveryman = isDeliveryman(worker);

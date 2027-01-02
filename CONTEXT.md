@@ -43,6 +43,10 @@ _Avoid_: XP, experience
 Something a settler learns for one Job in tiers, e.g. Quick Work. Defined by `data/<namespace>/civmod_improvements/<name>.json` or registered by an add-on (`api.JobImprovement`; a file of the same id replaces it), merged into one map (`Improvement`, loaded by `Improvements`: value per tier, cost and skill minimum per tier, the Job categories and Jobs it is for). What a settler has is its `SettlerImprovements` (tier and progress per improvement, one chosen research, per Job). `Improvements.share` is what an effect asks: it counts only while the settler holds that job at that JobBlock.
 _Avoid_: Perk, upgrade (that is the JobBlock Upgrade)
 
+**Skin pool**:
+The skins settlers can wear, one datapack file each (`civmod_skins/<name>.json`, `SkinEntry`): skin type, gender, beard, elder, race. Code: `SettlerSkins` (the pool, and the base skin shown for an id without an entry), `SkinDraw` (who draws what on arrival, birth and growing up). A settler saves the id (`Settler.getSkin`) and syncs the one to show (`Settler.shownSkin`).
+_Avoid_: player skin, variant (as the name of a pool entry)
+
 **Research**:
 The EXP of a Job going into the chosen Improvement instead of the skill. The EXP of work passes `Talent.gainExp`, which offers it to `Research.absorb` first; the EXP of a studied item passes `Talent.gainStudyExp`, which does not. On top a study action pays the **Study share** (`StudyShare`): 50 % of the material EXP (75 % at level 100) into one Improvement, chosen ones at random, else a drawn one kept for one tier. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
 

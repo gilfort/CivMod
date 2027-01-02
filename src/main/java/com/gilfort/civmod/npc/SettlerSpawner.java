@@ -212,8 +212,8 @@ public final class SettlerSpawner {
         settler.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         settler.setUUID(id);
         settler.setRace(Races.HUMAN);
-        settler.setSkin(random.nextInt(SettlerSkins.COUNT));
         Origins.assign(level, settler, Channel.VISITOR, settlement);
+        SkinDraw.dress(settler, random);
         for (Job job : ModJobs.REGISTRY) {
             int start = Talent.favours(settler, job) ? VillagerConversion.rollLevel(levelCap, random) : 1;
             settler.getSkills().set(job, new SettlerSkills.Skill(start, 0));
@@ -235,8 +235,8 @@ public final class SettlerSpawner {
         List<Identifier> races = OriginData.races();
         Identifier race = races.isEmpty() ? Races.HUMAN : races.get(random.nextInt(races.size()));
         settler.setRace(race);
-        settler.setSkin(random.nextInt(SettlerSkins.COUNT));
         Origins.assignEgg(settler, random);
+        SkinDraw.dress(settler, random);
         for (Job job : ModJobs.REGISTRY) {
             settler.getSkills().set(job, SettlerSkills.Skill.START);
         }
@@ -262,10 +262,10 @@ public final class SettlerSpawner {
         Vec3 pos = findSpawnPos(level, anchor, random);
         settler.snapTo(pos.x, pos.y, pos.z, random.nextFloat() * 360.0F, 0.0F);
         settler.setRace(race);
-        settler.setSkin(random.nextInt(SettlerSkins.COUNT));
         settler.getWork().onDay(day, () -> {
             settler.countDaysFrom(data, settlement);
             Origins.assign(level, settler, channel, settlement);
+            SkinDraw.dress(settler, random);
             settler.joinSettlement(data, settlement);
             SettlementChronicle.writeNamed(settler, ModSettlementEntryTypes.ARRIVAL.get());
         });
