@@ -73,6 +73,12 @@ final class SettlerNeeds {
      * @param foodPoint whether a food point has food for the settler now
      */
     void step(ServerLevel level, long day, long dayTime, BooleanSupplier foodPoint) {
+        check(level, day, dayTime, foodPoint);
+        // Also picks up a skill level or a JobBlock level that changed since the last check.
+        settler.syncTier();
+    }
+
+    private void check(ServerLevel level, long day, long dayTime, BooleanSupplier foodPoint) {
         // Before the return: what lies in a luxury slot runs out for the homeless too.
         LuxuryPossessions.age(shell, settler.getInventory(), day);
         if (settler.isHomeless() || !Participation.NEEDS.includes(settler)) {
@@ -134,6 +140,13 @@ final class SettlerNeeds {
     }
 
     /**
+     * @return the tier the settler works in now: its tier, lower after a downgrade
+     */
+    int workingTier() {
+        return Math.min(state.workTier(), tier());
+    }
+
+    /**
      * @param job   a Job
      * @param level the capped target level of that Job
      * @return the level the settler works at instead: lower with an unmet need, and in a tool Job with an unmet tool need
@@ -173,7 +186,7 @@ final class SettlerNeeds {
                     check.tooltip());
         }).toList());
         rows.addAll(tools.rows());
-        return new NeedsReport(Math.min(state.workTier(), tier()), rows);
+        return new NeedsReport(workingTier(), rows);
     }
 
     /**

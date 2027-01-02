@@ -785,7 +785,7 @@
   "book.civmod.handbook.settlers.needs.name": "Needs",
   "book.civmod.handbook.settlers.needs.tab.text": "The Needs tab of a settler's window shows what is met.\n\nFrom tier 2 on settlers also want to feel Guarded, as the Defence chapter explains.\n\nA settler with a guard Job skips entertainment and wears armor, not cloth. A Netherminer and a\nsettler with a mission Job may wear either.\n",
   "book.civmod.handbook.settlers.needs.tab.title": "The Needs tab",
-  "book.civmod.handbook.settlers.needs.tiers.text": "The better a settler gets, the more it asks for. Its highest working skill sets its tier:\n\n- tier 1: skill 1 to 20\n- tier 2: up to 40\n- tier 3: up to 60\n- tier 4: up to 80\n- tier 5: up to 100\n",
+  "book.civmod.handbook.settlers.needs.tiers.text": "The better a settler gets, the more it asks for. Its highest working skill sets its tier:\n\n- tier 1: skill 1 to 20\n- tier 2: up to 40\n- tier 3: up to 60\n- tier 4: up to 80\n- tier 5: up to 100\n\nJob clothing carries the badge of the tier a settler works in: stone, iron, gold, emerald,\ndiamond.\n",
   "book.civmod.handbook.settlers.needs.tiers.title": "Need tiers",
   "book.civmod.handbook.settlers.new_settlers.convert.text": "Inside your settlement, use a water bottle on a Villager, then give it bread within 60 seconds\n(default items).\n\n5 minutes later it is your settler. A splash water bottle works too.\n",
   "book.civmod.handbook.settlers.new_settlers.convert.title": "Villagers",

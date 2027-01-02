@@ -78,6 +78,9 @@ public final class NeedTierGameTests {
             register(helper, "need_survives_relog", NeedTierGameTests::survivesRelog);
             register(helper, "need_catch_up_downgrade", NeedTierGameTests::catchUpDowngrade);
             register(helper, "need_report_rows", NeedTierGameTests::reportRows);
+            register(helper, "shown_tier_follows_jobs", NeedTierGameTests::shownTierFollowsJobs);
+            register(helper, "shown_tier_follows_needs", NeedTierGameTests::shownTierFollowsNeeds);
+            register(helper, "shown_tier_saved", NeedTierGameTests::shownTierSaved);
         });
     }
 
@@ -133,6 +136,53 @@ public final class NeedTierGameTests {
         settler.removeJob(low);
         helper.assertTrue(settler.getWork().needTier() == 1, "No job: tier 1: " + settler.getWork().needTier());
         end(helper, settler, high, low);
+    }
+
+    /** The synced tier of the badge follows the settler's jobs at once. */
+    private static void shownTierFollowsJobs(GameTestHelper helper) {
+        BlockPos high = place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
+        BlockPos low = place(helper, new BlockPos(3, 1, 1), ModJobs.MINER.get(), 1);
+        Settler settler = hungry(helper, low, ModJobs.MINER.get(), 90);
+        helper.assertTrue(settler.shownTier() == 1, "90 capped at 20: " + settler.shownTier());
+        settler.getSkills().set(ModJobs.LUMBERJACK.get(), new SettlerSkills.Skill(100, 0));
+        settler.addJob(new SettlerJob(ModJobs.LUMBERJACK.get(), high));
+        helper.assertTrue(settler.shownTier() == 3, "100 capped at 60: " + settler.shownTier());
+        settler.removeJob(high);
+        helper.assertTrue(settler.shownTier() == 1, "Only the level 1 JobBlock is left: " + settler.shownTier());
+        end(helper, settler, high, low);
+    }
+
+    /** The badge shows the tier the settler works in: lower after a downgrade, and up again with the next need check. */
+    private static void shownTierFollowsNeeds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos jobBlock = place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
+        Settler settler = hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), 45);
+        settler.getWork().checkNeedsNow(level, 100L);
+        helper.assertTrue(settler.shownTier() == 3, "The grace day keeps the tier: " + settler.shownTier());
+        settler.getWork().checkNeedsNow(level, 101L);
+        helper.assertTrue(settler.shownTier() == 2, "Downgraded: " + settler.shownTier());
+        settler.getWork().restoreNeeds(NeedState.START);
+        settler.getSkills().set(ModJobs.LUMBERJACK.get(), new SettlerSkills.Skill(15, 0));
+        settler.getWork().checkNeedsNow(level, 101L);
+        helper.assertTrue(settler.shownTier() == 1, "A changed skill level arrives with the next check: " + settler.shownTier());
+        end(helper, settler, jobBlock);
+    }
+
+    /** A loaded settler has its badge before its first need check. */
+    private static void shownTierSaved(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos jobBlock = place(helper, new BlockPos(1, 1, 1), ModJobs.LUMBERJACK.get(), BLOCK_LEVEL);
+        Settler settler = hungry(helper, jobBlock, ModJobs.LUMBERJACK.get(), 45);
+        settler.getWork().checkNeedsNow(level, 100L);
+        settler.getWork().checkNeedsNow(level, 101L);
+
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        settler.saveWithoutId(output);
+        Settler loaded = ModEntityTypes.SETTLER.get().create(level, EntitySpawnReason.LOAD);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        helper.assertTrue(loaded.shownTier() == 2, "Badge of the tier it was downgraded to: " + loaded.shownTier());
+        loaded.discard();
+        end(helper, settler, jobBlock);
     }
 
     /** Food is met unless the settler is in the hunger state; provisions, a full stomach count as met. */

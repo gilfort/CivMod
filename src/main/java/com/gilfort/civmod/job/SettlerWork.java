@@ -1863,6 +1863,11 @@ public final class SettlerWork {
         return needs.tier();
     }
 
+    /** @return the tier the settler works in: its need tier, lower after a downgrade */
+    public int workingTier() {
+        return needs.workingTier();
+    }
+
     /** @return where the settler stands on the need tiers (saved with it) */
     public NeedState needState() {
         return needs.state();

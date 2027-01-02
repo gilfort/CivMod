@@ -143,6 +143,8 @@ public class Settler extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> SIPPING = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** The id of the Job whose clothing the settler wears, empty for none. Synched so the clients draw it. */
     private static final EntityDataAccessor<String> SHOWN_JOB = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.STRING);
+    /** The need tier the settler works in, 1 to 5; its job clothing carries the badge of it. */
+    private static final EntityDataAccessor<Integer> SHOWN_TIER = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SHOWS_CLOTHES = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Whether the settler is a child. Synched for the clients; the server takes it from {@code Births}. */
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
@@ -251,6 +253,7 @@ public class Settler extends PathfinderMob {
         builder.define(SIPPING, false);
         builder.define(SHOWS_CLOTHES, true);
         builder.define(SHOWN_JOB, "");
+        builder.define(SHOWN_TIER, 1);
         builder.define(CHILD, false);
     }
 
@@ -633,6 +636,16 @@ public class Settler extends PathfinderMob {
         }
     }
 
+    /** @return the need tier the settler works in, 1 to 5, as the clients know it for the badge */
+    public int shownTier() {
+        return entityData.get(SHOWN_TIER);
+    }
+
+    /** Sends the tier the settler works in to the clients; nothing is sent while it stays the same. */
+    public void syncTier() {
+        entityData.set(SHOWN_TIER, work.workingTier());
+    }
+
     private void setShownJob(@Nullable Identifier job) {
         shownJob = job;
         entityData.set(SHOWN_JOB, job == null ? "" : job.toString());
@@ -643,6 +656,7 @@ public class Settler extends PathfinderMob {
         if (shownJob != null && getWorkingJobs().stream().noneMatch(job -> job.jobType().id().equals(shownJob))) {
             setShownJob(null);
         }
+        syncTier();
         GuardStride.apply(this);
         BriskStride.apply(this);
         BiomeStride.apply(this);
@@ -1350,6 +1364,8 @@ public class Settler extends PathfinderMob {
         input.read("control", com.gilfort.civmod.guard.Control.CODEC).ifPresent(work::setControl);
         input.read("guard_trades", com.gilfort.civmod.guard.GuardTrades.CODEC).ifPresent(work.controlTrades()::restore);
         past.load(input);
+        // After the jobs, skills and needs are back.
+        syncTier();
         if (level() instanceof ServerLevel server) {
             setChild(SettlementData.get(server).births().isChild(getUUID()));
         }
