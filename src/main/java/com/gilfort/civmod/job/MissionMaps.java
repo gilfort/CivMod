@@ -12,12 +12,15 @@ import com.gilfort.civmod.npc.SettlerJob;
 import com.gilfort.civmod.settlement.Settlement;
 import com.gilfort.civmod.settlement.SettlementData;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 /**
@@ -33,7 +36,8 @@ final class MissionMaps {
     }
 
     /**
-     * Starts the search of a map mission at its departure, from the board; other missions have none.
+     * Starts the search of a map mission at its departure, from the board's place in the target's dimension; other missions have
+     * none.
      *
      * @param job the settler's Mission Job at the board
      */
@@ -49,7 +53,7 @@ final class MissionMaps {
                 .map(settlement -> settlement.mapMemory().of(trip.mission()))
                 .orElse(List.of());
         MapSearches.of(level.getServer()).start(shell.settler().getUUID(), new MapSearches.Wanted(trip.mission(), reported),
-                trip.board(), quota);
+                mission.map().get().searchStart(trip.board()), quota);
     }
 
     /**
@@ -98,11 +102,18 @@ final class MissionMaps {
     }
 
     private static ItemStack map(ServerLevel level, Mission mission, MapTarget target, BlockPos place) {
-        ServerLevel overworld = level.getServer().overworld();
-        ItemStack map = MapItem.create(overworld, place.getX(), place.getZ(), MAP_SCALE, true, true);
-        MapItem.renderBiomePreviewMap(overworld, map);
+        // The search found a place there, so the level exists.
+        ServerLevel searched = level.getServer().getLevel(target.dimension());
+        ItemStack map = MapItem.create(searched, place.getX(), place.getZ(), MAP_SCALE, true, true);
+        MapItem.renderBiomePreviewMap(searched, map);
         MapItemSavedData.addTargetDecoration(map, place, "+", target.decoration());
         map.set(DataComponents.ITEM_NAME, Component.translatable("civmod.mission.map.name", mission.title()));
+        if (!target.dimension().equals(Level.OVERWORLD)) {
+            // A player cannot read the coordinates off a map of another dimension before going there.
+            map.set(DataComponents.LORE, new ItemLore(List.of(Component
+                    .translatable("civmod.mission.map.coordinates", Integer.toString(place.getX()), Integer.toString(place.getZ()))
+                    .withStyle(style -> style.withColor(ChatFormatting.GRAY).withItalic(false)))));
+        }
         return map;
     }
 }

@@ -13,7 +13,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -39,9 +41,22 @@ public final class StructureCandidatesGameTests {
 
     @SubscribeEvent
     static void onRegister(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, helper -> helper.register(
-                ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id("cartographer_vanilla_structures")),
-                StructureCandidatesGameTests::vanillaStructures));
+        event.register(Registries.TEST_FUNCTION, helper -> {
+            helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id("cartographer_vanilla_structures")),
+                    StructureCandidatesGameTests::vanillaStructures);
+            helper.register(ResourceKey.create(Registries.TEST_FUNCTION, CivMod.id("cartographer_vanilla_dimension_structures")),
+                    StructureCandidatesGameTests::vanillaDimensionStructures);
+        });
+    }
+
+    /**
+     * Fortresses and bastions (one weighted set) in the Nether and end cities in the End are found within a three-day quota, and
+     * generating the structure at the spot yields pieces.
+     */
+    private static void vanillaDimensionStructures(GameTestHelper helper) {
+        assertFinds(helper, LevelStem.NETHER, Level.NETHER, BuiltinStructures.FORTRESS, BuiltinStructures.BASTION_REMNANT);
+        assertFinds(helper, LevelStem.END, Level.END, BuiltinStructures.END_CITY);
+        helper.succeed();
     }
 
     /**
@@ -49,30 +64,37 @@ public final class StructureCandidatesGameTests {
      * one-day quota, and generating the structure at the spot yields pieces.
      */
     private static void vanillaStructures(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+        assertFinds(helper, LevelStem.OVERWORLD, Level.OVERWORLD, BuiltinStructures.VILLAGE_PLAINS, BuiltinStructures.PILLAGER_OUTPOST,
+                BuiltinStructures.STRONGHOLD);
+        helper.succeed();
+    }
+
+    @SafeVarargs
+    private static void assertFinds(GameTestHelper helper, ResourceKey<LevelStem> stem, ResourceKey<Level> dimension,
+            ResourceKey<Structure>... targets) {
+        ServerLevel level = helper.getLevel().getServer().getLevel(dimension);
         RegistryAccess registries = level.registryAccess();
         NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) registries.lookupOrThrow(Registries.WORLD_PRESET)
-                .getOrThrow(WorldPresets.NORMAL).value().createWorldDimensions().overworld();
+                .getOrThrow(WorldPresets.NORMAL).value().createWorldDimensions().get(stem).orElseThrow().generator();
         RandomState random = RandomState.create(registries.lookupOrThrow(Registries.NOISE), SEED, generator.generatorSettings().value());
         ChunkGeneratorStructureState state = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, SEED);
         StructureCandidates.World world = new StructureCandidates.World(state, generator, generator.getBiomeSource(), level,
                 level.getStructureTemplateManager(), registries);
         List<StructureSet> sets = state.possibleStructureSets().stream().map(Holder::value).toList();
-        for (var key : List.of(BuiltinStructures.VILLAGE_PLAINS, BuiltinStructures.PILLAGER_OUTPOST, BuiltinStructures.STRONGHOLD)) {
+        for (ResourceKey<Structure> key : targets) {
             Holder<Structure> target = registries.lookupOrThrow(Registries.STRUCTURE).getOrThrow(key);
             StructureCandidates candidates = new StructureCandidates(world, sets, HolderSet.direct(target), BlockPos.ZERO);
-            StructureCandidates.Candidate found = IntStream.range(0, 200)
+            StructureCandidates.Candidate found = IntStream.range(0, 600)
                     .mapToObj(candidates::candidate)
                     .flatMap(candidate -> candidate.stream())
                     .filter(candidates::generates)
                     .findFirst()
                     .orElse(null);
             helper.assertTrue(found != null, "Not found: " + key.identifier());
-            helper.assertTrue(target.value().generate(target, level.dimension(), registries, generator, generator.getBiomeSource(),
+            helper.assertTrue(target.value().generate(target, dimension, registries, generator, generator.getBiomeSource(),
                     random.createClimateSampler(SamplerContext.builder().enableCaches().build()),
                     random, level.getStructureTemplateManager(), SEED, found.chunk(), 0, level, target.value().biomes()::contains).isValid(),
                     "Nothing generates at " + found.place() + ": " + key.identifier());
         }
-        helper.succeed();
     }
 }

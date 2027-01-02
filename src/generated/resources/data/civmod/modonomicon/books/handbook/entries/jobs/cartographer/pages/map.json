@@ -5,7 +5,7 @@
   },
   "id": "map",
   "show_title_separator": true,
-  "sort_number": 6,
+  "sort_number": 7,
   "text": "book.civmod.handbook.jobs.cartographer.map.text",
   "title": "book.civmod.handbook.jobs.cartographer.map.title"
 }

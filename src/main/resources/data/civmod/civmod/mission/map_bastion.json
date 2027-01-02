@@ -1,0 +1,11 @@
+{
+  "title": { "translate": "mission.civmod.map_bastion" },
+  "description": { "translate": "mission.civmod.map_bastion.description" },
+  "icon": "minecraft:gilded_blackstone",
+  "map": { "structures": "minecraft:bastion_remnant", "dimension": "minecraft:the_nether" },
+  "days": 3,
+  "recommended_level": 85,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10,
+  "upgrade": "civmod:nether"
+}

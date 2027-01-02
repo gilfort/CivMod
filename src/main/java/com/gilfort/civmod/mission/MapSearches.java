@@ -50,8 +50,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * The map searches of all settlers on map missions (vault {@code Jobs/Cartographer.md}), saved once per server so they go on
  * after a restart, also while their settlers are not loaded. One search runs at a time, in the order they started, for at most
- * the configured time per tick. It reads only what the Overworld's generator computes from the seed: no chunk is loaded and
- * nothing is read from disk. A search takes candidates ring by ring around the start, samples of a grid for a biome and
+ * the configured time per tick. It reads only what the generator of the target's dimension computes from the seed: no chunk is
+ * loaded and nothing is read from disk. A search takes candidates ring by ring around the start, samples of a grid for a biome and
  * {@link StructureCandidates} for a structure, and passes by the places its settlement was given maps to before.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
@@ -285,15 +285,22 @@ public final class MapSearches extends SavedData {
      */
     private static Optional<IntFunction<Optional<BlockPos>>> hits(MinecraftServer server, Search search) {
         Optional<MapTarget> target = Missions.get(server.registryAccess(), search.wanted().mission()).flatMap(Mission::map);
-        return target.flatMap(found -> found.biomes().isPresent()
-                ? biomeHits(server, found, found.biomes().get(), search.origin())
-                : structureHits(server, found, search.origin()))
-                .map(hits -> passingBy(hits, search.wanted().reported(), apart(server, target.get())));
+        return target.flatMap(found -> {
+            ServerLevel level = server.getLevel(found.dimension());
+            if (level == null) {
+                LOGGER.warn("No dimension {} for a map mission", found.dimension().identifier());
+                return Optional.empty();
+            }
+            Optional<IntFunction<Optional<BlockPos>>> hits = found.biomes().isPresent()
+                    ? biomeHits(level, found, found.biomes().get(), search.origin())
+                    : structureHits(level, found, search.origin());
+            return hits.map(unreported -> passingBy(unreported, search.wanted().reported(), apart(level, found)));
+        });
     }
 
     /** The blocks a hit has to be from every reported place: for a structure any other position will do. */
-    private static long apart(MinecraftServer server, MapTarget target) {
-        return target.biomes().isPresent() ? Math.max(1, biomeRepeatDistance(server.overworld().getChunkSource().getGenerator())) : 1;
+    private static long apart(ServerLevel level, MapTarget target) {
+        return target.biomes().isPresent() ? Math.max(1, biomeRepeatDistance(level.getChunkSource().getGenerator())) : 1;
     }
 
     /** The same hits without those nearer than {@code apart} blocks to a reported place, horizontally. */
@@ -310,30 +317,29 @@ public final class MapSearches extends SavedData {
         return Optional.of(pos).filter(place -> script != null && script.sampler().matches(target, place));
     }
 
-    private static Optional<IntFunction<Optional<BlockPos>>> biomeHits(MinecraftServer server, MapTarget target, HolderSet<Biome> biomes,
+    private static Optional<IntFunction<Optional<BlockPos>>> biomeHits(ServerLevel level, MapTarget target, HolderSet<Biome> biomes,
             BlockPos origin) {
         if (script != null) {
             return Optional.of(number -> scripted(target, sample(origin, number)));
         }
-        ServerLevel overworld = server.overworld();
-        BiomeSource source = overworld.getChunkSource().getGenerator().getBiomeSource();
+        BiomeSource source = level.getChunkSource().getGenerator().getBiomeSource();
         if (source.possibleBiomes().stream().noneMatch(biomes::contains)) {
             return Optional.empty();
         }
-        BiomeResolver resolver = source.createCachingResolver(overworld.getChunkSource().randomState());
+        BiomeResolver resolver = source.createCachingResolver(level.getChunkSource().randomState());
         return Optional.of(number -> Optional.of(sample(origin, number)).filter(pos -> biomes.contains(resolver.getNoiseBiome(
                 QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ())))));
     }
 
     /** A scripted search takes the candidates of the shipped structure sets: the GameTest world generates no structures. */
-    private static Optional<IntFunction<Optional<BlockPos>>> structureHits(MinecraftServer server, MapTarget target, BlockPos origin) {
-        ServerLevel overworld = server.overworld();
+    private static Optional<IntFunction<Optional<BlockPos>>> structureHits(ServerLevel level, MapTarget target, BlockPos origin) {
+        MinecraftServer server = level.getServer();
         Optional<HolderSet<Structure>> structures = target.structures().flatMap(name -> resolve(server.registryAccess(), name));
         if (structures.isEmpty()) {
             LOGGER.warn("No structure {} for a map mission", target.structures());
             return Optional.empty();
         }
-        StructureCandidates.World world = StructureCandidates.World.of(overworld);
+        StructureCandidates.World world = StructureCandidates.World.of(level);
         if (script != null) {
             List<StructureSet> sets = server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().map(Holder::value).toList();
             StructureCandidates candidates = new StructureCandidates(world, sets, structures.get(), origin);

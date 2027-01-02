@@ -145,8 +145,19 @@ final class MissionJobEntries {
                         """,
                         mapTarget("map_trial_chambers"), mapTarget("map_monument"), mapTarget("map_mansion"),
                         mapTarget("map_stronghold"), mapTarget("map_ancient_city"))),
+                new HandbookPage.Text("dimensions", "Nether and End", HandbookChapter.text("""
+                        A Nether or End Upgrade on the Mission Board adds these:
+
+                        - Nether Fortress: %s
+                        - Bastion Remnant: %s
+                        - End City (End Upgrade): %s
+
+                        The map shows that dimension, and its tooltip states X and Z.
+                        """,
+                        mapTarget("map_fortress"), mapTarget("map_bastion"), mapTarget("map_end_city"))),
                 new HandbookPage.Text("search", "The search", HandbookChapter.text("""
-                        It searches ring by ring from the Mission Board, biomes every %d blocks. A mission day is worth %d biome
+                        It searches ring by ring from the Mission Board (Nether: its X and Z divided by 8; End: 0/0), biomes
+                        every %d blocks. A mission day is worth %d biome
                         samples or %d places where a structure could be, up to twice as many at level 100 (default).
 
                         The server searches a little each tick, one search at a time. A long one brings the settler home late.

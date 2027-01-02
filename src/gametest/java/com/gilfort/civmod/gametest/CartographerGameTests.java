@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.api.Job;
@@ -19,9 +20,14 @@ import com.gilfort.civmod.mission.MissionRules;
 import com.gilfort.civmod.mission.Missions;
 import com.gilfort.civmod.mission.OutcomeRules;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.registry.ModBlocks;
+import com.gilfort.civmod.registry.ModItems;
 import com.gilfort.civmod.registry.ModJobs;
 import com.gilfort.civmod.settlement.Settlement;
+import com.gilfort.civmod.mission.MissionOffer;
+import com.gilfort.civmod.settlement.MissionOffers;
 import com.gilfort.civmod.settlement.SettlementData;
+import com.gilfort.civmod.settlement.TestSettlements;
 import com.mojang.serialization.Codec;
 
 import net.minecraft.core.BlockPos;
@@ -31,11 +37,17 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.MapDecorations;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -71,6 +83,8 @@ public final class CartographerGameTests {
             TestFunctions.register(helper, "cartographer_other_biome", CartographerGameTests::otherBiome);
             TestFunctions.register(helper, "cartographer_other_structure", CartographerGameTests::otherStructure);
             TestFunctions.register(helper, "cartographer_repeat_distance", CartographerGameTests::repeatDistance);
+            TestFunctions.register(helper, "cartographer_nether_map", CartographerGameTests::netherMap);
+            TestFunctions.register(helper, "cartographer_end_map", CartographerGameTests::endMap);
         });
     }
 
@@ -78,7 +92,11 @@ public final class CartographerGameTests {
     private record Target(String name, int level, int days) {
     }
 
-    /** Unlocked by a cartography table; the overworld targets with the days and levels of the spec. */
+    /** What a Nether or End mission is expected to be. */
+    private record Far(String name, int level, ResourceKey<Level> dimension, String upgrade) {
+    }
+
+    /** Unlocked by a cartography table; the targets with the days and levels of the spec. */
     private static void missions(GameTestHelper helper) {
         helper.assertTrue(ModJobs.CARTOGRAPHER.get().parent().filter(ModJobs.ADVENTURER.get()::equals).isPresent(),
                 "A Specialization of the Adventurer");
@@ -97,6 +115,20 @@ public final class CartographerGameTests {
             helper.assertTrue(mission.recommendedLevel() == target.level() && mission.days() == target.days(),
                     target.name() + ": level " + mission.recommendedLevel() + ", days " + mission.days());
             helper.assertTrue(mission.map().isPresent() && mission.maxPerOffer() == 1, target.name() + ": one map target per offer");
+            helper.assertTrue(mission.map().get().dimension().equals(Level.OVERWORLD) && mission.upgrade().isEmpty(),
+                    target.name() + ": in the Overworld, without an upgrade");
+        }
+        for (Far far : List.of(new Far("map_fortress", 80, Level.NETHER, "nether"), new Far("map_bastion", 85, Level.NETHER, "nether"),
+                new Far("map_end_city", 90, Level.END, "end"))) {
+            Mission mission = missions.get(CivMod.id(far.name()));
+            helper.assertTrue(mission != null, "Mission " + far.name() + " missing: " + missions.keySet());
+            helper.assertTrue(mission.jobs().equals(List.of(ModJobs.CARTOGRAPHER.get())) && mission.maxPerOffer() == 1,
+                    far.name() + ": Cartographer only, one per offer");
+            helper.assertTrue(mission.recommendedLevel() == far.level() && mission.days() == 3,
+                    far.name() + ": level " + mission.recommendedLevel() + ", days " + mission.days());
+            helper.assertTrue(mission.map().orElseThrow().dimension().equals(far.dimension())
+                    && mission.upgrade().filter(upgrade -> upgrade.is(CivMod.id(far.upgrade()))).isPresent(),
+                    far.name() + ": dimension and upgrade " + mission.upgrade());
         }
         helper.succeed();
     }
@@ -131,6 +163,7 @@ public final class CartographerGameTests {
                     "Named after the target: " + map.get(DataComponents.ITEM_NAME));
             MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
             helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            helper.assertTrue(map.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().isEmpty(), "No coordinates in the Overworld");
             helper.assertTrue(searches(helper).search(settler.getUUID()).isEmpty(), "The search is over");
             MapSearches.script(null);
         });
@@ -376,6 +409,69 @@ public final class CartographerGameTests {
         helper.assertTrue(MapSearches.biomeRepeatDistance(flat) == 500, "Default: " + MapSearches.biomeRepeatDistance(flat));
         helper.assertTrue(MapSearches.biomeRepeatDistance(large) == 2000, "Large Biomes: " + MapSearches.biomeRepeatDistance(large));
         helper.succeed();
+    }
+
+    /** The Nether search starts at the board's x and z divided by 8; the map shows the Nether and states X and Z. */
+    private static void netherMap(GameTestHelper helper) {
+        BlockPos board = helper.absolutePos(MissionRunGameTests.BOARD);
+        // Nether fortresses and bastions share one grid of 27 chunks.
+        farMap(helper, ModItems.NETHER_UPGRADE.get(), "map_fortress", Level.NETHER, 27,
+                new BlockPos(Math.floorDiv(board.getX(), 8), 0, Math.floorDiv(board.getZ(), 8)));
+    }
+
+    /** The End search starts at 0/0, wherever the board is; the map shows the End and states X and Z. */
+    private static void endMap(GameTestHelper helper) {
+        farMap(helper, ModItems.END_UPGRADE.get(), "map_end_city", Level.END, 20, BlockPos.ZERO);
+    }
+
+    /** Runs a mission whose first candidate hits; {@code spacing} is the grid of the target's structure set, in chunks. */
+    private static void farMap(GameTestHelper helper, Item upgrade, String name, ResourceKey<Level> dimension, int spacing,
+            BlockPos start) {
+        List<BlockPos> candidates = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            candidates.add(pos);
+            return target.dimension().equals(dimension);
+        }, 100_000));
+        TestSettlements.setBlock(helper, MissionRunGameTests.BOARD, ModBlocks.MISSION_BOARD.get());
+        CraftingUpgradeGameTests.click(helper, helper.makeMockPlayer(GameType.SURVIVAL), MissionRunGameTests.BOARD, new ItemStack(upgrade));
+        Settler settler = MissionRunGameTests.missionSettler(helper, ModJobs.CARTOGRAPHER.get(), "Cartographer",
+                mission -> mission.title().equals(Component.translatable("mission.civmod." + name)));
+        assignMarked(helper, settler);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(candidates.size() == 1, "The first candidate: " + candidates);
+            BlockPos place = candidates.get(0);
+            helper.assertTrue(cell(place.getX(), spacing) == cell(start.getX(), spacing)
+                    && cell(place.getZ(), spacing) == cell(start.getZ(), spacing), "Starts at " + start + ": " + place);
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
+            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
+            ItemStack map = brought.get(0);
+            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            helper.assertTrue(MapItem.getSavedData(map, helper.getLevel()).dimension.equals(dimension), "A map of " + dimension);
+            List<String> lore = map.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().stream()
+                    .map(line -> line.getString()).toList();
+            helper.assertTrue(lore.equals(List.of(Component.translatable("civmod.mission.map.coordinates",
+                    Integer.toString(place.getX()), Integer.toString(place.getZ())).getString())), "X and Z in the tooltip: " + lore);
+            helper.assertTrue(settlement(helper).mapMemory().of(trip.mission()).equals(List.of(place)),
+                    "Remembered: " + settlement(helper).mapMemory());
+            MapSearches.script(null);
+        });
+    }
+
+    /** The player assigns the marked mission: the settler takes it whatever its level. */
+    private static void assignMarked(GameTestHelper helper, Settler settler) {
+        List<MissionOffer.Entry> offer = MissionRunGameTests.offer(helper);
+        int marked = IntStream.range(0, offer.size()).filter(index -> offer.get(index).marked()).findFirst().orElseThrow();
+        helper.assertTrue(MissionOffers.assign(SettlementData.get(helper.getLevel()), helper.absolutePos(MissionRunGameTests.BOARD),
+                marked, offer.get(marked).mission(), settler.getUUID(), ModJobs.CARTOGRAPHER.get(),
+                Missions.all(helper.getLevel().registryAccess())), "Assigned");
+    }
+
+    /** The grid cell of a block coordinate. */
+    private static int cell(int block, int spacingChunks) {
+        return Math.floorDiv(block >> 4, spacingChunks);
     }
 
     private static Settlement settlement(GameTestHelper helper) {
