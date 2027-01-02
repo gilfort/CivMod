@@ -694,9 +694,9 @@ public final class ConversationGameTests {
 
         rolls.value = GREETING;
         calm.getWork().decideNow(level);
-        helper.assertTrue(calm.getWork().social().looking().isEmpty() && !calm.isSwinging(), "Nobody greets a fleeing settler");
+        helper.assertTrue(calm.getWork().social().looking().isEmpty() && !calm.isGreeting(), "Nobody greets a fleeing settler");
         fleeing.getWork().decideNow(level);
-        helper.assertTrue(fleeing.getWork().social().looking().isEmpty() && !fleeing.isSwinging(), "...and it greets nobody");
+        helper.assertTrue(fleeing.getWork().social().looking().isEmpty() && !fleeing.isGreeting(), "...and it greets nobody");
 
         zombie.discard();
         SocialGameTests.end(calm, fleeing);

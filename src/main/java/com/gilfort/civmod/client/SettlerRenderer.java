@@ -1,8 +1,11 @@
 package com.gilfort.civmod.client;
 
+import java.util.Optional;
+
 import org.joml.Quaternionf;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.clothing.ClothingRules;
 import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
 import com.gilfort.civmod.npc.SettlerSkins;
@@ -12,7 +15,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
-import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -27,6 +30,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.CrossbowItem;
@@ -42,7 +46,8 @@ import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 /**
  * Renders settlers with their villager-humanoid model ({@link SettlerModel}), skin and job clothing with its tier badge ({@link JobClothingLayer}). The worn pieces are drawn as armour
- * on vanilla's zombie villager armour meshes; cloth is left out ({@link SettlerLook}).
+ * on vanilla's zombie villager armour meshes, sleeves split at the elbow; cloth is left out ({@link SettlerLook}).
+ * While the greeting gesture plays, a held item is hidden.
  * <p>
  * The name tag is shown within {@value #NAME_DISTANCE} blocks and only with line of sight. Sleeping settlers lie on their
  * left side, right side or back ({@link SleepingPose}). Sitting settlers take the vanilla passenger pose, lowered to the
@@ -73,6 +78,8 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
     private static final ModelLayerLocation ADULT = new ModelLayerLocation(CivMod.id("settler"), "main");
     private static final ModelLayerLocation BARE_HEADED = new ModelLayerLocation(CivMod.id("settler"), "no_hat");
     private static final ModelLayerLocation CHILD = new ModelLayerLocation(CivMod.id("child_settler"), "main");
+    private static final ArmorModelSet<ModelLayerLocation> ARMOUR = new ArmorModelSet<>(armourLayer("helmet"),
+            armourLayer("chestplate"), armourLayer("leggings"), armourLayer("boots"));
     /** The item model of a rod with the line out (an item definition of this mod that points at vanilla's cast model). */
     private static final Identifier CAST_ROD_MODEL = CivMod.id("fishing_rod_cast");
     /** The rod the cast copy was made from, and that copy (render thread only). */
@@ -93,14 +100,22 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
         addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache(), VillagerRenderer.CUSTOM_HEAD_TRANSFORMS));
         addLayer(new WingsLayer<>(this, context.getModelSet(), context.getEquipmentRenderer()));
         addLayer(new ItemInHandLayer<>(this));
-        addLayer(new HumanoidArmorLayer<>(this, ArmorModelSet.bake(ModelLayers.ZOMBIE_VILLAGER_ARMOR, context.getModelSet(),
-                HumanoidModel<SettlerRenderState>::new), context.getEquipmentRenderer()));
+        addLayer(new HumanoidArmorLayer<>(this, ArmorModelSet.bake(ARMOUR, context.getModelSet(), SettlerModel::new),
+                context.getEquipmentRenderer()));
     }
 
     static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(ADULT, SettlerModel::createBodyLayer);
         event.registerLayerDefinition(BARE_HEADED, SettlerModel::createNoHatLayer);
         event.registerLayerDefinition(CHILD, () -> SettlerModel.createBodyLayer().apply(HumanoidModel.BABY_TRANSFORMER));
+        ArmorModelSet<LayerDefinition> armour = SettlerModel.createArmorLayers();
+        for (EquipmentSlot slot : ClothingRules.SLOTS) {
+            event.registerLayerDefinition(ARMOUR.get(slot), () -> armour.get(slot));
+        }
+    }
+
+    private static ModelLayerLocation armourLayer(String piece) {
+        return new ModelLayerLocation(CivMod.id("settler"), piece);
     }
 
     @Override
@@ -143,6 +158,17 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
             raiseToMouth(settler, state);
         }
         lieInBed(settler, state, size);
+        state.greet.copyFrom(settler.greetGesture().state());
+        if (settler.isGreeting()) {
+            emptyHands(state);
+        }
+    }
+
+    /** The greeting hand is empty, and so is the other: a held item and a cast line are hidden while the gesture plays. */
+    private static void emptyHands(SettlerRenderState state) {
+        state.rightHandItemState.clear();
+        state.leftHandItemState.clear();
+        state.line = Optional.empty();
     }
 
     /** Tonight's side pose of a sleeper, and how far it is moved up or down to lie on the bed; nothing while awake. */

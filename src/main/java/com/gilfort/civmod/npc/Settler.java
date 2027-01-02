@@ -150,6 +150,8 @@ public class Settler extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Settler.class, EntityDataSerializers.BOOLEAN);
     /** Entity event: a fish bites, the client dips the bobber and reels in the line. */
     private static final byte FISH_CAUGHT_EVENT = 100;
+    /** Entity event: the settler greets, the client plays the gesture. */
+    private static final byte GREET_EVENT = 101;
     /** Ticks the line stays out after the work last asked for it (the work asks every tick). */
     private static final int CAST_HOLD_TICKS = 5;
     /** Ticks a line of sight check for the name tag stays valid. */
@@ -200,6 +202,7 @@ public class Settler extends PathfinderMob {
     private final GoalSelector sittingLook = new GoalSelector();
     /** Client: the timeline of the cast line ({@link #castTarget()}). */
     private final FishingCast fishingCast = new FishingCast();
+    private final GreetGesture greetGesture = new GreetGesture();
     /** Server: the tick until which the line stays out. */
     private int castHeldUntil;
     /** The saved skin id. */
@@ -325,6 +328,26 @@ public class Settler extends PathfinderMob {
         }
     }
 
+    /** Server: the settler greets with its gesture, here and on the clients nearby. */
+    public void greet() {
+        greetGesture.start(tickCount);
+        level().broadcastEntityEvent(this, GREET_EVENT);
+    }
+
+    /**
+     * @return whether the greeting gesture plays now
+     */
+    public boolean isGreeting() {
+        return greetGesture.plays(tickCount);
+    }
+
+    /**
+     * @return client: the greeting gesture to animate
+     */
+    public GreetGesture greetGesture() {
+        return greetGesture;
+    }
+
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
@@ -361,6 +384,8 @@ public class Settler extends PathfinderMob {
     public void handleEntityEvent(byte id) {
         if (id == FISH_CAUGHT_EVENT) {
             fishingCast.caught(level().getGameTime());
+        } else if (id == GREET_EVENT) {
+            greetGesture.start(tickCount);
         } else {
             super.handleEntityEvent(id);
         }

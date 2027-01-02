@@ -402,7 +402,7 @@ public final class VisitorDayGameTests {
         end(helper, inn, List.of(settler));
     }
 
-    /** The visitor greets a settler it sees (an arm swing); a greeting gives no points. */
+    /** The visitor greets a settler it sees (the greeting gesture); a greeting gives no points. */
     private static void visitorGreets(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Inn inn = newInn(helper);
@@ -413,7 +413,7 @@ public final class VisitorDayGameTests {
 
         roll[0] = GREETING;
         visitor.visitorDay().decideNow(level);
-        helper.assertTrue(visitor.isSwinging(), "The visitor greets the settler with an arm swing");
+        helper.assertTrue(visitor.isGreeting(), "The visitor greets the settler with the greeting gesture");
         helper.assertTrue(value(settler) == 0.0 && value(visitor) == 0.0, "A greeting gives no points");
         end(helper, inn, List.of(settler));
     }

@@ -120,7 +120,7 @@ A settler's look for company in its staggered 5 second decision step: other sett
 _Avoid_: Running the check in catch-up; a second place that decides who can be interrupted
 
 **Greeting**:
-The 30 % share of the meeting check: a head turn towards the other (about 1.5 seconds) and one arm swing; the settler keeps walking or working. It needs line of sight and works at the full 6 blocks. The same pair (settler and settler, or settler and player) greets again after 1200 ticks at the earliest; the cooldown is written on both settlers and not saved. A greeting gives no points. Code: `SettlerSocial` (`greet`, `tickLook`, the pair map), `SettlerWork.socialTick`.
+The 30 % share of the meeting check: a head turn towards the other (about 1.5 seconds) and the greeting gesture (`GreetGesture`, 2.2 seconds); the settler keeps walking or working. It needs line of sight and works at the full 6 blocks. The same pair (settler and settler, or settler and player) greets again after 1200 ticks at the earliest; the cooldown is written on both settlers and not saved. A greeting gives no points. Code: `SettlerSocial` (`greet`, `tickLook`, the pair map), `SettlerWork.socialTick`.
 _Avoid_: Saving the pair cooldown; giving Entertainment for a greeting
 
 **Threatened**:
