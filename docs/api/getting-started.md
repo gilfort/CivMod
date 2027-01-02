@@ -258,7 +258,7 @@ A settler draws its skin once, from the skins of its race that fit its gender, a
 
 ## Job clothing
 
-A settler wears a vanilla villager profession layer over its skin, for the Job it worked last. Which one is a client asset, one file per Job at `assets/<namespace>/civmod_job_looks/<path>.json`, where `<namespace>:<path>` is the Job id. An add-on ships it for its own Jobs, and a resource pack replaces the file of any Job.
+A settler wears a villager profession layer over its skin, for the Job it worked last: a vanilla one, or a layer of its own where no vanilla profession fits. Which one is a client asset, one file per Job at `assets/<namespace>/civmod_job_looks/<path>.json`, where `<namespace>:<path>` is the Job id. An add-on ships it for its own Jobs, and a resource pack replaces the file of any Job.
 
 ```json
 {
@@ -270,11 +270,15 @@ A settler wears a vanilla villager profession layer over its skin, for the Job i
 
 | Field | Meaning | Default |
 |---|---|---|
-| `profession` | villager profession; the layer is `textures/entity/zombie_villager/profession/<path>.png` of its namespace | required |
+| `profession` | villager profession; the layer is `textures/entity/zombie_villager/profession/<path>.png` of its namespace, so a name in your own namespace brings your own layer | required |
 | `hat` | whether the layer is drawn with its hat; a helmet hides the hat either way | `true` |
 | `tint` | colour the profession layer is multiplied with, as `"#rrggbb"`; it can only darken a pixel | none |
 
 A Job without a file shows no clothing.
+
+### Own layer
+
+A Job that no vanilla profession fits gets a full layer of its own: name it in the job look file, for example `"profession": "jeweler:jeweler"`, and put the texture at `assets/jeweler/textures/entity/zombie_villager/profession/jeweler.png`. It is 64 x 64 in the layout of the zombie villager, like the overlay below, and there is nothing else to register. The mod does this for the Adventurer, Archaeologian, Bard, Administrator and Deliveryman, so a resource pack restyles those at `assets/civmod/textures/entity/zombie_villager/profession/<path>.png`.
 
 ### Overlay
 

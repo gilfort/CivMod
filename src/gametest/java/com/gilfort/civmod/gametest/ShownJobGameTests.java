@@ -289,7 +289,7 @@ public final class ShownJobGameTests {
 
     /**
      * Every built Job has its job look file with the profession of the table; the Gatherer alone shows it without the hat.
-     * The five with a layer of their own have none yet.
+     * The five that no vanilla profession fits name a layer of the mod, which is a texture in the skin layout.
      */
     private static void looks(GameTestHelper helper) {
         PROFESSIONS.forEach((profession, jobs) -> jobs.forEach(job -> {
@@ -297,6 +297,14 @@ public final class ShownJobGameTests {
             helper.assertTrue(look != null && look.profession().equals(Identifier.withDefaultNamespace(profession))
                     && look.hat() != job.equals("gatherer"), job + " wears the " + profession + " layer: " + look);
         }));
+        OWN_LAYER.forEach(job -> {
+            JobLook look = look(helper, job).orElse(null);
+            helper.assertTrue(look != null && look.profession().equals(CivMod.id(job)) && look.hat() && look.tint().isEmpty(),
+                    job + " wears a layer of its own: " + look);
+            Optional<BufferedImage> layer = image(look.professionTexture());
+            helper.assertTrue(layer.isPresent() && layer.get().getWidth() == 64 && layer.get().getHeight() == 64,
+                    "The layer of " + job + " is there in the skin layout: " + look.professionTexture());
+        });
         List<String> listed = PROFESSIONS.values().stream().flatMap(List::stream).toList();
         for (Job job : ModJobs.REGISTRY) {
             if (job.id().getNamespace().equals(CivMod.MOD_ID) && !job.id().getPath().startsWith("gametest_")) {

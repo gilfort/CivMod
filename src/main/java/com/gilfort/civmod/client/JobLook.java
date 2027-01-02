@@ -12,7 +12,8 @@ import net.minecraft.util.ExtraCodecs;
  * How a settler of one Job is clothed: the client asset {@code assets/<namespace>/civmod_job_looks/<job id>.json}, so a
  * resource pack or an add-on changes it without the server (vault {@code Systems/Look.md}).
  *
- * @param profession the vanilla villager profession whose layer the settler wears
+ * @param profession the villager profession whose layer the settler wears: a vanilla one, or a name in the namespace of a
+ *                   mod that ships the layer as its own texture, for a Job that no vanilla profession fits
  * @param hat        whether the layer is drawn with its hat
  * @param tint       the colour the profession layer is multiplied with, opaque ARGB, for the Jobs that only differ in colour
  */
@@ -37,9 +38,9 @@ public record JobLook(Identifier profession, boolean hat, Optional<Integer> tint
     }
 
     /**
-     * @return the profession layer as vanilla draws it on a zombie villager, whose arms the settler model has
+     * @return the profession layer in the layout of the zombie villager, whose arms the settler model has
      */
-    Identifier professionTexture() {
+    public Identifier professionTexture() {
         return profession.withPath(path -> "textures/entity/zombie_villager/profession/" + path + ".png");
     }
 }
