@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:cartographer_structure_candidates",
+  "function": "civmod:cartographer_structure_candidates",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

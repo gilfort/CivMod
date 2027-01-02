@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_shipwreck" },
+  "description": { "translate": "mission.civmod.map_shipwreck.description" },
+  "icon": "minecraft:oak_boat",
+  "map": { "structures": "#minecraft:shipwreck" },
+  "days": 1,
+  "recommended_level": 10,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

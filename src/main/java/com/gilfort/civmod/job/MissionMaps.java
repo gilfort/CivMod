@@ -38,8 +38,11 @@ final class MissionMaps {
         if (mission.map().isEmpty()) {
             return;
         }
-        int samples = MapSearches.samples(CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.get(), mission.days(), shell.effectiveLevel(job));
-        MapSearches.of(level.getServer()).start(shell.settler().getUUID(), trip.mission(), trip.board(), samples);
+        int perDay = mission.map().get().structures().isPresent()
+                ? CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.get()
+                : CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.get();
+        int quota = MapSearches.quota(perDay, mission.days(), shell.effectiveLevel(job));
+        MapSearches.of(level.getServer()).start(shell.settler().getUUID(), trip.mission(), trip.board(), quota);
     }
 
     /**

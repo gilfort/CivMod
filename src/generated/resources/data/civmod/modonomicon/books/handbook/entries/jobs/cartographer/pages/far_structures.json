@@ -1,0 +1,11 @@
+{
+  "type": "modonomicon:text",
+  "condition": {
+    "type": "modonomicon:none"
+  },
+  "id": "far_structures",
+  "show_title_separator": true,
+  "sort_number": 3,
+  "text": "book.civmod.handbook.jobs.cartographer.far_structures.text",
+  "title": "book.civmod.handbook.jobs.cartographer.far_structures.title"
+}

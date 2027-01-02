@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "civmod:cartographer_structure_map",
+  "function": "civmod:cartographer_structure_map",
+  "max_ticks": 2400,
+  "structure": "minecraft:empty",
+  "padding": 40
+}

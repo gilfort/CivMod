@@ -538,7 +538,7 @@ Something a Mission Board gets once, with a right click of its item, and keeps o
 _Avoid_: JobBlock Upgrade (that raises the level), Clerk upgrade
 
 **Map search**:
-What a map mission does while its settler is away: it samples places ring by ring from the Mission Board until the target is there or the mission's samples are used up; one search at a time on the server, a time budget per tick, saved across restarts. Code: `MapSearches`, started and read by `MissionMaps`.
+What a map mission does while its settler is away: it takes candidates ring by ring from the Mission Board (biome samples, or the places of a structure's placement, `StructureCandidates`) until the target is there or the mission's quota is used up; one search at a time on the server, a time budget per tick, saved across restarts. Code: `MapSearches`, started and read by `MissionMaps`.
 
 **Mission equipment**:
 What a Mission Job settler takes on a mission: armour and one weapon lower the death chance and wear, provisions raise the success chance and are used up, a Totem of Undying saves it once. Code: `EquipmentRules` (datapack numbers, `civmod_mission/equipment.json`), `MissionOdds` (what the settler's things change about the chances, applied by `MissionRules.chances`), `MissionEquipment` (odds and wear), `MissionWeaponSupply` (fetching and ordering a sword), `MissionProvisions`, `MissionTotem`; the Archaeologian's brush is its job tool, not mission equipment: `MissionBrush` (needed, fetched or ordered, worn 1 per find), walking to the collect inventory in `MissionToolFetch`.

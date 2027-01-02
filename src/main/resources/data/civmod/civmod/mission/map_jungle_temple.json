@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_jungle_temple" },
+  "description": { "translate": "mission.civmod.map_jungle_temple.description" },
+  "icon": "minecraft:mossy_cobblestone",
+  "map": { "structures": "minecraft:jungle_pyramid", "decoration": "minecraft:jungle_temple" },
+  "days": 2,
+  "recommended_level": 38,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

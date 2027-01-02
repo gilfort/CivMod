@@ -251,6 +251,12 @@ public final class CivModConfig {
                     "A skilled Cartographer gets more, twice as many at level 100.")
             .defineInRange("mapSearchBiomeSamplesPerDay", 10_000, 100, 1_000_000);
 
+    /** Structure candidates one mission day of a map search is worth. */
+    public static final ModConfigSpec.IntValue MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY = BUILDER
+            .comment("Cartographer: places where a structure could be that one mission day is worth, ring by ring from the Mission Board.",
+                    "A skilled Cartographer gets more, twice as many at level 100.")
+            .defineInRange("mapSearchStructureCandidatesPerDay", 200, 1, 1_000_000);
+
     /** The built config spec, registered in the mod constructor. */
     public static final ModConfigSpec SPEC = BUILDER.build();
 

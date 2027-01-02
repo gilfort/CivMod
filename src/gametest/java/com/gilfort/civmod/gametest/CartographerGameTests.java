@@ -11,6 +11,7 @@ import com.gilfort.civmod.api.Job;
 import com.gilfort.civmod.job.CatchUp;
 import com.gilfort.civmod.job.MissionTrip;
 import com.gilfort.civmod.mission.MapSearches;
+import com.gilfort.civmod.mission.MapTarget;
 import com.gilfort.civmod.mission.Mission;
 import com.gilfort.civmod.mission.MissionOdds;
 import com.gilfort.civmod.mission.MissionRules;
@@ -37,11 +38,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * GameTests for the Cartographer (vault {@code Jobs/Cartographer.md}): its unlock, its biome missions and the map search
- * behind them, with a scripted biome sampler because the GameTest world is not controlled.
+ * GameTests for the Cartographer (vault {@code Jobs/Cartographer.md}): its unlock, its missions and the map search
+ * behind them, with a scripted search because the GameTest world is not controlled.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class CartographerGameTests {
+
+    /** Grid cell of the vanilla village structure set, in chunks. */
+    private static final int VILLAGE_SPACING = 34;
 
     private CartographerGameTests() {
     }
@@ -56,6 +60,8 @@ public final class CartographerGameTests {
             TestFunctions.register(helper, "cartographer_search_survives_restart", CartographerGameTests::searchSurvivesRestart);
             TestFunctions.register(helper, "cartographer_catch_up", CartographerGameTests::catchUp);
             TestFunctions.register(helper, "cartographer_death", CartographerGameTests::death);
+            TestFunctions.register(helper, "cartographer_structure_candidates", CartographerGameTests::structureCandidates);
+            TestFunctions.register(helper, "cartographer_structure_map", CartographerGameTests::structureMap);
         });
     }
 
@@ -63,15 +69,19 @@ public final class CartographerGameTests {
     private record Target(String name, int level, int days) {
     }
 
-    /** Unlocked by a cartography table; five biome targets with the days and levels of the spec. */
+    /** Unlocked by a cartography table; the overworld targets with the days and levels of the spec. */
     private static void missions(GameTestHelper helper) {
         helper.assertTrue(ModJobs.CARTOGRAPHER.get().parent().filter(ModJobs.ADVENTURER.get()::equals).isPresent(),
                 "A Specialization of the Adventurer");
         helper.assertTrue(ModJobs.CARTOGRAPHER.get().unlockItem().filter(Items.CARTOGRAPHY_TABLE::equals).isPresent(),
                 "Unlocked by a cartography table");
         Map<Identifier, Mission> missions = Missions.all(helper.getLevel().registryAccess());
-        for (Target target : List.of(new Target("map_desert", 15, 1), new Target("map_jungle", 20, 1), new Target("map_badlands", 46, 2),
-                new Target("map_cherry_grove", 50, 2), new Target("map_mushroom_fields", 69, 3))) {
+        for (Target target : List.of(new Target("map_village", 5, 1), new Target("map_shipwreck", 10, 1), new Target("map_desert", 15, 1),
+                new Target("map_jungle", 20, 1), new Target("map_pillager_outpost", 30, 2), new Target("map_desert_pyramid", 34, 2),
+                new Target("map_jungle_temple", 38, 2), new Target("map_trail_ruins", 42, 2), new Target("map_badlands", 46, 2),
+                new Target("map_cherry_grove", 50, 2), new Target("map_trial_chambers", 60, 3), new Target("map_monument", 63, 3),
+                new Target("map_mansion", 66, 3), new Target("map_mushroom_fields", 69, 3), new Target("map_stronghold", 72, 3),
+                new Target("map_ancient_city", 75, 3))) {
             Mission mission = missions.get(CivMod.id(target.name()));
             helper.assertTrue(mission != null, "Mission " + target.name() + " missing: " + missions.keySet());
             helper.assertTrue(mission.jobs().equals(List.of(ModJobs.CARTOGRAPHER.get())), target.name() + ": Cartographer only");
@@ -229,9 +239,71 @@ public final class CartographerGameTests {
         });
     }
 
+    /**
+     * A structure search takes the candidates of the structure's placement, ring by ring of its grid cells from the board: 200 for
+     * a one-day mission and a quarter more at skill 25.
+     */
+    private static void structureCandidates(GameTestHelper helper) {
+        List<BlockPos> candidates = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            candidates.add(pos);
+            return false;
+        }, 100_000));
+        Settler settler = villageCartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.SUCCESS);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(candidates.size() == 250, "Candidates: " + candidates.size());
+            helper.assertTrue(new HashSet<>(candidates).size() == candidates.size(), "No place twice");
+            int boardX = Math.floorDiv(trip.board().getX() >> 4, VILLAGE_SPACING);
+            int boardZ = Math.floorDiv(trip.board().getZ() >> 4, VILLAGE_SPACING);
+            int ring = 0;
+            for (BlockPos pos : candidates) {
+                int dx = Math.floorDiv(pos.getX() >> 4, VILLAGE_SPACING) - boardX;
+                int dz = Math.floorDiv(pos.getZ() >> 4, VILLAGE_SPACING) - boardZ;
+                int next = Math.max(Math.abs(dx), Math.abs(dz));
+                helper.assertTrue(next == ring || next == ring + 1, "Ring by ring: " + pos);
+                ring = next;
+            }
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            helper.assertTrue(settler.getWork().buffer(trip.board()).stacks().isEmpty(), "No map: " + settler.getWork().buffer(trip.board()).stacks());
+            MapSearches.script(null);
+        });
+    }
+
+    /** A structure that generates at a candidate comes home as a map named after the target, marked there. */
+    private static void structureMap(GameTestHelper helper) {
+        List<BlockPos> candidates = new ArrayList<>();
+        MapSearches.script(new MapSearches.Script((target, pos) -> {
+            candidates.add(pos);
+            return candidates.size() == 3;
+        }, 100_000));
+        Settler settler = villageCartographer(helper);
+        settler.getWork().forceMissionOutcome(MissionRules.Outcome.FAILED);
+        MissionRunGameTests.onceAway(helper, settler, trip -> {
+            helper.assertTrue(candidates.size() == 3, "Stops at the find: " + candidates.size());
+            helper.assertTrue(settler.getWork().returnFromMission(helper.getLevel(), trip.returnTime()), "Back at the return time");
+            List<ItemStack> brought = settler.getWork().buffer(trip.board()).stacks();
+            helper.assertTrue(brought.size() == 1 && brought.get(0).is(Items.FILLED_MAP), "One map: " + brought);
+            ItemStack map = brought.get(0);
+            helper.assertTrue(map.get(DataComponents.ITEM_NAME).equals(Component.translatable("civmod.mission.map.name",
+                    Component.translatable("mission.civmod.map_village"))), "Named after the target: " + map.get(DataComponents.ITEM_NAME));
+            MapDecorations.Entry mark = map.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+            BlockPos place = candidates.get(2);
+            helper.assertTrue(mark != null && mark.x() == place.getX() && mark.z() == place.getZ(), "Marked at the place: " + mark);
+            MapSearches.script(null);
+        });
+    }
+
     /** A Cartographer on a level-2 board with a one-day biome target marked. */
     private static Settler cartographer(GameTestHelper helper) {
-        return MissionRunGameTests.missionSettler(helper, ModJobs.CARTOGRAPHER.get(), "Cartographer");
+        return MissionRunGameTests.missionSettler(helper, ModJobs.CARTOGRAPHER.get(), "Cartographer",
+                mission -> mission.days() == 1 && mission.map().flatMap(MapTarget::biomes).isPresent() && mission.recommendedLevel() <= 25);
+    }
+
+    /** The same with the village target marked. */
+    private static Settler villageCartographer(GameTestHelper helper) {
+        return MissionRunGameTests.missionSettler(helper, ModJobs.CARTOGRAPHER.get(), "Cartographer",
+                mission -> mission.title().equals(Component.translatable("mission.civmod.map_village")));
     }
 
     private static MapSearches searches(GameTestHelper helper) {

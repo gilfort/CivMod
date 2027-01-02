@@ -117,7 +117,7 @@ final class MissionJobEntries {
                         Gear, provisions and Totem work as for the Adventurer. Provisions are used up, though they add
                         nothing to a search.
                         """),
-                new HandbookPage.Text("targets", "What it searches", HandbookChapter.text("""
+                new HandbookPage.Text("targets", "Biomes", HandbookChapter.text("""
                         - Desert: %s
                         - Jungle: %s
                         - Badlands: %s
@@ -126,13 +126,33 @@ final class MissionJobEntries {
                         """,
                         mapTarget("map_desert"), mapTarget("map_jungle"), mapTarget("map_badlands"), mapTarget("map_cherry_grove"),
                         mapTarget("map_mushroom_fields"))),
+                new HandbookPage.Text("structures", "Structures", HandbookChapter.text("""
+                        - Village: %s
+                        - Shipwreck: %s
+                        - Pillager Outpost: %s
+                        - Desert Pyramid: %s
+                        - Jungle Temple: %s
+                        - Trail Ruins: %s
+                        """,
+                        mapTarget("map_village"), mapTarget("map_shipwreck"), mapTarget("map_pillager_outpost"),
+                        mapTarget("map_desert_pyramid"), mapTarget("map_jungle_temple"), mapTarget("map_trail_ruins"))),
+                new HandbookPage.Text("far_structures", "Far structures", HandbookChapter.text("""
+                        - Trial Chambers: %s
+                        - Ocean Monument: %s
+                        - Woodland Mansion: %s
+                        - Stronghold: %s
+                        - Ancient City: %s
+                        """,
+                        mapTarget("map_trial_chambers"), mapTarget("map_monument"), mapTarget("map_mansion"),
+                        mapTarget("map_stronghold"), mapTarget("map_ancient_city"))),
                 new HandbookPage.Text("search", "The search", HandbookChapter.text("""
-                        It samples the land every %d blocks, ring by ring from the Mission Board. A mission day is worth %d
-                        samples, up to twice as many at level 100 (default).
+                        It searches ring by ring from the Mission Board, biomes every %d blocks. A mission day is worth %d biome
+                        samples or %d places where a structure could be, up to twice as many at level 100 (default).
 
                         The server searches a little each tick, one search at a time. A long one brings the settler home late.
                         """,
-                        MapSearches.SAMPLE_SPACING_BLOCKS, CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault())),
+                        MapSearches.SAMPLE_SPACING_BLOCKS, CivModConfig.MAP_SEARCH_BIOME_SAMPLES_PER_DAY.getDefault(),
+                        CivModConfig.MAP_SEARCH_STRUCTURE_CANDIDATES_PER_DAY.getDefault())),
                 new HandbookPage.Text("map", "The map", """
                         There is no success roll: a found place means success, nothing found means failure. It can still die.
 

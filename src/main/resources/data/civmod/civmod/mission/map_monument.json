@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_monument" },
+  "description": { "translate": "mission.civmod.map_monument.description" },
+  "icon": "minecraft:prismarine",
+  "map": { "structures": "minecraft:monument", "decoration": "minecraft:monument" },
+  "days": 3,
+  "recommended_level": 63,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

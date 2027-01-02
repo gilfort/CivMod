@@ -1,0 +1,10 @@
+{
+  "title": { "translate": "mission.civmod.map_mansion" },
+  "description": { "translate": "mission.civmod.map_mansion.description" },
+  "icon": "minecraft:dark_oak_log",
+  "map": { "structures": "minecraft:mansion", "decoration": "minecraft:mansion" },
+  "days": 3,
+  "recommended_level": 66,
+  "jobs": ["civmod:cartographer"],
+  "weight": 10
+}

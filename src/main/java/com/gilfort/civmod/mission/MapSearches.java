@@ -5,26 +5,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Predicate;
+import java.util.function.IntFunction;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 import com.gilfort.civmod.CivMod;
 import com.gilfort.civmod.config.CivModConfig;
 import com.gilfort.civmod.job.SkillRules;
+import com.mojang.datafixers.util.Either;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,19 +46,21 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * The map searches of all settlers on map missions (vault {@code Jobs/Cartographer.md}), saved once per server so they go on
  * after a restart, also while their settlers are not loaded. One search runs at a time, in the order they started, for at most
- * the configured time per tick. It reads only the climate noise of the Overworld's generator: no chunk is loaded and nothing is
- * read from disk. The samples lie ring by ring on a grid around the start.
+ * the configured time per tick. It reads only what the Overworld's generator computes from the seed: no chunk is loaded and
+ * nothing is read from disk. A search takes candidates ring by ring around the start, samples of a grid for a biome and
+ * {@link StructureCandidates} for a structure.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID)
 public final class MapSearches extends SavedData {
 
-    /** Distance between two samples. */
+    /** Distance between two biome samples. */
     public static final int SAMPLE_SPACING_BLOCKS = 64;
     /**
      * Height of a sample, above the terrain: there the generator names the surface biome, not a cave biome under a mountain.
      */
     private static final int SAMPLE_Y = 256;
     private static final long NANOS_PER_MILLI = 1_000_000L;
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     private static @Nullable Script script;
 
@@ -56,40 +70,40 @@ public final class MapSearches extends SavedData {
      * @param settler the settler it runs for
      * @param mission the map mission
      * @param origin  where the rings start (x and z)
-     * @param samples the samples the mission is worth
-     * @param tried   the samples taken so far
+     * @param quota   the candidates the mission is worth: biome samples or structure places
+     * @param tried   the candidates taken so far
      * @param hit     the place found
      */
-    public record Search(UUID settler, Identifier mission, BlockPos origin, int samples, int tried, Optional<BlockPos> hit) {
+    public record Search(UUID settler, Identifier mission, BlockPos origin, int quota, int tried, Optional<BlockPos> hit) {
 
         private static final Codec<Search> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("settler").forGetter(Search::settler),
                 Identifier.CODEC.fieldOf("mission").forGetter(Search::mission),
                 BlockPos.CODEC.fieldOf("origin").forGetter(Search::origin),
-                Codec.intRange(0, Integer.MAX_VALUE).fieldOf("samples").forGetter(Search::samples),
+                Codec.intRange(0, Integer.MAX_VALUE).fieldOf("quota").forGetter(Search::quota),
                 Codec.intRange(0, Integer.MAX_VALUE).fieldOf("tried").forGetter(Search::tried),
                 BlockPos.CODEC.optionalFieldOf("hit").forGetter(Search::hit)
         ).apply(instance, Search::new));
 
         /**
-         * @return whether the place is found or every sample is taken
+         * @return whether the place is found or every candidate is taken
          */
         public boolean finished() {
-            return hit.isPresent() || tried >= samples;
+            return hit.isPresent() || tried >= quota;
         }
 
         private Search progressed(int newTried, Optional<BlockPos> found) {
-            return new Search(settler, mission, origin, samples, newTried, found);
+            return new Search(settler, mission, origin, quota, newTried, found);
         }
     }
 
     /**
      * A scripted search instead of the world generator (tests: the GameTest world is not controlled).
      *
-     * @param sampler        says whether a sample hits
-     * @param samplesPerTick the samples taken per tick, in place of the time budget
+     * @param sampler           says whether a candidate hits
+     * @param candidatesPerTick the candidates taken per tick, in place of the time budget
      */
-    public record Script(Sampler sampler, int samplesPerTick) {
+    public record Script(Sampler sampler, int candidatesPerTick) {
     }
 
     /** Whether the target of a search is at a place. */
@@ -98,7 +112,7 @@ public final class MapSearches extends SavedData {
 
         /**
          * @param target the target searched for
-         * @param pos    the sampled place
+         * @param pos    the candidate: a biome sample or a structure placement
          * @return whether the target is there
          */
         boolean matches(MapTarget target, BlockPos pos);
@@ -113,10 +127,11 @@ public final class MapSearches extends SavedData {
 
     /** By settler, in the order the searches started. */
     private final Map<UUID, Search> searches = new LinkedHashMap<>();
-    /** The sampler of the running search, kept while it runs (its biome resolver caches). */
+    /** The candidates of the running search, kept while it runs (their noise caches). */
     private @Nullable Running running;
 
-    private record Running(UUID settler, Predicate<BlockPos> matches) {
+    /** {@code hits} gives the place of a candidate if the target is there. */
+    private record Running(UUID settler, IntFunction<Optional<BlockPos>> hits) {
     }
 
     private MapSearches() {
@@ -142,14 +157,14 @@ public final class MapSearches extends SavedData {
     }
 
     /**
-     * @param samplesPerDay the samples one mission day is worth
-     * @param days          the mission days
-     * @param skill         the settler's skill
-     * @return the samples of a search: twice as many at the highest level as at level 0, linear in between
+     * @param perDay the candidates one mission day is worth
+     * @param days   the mission days
+     * @param skill  the settler's skill
+     * @return the candidates of a search: twice as many at the highest level as at level 0, linear in between
      */
-    public static int samples(int samplesPerDay, int days, int skill) {
+    public static int quota(int perDay, int days, int skill) {
         double bonus = (double) Math.min(skill, SkillRules.MAX_LEVEL) / SkillRules.MAX_LEVEL;
-        return (int) Math.min(Math.round((double) samplesPerDay * days * (1.0 + bonus)), Integer.MAX_VALUE);
+        return (int) Math.min(Math.round((double) perDay * days * (1.0 + bonus)), Integer.MAX_VALUE);
     }
 
     /**
@@ -158,11 +173,11 @@ public final class MapSearches extends SavedData {
      * @param settler the settler
      * @param mission the map mission
      * @param origin  where the rings start
-     * @param samples the samples the search may take
+     * @param quota   the candidates the search may take
      */
-    public void start(UUID settler, Identifier mission, BlockPos origin, int samples) {
+    public void start(UUID settler, Identifier mission, BlockPos origin, int quota) {
         cancel(settler);
-        searches.put(settler, new Search(settler, mission, origin.immutable(), samples, 0, Optional.empty()));
+        searches.put(settler, new Search(settler, mission, origin.immutable(), quota, 0, Optional.empty()));
         setDirty();
     }
 
@@ -205,56 +220,100 @@ public final class MapSearches extends SavedData {
         }
         Search search = next.get();
         if (running == null || !running.settler().equals(search.settler())) {
-            Optional<Predicate<BlockPos>> matches = sampler(server, search.mission());
-            if (matches.isEmpty()) {
-                // The mission is gone, or the world generates none of its biomes: nothing to find.
-                searches.put(search.settler(), search.progressed(search.samples(), Optional.empty()));
+            Optional<IntFunction<Optional<BlockPos>>> hits = hits(server, search);
+            if (hits.isEmpty()) {
+                // The mission is gone, or the world generates none of its biomes or structures: nothing to find.
+                searches.put(search.settler(), search.progressed(search.quota(), Optional.empty()));
                 setDirty();
                 return;
             }
-            running = new Running(search.settler(), matches.get());
+            running = new Running(search.settler(), hits.get());
         }
         Script scripted = script;
-        int end = scripted == null ? search.samples() : (int) Math.min((long) search.tried() + scripted.samplesPerTick(), search.samples());
+        int end = scripted == null ? search.quota() : (int) Math.min((long) search.tried() + scripted.candidatesPerTick(), search.quota());
         long deadline = System.nanoTime() + CivModConfig.MAP_SEARCH_BUDGET_MILLIS.get() * NANOS_PER_MILLI;
         int tried = search.tried();
-        Optional<BlockPos> hit = Optional.empty();
+        Optional<BlockPos> hit;
         do {
-            BlockPos pos = sample(search.origin(), tried);
+            hit = running.hits().apply(tried);
             tried++;
-            if (running.matches().test(pos)) {
-                hit = Optional.of(pos);
-            }
         } while (hit.isEmpty() && tried < end && (scripted != null || System.nanoTime() < deadline));
         searches.put(search.settler(), search.progressed(tried, hit));
         setDirty();
     }
 
-    private static Optional<Predicate<BlockPos>> sampler(MinecraftServer server, Identifier mission) {
-        Optional<MapTarget> target = Missions.get(server.registryAccess(), mission).flatMap(Mission::map);
-        if (target.isEmpty()) {
-            return Optional.empty();
-        }
-        Script scripted = script;
-        if (scripted != null) {
-            // Read at every sample, so a test can change the script under a running search.
-            return Optional.of(pos -> script != null && script.sampler().matches(target.get(), pos));
+    /**
+     * @return what the candidates of a search hit, empty if there is nothing to find
+     */
+    private static Optional<IntFunction<Optional<BlockPos>>> hits(MinecraftServer server, Search search) {
+        Optional<MapTarget> target = Missions.get(server.registryAccess(), search.mission()).flatMap(Mission::map);
+        return target.flatMap(found -> found.biomes().isPresent()
+                ? biomeHits(server, found, found.biomes().get(), search.origin())
+                : structureHits(server, found, search.origin()));
+    }
+
+    /** The test's answer for a candidate; read at every candidate, so a test can change the script under a running search. */
+    private static Optional<BlockPos> scripted(MapTarget target, BlockPos pos) {
+        return Optional.of(pos).filter(place -> script != null && script.sampler().matches(target, place));
+    }
+
+    private static Optional<IntFunction<Optional<BlockPos>>> biomeHits(MinecraftServer server, MapTarget target, HolderSet<Biome> biomes,
+            BlockPos origin) {
+        if (script != null) {
+            return Optional.of(number -> scripted(target, sample(origin, number)));
         }
         ServerLevel overworld = server.overworld();
         BiomeSource source = overworld.getChunkSource().getGenerator().getBiomeSource();
-        HolderSet<Biome> biomes = target.get().biomes();
         if (source.possibleBiomes().stream().noneMatch(biomes::contains)) {
             return Optional.empty();
         }
         BiomeResolver resolver = source.createCachingResolver(overworld.getChunkSource().randomState());
-        return Optional.of(pos -> biomes.contains(resolver.getNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()),
-                QuartPos.fromBlock(pos.getZ()))));
+        return Optional.of(number -> Optional.of(sample(origin, number)).filter(pos -> biomes.contains(resolver.getNoiseBiome(
+                QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ())))));
+    }
+
+    /** A scripted search takes the candidates of the shipped structure sets: the GameTest world generates no structures. */
+    private static Optional<IntFunction<Optional<BlockPos>>> structureHits(MinecraftServer server, MapTarget target, BlockPos origin) {
+        ServerLevel overworld = server.overworld();
+        Optional<HolderSet<Structure>> structures = target.structures().flatMap(name -> resolve(server.registryAccess(), name));
+        if (structures.isEmpty()) {
+            LOGGER.warn("No structure {} for a map mission", target.structures());
+            return Optional.empty();
+        }
+        StructureCandidates.World world = StructureCandidates.World.of(overworld);
+        if (script != null) {
+            List<StructureSet> sets = server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().map(Holder::value).toList();
+            StructureCandidates candidates = new StructureCandidates(world, sets, structures.get(), origin);
+            return candidates.isEmpty() ? Optional.empty()
+                    : Optional.of(number -> candidates.candidate(number).flatMap(candidate -> scripted(target, candidate.place())));
+        }
+        if (!server.getWorldGenSettings().options().generateStructures()) {
+            return Optional.empty();
+        }
+        List<StructureSet> sets = world.state().possibleStructureSets().stream().map(Holder::value).toList();
+        StructureCandidates candidates = new StructureCandidates(world, sets, generable(world.biomeSource(), structures.get()), origin);
+        return candidates.isEmpty() ? Optional.empty()
+                : Optional.of(number -> candidates.candidate(number).filter(candidates::generates).map(StructureCandidates.Candidate::place));
+    }
+
+    private static Optional<HolderSet<Structure>> resolve(RegistryAccess registries,
+            Either<TagKey<Structure>, ResourceKey<Structure>> name) {
+        Registry<Structure> registry = registries.lookupOrThrow(Registries.STRUCTURE);
+        return name.map(tag -> registry.get(tag).map(named -> (HolderSet<Structure>) named),
+                key -> registry.get(key).map(HolderSet::direct));
+    }
+
+    /** Only structures with a biome of this world: the others are never there, and their candidates would be wasted. */
+    private static HolderSet<Structure> generable(BiomeSource source, HolderSet<Structure> structures) {
+        return HolderSet.direct(structures.stream()
+                .filter(structure -> structure.value().biomes().stream().anyMatch(source.possibleBiomes()::contains))
+                .toList());
     }
 
     /**
-     * The sample of a number: 0 is the start, then ring after ring, each ring walked once around its square.
+     * The grid cell of a number: 0 is the start, then ring after ring, each ring walked once around its square.
      */
-    private static BlockPos sample(BlockPos origin, int number) {
+    static Vec3i ringOffset(int number) {
         int ring = (int) Math.ceil((Math.sqrt(number + 1.0) - 1.0) / 2.0);
         int dx = 0;
         int dz = 0;
@@ -280,6 +339,12 @@ public final class MapSearches extends SavedData {
                 }
             }
         }
-        return new BlockPos(origin.getX() + dx * SAMPLE_SPACING_BLOCKS, SAMPLE_Y, origin.getZ() + dz * SAMPLE_SPACING_BLOCKS);
+        return new Vec3i(dx, 0, dz);
+    }
+
+    /** The biome sample of a number. */
+    private static BlockPos sample(BlockPos origin, int number) {
+        Vec3i cell = ringOffset(number);
+        return new BlockPos(origin.getX() + cell.getX() * SAMPLE_SPACING_BLOCKS, SAMPLE_Y, origin.getZ() + cell.getZ() * SAMPLE_SPACING_BLOCKS);
     }
 }
