@@ -86,7 +86,8 @@ public final class CorpseGameTests {
     private static final BlockPos MID_AIR = new BlockPos(12, 5, 6);
     /** Far above the floor: no ground within 8 blocks. */
     private static final BlockPos HIGH_UP = new BlockPos(6, 30, 4);
-    private static final int SKIN = 5;
+    /** Not the default skin 0, so a lost skin shows. */
+    private static final int SKIN = 1;
     private static final int XP = 42;
     static final int LIBRARY_LIMIT = 3;
     /** Long enough that no effect or fire ends during a test. */
@@ -474,7 +475,7 @@ public final class CorpseGameTests {
     /** The corpse faces south, so its hitbox is long along z. */
     private static void assertAimedAtButNotAttacked(GameTestHelper helper, Corpse corpse) {
         AABB box = corpse.getBoundingBox();
-        helper.assertTrue(corpse.getDirection() == Direction.SOUTH && near(box.getZsize(), Corpse.LENGTH)
+        helper.assertTrue(corpse.getDirection() == Direction.SOUTH && near(box.getZsize(), Corpse.LENGTH) && near(box.getZsize(), 34.0 * 0.9375 / 16.0)
                 && near(box.getXsize(), Corpse.WIDTH), "The hitbox lies along the body: " + box);
         for (double along : new double[] {-0.85, 0.0, 0.85}) {
             Vec3 eye = corpse.position().add(0.0, 2.0, along);

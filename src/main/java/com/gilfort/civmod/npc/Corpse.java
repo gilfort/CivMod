@@ -49,10 +49,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Corpse extends Entity {
 
-    /** How many blocks one pixel of the player model covers: 16 px a block, drawn at the model's scale of 0.9375. */
+    /** How many blocks one pixel of the settler model covers: 16 px a block, drawn at the model's scale of 0.9375. */
     public static final float BLOCKS_PER_MODEL_PIXEL = 0.9375F / 16.0F;
-    /** The length of the lying body, head to feet: 32 px of the model. */
-    public static final float LENGTH = 32.0F * BLOCKS_PER_MODEL_PIXEL;
+    /** The length of the lying body, head to feet: 34 px of the model. */
+    public static final float LENGTH = 34.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The width of the lying body, arm to arm: 16 px of the model. */
     public static final float WIDTH = 16.0F * BLOCKS_PER_MODEL_PIXEL;
     /** The height of the hitbox: a little above the body, so the corpse is easy to aim at. */

@@ -1,0 +1,27 @@
+package com.gilfort.civmod.client;
+
+import java.util.Optional;
+
+import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
+
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+
+/**
+ * What {@link SettlerRenderer} draws, for a settler and for a corpse: the humanoid state plus the skin, whether it is a
+ * child, tonight's side pose (none when awake or lying on the back), the lift of a sleeper, the sitting drop and the
+ * Fisherman's cast line (none while no line is out).
+ */
+class SettlerRenderState extends HumanoidRenderState {
+    int skin;
+    boolean child;
+    Optional<FishingLineRenderer.Line> line = Optional.empty();
+    @Nullable Quaternionf roll;
+    float lift;
+    float drop;
+
+    /** @return whether the model is drawn in a pose of its own */
+    boolean posed() {
+        return roll != null || lift != 0.0F || drop != 0.0F;
+    }
+}

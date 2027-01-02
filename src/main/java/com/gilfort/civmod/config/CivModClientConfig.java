@@ -19,11 +19,6 @@ public final class CivModClientConfig {
             .comment("How the Clerk's Storage tab sorts its items: AMOUNT or NAME.")
             .defineEnum("storageSort", StorageSort.AMOUNT);
 
-    /** Whether settlers show the clothes they wear (vault {@code Systems/Needs.md}, decisions of 2026-11-21). */
-    public static final ModConfigSpec.BooleanValue RENDER_SETTLER_CLOTHING = BUILDER
-            .comment("Whether settlers show the clothes they wear. The placeholder models are plain; switch this off to hide them.")
-            .define("renderSettlerClothing", true);
-
     /** How far away the prop of a JobBlock is drawn; further away only the container shows (vault {@code Systems/Look.md}). */
     public static final ModConfigSpec.IntValue PROP_RENDER_DISTANCE = BUILDER
             .comment("How many blocks away the props on JobBlocks are drawn. Further away only the container shows.")

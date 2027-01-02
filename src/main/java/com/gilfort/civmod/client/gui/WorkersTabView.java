@@ -23,7 +23,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -375,7 +374,7 @@ final class WorkersTabView implements JobBlockTabView {
         int mouseY = canvas.mouseY();
         int x = CivGui.PADDING + INDENT;
         boolean grey = !worker.opensWindow();
-        PlayerFaceExtractor.extractRenderState(graphics, SettlerLook.skin(Math.max(0, worker.skin())), x, y + (ROW_HEIGHT - HEAD) / 2, HEAD,
+        SettlerLook.extractFace(graphics, Math.max(0, worker.skin()), x, y + (ROW_HEIGHT - HEAD) / 2,
                 grey ? GREY_HEAD : 0xFFFFFFFF);
         int textY = y + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
         boolean deliveryman = isDeliveryman(worker);

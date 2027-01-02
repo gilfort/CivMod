@@ -28,7 +28,7 @@ public final class ModEntityTypes {
     /** The settler NPC. */
     public static final Supplier<EntityType<Settler>> SETTLER = ENTITY_TYPES.register("settler",
             id -> EntityType.Builder.<Settler>of(Settler::new, MobCategory.MISC)
-                    .sized(0.6F, 1.8F)
+                    .sized(0.6F, 1.95F)
                     .eyeHeight(1.62F)
                     .clientTrackingRange(10)
                     .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));

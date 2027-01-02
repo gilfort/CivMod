@@ -1,134 +1,135 @@
 package com.gilfort.civmod.client;
 
-import java.util.Optional;
-
 import org.joml.Quaternionf;
-import org.jspecify.annotations.Nullable;
 
 import com.gilfort.civmod.CivMod;
+import com.gilfort.civmod.npc.Corpse;
 import com.gilfort.civmod.npc.Settler;
+import com.gilfort.civmod.npc.SettlerSkins;
 import com.gilfort.civmod.npc.SleepingPose;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.layers.WingsLayer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 /**
- * Renders settlers with the player model and their vanilla default skin (wide or slim arms). Skin and worn pieces come
- * from {@link SettlerLook}; this class adds what only a living settler does.
+ * Renders settlers with their villager-humanoid model ({@link SettlerModel}) and skin. The worn pieces are drawn as armour
+ * on vanilla's zombie villager armour meshes; cloth is left out ({@link SettlerLook}).
  * <p>
  * The name tag is shown within {@value #NAME_DISTANCE} blocks and only with line of sight. Sleeping settlers lie on their
  * left side, right side or back ({@link SleepingPose}). Sitting settlers take the vanilla passenger pose, lowered to the
  * ground ({@link #SIT_DROP}).
  * <p>
- * A child is drawn with the player model in vanilla's baby proportions (head 0.75, body, arms and legs half size), so the
- * settler skins fit it. The player renderer also draws real players: the child model is in it only for the length of one
- * render.
- * <p>
- * The render state is an {@link AvatarRenderState}, so vanilla submits it with its own player renderer (picked by the
- * skin's arm width): only extracting the state runs here. The side pose is therefore applied around that renderer, in
- * {@link #onRenderPre} / {@link #onRenderPost}, and taken back out for the name tag; so is the drop of the sitting pose.
+ * A child is the same model in vanilla's baby proportions (head 0.75, body, arms and legs half size) with the same skin.
  */
 @EventBusSubscriber(modid = CivMod.MOD_ID, value = Dist.CLIENT)
-public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderState, PlayerModel> {
+public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, SettlerModel> {
 
     private static final double NAME_DISTANCE = 16.0;
-    /** Half the body depth (4 px): how far the back reaches below the body axis when lying face up. */
-    private static final float HALF_DEPTH = 2.0F / 16.0F;
-    /** How far the lower arm reaches out from the body axis (body 4 px + arm 4 px, slim arm 3 px). */
-    private static final float ARM_REACH_WIDE = 8.0F / 16.0F;
-    private static final float ARM_REACH_SLIM = 7.0F / 16.0F;
+    /** Half the body depth vanilla's sleeping pose fits (the player's 4 px). */
+    private static final float VANILLA_HALF_DEPTH = 2.0F * Corpse.BLOCKS_PER_MODEL_PIXEL;
+    /** Half the settler's body depth (6 px): how far the back reaches below the body axis when lying face up. */
+    private static final float HALF_DEPTH = 3.0F * Corpse.BLOCKS_PER_MODEL_PIXEL;
+    /** How far the lower arm reaches out from the body axis (body 4 px + arm 4 px). */
+    private static final float ARM_REACH = 8.0F * Corpse.BLOCKS_PER_MODEL_PIXEL;
     /** How deep the lower arm sinks into the mattress on a side: resting on top of it looks stiff. */
-    private static final float ARM_SINK = 5.0F / 16.0F;
-    /**
-     * How far the passenger pose is lowered to sit on the ground: the hip (12 px up, scaled by the player model's 0.9375)
-     * down to the back of the forward legs (2 px).
-     */
-    private static final float SIT_DROP = (12.0F - 2.0F) / 16.0F * 0.9375F;
+    private static final float ARM_SINK = 5.0F * Corpse.BLOCKS_PER_MODEL_PIXEL;
+    /** The size of the model in the world, vanilla's scale for villagers and players. */
+    private static final float MODEL_SCALE = 0.9375F;
+    /** How far the passenger pose is lowered to sit on the ground: from the hip (12 px up) to the back of the forward legs (2 px). */
+    private static final float SIT_DROP = (12.0F - 2.0F) * Corpse.BLOCKS_PER_MODEL_PIXEL;
     /** The size of a child's body, arms and legs next to an adult's, as {@link HumanoidModel#BABY_TRANSFORMER} builds them. */
     private static final float CHILD_LIMB_SCALE = 0.5F;
     /** How much faster a child swings its short legs, as vanilla's babies do. */
     private static final float CHILD_STRIDE_RATE = 3.0F;
-    private static final ModelLayerLocation CHILD_WIDE = new ModelLayerLocation(CivMod.id("child_settler"), "wide");
-    private static final ModelLayerLocation CHILD_SLIM = new ModelLayerLocation(CivMod.id("child_settler"), "slim");
+    private static final ModelLayerLocation ADULT = new ModelLayerLocation(CivMod.id("settler"), "main");
+    private static final ModelLayerLocation CHILD = new ModelLayerLocation(CivMod.id("child_settler"), "main");
     /** The item model of a rod with the line out (an item definition of this mod that points at vanilla's cast model). */
     private static final Identifier CAST_ROD_MODEL = CivMod.id("fishing_rod_cast");
     /** The rod the cast copy was made from, and that copy (render thread only). */
     private static ItemStack lastRod = ItemStack.EMPTY;
     private static ItemStack lastCastRod = ItemStack.EMPTY;
 
-    private final PlayerModel childWide;
-    private final PlayerModel childSlim;
+    private final SettlerModel adultModel;
+    private final SettlerModel childModel;
 
     /**
      * @param context the renderer context
      */
     public SettlerRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
-        childWide = new PlayerModel(context.bakeLayer(CHILD_WIDE), false);
-        childSlim = new PlayerModel(context.bakeLayer(CHILD_SLIM), true);
+        super(context, new SettlerModel(context.bakeLayer(ADULT)), 0.5F);
+        adultModel = model;
+        childModel = new SettlerModel(context.bakeLayer(CHILD));
+        addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getPlayerSkinRenderCache(), VillagerRenderer.CUSTOM_HEAD_TRANSFORMS));
+        addLayer(new WingsLayer<>(this, context.getModelSet(), context.getEquipmentRenderer()));
+        addLayer(new ItemInHandLayer<>(this));
+        addLayer(new HumanoidArmorLayer<>(this, ArmorModelSet.bake(ModelLayers.ZOMBIE_VILLAGER_ARMOR, context.getModelSet(),
+                HumanoidModel<SettlerRenderState>::new), context.getEquipmentRenderer()));
     }
 
-    static void registerChildLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(CHILD_WIDE, () -> childLayer(false));
-        event.registerLayerDefinition(CHILD_SLIM, () -> childLayer(true));
-    }
-
-    private static LayerDefinition childLayer(boolean slim) {
-        return LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, slim), 64, 64).apply(HumanoidModel.BABY_TRANSFORMER);
+    static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(ADULT, SettlerModel::createBodyLayer);
+        event.registerLayerDefinition(CHILD, () -> SettlerModel.createBodyLayer().apply(HumanoidModel.BABY_TRANSFORMER));
     }
 
     @Override
-    public AvatarRenderState createRenderState() {
+    public SettlerRenderState createRenderState() {
         return new SettlerRenderState();
     }
 
     @Override
-    public void extractRenderState(Settler settler, AvatarRenderState state, float partialTicks) {
+    public void extractRenderState(Settler settler, SettlerRenderState state, float partialTicks) {
         super.extractRenderState(settler, state, partialTicks);
-        // The worn clothes are the settler's equipment (SettlerClothing#showWorn), which super has just put into the state.
-        SettlerLook.apply(state, settler.getSkin());
-        // Vanilla draws armor on an invisible body, and a settler that is away is hidden with everything it wears.
-        if (!settler.showsClothes() || settler.isInvisible()) {
+        // The worn pieces are the settler's equipment (SettlerClothing#showWorn).
+        HumanoidMobRenderer.extractHumanoidRenderState(settler, state, partialTicks, itemModelResolver);
+        state.leftArmPose = getArmPose(settler, HumanoidArm.LEFT);
+        state.rightArmPose = getArmPose(settler, HumanoidArm.RIGHT);
+        state.skin = settler.getSkin();
+        state.child = settler.isChild();
+        // Vanilla draws armor on an invisible body, and a settler that is away is hidden with everything it wears. A child
+        // wears none: the armour meshes do not fit its proportions.
+        if (!settler.showsClothes() || settler.isInvisible() || state.child) {
             SettlerLook.undress(state);
-            // A helmet without an armour model would be drawn as an item on the head.
-            state.headItem.clear();
+        } else {
+            SettlerLook.hideCloth(state);
         }
-        SettlerRenderState settlerState = (SettlerRenderState) state;
         // The size of the body, arms and legs, which the offsets of the poses are measured on.
-        float size = settler.isChild() ? CHILD_LIMB_SCALE : 1.0F;
-        settlerState.childModel = null;
-        if (settler.isChild()) {
-            shrink(settlerState);
+        float size = state.child ? CHILD_LIMB_SCALE : 1.0F;
+        if (state.child) {
+            // Vanilla places the arms of a swing by it.
+            state.ageScale = CHILD_LIMB_SCALE;
+            state.walkAnimationPos *= CHILD_STRIDE_RATE;
         }
-        settlerState.line = FishingLineRenderer.extract(settler, partialTicks);
-        settlerState.drop = settler.isSitting() ? SIT_DROP * size : 0.0F;
+        state.line = FishingLineRenderer.extract(settler, partialTicks);
+        state.drop = settler.isSitting() ? SIT_DROP * size : 0.0F;
         if (settler.castTarget().isPresent() && settler.getMainHandItem().is(Items.FISHING_ROD)) {
             showCastRod(settler, state);
         }
@@ -136,14 +137,7 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         if (settler.isSipping()) {
             raiseToMouth(settler, state);
         }
-        lieInBed(settler, settlerState, size);
-    }
-
-    private void shrink(SettlerRenderState state) {
-        state.childModel = state.skin.model() == PlayerModelType.SLIM ? childSlim : childWide;
-        // Vanilla places the arms of a swing by it.
-        state.ageScale = CHILD_LIMB_SCALE;
-        state.walkAnimationPos *= CHILD_STRIDE_RATE;
+        lieInBed(settler, state, size);
     }
 
     /** Tonight's side pose of a sleeper, and how far it is moved up or down to lie on the bed; nothing while awake. */
@@ -156,22 +150,21 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
         }
         SleepingPose pose = SleepingPose.of(settler.getUUID(), settler.level().getOverworldClockTime());
         if (pose == SleepingPose.BACK) {
-            // A child's back is closer to the body axis than an adult's: down onto the bed with it.
-            state.lift = HALF_DEPTH * size - HALF_DEPTH;
+            // The settler's body is deeper than the player's, and a child's is shallower: onto the bed with its back.
+            state.lift = HALF_DEPTH * size - VANILLA_HALF_DEPTH;
             return;
         }
         // Roll around the body axis, which runs along the bed. On its side the lower arm rests on the bed instead of
         // the back: lift the body axis by the difference, minus the part of the arm that sinks into the mattress.
         float angle = (float) Math.toRadians(pose == SleepingPose.LEFT_SIDE ? 90.0 : -90.0);
         state.roll = new Quaternionf().rotationAxis(angle, bed.getStepX(), 0.0F, bed.getStepZ());
-        float armReach = state.skin.model() == PlayerModelType.SLIM ? ARM_REACH_SLIM : ARM_REACH_WIDE;
-        state.lift = (armReach - ARM_SINK) * size - HALF_DEPTH;
+        state.lift = (ARM_REACH - ARM_SINK) * size - VANILLA_HALF_DEPTH;
     }
 
     /**
      * A sip: the arm that holds the drink goes up to the mouth, in the pose vanilla uses for a goat horn.
      */
-    private static void raiseToMouth(Settler settler, AvatarRenderState state) {
+    private static void raiseToMouth(Settler settler, SettlerRenderState state) {
         if (settler.getMainArm() == HumanoidArm.RIGHT) {
             state.rightArmPose = HumanoidModel.ArmPose.TOOT_HORN;
         } else {
@@ -183,7 +176,7 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
      * Vanilla picks the cast model of the rod only for a player with a hook out, so a settler with its line out gets the
      * cast model through a copy of the rod that names it.
      */
-    private static void showCastRod(Settler settler, AvatarRenderState state) {
+    private static void showCastRod(Settler settler, SettlerRenderState state) {
         ItemStack cast = castRodOf(settler.getMainHandItem());
         boolean right = settler.getMainArm() == HumanoidArm.RIGHT;
         Minecraft minecraft = Minecraft.getInstance();
@@ -203,19 +196,23 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
     }
 
     @Override
-    protected float getShadowRadius(AvatarRenderState state) {
+    protected float getShadowRadius(SettlerRenderState state) {
         float radius = super.getShadowRadius(state);
-        return ((SettlerRenderState) state).childModel == null ? radius : radius * Settler.CHILD_SCALE;
+        return state.child ? radius * Settler.CHILD_SCALE : radius;
     }
 
     @Override
-    public Identifier getTextureLocation(AvatarRenderState state) {
-        return state.skin.body().texturePath();
+    public Identifier getTextureLocation(SettlerRenderState state) {
+        return SettlerSkins.texture(state.skin);
+    }
+
+    @Override
+    protected void scale(SettlerRenderState state, PoseStack poseStack) {
+        poseStack.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
     }
 
     /** A drawn bow, a crossbow being loaded or held loaded and a raised shield take vanilla's poses; every other full hand just holds its item. */
-    @Override
-    protected HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
+    private static HumanoidModel.ArmPose getArmPose(Settler settler, HumanoidArm arm) {
         ItemStack held = settler.getItemHeldByArm(arm);
         if (held.isEmpty()) {
             return HumanoidModel.ArmPose.EMPTY;
@@ -241,41 +238,21 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
                 && minecraft.player != null && settler.isSeenBy(minecraft.player);
     }
 
-    /**
-     * Last listener, so the pose is only pushed and the child model only put in when the render goes ahead (and
-     * {@link #onRenderPost} takes both out again).
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void onRenderPre(RenderLivingEvent.Pre<?, ?, ?> event) {
-        if (!(event.getRenderState() instanceof SettlerRenderState state)) {
-            return;
-        }
-        if (state.childModel != null && event.getRenderer() instanceof AvatarRenderer<?> renderer) {
-            state.replacedModel = renderer.model;
-            renderer.model = state.childModel;
-        }
+    /** Puts the child model in for a child and draws the model in the settler's own pose. */
+    @Override
+    public void submit(SettlerRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        model = state.child ? childModel : adultModel;
+        poseStack.pushPose();
         if (state.posed()) {
-            event.getPoseStack().pushPose();
-            event.getPoseStack().translate(0.0F, state.lift - state.drop, 0.0F);
+            poseStack.translate(0.0F, state.lift - state.drop, 0.0F);
             if (state.roll != null) {
-                event.getPoseStack().rotate(state.roll);
+                poseStack.rotate(state.roll);
             }
         }
-    }
-
-    @SubscribeEvent
-    static void onRenderPost(RenderLivingEvent.Post<?, ?, ?> event) {
-        if (event.getRenderState() instanceof SettlerRenderState state) {
-            if (state.replacedModel != null && event.getRenderer() instanceof AvatarRenderer<?> renderer) {
-                renderer.model = state.replacedModel;
-                state.replacedModel = null;
-            }
-            if (state.posed()) {
-                event.getPoseStack().popPose();
-            }
-            // After the pose is taken out again: the line is drawn in world space from the settler's feet.
-            state.line.ifPresent(line -> FishingLineRenderer.submit(line, event.getPoseStack(), event.getSubmitNodeCollector(), state.lightCoords));
-        }
+        super.submit(state, poseStack, collector, camera);
+        poseStack.popPose();
+        // Outside the pose: the line is drawn in world space from the settler's feet.
+        state.line.ifPresent(line -> FishingLineRenderer.submit(line, poseStack, collector, state.lightCoords));
     }
 
     /**
@@ -289,25 +266,6 @@ public class SettlerRenderer extends HumanoidMobRenderer<Settler, AvatarRenderSt
                 event.getPoseStack().rotate(new Quaternionf(state.roll).conjugate());
             }
             event.getPoseStack().translate(0.0F, state.drop - state.lift, 0.0F);
-        }
-    }
-
-    /**
-     * The player render state plus tonight's side pose (none when awake or lying on the back), the lift of a sleeper, the
-     * sitting drop, the model of a child and the Fisherman's cast line (none while no line is out).
-     */
-    private static final class SettlerRenderState extends AvatarRenderState {
-        private Optional<FishingLineRenderer.Line> line = Optional.empty();
-        private @Nullable Quaternionf roll;
-        private float lift;
-        private float drop;
-        private @Nullable PlayerModel childModel;
-        /** The renderer's own model while the child model is in it. */
-        private @Nullable PlayerModel replacedModel;
-
-        /** @return whether the model is drawn in a pose of its own around the vanilla renderer */
-        boolean posed() {
-            return roll != null || lift != 0.0F || drop != 0.0F;
         }
     }
 }

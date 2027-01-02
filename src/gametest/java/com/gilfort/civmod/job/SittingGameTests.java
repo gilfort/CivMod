@@ -61,7 +61,7 @@ public final class SittingGameTests {
         settler.sitDown(settler.position(), 90.0F);
 
         helper.assertTrue(settler.hasPose(Pose.SITTING), "Sits: " + settler.getPose());
-        helper.assertTrue(Math.abs(settler.getBbHeight() - 1.3F) < 0.05F, "Hitbox about 1.3 blocks high: " + settler.getBbHeight());
+        helper.assertTrue(Math.abs(settler.getBbHeight() - 1.4F) < 0.05F, "Hitbox about 1.4 blocks high: " + settler.getBbHeight());
         helper.assertTrue(settler.getEyeHeight() < 1.3F, "Eyes follow the head down: " + settler.getEyeHeight());
         helper.assertTrue(settler.yBodyRot == 90.0F, "Body faces the seat direction: " + settler.yBodyRot);
         helper.assertFalse(settler.isPushable(), "A sitting settler cannot be pushed");
@@ -69,7 +69,7 @@ public final class SittingGameTests {
         settler.standUp();
 
         helper.assertTrue(settler.hasPose(Pose.STANDING), "Stands: " + settler.getPose());
-        helper.assertTrue(settler.getBbHeight() == 1.8F, "Full height again: " + settler.getBbHeight());
+        helper.assertTrue(settler.getBbHeight() == 1.95F, "Full height again: " + settler.getBbHeight());
         helper.assertTrue(settler.isPushable() == pushableStanding, "Pushable as before: " + settler.isPushable()
                 + ", on a climbable block: " + settler.onClimbable());
         settler.discard();

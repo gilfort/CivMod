@@ -33,11 +33,11 @@ public final class ChildBodyGameTests {
 
     private static final BlockPos STAND = new BlockPos(2, 1, 7);
     private static final double TOLERANCE = 1.0E-4;
-    private static final Box ADULT = new Box(0.6, 1.8, 1.62);
-    private static final Box ADULT_SITTING = new Box(0.6, 1.3, 1.04);
-    /** The child model is 18 px tall, the adult one 32 px. */
-    private static final Box CHILD = new Box(0.3375, 1.0125, 0.91125);
-    private static final Box CHILD_SITTING = new Box(0.3375, 0.73125, 0.585);
+    private static final Box ADULT = new Box(0.6, 1.95, 1.62);
+    private static final Box ADULT_SITTING = new Box(0.6, 1.4, 1.04);
+    /** A child is the adult hitbox scaled by 18/32. */
+    private static final Box CHILD = new Box(0.3375, 1.096875, 0.91125);
+    private static final Box CHILD_SITTING = new Box(0.3375, 0.7875, 0.585);
 
     private ChildBodyGameTests() {
     }

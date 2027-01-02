@@ -351,6 +351,8 @@ final class SettlersChapter extends HandbookChapter {
                         A settler takes cloth from the collect inventory of its JobBlock, and you can hand it a piece.
 
                         It also orders what it lacks from a Clerk that serves its JobBlock.
+
+                        Cloth is worn but not shown on a settler. Armor is.
                         """),
                 new HandbookPage.Text("wear", "Wear and tear", text("""
                         Cloth loses %s %% of its durability a day, and %s %% a day on a mission (default).

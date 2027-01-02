@@ -152,7 +152,7 @@ public class Settler extends PathfinderMob {
     /** Height of the vanilla straw bed base (4 px). */
     private static final double STRAW_BED_HEIGHT = 4.0 / 16.0;
     /** Hitbox while sitting: the head of the lowered passenger pose ends about 1.3 blocks up. */
-    private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.3F).withEyeHeight(1.04F);
+    private static final EntityDimensions SITTING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.4F).withEyeHeight(1.04F);
 
     /** Every change of the inventory puts what the settler wears and holds off hand on its body ({@link SettlerClothing#showWorn}). */
     private final SimpleContainer inventory = new SimpleContainer(INVENTORY_SIZE) {
