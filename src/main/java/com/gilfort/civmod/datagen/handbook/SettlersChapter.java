@@ -128,6 +128,9 @@ final class SettlersChapter extends HandbookChapter {
                         - tier 3: up to %d
                         - tier 4: up to %d
                         - tier 5: up to %d
+
+                        Job clothing carries the badge of the tier a settler works in: stone, iron, gold, emerald,
+                        diamond.
                         """,
                         NeedState.topLevel(1), NeedState.topLevel(2), NeedState.topLevel(3), NeedState.topLevel(4),
                         NeedState.topLevel(NeedState.MAX_TIER))),

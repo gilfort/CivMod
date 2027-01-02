@@ -41,7 +41,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 /**
- * Renders settlers with their villager-humanoid model ({@link SettlerModel}), skin and job clothing ({@link JobClothingLayer}). The worn pieces are drawn as armour
+ * Renders settlers with their villager-humanoid model ({@link SettlerModel}), skin and job clothing with its tier badge ({@link JobClothingLayer}). The worn pieces are drawn as armour
  * on vanilla's zombie villager armour meshes; cloth is left out ({@link SettlerLook}).
  * <p>
  * The name tag is shown within {@value #NAME_DISTANCE} blocks and only with line of sight. Sleeping settlers lie on their
@@ -118,6 +118,7 @@ public class SettlerRenderer extends MobRenderer<Settler, SettlerRenderState, Se
         state.skin = settler.shownSkin();
         state.child = settler.isChild();
         state.job = settler.shownJob();
+        state.tier = settler.shownTier();
         // Vanilla draws armor on an invisible body, and a settler that is away is hidden with everything it wears. A child
         // wears none: the armour meshes do not fit its proportions.
         if (!settler.showsClothes() || settler.isInvisible() || state.child) {
