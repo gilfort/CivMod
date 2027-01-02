@@ -48,7 +48,7 @@ The skins settlers can wear, one datapack file each (`civmod_skins/<name>.json`,
 _Avoid_: player skin, variant (as the name of a pool entry)
 
 **Shown job**:
-The Job a settler worked last and still holds as its own, whose clothing it wears (`Settler.shownJob`, marked by `Settler.showJob`). How each Job looks is the client asset `JobLook` (`civmod_job_looks/<job id>.json`).
+The Job a settler worked last and still holds as its own, whose clothing it wears (`Settler.shownJob`, marked by `Settler.showJob`). How each Job looks is the client asset `JobLook` (`civmod_job_looks/<job id>.json`): the profession, hat and tint; an overlay texture found by the Job id (`JobLook.overlayTexture`) tells it apart from Jobs of the same profession.
 
 **Research**:
 The EXP of a Job going into the chosen Improvement instead of the skill. The EXP of work passes `Talent.gainExp`, which offers it to `Research.absorb` first; the EXP of a studied item passes `Talent.gainStudyExp`, which does not. On top a study action pays the **Study share** (`StudyShare`): 50 % of the material EXP (75 % at level 100) into one Improvement, chosen ones at random, else a drawn one kept for one tier. **Joint research**: +20 % while another loaded settler of the settlement researches the same tier for that Job.
